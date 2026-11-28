@@ -532,6 +532,11 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
   above the buttons. Both are worked out together in `fitPit` (the pit's corners projected with a camera of the pose `frameBoard` will give, the lift and
   the factor each by halving) and kept until the window, the tilt, the heading or the pit changes. At 1280 × 800 on a 4 × 4 pit the pit spans 100 to 728
   px, edge to edge of that room; at 400 × 800 it fits the width and stands in the middle.
+  **Extreme, a 10 × 10 pit** (Nov 28: "Add extreme difficulty level of 10 x 10"): the menu's Difficulty goes Easy, Normal, Hard, Extreme (a fourth step
+  the shared `ARCADE.difficulty` gives a game that asks for it, its fourth argument; its flight goes to a board of level 6). Extreme puts every board at
+  level 6, `LV[5]`: a 10 × 10 pit six layers deep with the pentacubes, falling at 0.6 s a layer; a puzzle there (`PZ[5]`) is two layers with eight pieces out
+  of them and two spare. Measured: 40 of 40 puzzles dealt and cleared by their own pieces in 14 ms together; a board no one plays bakes its 40 s reel in
+  0.4 s; framed, the pit fills the room between the rings and the buttons (`frameFit` 1.75 at 1280 × 800).
 - **Soma** (Oct 23: "any games that require 3d spatial rotation", then of the five offered "Soma or burr puzzles"): `SOMA_APP`, id
   `soma`, after 3D Tetris. Piet Hein's seven pieces (`PIECES`, `NAMES`: V, L, T, Z, the tripod P and the two screws A and B, 27
   cubes), turned about all three axes as 3D Tetris's are (its frame, `turnVec`, `opFor`; no gravity, no kicks), filling a figure
