@@ -1245,6 +1245,17 @@
   #ringValue .rvVal { display: block; }
   #ringValue .rvPair { display: inline-block; margin: 0 16px; vertical-align: bottom; }
   body.ring-held #ringValue { display: block; }
+  /* THE GAME'S NUMBERS AT THE FOOT (Nov 28, 3D Tetris: "The 3d game time on bottom"): an app's `footStats(c, r)`, [[name, value], …], stands in a line over the
+     button ring while it gives them (`footStatsTick`), each its name over its value as #ringValue's; put away while a ring's value is shown there. */
+  #footStats { position: fixed; left: 50%; translate: -50% 0; bottom: 84px; z-index: 60; display: none; pointer-events: none;
+               font: 700 1.375rem/1 var(--ui-sans, system-ui, sans-serif); color: #e8e6df; text-shadow: 0 2px 6px rgba(4,6,10,.9);
+               font-variant-numeric: tabular-nums; white-space: nowrap; text-align: center; }
+  body.has-browser #footStats { bottom: calc(var(--bb-h) - var(--bb-peek) + 74px); }
+  #footStats.on { display: block; }
+  #footStats .rvName { display: block; font-size: 0.8125rem; font-weight: 600; color: #c9c7be; margin-bottom: 4px; }
+  #footStats .rvVal { display: block; }
+  #footStats .rvPair { display: inline-block; margin: 0 14px; vertical-align: bottom; }
+  body.ring-held #footStats { visibility: hidden; }
   body.ring-held #boardBrowser { visibility: hidden; }
   /* (Nov 28: "When pinching or tap panning, hide the bottom toolbar.": the games toolbar's ring steps aside while two fingers pinch or a press
      pans the view, `body.view-moving`, and comes back when the hand lets go) */
@@ -13905,6 +13916,23 @@ function playPadTick(a){
    they fit, a ring that wraps round and spins under a drag or the wheel when they do not. A chip a tile (`tchip`), the one marked `on` pressed
    (`aria-pressed`, draw's gold), `dim` faded; added and taken away as the game's tiles change, and the ring re-lays itself when they do. The bar
    of its own (`#toolBar`, at the foot of the screen, wrapping onto more lines) it had for an hour is gone. */
+// (the game's numbers over the ring, Nov 28: an app's `footStats(c, r)` for the framed board, [[name, value], …], or nothing)
+let _footSig = null;
+function footStatsTick(a){
+  let f = null, L = null;
+  try { f = bbFramedCell(); } catch {}
+  try { L = a && a.footStats && f ? a.footStats(f.c, f.r) : null; } catch (e){ _reportError('foot stats', e); }
+  const sig = L && L.length ? L.map(p => p.join(':')).join('|') : '';
+  if (sig === _footSig) return;
+  _footSig = sig;
+  let el = document.getElementById('footStats');
+  if (!el){ el = document.createElement('div'); el.id = 'footStats'; el.setAttribute('aria-live', 'off'); document.body.appendChild(el); }
+  el.classList.toggle('on', !!sig);
+  el.textContent = '';
+  for (const [name, val] of L || []){ const w = document.createElement('span'); w.className = 'rvPair';
+    const n = document.createElement('span'); n.className = 'rvName'; n.textContent = name;
+    const v = document.createElement('span'); v.className = 'rvVal'; v.textContent = val; w.append(n, v); el.appendChild(w); }
+}
 let _toolBarSig = null, _toolBarLast = null;
 function toolBarTick(a){
   let f = null, L = null;
@@ -13984,6 +14012,7 @@ function bbStatTick(){
   try { bbQuickTick(a); } catch {}
   try { playPadTick(a); } catch {}
   try { toolBarTick(a); } catch {}
+  try { footStatsTick(a); } catch {}
   try { bbNameTick(a); } catch {}
   if (!a || !a.statTiles){ if (_bbStatSig){ _bbStatSig = ''; _bbStatNow = null; rebuildBoardBrowser(); } return; }
   if (bbKeys.length && !String(bbKeys[0]).startsWith('stat_') && !_bbStatSig) return;   // the row is busy with something else
@@ -30234,7 +30263,8 @@ const BLOCKOUT_APP = (() => {
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     const o = U0(P), W = P * SQ(P), top = (H + 1) * SQ(P), pts = [];
     for (const u of [o, o + W]) for (const v of [o, o + W]) for (const l of [0, top]) pts.push(new T.Vector3((0.5 - u) * bW, 0.02 + l * bW, (0.5 - v) * bW));
-    const TOP = 100, FOOT = 72, SIDE = 12, w = innerWidth, h = innerHeight, cam = new T.PerspectiveCamera(60, w / Math.max(1, h), 0.01, 5000), q = new T.Vector3();
+    const TOP = 100, FOOT = 130, SIDE = 12,   // (FOOT: the ring of buttons and, over it, the game's time, Nov 28)
+    w = innerWidth, h = innerHeight, cam = new T.PerspectiveCamera(60, w / Math.max(1, h), 0.01, 5000), q = new T.Vector3();
     // the pit's box on the screen for a factor and a lift: [left, right, top, bottom], or null if a corner is behind the eye
     const box = (af, rows) => {
       const zoom = tabletopZoom() * FRAME_FIT * af, ch = T.MathUtils.lerp(0.75, CAM_H_MAX, zoom / 1000), back = ch / Math.tan(pR), ax = -fx * t1 * rows, az = -fz * t1 * rows;
@@ -30343,6 +30373,14 @@ const BLOCKOUT_APP = (() => {
       if (i === TILES.length){ hardDrop(g); return true; }
       if (i === TILES.length + 1){ setGlass(!SET.glass); return true; }
       return false;
+    },
+    // (the game's time at the foot, over the ring, Nov 28: "The 3d game time on bottom"; with the layers and the score, or a puzzle's pieces)
+    footStats(c, r){
+      if (!LIVE || LIVE.c !== c || LIVE.r !== r) return null;
+      const g = GAMES.get(gkey(c, r)); if (!g || g.state === 'ready' || g.state === 'wait' || g.lv !== lvOf(c, r)) return null;
+      const t = Math.floor(g.t || 0), clock = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+      if (g.puz) return [['Time', clock], ['Layers', g.layers + ' / ' + g.puz.L], ['Pieces', String(g.used || 0)]];
+      return [['Time', clock], ['Layers', String(g.layers)], ['Score', String(g.score)]];
     },
     running(){ return !!liveGame(); },
     stopGame(){ if (!LIVE) return; GAMES.delete(gkey(LIVE.c, LIVE.r)); try { fieldItemsChanged(); bbRefreshNow(); } catch {} },
