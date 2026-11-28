@@ -742,3 +742,9 @@ release; a ctrl+wheel showed "Height 0.37 boards", gone after; no page error. No
 - **The rings' type the readout's size** (Nov 28: "The font size of the rotate and tllt rings should match the readout on the bottom"): the heading and tilt
   marks (`.ym`) are 1.375rem bold, the size of the values in the readout at the foot (`#footStats`), from 1.125rem; a mark's room in the ring
   (`yawRingGeo`'s item) 60px from 50, so they do not crowd (none overlapping at 1280 wide).
+- **The row of boards is a ring, its middle tile larger** (Nov 28: "The bottom browser icons should use the same fish eye effect as the ring, with the center
+  icon larger than the other icons"): `layoutBoardBrowser` lays the tiles as the games toolbar's ring is (x = s/(1 + |s|) of the half row, s = d/H, d an item's
+  count from the focus the nearer way round, the focus read from the angle as a count), the focus's neighbours `BB_RING_PITCH` (1.2) items apart, so the drag
+  (`bbDragAngle`) still moves one item a pitch; a tile shrinks as the square root of its room toward the ends (the ring's own rate left three tiles a side, the
+  outer ones specks), gone below 0.3, and the one at the focus is `BB_RING_MAG` (1.3) times as large, easing back to one size a step either side. The VCP
+  placement (one size, a tangent's spread) and Oct 8's even row for a row that fits are gone. A row of 19 tiles at 1280 wide shows 11, from 43 to 174 px.
