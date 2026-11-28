@@ -72149,7 +72149,7 @@ function updateStripMarkers(dt){
     document.body.classList.toggle('ring-held', held);
     if (held){ if (!M.rv){ M.rv = document.createElement('div'); M.rv.id = 'ringValue'; document.body.appendChild(M.rv); }
       const head = () => ['Heading', Math.round((((st.yaw || 0) % 360) + 360) % 360) % 360 + '\u00b0'], tilt = () => ['Tilt', Math.round(st.pitch) + '\u00b0'];
-      const height = () => { const g = camGeom(), bW = SPACING * st.gridScale * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize)); return ['Height', (g.h / bW).toFixed(2) + ' boards']; };
+      const height = () => { const g = camGeom(), bW = SPACING * st.gridScale * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize)); return ['Height', (g.h / bW).toFixed(2)]; };   // (no unit word, Nov 28: "Remove boards text on second line when pinching")
       const pairs = yH ? [head()] : tH ? [tilt()] : lp ? [head(), tilt()] : [height()];
       const key = pairs.map(p => p.join(':')).join('|');
       if (M.rv._t !== key){ M.rv._t = key; M.rv.innerHTML = '';
