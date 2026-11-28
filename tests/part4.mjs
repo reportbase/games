@@ -716,7 +716,10 @@ try {
     const pts = () => page.evaluate(([c, r]) => { const D = window.getFieldApp()._debug, g = D.games.get(c + '_' + r), W = window.FIELD_WORLD, T = W.target, bW = W.boardW();
       const SQ = 0.98 / g.P, o = 0.5 - g.P * SQ / 2, pr = (u, lift, v) => { const p = new W.THREE.Vector3(T.boardX + (0.5 - u) * bW, 0.02 + lift * bW, T.boardZ + (0.5 - v) * bW).project(W.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
       const [x, y, z] = D.cellsOf(g.cur).sort((a, b) => b[2] - a[2])[0];
-      return { piece: pr(o + (x + 0.5) * SQ, (z + 1) * SQ, o + (y + 0.5) * SQ), corner: pr(o + 0.02, 0, o + g.P * SQ - 0.02), mid: pr(0.5, 0, 0.5) }; }, fc);
+      // (Nov 28: the shadow's top, not the falling piece's: with the pit filling the board a cube is twice as tall, and the piece fell a
+      //  layer between reading it and the click landing on a slow frame. A tap on the shadow drops it as well.)
+      const gz = D.dropZ(g, g.cur) + z - g.cur.z;
+      return { piece: pr(o + (x + 0.5) * SQ, (gz + 1) * SQ, o + (y + 0.5) * SQ), corner: pr(o + 0.02, 0, o + g.P * SQ - 0.02), mid: pr(0.5, 0, 0.5) }; }, fc);
     const real = {};
     if (fc){
       // (an empty pit, as the menu's Start this board again leaves it: on the stack a board shows, a piece can land and lock

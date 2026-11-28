@@ -30186,11 +30186,12 @@ const BLOCKOUT_APP = (() => {
     // (framed from farther back, so the pit's rim and a piece coming in over it are on the screen: frameBoard's `frameFit`)
     /* (Nov 28: "3d tetris should fill the board": the pit is the whole board now, a cube 0.98/P of it (`SQ(P)`), so six layers stand
        H·0.98/P tall, 1.18 boards at 5 × 5 and nearly 2 at 3 × 3, where they were 0.72 at every size. The framing follows the pit's
-       height on the board framed: 1.9 for the old 0.72, the same rule taller.) */
+       height on the board framed, from farther back than the old 1.9 for 0.72: at 1 + 1.25 × the height a piece coming in at the top
+       was drawn under the rotation ring at the top of the screen.) */
     get frameFit(){
       let P = 5, H = 6;
       try { const W = window.FIELD_WORLD, f = LIVE || W.cellAt(W.target.boardX, W.target.boardZ); if (f){ const L = LV[lvOf(f.c, f.r) - 1]; P = L.P; H = L.H; } } catch {}
-      return 1 + 1.25 * H * SQ(P);
+      return 1 + 2.2 * H * SQ(P);
     },
     /* (Nov 1: "i can't look around when i am down low next to the pieces."): the floor was 68°, so the eye could never get down beside the
        stack. Free as Soma's: down to the field's altitude floor, and straight down at 89°. It still opens at 68° (`fitView`), where
@@ -30270,7 +30271,13 @@ const BLOCKOUT_APP = (() => {
     noDoubleTap(){ return !!liveGame(); },
     // a tap on the piece's own shadow drops it; anywhere else it spins
     // (a tap just past the board's edge is asked too, `tapMargin`: it is ours only if it meets the piece or its shadow)
-    tapMargin: 0.45,
+    // (Nov 28: with the pit filling the board it stands up to twice as tall, and a tap on a high piece meets the ground farther off:
+    //  the margin grows with the pit's height, 0.45 for the old 0.72)
+    get tapMargin(){
+      let P = 5, H = 6;
+      try { const W = window.FIELD_WORLD, f = LIVE || W.cellAt(W.target.boardX, W.target.boardZ); if (f){ const L = LV[lvOf(f.c, f.r) - 1]; P = L.P; H = L.H; } } catch {}
+      return 0.45 * H * SQ(P) / 0.72;
+    },
     onCellTap(c, r, u, v){
       const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1);
       if (off){ const g0 = liveGame(); if (!(g0 && g0.cur && LIVE.c === c && LIVE.r === r && tapsPiece(g0, u, v))) return false; }
@@ -30314,7 +30321,7 @@ const BLOCKOUT_APP = (() => {
         ctx.fillRect(o + (i % P) * t + 1, o + ((i / P) | 0) * t + 1, t - 2, t - 2);
       }
     },
-    _debug: { GAMES, PZ, SET, makePuzzle, puzzleOf, puzzleGame, playSeq, shownPuzzle, starsOf, setMode, setGlass, PIECES, ORI, OPS, LV, newGame, start, step, turn, ask, opFor, shift, hardDrop, lock, plan, pathTo, bakeReel, adopt, gameAt, fits, cellsOf, dropZ,
+    _debug: { GAMES, PZ, SET, makePuzzle, puzzleOf, puzzleGame, playSeq, shownPuzzle, starsOf, setMode, setGlass, PIECES, ORI, OPS, LV, newGame, start, step, turn, ask, opFor, shift, hardDrop, lock, plan, pathTo, bakeReel, adopt, gameAt, fits, cellsOf, dropZ, tapsPiece,
               games: GAMES, BEST, itemsOf, snap, levelAt, boardIdx, fallEvery,
               levelOf: (c, r) => lvOf(c, r), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, fly: (c, r) => gotoCell(c, r) },
   };
