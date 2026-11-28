@@ -735,3 +735,7 @@ release; a ctrl+wheel showed "Height 0.37 boards", gone after; no page error. No
 - **The rings, unless turned off; bigger ring buttons** (Nov 28: "Show the rings unless turned off by the player.  Ring buttons should be bigger."): the menu's
   **Rings: on / off** (`#bRings`, after Full screen; localStorage `field.rings`, on unless set to `off`) shows or hides the heading and tilt rings at the top
   and the button ring at the foot (`body.rings-off`). The ring's chips are 56 px (from every chip's 40), their icons 1.6rem, the bar 60 px tall.
+- **The ring stays** (Nov 28: "Rings still disappearing"): the heading and tilt rings never went, but the button ring emptied whenever a game gave no buttons
+  (3D Tetris gave them only while a piece fell). `toolBarTick` now keeps a game's last buttons (`_toolBarLast`), dimmed and doing nothing when pressed
+  (`data-idle`), until the game gives them again or another app is up; only the menu's Rings: off puts the ring away. 3D Tetris gives its buttons whenever
+  its board is framed, dimmed until a piece falls (See-through works either way).
