@@ -13838,7 +13838,9 @@ function playPadTick(a){
   try { L = a && a.playActs && f ? a.playActs(f.c, f.r) : null; } catch {}
   // (Nov 25: "when showing the replay buttons, don't show the the bottom browser button.": a pad with a replay's buttons (`replay` on an act)
   //  hides the row's dots while it is up; they come back with the game's own pad)
-  try { document.body.classList.toggle('pad-replay', !!(L && L.some(q => q.replay))); } catch {}
+  // (and a replay's buttons in the tool bar, Nov 28: the same `replay` mark on a tool tile)
+  let T = null; try { T = a && a.toolTiles && f ? a.toolTiles(f.c, f.r) : null; } catch {}
+  try { document.body.classList.toggle('pad-replay', !!((L && L.some(q => q.replay)) || (T && T.some(q => q.replay)))); } catch {}
   const low = !!(a && a.playPadLow), sig = L && L.length ? (low ? 'low:' : '') + L.map(q => q.key + '|' + q.glyph + '|' + (q.label || '') + (q.on ? '+' : '')).join(',') : '';
   if (sig === _playPadSig) return;
   _playPadSig = sig;
@@ -58615,11 +58617,16 @@ const TRICK_APP = (() => {
     fitView(){ WHOLE = false; behindCue(liveGame()); },
     playActs(c, r){ const g = liveGame(); if (!g || ED.on || !LIVE || LIVE.c !== c || LIVE.r !== r || (g.nine && g.nine.rt)) return null;
       // (a replay up: its buttons alone, the whole board's ▦ and the row's dots hidden (`replay`, `pad-replay`); REPLAY MODE, over `rpMenu`)
-      if (g.rp) return [{ key: 'rpPrev', glyph: '⏮', title: 'The shot before', replay: true },
-        { key: 'rpPause', glyph: g.rp.paused ? '⏵' : '⏸', title: g.rp.paused ? 'Go on' : 'Stop on this shot', on: g.rp.paused, replay: true },
-        { key: 'rpNext', glyph: '⏭', title: 'The next shot', replay: true }, { key: 'rpStop', glyph: '⏹', title: 'End the replay (Escape)', replay: true }];
+      // (the replay's buttons moved to the tool bar at the foot, Nov 28: `toolTiles` below)
       // (no whole-table button since Nov 28: "Remove the bottom left full board icon"; the minimap shows the table, a pinch or the wheel the rest)
       return null; },
+    /* THE REPLAY'S BUTTONS ON THE BOTTOM (Nov 28: "The replay buttons should go on bottom"): ⏮ ⏸/⏵ ⏭ ⏹ are chips in the games toolbar at the foot of
+       the screen (`toolTiles`, `onToolTap`, as the block builder's tools are), not the play pad; a press is the same act (`onPlayAct`). */
+    toolTiles(c, r){ const g = liveGame(); if (!g || !g.rp || ED.on || !LIVE || LIVE.c !== c || LIVE.r !== r) return null;
+      return [{ key: 'rpPrev', glyph: '⏮', title: 'The shot before', replay: true },
+        { key: 'rpPause', glyph: g.rp.paused ? '⏵' : '⏸', title: g.rp.paused ? 'Go on' : 'Stop on this shot', on: g.rp.paused, replay: true },
+        { key: 'rpNext', glyph: '⏭', title: 'The next shot', replay: true }, { key: 'rpStop', glyph: '⏹', title: 'End the replay (Escape)', replay: true }]; },
+    onToolTap(c, r, i){ const L = this.toolTiles(c, r); if (!L || !L[i]) return false; return this.onPlayAct(c, r, L[i].key); },
     playPadLow: true,                                         // (Nov 22: "Move the full board button to the bottom of the screen and remove the text label.   Hide the button when the bottom browser is visible.")
     onPlayAct(c, r, key){
       const g = liveGame();

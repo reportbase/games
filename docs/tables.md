@@ -1638,3 +1638,9 @@ real pull down the bar shot (one shot, the bar gone while it ran); no page error
 whole table from above, Nov 22) is gone from trick shots and every game on its engine: `playActs` gives nothing but the replay's buttons. The
 minimap shows the table (a tap centres the board), and a pinch or the wheel still zooms; `wholeTable` stays for pool hockey, which is played from
 over the whole table. Checked by a probe in 9-ball: the play pad with ▦ on main, no pad and no ▦ with the change; no page error.
+
+**The replay's buttons on the bottom** (Nov 28: "The replay buttons should go on bottom"). ⏮ ⏸/⏵ ⏭ ⏹ were the play pad's (`playActs`, round
+buttons at the foot); they are now chips in the games toolbar at the foot of the screen (`toolTiles`, `onToolTap`, as the block builder's tools
+are), each press the same act (`onPlayAct`). The row's dots are still hidden while they are up: `playPadTick` now reads the `replay` mark on tool
+tiles as on play acts (`pad-replay`). Checked by a probe in 9-ball: a shot by a real pull of the bar, the replay begun, the toolbar shows
+⏮ ⏸ ⏭ ⏹ and no play pad, the dots hidden; a real click on ⏹ ended the replay and the chips went; no page error.
