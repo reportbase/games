@@ -541,6 +541,14 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
   game's time (m:ss, the game's own clock, paused with it) and, in Endless, the layers and the score, in a puzzle the layers of its total and the pieces used
   (`footStats`, a new field hook drawn by `footStatsTick` as `#footStats`, each name over its value; hidden while a ring's value is shown at the foot). The
   pit's fit leaves 130 px at the foot for the ring and the line (`fitPit`'s FOOT, was 72).
+  **Pulled, twisted, and a tap for the board** (Nov 28: "Two fingers rotate should rotate the peice not tap.  Tap should toggle between rotating the board
+  and rotating the peice.  The player must pull the peice up and down."): a piece you play no longer falls by itself (`step` lets only the bot's pieces fall);
+  it stays where you put it and locks once it rests on the stack or the floor and you are not holding it, after the level's lock time. A tap switches what a
+  finger moves (`HAND.piece`, the piece to start; the readout at the foot says Moving: Piece or Board). Moving the piece, a drag goes a layer up or down for
+  each cube's height the finger goes (`lift`, never out of the pit's top) and a cell across for each cube's width left or right, along the board's side nearest
+  the screen's across (`cubePx` measures a cube on the screen at the piece); two fingers twisted turn it about the upright (`twistTurns`, `onTwist`). Moving
+  the board, a drag and a twist are the view's. Page Up and Page Down raise and lower it; Enter and the ring's ⤋ still drop it; a tap no longer spins or drops.
+  The smoke test clicks to switch the hand and back, and drags the piece down.
 - **Soma** (Oct 23: "any games that require 3d spatial rotation", then of the five offered "Soma or burr puzzles"): `SOMA_APP`, id
   `soma`, after 3D Tetris. Piet Hein's seven pieces (`PIECES`, `NAMES`: V, L, T, Z, the tripod P and the two screws A and B, 27
   cubes), turned about all three axes as 3D Tetris's are (its frame, `turnVec`, `opFor`; no gravity, no kicks), filling a figure

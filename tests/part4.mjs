@@ -738,11 +738,21 @@ try {
       const s2 = await rd(); real.turned = s2.turns > s1.turns;
       await page.keyboard.press('Enter'); await drawn(page, 300);
       const s3 = await rd(); real.dropped = s3.cubes > s2.cubes;
-      // a click on the floor's corner, away from the piece, spins; a click on the piece drops it
+      // (Nov 28: "Tap should toggle between rotating the board and rotating the peice.") a click switches what a finger moves to the board and
+      // back, the piece untouched; then a drag down pulls the piece down (it falls by itself no more: "The player must pull the peice up and down.")
+      const hand = () => page.evaluate(() => window.getFieldApp()._debug.HAND.piece);
+      const h0 = await hand();
       P = await pts(); await page.mouse.click(P.corner[0], P.corner[1]); await drawn(page, 300);
-      const s4 = await rd(); real.spun = s4.turns > s3.turns && s4.cubes === s3.cubes;
-      P = await pts(); await page.mouse.click(P.piece[0], P.piece[1]); await drawn(page, 300);
-      const s5 = await rd(); real.clickDrop = s5.cubes > s4.cubes;
+      const s4 = await rd(), h1 = await hand();
+      await page.mouse.click(P.corner[0], P.corner[1]); await drawn(page, 300);
+      real.spun = h0 === true && h1 === false && (await hand()) === true && s4.cubes === s3.cubes && JSON.stringify(s4.cur) === JSON.stringify((await rd()).cur);
+      P = await pts();
+      { const z0 = (await rd()).cur[4];
+        await page.mouse.move(P.mid[0], P.mid[1] - 120); await page.mouse.down();
+        for (let k = 1; k <= 10; k++){ await page.mouse.move(P.mid[0], P.mid[1] - 120 + k * 30); await page.waitForTimeout(30); }
+        await frame(page, 300); const z1 = (await rd()).cur[4]; await page.mouse.up(); await frame(page, 300);
+        real.clickDrop = z1 < z0; }
+      const s5 = await rd();
       // a drag across the board slides it (one way or the other, as far as the pit lets it)
       P = await pts();
       const s6 = await rd();
@@ -761,7 +771,7 @@ try {
     }
     const ok2 = !!fc && real.start && real.start.st === 'play' && real.slid && real.turned && real.dropped && real.spun && real.clickDrop && real.dragged && real.tile && real.idle;
     if (!ok2) failures.push('[blockout] real input: ' + JSON.stringify(real));
-    console.log(`${ok2 ? 'ok  ' : 'FAIL'} blockout: a real click starts, the real arrow, Q and Enter slide, turn and drop, real clicks spin and drop, a real drag slides, the real Tip chip tips, a board no one plays moves`);
+    console.log(`${ok2 ? 'ok  ' : 'FAIL'} blockout: a real click starts, the real arrow, Q and Enter slide, turn and drop, real clicks switch what a finger moves, a real drag down pulls the piece down, a real drag slides, the real Tip chip tips, a board no one plays moves`);
   }
   // 3D TETRIS PUZZLES AND THE SEE-THROUGH STACK (Oct 23: "1,2" of what came next): every board its own pit, part-filled, and
   // the pieces to clear it with, dealt backwards so its own pieces always clear it; the same puzzle each time; par by level;
