@@ -30181,6 +30181,35 @@ const BLOCKOUT_APP = (() => {
   }
   const TILES = [['⟲', 'Spin', 'spin', -1], ['⟳', 'Spin', 'spin', 1], ['⤒', 'Tip', 'tip', 1], ['⤓', 'Tip', 'tip', -1], ['◀', 'Roll', 'roll', -1], ['▶', 'Roll', 'roll', 1]];
 
+  /* FITTED TO THE SCREEN (Nov 28: "Default board size for 3d tetris should be fitted to the screen."): the frame's distance is the least that
+     puts the whole pit on the screen, floor and top rim (and a layer over it, where a piece comes in), clear of the rings and the × at the top
+     and the ring of buttons at the foot. Worked out for the pose `frameBoard` gives (the board a row lower, `BOARD_LIFT_ROWS`; the height
+     lerp(0.75, CAM_H_MAX, zoom/1000), the eye `back` behind the aim at the view's tilt; the fov `dynamicFovDeg`), its corners projected with a
+     camera of that pose, the factor found by halving. Kept until the window, the tilt, the heading or the pit changes. */
+  let _fitKey = '', _fitVal = 0;
+  function fitPit(P, H){
+    const T = THREE;
+    const pitch = Math.max((window.LAB ? window.LAB.pitchMin : 35), Math.min(PITCH_MAX, st.pitch)), yawDeg = (target.yaw != null ? target.yaw : (st.yaw || 0));
+    const key = [P, H, innerWidth, innerHeight, pitch.toFixed(1), yawDeg.toFixed(1), st.objSize, st.gridScale].join('|');
+    if (key === _fitKey) return _fitVal;
+    const bW = gridSpacing() * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize)), t1 = bW / 8, yaw = yawDeg * Math.PI / 180, pR = pitch * Math.PI / 180;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), ax = -fx * t1 * BOARD_LIFT_ROWS, az = -fz * t1 * BOARD_LIFT_ROWS;
+    const o = U0(P), W = P * SQ(P), top = (H + 1) * SQ(P), pts = [];
+    for (const u of [o, o + W]) for (const v of [o, o + W]) for (const l of [0, top]) pts.push(new T.Vector3((0.5 - u) * bW, 0.02 + l * bW, (0.5 - v) * bW));
+    const TOP = 100, FOOT = 72, SIDE = 12, w = innerWidth, h = innerHeight, cam = new T.PerspectiveCamera(60, w / Math.max(1, h), 0.01, 5000), q = new T.Vector3();
+    const fits = af => {
+      const zoom = tabletopZoom() * FRAME_FIT * af, ch = T.MathUtils.lerp(0.75, CAM_H_MAX, zoom / 1000), back = ch / Math.tan(pR);
+      cam.fov = dynamicFovDeg(ch); cam.updateProjectionMatrix();
+      cam.position.set(ax - back * fx, ch, az - back * fz); cam.lookAt(ax, 0, az); cam.updateMatrixWorld();
+      return pts.every(p => { q.copy(p).project(cam); const x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h; return q.z < 1 && x >= SIDE && x <= w - SIDE && y >= TOP && y <= h - FOOT; });
+    };
+    let lo = 0.3, hi = 12;
+    if (fits(lo)) hi = lo;
+    else if (!fits(hi)) return (_fitKey = key, _fitVal = 0);
+    for (let k = 0; k < 30 && hi - lo > 1e-3; k++){ const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
+    _fitKey = key; _fitVal = hi;
+    return hi;
+  }
   const app = {
     name: '3d tetris',
     realtime: true,
@@ -30192,6 +30221,7 @@ const BLOCKOUT_APP = (() => {
     get frameFit(){
       let P = 5, H = 6;
       try { const W = window.FIELD_WORLD, f = LIVE || W.cellAt(W.target.boardX, W.target.boardZ); if (f){ const L = LV[lvOf(f.c, f.r) - 1]; P = L.P; H = L.H; } } catch {}
+      try { const af = fitPit(P, H); if (af > 0) return af; } catch {}
       return 1 + 2.2 * H * SQ(P);
     },
     /* (Nov 1: "i can't look around when i am down low next to the pieces."): the floor was 68°, so the eye could never get down beside the
