@@ -16843,6 +16843,10 @@ function handleGroundTap(hit, ev){
           the notes of Nov 1 about `gameDone`, "Start this game over?" and a double on a finished board are out of date. The menu's
           Reset starts a game over.) */
       _lastTapSelected = { at: _tapAt, sel: !_onFramedNow };
+      /* (Nov 28: "When selecting a board, reset the first click if any other board is clicked.": a tap anywhere but on the selected board lets the
+         selection go, the board you are on included, whose taps the game takes before the selecting below is reached; a tap on a third board then
+         selects that one afresh, so only two clicks in a row on one board bring it in) */
+      if (PICKED){ const _pgx = Math.round(hit.x / gridSpacingX()), _pgz = Math.round(hit.z / gridSpacingZ()); if (PICKED.gx !== _pgx || PICKED.gz !== _pgz) setPicked(null); }
       const _isDbl = tapIsDouble(hit, _tapAt);
       // (a quick click after the one that brought this board in is the same hand's, not a move: PICKED, Nov 21)
       if (_onFramedNow && _tapAt - _broughtAt < DOUBLE_TAP_MS){ _broughtAt = -1e9; return; }
