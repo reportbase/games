@@ -56,7 +56,7 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
     none in the gallery, whose prints meet), the view unmoved, its game untouched. A tap on another board moves the selection. A tap on the selected
     board frames it as the double tap used to (the heading forward, `gotoCell`, the page-load fit, the board lock, an app's `startOnDouble`). A quick tap
     after that on the board just brought in is eaten (`_broughtAt`, within `DOUBLE_TAP_MS`), so a hand that double-clicks makes no move in the game it
-    arrives at. Any flight (`gotoCell`) or another app lets the selection go.
+    arrives at. Any flight (`gotoCell`) or another app lets the selection go. A tap anywhere but on the selected board lets it go too, the board you are on included (Nov 28: "When selecting a board, reset the first click if any other board is clicked."; until then a tap the game took, on its margin or on the framed board, left it armed, and a later single click on it brought it in).
   - **A double tap goes to no other board**: the field's double is only for the board you are on (off its default position it puts it back; it takes and
     lets go the lock; chess's hint). Two quick clicks on another board are a select and a bring-in, so they still arrive, by clicks and not by the pair's
     timing. The notes below that say only a double tap goes to another board, or that a single tap does nothing, are out of date.
