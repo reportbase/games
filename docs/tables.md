@@ -1682,3 +1682,12 @@ fill shows it while it rests. A tap on your table (`onCellTap`) now shoots at it
 tap only puts the dial away, and a tap during a shot, on the computer's turn or with the rack over does what it did. Checked by a probe in 9-ball:
 the bar half full at first; a tap on the table (`onCellTap` called, not a real touch) shot at power 31; a real 50 px pull shot at 14.5, saved 0.21
 and left the bar at 21%; no page error.
+
+**A ball drops into its pocket** (Nov 28: "Show a better animation for when a ball falls into a pocket."). A potted ball used to vanish in the frame
+it went down. Now for `DROP_T` (0.5 s) after the moment the shot's record says it was potted (`s.sunk`, its time and pocket) it is still drawn
+(`sinking`): from where it went down it slides into the pocket's middle while turning a little more than half a turn round it, shrinks to a third of
+its size (`pos[i][3]`, which `itemsOf` scales the ball by) and sinks below the cloth, eased out, so it is seen to drop through. Bumper pool's
+pockets are its own (`BP_POCK`); bowling's ditch is no pocket and is left as it was. Applied wherever a shot is played by the clock: yours and the
+computer's (`liveView`), a replay (`rpView`), the boards no one plays (`bakedView`, `bgView`) and the recordings (`shownOf`). Checked by a probe in
+9-ball: background boards sampled over a minute; the 5 into the corner pocket at (−10, 5) drawn curving in from (−9.37, 4.28), its size falling
+0.97 → 0.49 and its height to −0.31 across the samples; no page error. Not looked at on a screen.
