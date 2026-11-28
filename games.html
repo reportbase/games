@@ -874,7 +874,7 @@
      spins the ring. */
   /* In fisheye mode the whole band takes the pointer (layout() sets it), as svg-inline.html's
      strip does: a drag or a wheel anywhere along it turns the ring and does not reach the view. */
-  #gameBar { position: fixed; left: 0; right: 0; bottom: 16px; height: 44px; overflow: hidden;
+  #gameBar { position: fixed; left: 0; right: 0; bottom: 16px; height: 60px; overflow: hidden;
              pointer-events: none;   /* until it has chips to show — see makeRing's layout() */ z-index: 91; touch-action: none;
              transition: bottom .24s cubic-bezier(.2, .7, .3, 1); }
   body.has-browser #gameBar { bottom: calc(var(--bb-h) - var(--bb-peek) + 6px); }
@@ -984,7 +984,10 @@
   body .chip[aria-pressed="true"] { background: var(--dgold); color: #14141a !important; border-color: rgba(212, 160, 82, .9); }
   #playPad button { border-radius: 16px; border: 1px solid var(--dchip-line); background: var(--dchip-bg); color: #e6e4ee; box-shadow: var(--dchip-shadow); }
   /* (THE TOOL BAR's icons are chips in the games toolbar's ring since Nov 26: toolBarTick) */
-  #gameBar > .tchip { font-size: 1.2rem; line-height: 1; }
+  #gameBar > .tchip { font-size: 1.6rem; line-height: 1; }
+  /* (Nov 28: "Ring buttons should be bigger.": the ring's chips 56px, from the 40 every chip is) */
+  #gameBar > .chip { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+  #gameBar > .chip svg { width: 28px; height: 28px; }
   #gameBar > .tchip.dim { opacity: .45; }
   #playPad button:active { box-shadow: inset 0 2px 5px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .04); }
   #playPad button.on { border-color: var(--dgold); box-shadow: 0 0 0 1.5px var(--dgold), var(--dchip-shadow); color: var(--dgold); }
@@ -1246,6 +1249,7 @@
   /* (Nov 28: "When pinching or tap panning, hide the bottom toolbar.": the games toolbar's ring steps aside while two fingers pinch or a press
      pans the view, `body.view-moving`, and comes back when the hand lets go) */
   body.view-moving #gameBar, body.view-moving #ringName { visibility: hidden; }
+  body.rings-off #yawZone, body.rings-off #tiltZone, body.rings-off #gameBar, body.rings-off #ringName { display: none !important; }
   #yawZone .ym, #tiltZone .ym { position: absolute; top: 4px; transform-origin: 50% 0; translate: -50% 0; font: 700 1.125rem/1 var(--ui-sans, system-ui, sans-serif);
                  color: rgba(190,208,222,.9); text-shadow: 0 1px 3px rgba(4,6,10,.9); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
   #yawZone .ym::after, #tiltZone .ym::after { content: ''; display: block; width: 1px; height: 7px; margin: 3px auto 0; background: currentColor; opacity: .7; }
@@ -1294,6 +1298,9 @@
   <!-- OPEN… IS EVERY APP'S (Nov 8: "Open should be Open...  in the menu.   And it should be in every application.    You should not have to select photo gallery first."): it sat in the gallery's own menu section; now in the field's top section beside Application…, so any app opens a file (the load switches to the app the file belongs to). -->
 <button id="bLoadImage" title="Open anything into the field: images, a PDF, a book (.epub), a JSON file, a deck of flash cards (.csv, .tsv) or a comic archive (.cbz, .cbr, .cb7) hang one per board in the photo gallery; a game record (.pgn, .pdn, .sgf) lays its boards out and switches to chess, draughts or Go. Dropping files anywhere on the window does the same.">Open&#8230;</button>
   <button id="bFullScreen" title="Fill the whole screen with the field, the browser's own bars hidden. Choose it again, or press Escape, to leave.">Full screen</button>
+  <!-- THE RINGS (Nov 28: "Show the rings unless turned off by the player."): the heading and tilt rings at the top and the button ring at the foot, shown
+       unless this turns them off; kept between visits (localStorage `field.rings`). -->
+  <button id="bRings" title="Show or hide the rings: the heading and tilt rings at the top and the ring of buttons at the foot. Shown unless you turn them off here.">Rings: on</button>
   </div>
   <div id="appMenu"></div>
   <div class="m-sec" data-debug>
@@ -17669,6 +17676,12 @@ document.getElementById('bDebugTier')?.addEventListener('click', () => setMenuDe
 /* (The menu's own text size, A−, Text N% and A+ (Oct 24), went on Oct 31: "remove text size option from the menu". Every size is still in rem
    and follows the system's own; a size saved under `ui.textScale` is no longer read, so the page is at the system's size.) */
 
+// (the menu's Rings: the heading and tilt rings and the button ring shown unless the player turns them off, Nov 28)
+{ const b = document.getElementById('bRings');
+  if (b){ let on = true; try { on = localStorage.getItem('field.rings') !== 'off'; } catch {}
+    const sync = () => { document.body.classList.toggle('rings-off', !on); b.textContent = 'Rings: ' + (on ? 'on' : 'off'); };
+    b.addEventListener('click', () => { on = !on; try { localStorage.setItem('field.rings', on ? 'on' : 'off'); } catch {} sync(); try { window.__gameRing && window.__gameRing.layout(); } catch {} });
+    sync(); } }
 // (the menu's Unlock the board: shown while a double tap has the board locked, Oct 31)
 { const b = document.getElementById('bBoardLock'); if (b) b.addEventListener('click', () => { setBoardLock(false); }); }
 
