@@ -252,7 +252,12 @@
      bottom browser, above the images. don't show the three dots when the bottom browser is open."): open, the band's middle is the
      loaded file's name (centred, one line, cut short, between the lock and turn chips and the quick buttons); a long press still
      shuts the row, and shut, the dots are back, since they are how it opens. */
-  body:not(.bb-collapsed) #bbHandle { display: none; }
+  /* (Nov 28: "Remove the x from the bottom toolbar.    Don't hide the x button on the upper left.": the row open, the upper-left button stays up as
+     an × that shuts it (its press already toggles the row), and the row's own × (#bbClose) is gone) */
+  body:not(.bb-collapsed) #bbHandle svg { display: none; }
+  body:not(.bb-collapsed) #bbHandle::after { content: '\00d7'; position: relative; font: 600 1.75rem/1 var(--ui-sans, system-ui, sans-serif); color: #fff;
+                                             text-shadow: 0 1px 2px rgba(0, 0, 0, .75); margin-top: -2px; }
+  #bbClose { display: none !important; }
   body.pad-replay #bbHandle { display: none; }
   body.pad-replay #playPad.low { left: 50%; transform: translateX(-50%); }   /* (the replay's buttons alone, in the middle of the footer, Nov 25) */   /* (Nov 25: the replay's buttons up, the row's dots hidden: playPadTick) */
   #bbName { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: var(--bb-peek); display: flex; align-items: center;
@@ -58159,10 +58164,11 @@ const TRICK_APP = (() => {
     /* THE POWER BAR STANDS ON THE RIGHT (Nov 28: "For pool games, always show the power bar on the right.   Make it half the width."): on your shot it
        is always there, 16px in from the right edge and centred top to bottom, 23px wide (was 46, and came by the finger after a hold); press it, pull
        down as hard as the shot, let go to shoot (its own handlers, below). */
-    pull.style.cssText = 'position:fixed;right:16px;top:50%;translate:0 -50%;z-index:30;display:none;width:23px;height:min(30vh,230px);border:1px solid rgba(255,255,255,0.18);border-radius:12px;background:rgba(12,12,17,0.6);overflow:hidden;cursor:ns-resize;touch-action:none';
+    // (Nov 28: "Remove the pull text.   Expand the pull bars hit zone": a clear border 16px all round takes the press, the bar drawn inside it as before)
+    pull.style.cssText = 'position:fixed;right:0;top:50%;translate:0 -50%;z-index:30;display:none;box-sizing:content-box;width:23px;height:min(30vh,230px);border:16px solid transparent;background-clip:padding-box;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.18);border-radius:28px;background-color:rgba(12,12,17,0.6);overflow:hidden;cursor:ns-resize;touch-action:none';
     const fill = document.createElement('div'); fill.style.cssText = 'position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(#d4a05233,#d4a052cc)';
     const word = document.createElement('span'); word.textContent = 'pull'; word.style.cssText = 'position:absolute;left:0;right:0;bottom:8px;text-align:center;font:0.5625rem -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#b8b4a8;pointer-events:none';
-    pull.append(fill, word); el.append(tip, label); document.body.appendChild(el); document.body.appendChild(pull);
+    pull.append(fill); el.append(tip, label);   /* (no word on the bar since Nov 28) */  document.body.appendChild(el); document.body.appendChild(pull);
     Object.assign(CTL, { el, tip, pull, fill, label });
     setInterval(() => { if (CTL.el.style.display !== 'none' && !CTL.pulling && performance.now() - CTL.seen > CTL_GONE) ctlHide(); }, 200);
     const stop = e => { e.stopPropagation(); };
