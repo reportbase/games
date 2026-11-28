@@ -670,7 +670,7 @@ try {
   // the screen says, a full layer clearing with everything above coming down, the pit by level, the bot clearing layers at
   // every level; then real input: a click starting a board, the real arrow keys sliding it, the real Q turning it, the real
   // Enter dropping it, a real click on the piece dropping it and elsewhere spinning it, a real drag sliding it, a real click on
-  // the row's Tip tile, a turn drawn on its way (cubes with `rot`), and a board no one plays moving.
+  // the ring.s Tip chip, a turn drawn on its way (cubes with `rot`), and a board no one plays moving.
   {
     current = 'blockout';
     // (the endless game, as it was: the puzzles are checked after)
@@ -714,9 +714,12 @@ try {
     const rd = () => page.evaluate(([c, r]) => { const D = window.getFieldApp()._debug, g = D.games.get(c + '_' + r); return g ? { st: g.state, cur: g.cur && [g.cur.t, g.cur.o, g.cur.x, g.cur.y, g.cur.z], cubes: g.cubes, lv: g.lv, turns: g.turns || 0 } : null; }, fc);
     // the screen point of a piece's top cube, and of a floor corner (from the board's own units)
     const pts = () => page.evaluate(([c, r]) => { const D = window.getFieldApp()._debug, g = D.games.get(c + '_' + r), W = window.FIELD_WORLD, T = W.target, bW = W.boardW();
-      const SQ = 0.12, o = 0.5 - g.P * SQ / 2, pr = (u, lift, v) => { const p = new W.THREE.Vector3(T.boardX + (0.5 - u) * bW, 0.02 + lift * bW, T.boardZ + (0.5 - v) * bW).project(W.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
+      const SQ = 0.98 / g.P, o = 0.5 - g.P * SQ / 2, pr = (u, lift, v) => { const p = new W.THREE.Vector3(T.boardX + (0.5 - u) * bW, 0.02 + lift * bW, T.boardZ + (0.5 - v) * bW).project(W.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
       const [x, y, z] = D.cellsOf(g.cur).sort((a, b) => b[2] - a[2])[0];
-      return { piece: pr(o + (x + 0.5) * SQ, (z + 1) * SQ, o + (y + 0.5) * SQ), corner: pr(o + 0.02, 0, o + g.P * SQ - 0.02), mid: pr(0.5, 0, 0.5) }; }, fc);
+      // (Nov 28: the shadow's top, not the falling piece's: with the pit filling the board a cube is twice as tall, and the piece fell a
+      //  layer between reading it and the click landing on a slow frame. A tap on the shadow drops it as well.)
+      const gz = D.dropZ(g, g.cur) + z - g.cur.z;
+      return { piece: pr(o + (x + 0.5) * SQ, (gz + 1) * SQ, o + (y + 0.5) * SQ), corner: pr(o + 0.02, 0, o + g.P * SQ - 0.02), mid: pr(0.5, 0, 0.5) }; }, fc);
     const real = {};
     if (fc){
       // (an empty pit, as the menu's Start this board again leaves it: on the stack a board shows, a piece can land and lock
@@ -748,16 +751,8 @@ try {
       await drag(12); let s7 = await rd();
       if (s7.cur[2] === s6b.cur[2] || s7.cubes !== s6b.cubes){ s6b = s7; await drag(-12); s7 = await rd(); }
       real.dragged = s7.cur[2] !== s6b.cur[2] && s7.cubes === s6b.cubes;
-      // the row's Tip tile (the third), clicked
-      await page.evaluate(() => { if (!window.tvf.bottomRow.visible){ window.tvf.fn.toggleBoardBrowser(true); window.tvf.fn.syncBrowserVisibility(); } }); await drawn(page, 700);   // (the row is opened by hand: Oct 28)
-      /* THE TILE IS CLICKED ONCE THE ROW HAS COME UP (12 Nov 2026, the same request; part 4 failed here on CI with Playwright
-         1.63.0, `tile` false and the rest true). The row rises as frames are drawn, and 700 ms after it was opened, with frames
-         2.8 s apart in a sandbox, the Tip tile's middle was still at y 851 in a window 800 high: the click was made below the
-         window and reached nothing. The tile is waited for until it is inside the window and has stopped moving, a frame a look
-         (forty at most, each a fifth of a second at least and a minute at most). */
-      const tileAt = () => page.evaluate(() => { const t = [...document.querySelectorAll('#boardBrowser .bb-tile')].find(t => t._key === 'stat_2' && t.style.display !== 'none'); if (!t) return null; const b = t.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, innerHeight]; });
-      let tile = await tileAt();
-      for (let k = 0, was = null; k < 40 && !(tile && was && tile[1] < tile[2] - 4 && tile[0] === was[0] && tile[1] === was[1]); k++){ was = tile; await frame(page); tile = await tileAt(); }
+      // the ring's Tip chip (the third), clicked (Nov 28: the game's buttons are chips in the games toolbar's ring, `toolTiles`)
+      const tile = await page.evaluate(() => { const t = document.querySelectorAll('#gameBar .tchip')[2]; if (!t) return null; const b = t.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
       if (tile){ await page.mouse.click(tile[0], tile[1]); await drawn(page, 300); }
       const s8 = await rd(); real.tile = !!tile && s8.turns > s7.turns;
       // a board no one plays moves
@@ -766,7 +761,7 @@ try {
     }
     const ok2 = !!fc && real.start && real.start.st === 'play' && real.slid && real.turned && real.dropped && real.spun && real.clickDrop && real.dragged && real.tile && real.idle;
     if (!ok2) failures.push('[blockout] real input: ' + JSON.stringify(real));
-    console.log(`${ok2 ? 'ok  ' : 'FAIL'} blockout: a real click starts, the real arrow, Q and Enter slide, turn and drop, real clicks spin and drop, a real drag slides, the real Tip tile tips, a board no one plays moves`);
+    console.log(`${ok2 ? 'ok  ' : 'FAIL'} blockout: a real click starts, the real arrow, Q and Enter slide, turn and drop, real clicks spin and drop, a real drag slides, the real Tip chip tips, a board no one plays moves`);
   }
   // 3D TETRIS PUZZLES AND THE SEE-THROUGH STACK (Oct 23: "1,2" of what came next): every board its own pit, part-filled, and
   // the pieces to clear it with, dealt backwards so its own pieces always clear it; the same puzzle each time; par by level;
@@ -843,8 +838,8 @@ try {
       const g0 = await page.evaluate(() => window.getFieldApp()._debug.SET.glass);
       await page.keyboard.press('v'); await drawn(page, 200);
       const g1 = await page.evaluate(() => window.getFieldApp()._debug.SET.glass);
-      await page.evaluate(() => { if (!window.tvf.bottomRow.visible){ window.tvf.fn.toggleBoardBrowser(true); window.tvf.fn.syncBrowserVisibility(); } }); await drawn(page, 700);   // (the row is opened by hand: Oct 28)
-      const tile = await page.evaluate(() => { const t = [...document.querySelectorAll('#boardBrowser .bb-tile')].find(t => t._key === 'stat_7' && t.style.display !== 'none'); if (!t) return null; const b = t.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+      await drawn(page, 400);   // (the See chip in the ring, Nov 28)
+      const tile = await page.evaluate(() => { const t = document.querySelectorAll('#gameBar .tchip')[7]; if (!t) return null; const b = t.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
       if (tile){ await page.mouse.click(tile[0], tile[1]); await drawn(page, 300); }
       const g2 = await page.evaluate(() => window.getFieldApp()._debug.SET.glass);
       real.glass = [g0, g1, g2];
@@ -856,7 +851,7 @@ try {
     const ok2 = !!fc && real.start && real.start.st === 'play' && real.end && real.end.st === 'done' && real.end.used === real.end.par && real.best
       && real.glass[1] === !real.glass[0] && real.glass[2] === real.glass[0] && real.next && real.next.c === fc[0] && real.next.st !== 'done';
     if (!ok2) failures.push('[blockout puzzles] real input: ' + JSON.stringify(real));
-    console.log(`${ok2 ? 'ok  ' : 'FAIL'} blockout puzzles: a real click starts one, its own pieces by the real Enter clear it in par with a best kept, the real V and See tile switch see-through, a real click on it cleared plays it again`);
+    console.log(`${ok2 ? 'ok  ' : 'FAIL'} blockout puzzles: a real click starts one, its own pieces by the real Enter clear it in par with a best kept, the real V and See chip switch see-through, a real click on it cleared plays it again`);
   }
   // SOMA (Oct 23: "Soma or burr puzzles"): the seven pieces' orientations, the corner's board the cube and the solver filling it,
   // every board's own figure filled by the solver at every level, more pieces farther out, and a board no one plays building

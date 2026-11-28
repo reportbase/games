@@ -29529,7 +29529,7 @@ const TETRIS_APP = (() => {
      every place across the floor, dropped, the stack scored (layers cleared, height, holes, bumps); it then turns the piece
      along the shortest way to that orientation (`pathTo`, the orientations as a graph) and slides it there. */
 const BLOCKOUT_APP = (() => {
-  const SQ = 0.12, ANIM = 0.14, FLASH = 0.25, BOT_T = 0.08, HOLE = 0xff4b4b, BASE = 0x12151c, FLOOR = 0x1d2330, RULE = 0x56627a, POST = 0x8b97ad, PIECE = 0xeef2f7, GHOST = 0xcdd8ea;
+  const SQ = P => FILL / P, FILL = 0.98, ANIM = 0.14, FLASH = 0.25, BOT_T = 0.08, HOLE = 0xff4b4b, BASE = 0x12151c, FLOOR = 0x1d2330, RULE = 0x56627a, POST = 0x8b97ad, PIECE = 0xeef2f7, GHOST = 0xcdd8ea;
   // the classic layer colours, by height
   const LAYER = [0x2a5bd8, 0x3cbf4a, 0x19c3de, 0xe0342b, 0x9a3fc6, 0xf2d024, 0xf28a1e, 0xe8e8e8];
   // the pieces, as cubes [x, y, z] (z up)
@@ -30048,22 +30048,22 @@ const BLOCKOUT_APP = (() => {
   addEventListener('pointerdown', () => { try { if (SND.on && window.getFieldApp() === app) ARCADE.audio(); } catch {} }, true);
 
   /* ─── DRAWING ─── */
-  const U0 = P => 0.5 - P * SQ / 2;                         // the pit's near corner on the board
+  const U0 = P => 0.5 - P * SQ(P) / 2;                         // the pit's near corner on the board
   const bar = (u, v, lift, sx, sy, sz, color) => ({ kind: 'bkBar', u, v, lift, scale: 1, sx, sy, sz, color });
   const PITS = new Map();
   function pitOf(P, H){                                     // the floor, its rules, the corner posts and the rim: the same on every board of a size
     const k = P + 'x' + H;
     if (PITS.has(k)) return PITS.get(k);
-    const o = U0(P), W = P * SQ, top = H * SQ, out = [bar(0.5, 0.5, 0.001, W, 0.002, W, FLOOR)];
-    for (let i = 0; i <= P; i++){ out.push(bar(o + i * SQ, 0.5, 0.003, 0.004, 0.002, W, RULE)); out.push(bar(0.5, o + i * SQ, 0.003, W, 0.002, 0.004, RULE)); }
+    const o = U0(P), W = P * SQ(P), top = H * SQ(P), out = [bar(0.5, 0.5, 0.001, W, 0.002, W, FLOOR)];
+    for (let i = 0; i <= P; i++){ out.push(bar(o + i * SQ(P), 0.5, 0.003, 0.004, 0.002, W, RULE)); out.push(bar(0.5, o + i * SQ(P), 0.003, W, 0.002, 0.004, RULE)); }
     for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) out.push(bar(o + a * W, o + b * W, top / 2, 0.006, top, 0.006, POST));
     for (const a of [0, 1]){ out.push(bar(o + a * W, 0.5, top, 0.005, 0.005, W, POST)); out.push(bar(0.5, o + a * W, top, W, 0.005, 0.005, POST)); }
     // and a tick on each post at every layer, so a height can be read off it
-    for (let z = 1; z < H; z++) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) out.push(bar(o + a * W, o + b * W, z * SQ, 0.014, 0.003, 0.014, RULE));
+    for (let z = 1; z < H; z++) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) out.push(bar(o + a * W, o + b * W, z * SQ(P), 0.014, 0.003, 0.014, RULE));
     PITS.set(k, out);
     return out;
   }
-  const cube = (P, x, y, z, color, kind) => ({ kind: kind || 'bkCube', u: U0(P) + (x + 0.5) * SQ, v: U0(P) + (y + 0.5) * SQ, lift: (z + 0.5) * SQ, scale: SQ, color });
+  const cube = (P, x, y, z, color, kind) => ({ kind: kind || 'bkCube', u: U0(P) + (x + 0.5) * SQ(P), v: U0(P) + (y + 0.5) * SQ(P), lift: (z + 0.5) * SQ(P), scale: SQ(P), color });
   /* SEE-THROUGH (Oct 23: "1,2", the second: "in a 5×5 pit the higher layers hide the holes underneath. The stack could turn
      translucent ..."): on the board being played, with the menu's See-through on (or V, or the row's See), a cube is glass
      (`bkGlass`, its layer's colour at a third) when it stands at or above the bottom of where the piece will land, so the
@@ -30077,7 +30077,7 @@ const BLOCKOUT_APP = (() => {
       let top = -1; for (let z = H - 1; z >= 0; z--) if (s.grid[z * P2 + i]){ top = z; break; }
       for (let z = 0; z < top; z++) if (!s.grid[z * P2 + i]){
         if (over[i] < 0) over[i] = z;
-        out.push({ kind: 'bkHole', u: U0(P) + ((i % P) + 0.5) * SQ, v: U0(P) + (((i / P) | 0) + 0.5) * SQ, lift: (z + 0.5) * SQ, scale: SQ * 0.36, color: HOLE });
+        out.push({ kind: 'bkHole', u: U0(P) + ((i % P) + 0.5) * SQ(P), v: U0(P) + (((i / P) | 0) + 0.5) * SQ(P), lift: (z + 0.5) * SQ(P), scale: SQ(P) * 0.36, color: HOLE });
       }
     }
     for (let z = 0; z < H; z++) for (let i = 0; i < P2; i++) if (s.grid[z * P2 + i]){
@@ -30091,7 +30091,7 @@ const BLOCKOUT_APP = (() => {
     // a layer just cleared: a flash of light where it was, thinning to nothing over FLASH s
     for (const f of s.flashes || []){
       const k = 1 - Math.min(1, Math.max(0, (s.t - f.t) / FLASH));
-      if (k > 0.02) out.push({ kind: 'bkFlash', u: 0.5, v: 0.5, lift: (f.z + 0.5) * SQ, scale: 1, sx: P * SQ * (1.02 + 0.1 * (1 - k)), sy: SQ * 0.9 * k, sz: P * SQ * (1.02 + 0.1 * (1 - k)), color: 0xfff6d8 });
+      if (k > 0.02) out.push({ kind: 'bkFlash', u: 0.5, v: 0.5, lift: (f.z + 0.5) * SQ(P), scale: 1, sx: P * SQ(P) * (1.02 + 0.1 * (1 - k)), sy: SQ(P) * 0.9 * k, sz: P * SQ(P) * (1.02 + 0.1 * (1 - k)), color: 0xfff6d8 });
     }
     const p = s.cur;
     if (p){
@@ -30112,15 +30112,10 @@ const BLOCKOUT_APP = (() => {
         if (q) w = spinVec(aF, ang, w);
         const zc = C[2] + w[1];
         if (zc > H + 2.2) continue;
-        const it = { kind: 'bkCube', u: U0(P) + (C[0] + w[0]) * SQ, v: U0(P) + (C[1] + w[2]) * SQ, lift: zc * SQ, scale: SQ, color: PIECE };
+        const it = { kind: 'bkCube', u: U0(P) + (C[0] + w[0]) * SQ(P), v: U0(P) + (C[1] + w[2]) * SQ(P), lift: zc * SQ(P), scale: SQ(P), color: PIECE };
         if (q) it.rot = q;
         out.push(it);
       }
-    }
-    // the next piece, small, in the far left corner
-    if (s.next){
-      const o = U0(P), m = Math.max(0.05, o / 2), k = Math.min(0.3, (o - 0.02) / 3 / SQ);
-      for (const [x, y, z] of ORI[s.next].list[0]) out.push({ kind: 'bkCube', u: m + (x - 1) * SQ * k, v: m + (y - 0.5) * SQ * k, lift: (z + 0.5) * SQ * k, scale: SQ * k, color: 0xaab4c6 });
     }
     return out;
   }
@@ -30160,7 +30155,7 @@ const BLOCKOUT_APP = (() => {
      followed through each cube's box (in the board's own units: u, lift, v, all in board widths). Off the framed board, or
      with no camera to ask, the ground's cell under the tap decides. */
   function tapsPiece(g, u, v){
-    const o = U0(g.P), boxes = [];
+    const P = g.P, o = U0(P), boxes = [];
     const gz = dropZ(g, g.cur);
     for (const [x, y, z] of cellsOf(g.cur)) boxes.push([x, y, z], [x, y, gz + z - g.cur.z]);
     try {
@@ -30169,7 +30164,7 @@ const BLOCKOUT_APP = (() => {
       const A = [0.5 - (cam.x - T.boardX) / bW, (cam.y - 0.02) / bW, 0.5 - (cam.z - T.boardZ) / bW], B = [u, 0, v];
       const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
       return boxes.some(([x, y, z]) => {
-        const lo = [o + x * SQ, z * SQ, o + y * SQ], hi = [lo[0] + SQ, lo[1] + SQ, lo[2] + SQ];
+        const lo = [o + x * SQ(P), z * SQ(P), o + y * SQ(P)], hi = [lo[0] + SQ(P), lo[1] + SQ(P), lo[2] + SQ(P)];
         let t0 = 0, t1 = 1;
         for (let k = 0; k < 3; k++){
           if (Math.abs(d[k]) < 1e-12){ if (A[k] < lo[k] || A[k] > hi[k]) return false; continue; }
@@ -30179,7 +30174,7 @@ const BLOCKOUT_APP = (() => {
         return true;
       });
     } catch {
-      const x = Math.floor((u - o) / SQ), y = Math.floor((v - o) / SQ);
+      const x = Math.floor((u - o) / SQ(P)), y = Math.floor((v - o) / SQ(P));
       return boxes.some(([cx, cy]) => cx === x && cy === y);
     }
   }
@@ -30189,7 +30184,15 @@ const BLOCKOUT_APP = (() => {
     name: '3d tetris',
     realtime: true,
     // (framed from farther back, so the pit's rim and a piece coming in over it are on the screen: frameBoard's `frameFit`)
-    frameFit: 1.9,
+    /* (Nov 28: "3d tetris should fill the board": the pit is the whole board now, a cube 0.98/P of it (`SQ(P)`), so six layers stand
+       H·0.98/P tall, 1.18 boards at 5 × 5 and nearly 2 at 3 × 3, where they were 0.72 at every size. The framing follows the pit's
+       height on the board framed, from farther back than the old 1.9 for 0.72: at 1 + 1.25 × the height a piece coming in at the top
+       was drawn under the rotation ring at the top of the screen.) */
+    get frameFit(){
+      let P = 5, H = 6;
+      try { const W = window.FIELD_WORLD, f = LIVE || W.cellAt(W.target.boardX, W.target.boardZ); if (f){ const L = LV[lvOf(f.c, f.r) - 1]; P = L.P; H = L.H; } } catch {}
+      return 1 + 2.2 * H * SQ(P);
+    },
     /* (Nov 1: "i can't look around when i am down low next to the pieces."): the floor was 68°, so the eye could never get down beside the
        stack. Free as Soma's: down to the field's altitude floor, and straight down at 89°. It still opens at 68° (`fitView`), where
        `frameFit` was worked out. */
@@ -30227,7 +30230,7 @@ const BLOCKOUT_APP = (() => {
       { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); try { fieldItemsChanged(); } catch {} } },
       { label: () => 'See-through: ' + (SET.glass ? 'on' : 'off'), title: 'The cubes over where the piece will land, and over holes, drawn as glass; holes marked red. V on the keys.', on(){ setGlass(!SET.glass); } },
       SND.item,
-      { label: 'How to play', title: 'The keys and touches.', on(){ say('Fill whole layers. Arrows or WASD slide the piece; Q and E spin it, R and F tip it away and toward you, Z and X roll it left and right; Enter drops it (Space pauses). On a phone: drag to slide, tap its shadow to drop, tap elsewhere to spin, and the bottom row tips and rolls.', 7000); } },
+      { label: 'How to play', title: 'The keys and touches.', on(){ say('Fill whole layers. Arrows or WASD slide the piece; Q and E spin it, R and F tip it away and toward you, Z and X roll it left and right; Enter drops it (Space pauses). On a phone: drag to slide, tap its shadow to drop, tap elsewhere to spin, and the ring of buttons at the foot tips and rolls.', 7000); } },
     ]}],
     cellTitle(c, r){
       const lv = lvOf(c, r), L = LV[lv - 1], g = GAMES.get(gkey(c, r));
@@ -30242,26 +30245,25 @@ const BLOCKOUT_APP = (() => {
       if (!g || g.state === 'ready' || g.lv !== lv) return head;
       return head + ' · ' + g.layers + (g.layers === 1 ? ' layer · ' : ' layers · ') + g.score + (g.state === 'over' ? ' · over' : '');
     },
-    statTiles(c, r){
-      const g = GAMES.get(gkey(c, r));
-      if (!g || g.state !== 'play' || !LIVE || LIVE.c !== c || LIVE.r !== r) return null;
-      return [...TILES.map(([glyph, value]) => ({ glyph, value })), { glyph: '⤋', value: 'Drop', bg: '#2f5e3a' }, { glyph: '◐', value: 'See', bg: SET.glass ? '#2f4d6e' : null }];
+    /* THE BUTTONS IN THE RING (Nov 28: "The game buttons should be moved into the 360 ring."): Spin ⟲ ⟳, Tip, Roll, Drop and See are
+       chips in the games toolbar's fisheye ring at the foot of the screen (`toolTiles`, `onToolTap`), there while a piece falls; they were
+       tiles in the row of boards (`statTiles`, held up by `statsStay`) and three of them the play pad's round buttons (`playActs`), and the
+       row did not show them ("Didn't show the bottom browser or upper left button"). With no row of its own the game has no dots; while
+       it plays the upper-left button is the × that stops it (`running`, `stopGame`), as air hockey's. */
+    toolTiles(c, r){
+      const g = liveGame(); if (!g || !LIVE || LIVE.c !== c || LIVE.r !== r) return null;
+      return [...TILES.map(([glyph, value, op, d]) => ({ glyph, title: value + (op === 'spin' ? (d < 0 ? ' the piece left (Q)' : ' the piece right (E)') : op === 'tip' ? (d > 0 ? ' the piece away (R)' : ' the piece toward you (F)') : (d < 0 ? ' the piece left (Z)' : ' the piece right (X)')) })),
+              { glyph: '⤋', title: 'Drop the piece (Enter)' }, { glyph: '◐', title: 'See-through (V)', on: SET.glass }];
     },
-    statsStay(){ return !!liveGame(); },
-    // (THE PLAY PAD, Oct 28: "you should not need to have the bottom browser open to play games. that is only for advanced users.", then
-    //  "Mostly getstures, but some buttons if needed.": a tap drops the piece or spins it, a drag slides it, but tipping and rolling
-    //  have no gesture that does not fight the view's own, so they are round buttons beside the board while a piece falls)
-    playActs(c, r){ const g = liveGame(); if (!g || g.state !== 'play' || !LIVE || LIVE.c !== c || LIVE.r !== r) return null;
-      return [{ key: 'spin', glyph: '⟲', label: 'spin', title: 'Spin the piece the other way (a tap off it spins it)' }, { key: 'tip', glyph: '⤒', label: 'tip', title: 'Tip the piece away from you' },
-              { key: 'roll', glyph: '▶', label: 'roll', title: 'Roll the piece to the right' }]; },
-    onPlayAct(c, r, key){ const g = liveGame(); if (!g) return false; ask(g, key, key === 'spin' ? -1 : 1); return true; },
-    onStatTap(c, r, i){
+    onToolTap(c, r, i){
       const g = liveGame(); if (!g) return false;
       if (i < TILES.length){ ask(g, TILES[i][2], TILES[i][3]); return true; }
       if (i === TILES.length){ hardDrop(g); return true; }
       if (i === TILES.length + 1){ setGlass(!SET.glass); return true; }
       return false;
     },
+    running(){ return !!liveGame(); },
+    stopGame(){ if (!LIVE) return; GAMES.delete(gkey(LIVE.c, LIVE.r)); try { fieldItemsChanged(); bbRefreshNow(); } catch {} },
     onReset(c, r){ GAMES.delete(gkey(c, r)); const g = gameAt(c, r); g.state = 'over'; start(g); g.state = 'wait'; g.last = 0; LIVE = { c, r }; return true; },
     onSelect(c, r){ gameAt(c, r); return true; },
     onFramed(c, r){ LIVE = c == null ? null : { c, r }; },
@@ -30269,7 +30271,13 @@ const BLOCKOUT_APP = (() => {
     noDoubleTap(){ return !!liveGame(); },
     // a tap on the piece's own shadow drops it; anywhere else it spins
     // (a tap just past the board's edge is asked too, `tapMargin`: it is ours only if it meets the piece or its shadow)
-    tapMargin: 0.45,
+    // (Nov 28: with the pit filling the board it stands up to twice as tall, and a tap on a high piece meets the ground farther off:
+    //  the margin grows with the pit's height, 0.45 for the old 0.72)
+    get tapMargin(){
+      let P = 5, H = 6;
+      try { const W = window.FIELD_WORLD, f = LIVE || W.cellAt(W.target.boardX, W.target.boardZ); if (f){ const L = LV[lvOf(f.c, f.r) - 1]; P = L.P; H = L.H; } } catch {}
+      return 0.45 * H * SQ(P) / 0.72;
+    },
     onCellTap(c, r, u, v){
       const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1);
       if (off){ const g0 = liveGame(); if (!(g0 && g0.cur && LIVE.c === c && LIVE.r === r && tapsPiece(g0, u, v))) return false; }
@@ -30294,7 +30302,7 @@ const BLOCKOUT_APP = (() => {
       if (!g || !DRAG) return false;
       if (!at || !g.cur) return true;
       if (g.cur !== DRAG.p) DRAG = { u: at.u, v: at.v, x: g.cur.x, y: g.cur.y, p: g.cur };
-      const wx = DRAG.x + Math.round((at.u - DRAG.u) / SQ), wy = DRAG.y + Math.round((at.v - DRAG.v) / SQ);
+      const P = g.P, wx = DRAG.x + Math.round((at.u - DRAG.u) / SQ(P)), wy = DRAG.y + Math.round((at.v - DRAG.v) / SQ(P));
       for (let k = 0; k < 12 && (g.cur.x !== wx || g.cur.y !== wy); k++){
         const sx = Math.sign(wx - g.cur.x), sy = Math.sign(wy - g.cur.y);
         if (!(sx && shift(g, sx, 0)) && !(sy && shift(g, 0, sy))) break;
@@ -30313,7 +30321,7 @@ const BLOCKOUT_APP = (() => {
         ctx.fillRect(o + (i % P) * t + 1, o + ((i / P) | 0) * t + 1, t - 2, t - 2);
       }
     },
-    _debug: { GAMES, PZ, SET, makePuzzle, puzzleOf, puzzleGame, playSeq, shownPuzzle, starsOf, setMode, setGlass, PIECES, ORI, OPS, LV, newGame, start, step, turn, ask, opFor, shift, hardDrop, lock, plan, pathTo, bakeReel, adopt, gameAt, fits, cellsOf, dropZ,
+    _debug: { GAMES, PZ, SET, makePuzzle, puzzleOf, puzzleGame, playSeq, shownPuzzle, starsOf, setMode, setGlass, PIECES, ORI, OPS, LV, newGame, start, step, turn, ask, opFor, shift, hardDrop, lock, plan, pathTo, bakeReel, adopt, gameAt, fits, cellsOf, dropZ, tapsPiece,
               games: GAMES, BEST, itemsOf, snap, levelAt, boardIdx, fallEvery,
               levelOf: (c, r) => lvOf(c, r), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, fly: (c, r) => gotoCell(c, r) },
   };
