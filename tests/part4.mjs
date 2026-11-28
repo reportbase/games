@@ -1497,7 +1497,10 @@ try {
       // (from the middle, with no finger on it: a paddle already at its left end could not go further, Oct 27)
       await page.evaluate(k => { const P = window.getFieldApp()._debug.GAMES.get(k).G.pads[0]; P.x = 0.31; P.tx = null; P.v = 0; }, key);
       const a0 = (await rd()).x;
-      await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(600); await page.keyboard.up('ArrowLeft');
+      // (held while frames are drawn, Nov 28: by the wall alone, 600 ms, the slow software renderer drew none, the game's clock stood and the key moved nothing)
+      await page.keyboard.down('ArrowLeft'); await drawn(page, 600);
+      for (let k = 0; k < 12 && !((await rd()).x < a0 - 0.05); k++) await frame(page, 200);
+      await page.keyboard.up('ArrowLeft');
       real.arrow = (await rd()).x < a0 - 0.05;
       // a real drag: the paddle under the finger
       const p0 = await aimAt(0.3, 0.9), p1 = await aimAt(0.75, 0.9);
