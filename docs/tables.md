@@ -1633,3 +1633,8 @@ pull down as hard as the shot and let go (its own handlers, unchanged). A press 
 the finger then setting the spin as before; it no longer needs to be within `SPIN_HIT_PX` of the white, and a hold no longer brings the bar.
 Checked by a probe in 9-ball: the bar at the right edge, 23 × 230 px, on your shot; a real press held away from the white brought the spin dial; a
 real pull down the bar shot (one shot, the bar gone while it ran); no page error.
+
+**No whole-table button** (Nov 28: "Remove the bottom left full board icon"). The ▦ on the play pad in the lower left (`playActs`'s `view`, the
+whole table from above, Nov 22) is gone from trick shots and every game on its engine: `playActs` gives nothing but the replay's buttons. The
+minimap shows the table (a tap centres the board), and a pinch or the wheel still zooms; `wholeTable` stays for pool hockey, which is played from
+over the whole table. Checked by a probe in 9-ball: the play pad with ▦ on main, no pad and no ▦ with the change; no page error.
