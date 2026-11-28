@@ -6228,6 +6228,9 @@ scene.fog = null;                       // fog disabled across all demos
    Lower = wider view (more margin); raise toward 1 to frame tighter. */
 const FRAME_FIT = 1.0;          // <1 frames wider (smaller board); 1 = unchanged zoom
 const BOARD_LIFT_ROWS = 1;      // rows to ride the board up in the view (0 = centered)
+/* (Nov 28, 3D Tetris "fitted to the screen", then "continue center and fit boards": an app may say how many rows its board rides up, `frameLift`, so a
+   pit standing tall is centred in the room between the rings at the top and the buttons at the foot; every other app keeps BOARD_LIFT_ROWS) */
+function liftRows(){ try { const a = window.getFieldApp && window.getFieldApp(), r = a && a.frameLift; if (isFinite(r)) return +r; } catch {} return BOARD_LIFT_ROWS; }
 /* Persistent bird's-eye zoom, driven by the menu Zoom in/out buttons. SMALLER
    = board framed tighter (camera lower); larger = wider (camera higher) —
    zoomIn() multiplies by 1/BIRD_FIT_STEP and futureH is lerped straight from
@@ -6259,8 +6262,9 @@ function frameBoard(fit){
   const t1     = (gridSpacing() * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize))) / 8;
   const yawDeg = (target.yaw != null ? target.yaw : (st.yaw || 0));   // the heading being framed (rotation sets target.yaw first)
   const yaw    = yawDeg * Math.PI / 180;
-  const ox  = Math.sin(yaw) * t1 * BOARD_LIFT_ROWS;   // camera-forward (into the scene)
-  const oz  = Math.cos(yaw) * t1 * BOARD_LIFT_ROWS;
+  const _rows = liftRows();
+  const ox  = Math.sin(yaw) * t1 * _rows;   // camera-forward (into the scene)
+  const oz  = Math.cos(yaw) * t1 * _rows;
   const bx = target.boardX, bz = target.boardZ;
   target.boardX = bx - ox; target.boardZ = bz - oz;   // aim a row nearer → board rides higher
   /* `frameFit` (Oct 23, 3D Tetris: "any games that require 3d spatial rotation", then "2"): an app whose pieces stand tall
@@ -8076,7 +8080,7 @@ function viewBoardCell(){
     const back = h / Math.tan(pitch);
     const yaw = (st.yaw || 0) * Math.PI / 180;
     const t1 = (gridSpacing() * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize))) / 8;
-    const ahead = back + t1 * BOARD_LIFT_ROWS;
+    const ahead = back + t1 * liftRows();
     const x = st.camX + Math.sin(yaw) * ahead, z = st.camZ + Math.cos(yaw) * ahead;
     if (!isFinite(x) || !isFinite(z)) return null;
     return { c: Math.round(x / gridSpacingX()), r: Math.round(z / gridSpacingZ()) };
@@ -16688,7 +16692,7 @@ function framedAsDefault(){
     const pitch = Math.max((window.LAB ? window.LAB.pitchMin : 35), Math.min(PITCH_MAX, st.pitch)) * Math.PI / 180;
     const back = THREE.MathUtils.lerp(0.75, CAM_H_MAX, zoom / 1000) / Math.tan(pitch);
     const _fy = fwdYaw() * Math.PI / 180;                                          // (heading forward: the app's own, 0 for most)
-    const x = target.boardX - (t1 * BOARD_LIFT_ROWS + back) * Math.sin(_fy), z = target.boardZ - (t1 * BOARD_LIFT_ROWS + back) * Math.cos(_fy);
+    const _lr = liftRows(), x = target.boardX - (t1 * _lr + back) * Math.sin(_fy), z = target.boardZ - (t1 * _lr + back) * Math.cos(_fy);
     const SP = Math.min(gridSpacingX(), gridSpacingZ());
     return Math.hypot(st.camX - x, st.camZ - z) < 0.04 * SP && Math.abs(st.zoom - zoom) <= Math.max(2, 0.03 * zoom);
   } catch { return true; }
@@ -30185,6 +30189,50 @@ const BLOCKOUT_APP = (() => {
   }
   const TILES = [['⟲', 'Spin', 'spin', -1], ['⟳', 'Spin', 'spin', 1], ['⤒', 'Tip', 'tip', 1], ['⤓', 'Tip', 'tip', -1], ['◀', 'Roll', 'roll', -1], ['▶', 'Roll', 'roll', 1]];
 
+  /* FITTED TO THE SCREEN (Nov 28: "Default board size for 3d tetris should be fitted to the screen.", then "continue center and fit boards"): the
+     frame's distance is the least that puts the whole pit on the screen, floor and top rim (and a layer over it, where a piece comes in), clear of
+     the rings and the × at the top and the ring of buttons at the foot, and the board rides up as many rows (`frameLift`, a field hook) as put the
+     pit as far below the rings as above the buttons. Worked out for the pose `frameBoard` gives (the aim `rows` × an eighth of a board nearer; the
+     height lerp(0.75, CAM_H_MAX, zoom/1000), the eye `back` behind the aim at the view's tilt; the fov `dynamicFovDeg`), the pit's corners projected
+     with a camera of that pose, the lift and the factor each found by halving. Kept until the window, the tilt, the heading or the pit changes. */
+  let _fitKey = '', _fitVal = null;
+  function fitPit(P, H){
+    const T = THREE;
+    const pitch = Math.max((window.LAB ? window.LAB.pitchMin : 35), Math.min(PITCH_MAX, st.pitch)), yawDeg = (target.yaw != null ? target.yaw : (st.yaw || 0));
+    const key = [P, H, innerWidth, innerHeight, pitch.toFixed(1), yawDeg.toFixed(1), st.objSize, st.gridScale].join('|');
+    if (key === _fitKey) return _fitVal;
+    const bW = gridSpacing() * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize)), t1 = bW / 8, yaw = yawDeg * Math.PI / 180, pR = pitch * Math.PI / 180;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const o = U0(P), W = P * SQ(P), top = (H + 1) * SQ(P), pts = [];
+    for (const u of [o, o + W]) for (const v of [o, o + W]) for (const l of [0, top]) pts.push(new T.Vector3((0.5 - u) * bW, 0.02 + l * bW, (0.5 - v) * bW));
+    const TOP = 100, FOOT = 72, SIDE = 12, w = innerWidth, h = innerHeight, cam = new T.PerspectiveCamera(60, w / Math.max(1, h), 0.01, 5000), q = new T.Vector3();
+    // the pit's box on the screen for a factor and a lift: [left, right, top, bottom], or null if a corner is behind the eye
+    const box = (af, rows) => {
+      const zoom = tabletopZoom() * FRAME_FIT * af, ch = T.MathUtils.lerp(0.75, CAM_H_MAX, zoom / 1000), back = ch / Math.tan(pR), ax = -fx * t1 * rows, az = -fz * t1 * rows;
+      cam.fov = dynamicFovDeg(ch); cam.updateProjectionMatrix();
+      cam.position.set(ax - back * fx, ch, az - back * fz); cam.lookAt(ax, 0, az); cam.updateMatrixWorld();
+      let L = Infinity, R = -Infinity, U = Infinity, D = -Infinity;
+      for (const p of pts){ q.copy(p).project(cam); if (q.z >= 1) return null; const x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h; L = Math.min(L, x); R = Math.max(R, x); U = Math.min(U, y); D = Math.max(D, y); }
+      return [L, R, U, D];
+    };
+    // the lift that puts the pit as far below the rings as above the buttons (more rows ride it higher), by halving
+    const centred = af => { let lo = -40, hi = 40;
+      for (let k = 0; k < 40; k++){ const m = (lo + hi) / 2, B = box(af, m); if (!B || (B[2] - TOP) < (h - FOOT - B[3])) hi = m; else lo = m; }
+      return (lo + hi) / 2; };
+    const fits = af => { const rows = centred(af), B = box(af, rows); return B && B[0] >= SIDE && B[1] <= w - SIDE && B[2] >= TOP && B[3] <= h - FOOT ? rows : null; };
+    let lo = 0.2, hi = 12;
+    if (fits(hi) == null){ _fitKey = key; _fitVal = null; return null; }
+    for (let k = 0; k < 30 && hi - lo > 1e-3; k++){ const m = (lo + hi) / 2; if (fits(m) != null) hi = m; else lo = m; }
+    _fitKey = key; _fitVal = { af: hi, rows: fits(hi) };
+    return _fitVal;
+  }
+  // the pit of the board framed, or about to be
+  function framedPit(){
+    let P = 5, H = 6;
+    try { const W = window.FIELD_WORLD, f = LIVE || W.cellAt(W.target.boardX, W.target.boardZ); if (f){ const L = LV[lvOf(f.c, f.r) - 1]; P = L.P; H = L.H; } } catch {}
+    return [P, H];
+  }
+
   const app = {
     name: '3d tetris',
     realtime: true,
@@ -30193,11 +30241,8 @@ const BLOCKOUT_APP = (() => {
        H·0.98/P tall, 1.18 boards at 5 × 5 and nearly 2 at 3 × 3, where they were 0.72 at every size. The framing follows the pit's
        height on the board framed, from farther back than the old 1.9 for 0.72: at 1 + 1.25 × the height a piece coming in at the top
        was drawn under the rotation ring at the top of the screen.) */
-    get frameFit(){
-      let P = 5, H = 6;
-      try { const W = window.FIELD_WORLD, f = LIVE || W.cellAt(W.target.boardX, W.target.boardZ); if (f){ const L = LV[lvOf(f.c, f.r) - 1]; P = L.P; H = L.H; } } catch {}
-      return 1 + 2.2 * H * SQ(P);
-    },
+    get frameFit(){ const [P, H] = framedPit(); try { const F = fitPit(P, H); if (F) return F.af; } catch {} return 1 + 2.2 * H * SQ(P); },
+    get frameLift(){ const [P, H] = framedPit(); try { const F = fitPit(P, H); if (F) return F.rows; } catch {} return 1; },
     /* (Nov 1: "i can't look around when i am down low next to the pieces."): the floor was 68°, so the eye could never get down beside the
        stack. Free as Soma's: down to the field's altitude floor, and straight down at 89°. It still opens at 68° (`fitView`), where
        `frameFit` was worked out. */
