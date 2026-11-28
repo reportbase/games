@@ -716,3 +716,6 @@ row (`#bbHandle`, in their ring) are taken out of the row to the page (`bbMountD
 left, 44px across, as the menu's button is from the top right. Everything else is as it was: a press opens the row, the dots go while it is open
 and its × shuts it, an app with no row has none (`syncBrowserDots`). Checked by a probe in 9-ball: the dots at (16, 16), 44px; a real click there
 opened the row and the dots went; no page error.
+
+**The ring's value in two rows** (Nov 28: "When panning the rings show the text and value on separate rows."): `#ringValue` at the foot says the
+name (Heading, Tilt) in 1rem over the value in 2rem, centred. Checked by a probe: "Tilt" over "57°", "Heading" over "353°", 22 px apart.
