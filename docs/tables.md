@@ -1624,3 +1624,12 @@ under way, `state === 'play'`) and take `stopGame()` (that board as it starts, `
 dots come back. Another app joins by giving the two. Checked by a probe in air hockey: the row opened by a real click on the dots; a match begun
 shut it and put the × at (16, 16); a real click on the × stopped the match and the dots came back; no page error. Not checked: Pong and squash
 (the same two lines), or a phone.
+
+**The power bar on the right, half as wide; a hold anywhere shows the spin** (Nov 28: "For pool games, always show the power bar on the right.
+Make it half the width.    Long press shows the spin dial, not tap."). In trick shots and every game on its engine the velocity bar (`#tsPull`)
+came by the finger after a hold and a pull (`pullStart`). Now it stands on the right, 16px in from the edge, centred top to bottom, 23px wide (was
+46), shown whenever it is your shot (`ctlSync`: not while a shot runs, the computer's turn, the game over, pool hockey or the editor); press it,
+pull down as hard as the shot and let go (its own handlers, unchanged). A press held `HOLD_MS` anywhere now shows the spin dial over the white,
+the finger then setting the spin as before; it no longer needs to be within `SPIN_HIT_PX` of the white, and a hold no longer brings the bar.
+Checked by a probe in 9-ball: the bar at the right edge, 23 × 230 px, on your shot; a real press held away from the white brought the spin dial; a
+real pull down the bar shot (one shot, the bar gone while it ran); no page error.
