@@ -29789,6 +29789,18 @@ const BLOCKOUT_APP = (() => {
     return OPS.findIndex(o => o.a[k] === 1 && o.sg === Math.sign(a[k]));
   }
   const ask = (g, kind, sg) => turn(g, opFor(kind, sg));
+  // the piece pulled up or down a layer (Nov 28), never out of the pit's top
+  function lift(g, dz){
+    const p = g.cur;
+    if (!p || !dz) return false;
+    const z = p.z + dz, sz = sizeOf(ORI[p.t].list[p.o]);
+    if (z < 0 || z + sz[2] > g.H + 1 || !fits(g, { ...p, z })) return false;
+    p.z = z; g.lockT = 0; moved(g); beep('move'); return true;
+  }
+  /* WHAT A FINGER MOVES (Nov 28: "Two fingers rotate should rotate the peice not tap.  Tap should toggle between rotating the board and rotating
+     the peice."): in hand mode (`HAND.piece`, the start) a drag moves the piece, up and down with the finger and left and right across the screen,
+     and two fingers twisted turn it; a tap switches to board mode, where a drag and a twist are the view's as on every board, and back. */
+  const HAND = { piece: true };
   const dropZ = (g, p) => { let z = p.z; while (fits(g, { ...p, z: z - 1 })) z--; return z; };
   function hardDrop(g){
     const p = g.cur;
@@ -29933,14 +29945,17 @@ const BLOCKOUT_APP = (() => {
     g.t += dt;
     if (g.anim && (g.anim.t += dt) >= ANIM) g.anim = null;
     if (bot) botStep(g, dt);
-    g.fall += dt;
+    /* NO FALLING FOR A PLAYER (Nov 28: "The player must pull the peice up and down."): a piece you play stays where you put it, pulled down (and
+       up) by a drag in hand mode or the keys; only the bot's pieces (a board no one plays) fall by themselves. It locks once it rests on the
+       stack or the floor and you are not holding it, after the level's lock time. */
+    if (bot) g.fall += dt;
     const every = g.drop ? 0.035 : fallEvery(g);
-    while (g.state === 'play' && g.cur && g.fall >= every){
+    while (bot && g.state === 'play' && g.cur && g.fall >= every){
       g.fall -= every;
       if (fits(g, { ...g.cur, z: g.cur.z - 1 })){ g.cur.z--; g.lockT = 0; }
       else { g.fall = 0; break; }
     }
-    if (g.state === 'play' && g.cur && grounded(g)){
+    if (g.state === 'play' && g.cur && grounded(g) && !(DRAG && DRAG.p === g.cur)){
       g.lockT += dt;
       if (g.lockT >= (g.puz ? PZ_LOCK : LV[g.lv - 1].lock) || (g.drop && bot)) lock(g);
     }
@@ -30200,6 +30215,12 @@ const BLOCKOUT_APP = (() => {
   function slideScreen(g, sd){ const [dx, dy] = BD[dirsNow()[sd]]; return shift(g, dx, dy); }
   addEventListener('keydown', e => {
     const k = e.key, mv = MOVE[k], tk = TURNKEY[k.length === 1 ? k.toLowerCase() : ''], drop = k === 'Enter';
+    const lz = k === 'PageDown' ? -1 : k === 'PageUp' ? 1 : 0;   // (Page Down lowers the piece a layer, Page Up raises it, Nov 28)
+    if (lz){
+      let g0 = null; try { if (window.getFieldApp() === app && LIVE) g0 = gameAt(LIVE.c, LIVE.r); } catch {}
+      if (g0 && g0.state === 'play' && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); e.stopPropagation(); lift(g0, lz); }
+      return;
+    }
     if ((k === 'v' || k === 'V') && !e.ctrlKey && !e.metaKey && !e.altKey){
       try { if (window.getFieldApp() === app){ e.preventDefault(); e.stopPropagation(); if (!e.repeat) setGlass(!SET.glass); } } catch {}
       return;
@@ -30244,6 +30265,16 @@ const BLOCKOUT_APP = (() => {
       const x = Math.floor((u - o) / SQ(P)), y = Math.floor((v - o) / SQ(P));
       return boxes.some(([cx, cy]) => cx === x && cy === y);
     }
+  }
+  // (how many pixels one cube spans on the screen at the piece, across and up: the drag's step, Nov 28)
+  function cubePx(g){
+    try {
+      const W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), P = g.P, q = SQ(P), o = U0(P), c = cellsOf(g.cur)[0];
+      const pr = (u, l, v) => { const p = new W.THREE.Vector3(T.boardX + (0.5 - u) * bW, 0.02 + l * bW, T.boardZ + (0.5 - v) * bW).project(W.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
+      const u = o + (c[0] + 0.5) * q, v = o + (c[1] + 0.5) * q, l = (c[2] + 0.5) * q, a = pr(u, l, v), [ax, ay] = BD[dirsNow()[1]];
+      const b = pr(u + ax * q, l, v + ay * q), up = pr(u, l + q, v);
+      return { across: Math.max(12, Math.hypot(b[0] - a[0], b[1] - a[1])), up: Math.max(12, Math.abs(a[1] - up[1])) };
+    } catch { return { across: 40, up: 40 }; }
   }
   const TILES = [['⟲', 'Spin', 'spin', -1], ['⟳', 'Spin', 'spin', 1], ['⤒', 'Tip', 'tip', 1], ['⤓', 'Tip', 'tip', -1], ['◀', 'Roll', 'roll', -1], ['▶', 'Roll', 'roll', 1]];
 
@@ -30339,7 +30370,7 @@ const BLOCKOUT_APP = (() => {
       { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); try { fieldItemsChanged(); } catch {} } },
       { label: () => 'See-through: ' + (SET.glass ? 'on' : 'off'), title: 'The cubes over where the piece will land, and over holes, drawn as glass; holes marked red. V on the keys.', on(){ setGlass(!SET.glass); } },
       SND.item,
-      { label: 'How to play', title: 'The keys and touches.', on(){ say('Fill whole layers. Arrows or WASD slide the piece; Q and E spin it, R and F tip it away and toward you, Z and X roll it left and right; Enter drops it (Space pauses). On a phone: drag to slide, tap its shadow to drop, tap elsewhere to spin, and the ring of buttons at the foot tips and rolls.', 7000); } },
+      { label: 'How to play', title: 'The keys and touches.', on(){ say('Fill whole layers. Arrows or WASD slide the piece; Q and E spin it, R and F tip it away and toward you, Z and X roll it left and right; Enter drops it (Space pauses). Page Up and Page Down raise and lower it. On a phone: a tap switches between moving the piece and moving the board; moving the piece, drag up and down to pull it up and down, left and right to slide it, and twist two fingers to turn it; the ring of buttons at the foot tips, rolls and drops. A piece stays where you put it and locks once it rests on the stack.', 7000); } },
     ]}],
     cellTitle(c, r){
       const lv = lvOf(c, r), L = LV[lv - 1], g = GAMES.get(gkey(c, r));
@@ -30379,8 +30410,9 @@ const BLOCKOUT_APP = (() => {
       if (!LIVE || LIVE.c !== c || LIVE.r !== r) return null;
       const g = GAMES.get(gkey(c, r)); if (!g || g.state === 'ready' || g.state === 'wait' || g.lv !== lvOf(c, r)) return null;
       const t = Math.floor(g.t || 0), clock = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
-      if (g.puz) return [['Time', clock], ['Layers', g.layers + ' / ' + g.puz.L], ['Pieces', String(g.used || 0)]];
-      return [['Time', clock], ['Layers', String(g.layers)], ['Score', String(g.score)]];
+      const hand = ['Moving', HAND.piece ? 'Piece' : 'Board'];   // (what a finger moves, switched by a tap, Nov 28)
+      if (g.puz) return [['Time', clock], ['Layers', g.layers + ' / ' + g.puz.L], ['Pieces', String(g.used || 0)], hand];
+      return [['Time', clock], ['Layers', String(g.layers)], ['Score', String(g.score)], hand];
     },
     running(){ return !!liveGame(); },
     stopGame(){ if (!LIVE) return; GAMES.delete(gkey(LIVE.c, LIVE.r)); try { fieldItemsChanged(); bbRefreshNow(); } catch {} },
@@ -30405,27 +30437,34 @@ const BLOCKOUT_APP = (() => {
       const g = gameAt(c, r);
       if (g.state === 'done'){ app.onReset(c, r); return true; }   // (Oct 29: "Only the user can move to a new board." A finished board plays again)
       if (g.state !== 'play'){ start(g); return true; }
-      if (u != null && g.cur && tapsPiece(g, u, v)){ hardDrop(g); return true; }
-      ask(g, 'spin', 1);
+      HAND.piece = !HAND.piece; beep('rot');                     // (Nov 28: a tap switches what a finger moves, the piece or the board)
+      try { fieldItemsChanged(); } catch {}
       return true;
     },
-    // a drag anywhere on the board slides the piece a cell for each cell the finger goes, across the floor
-    claimsPan(u, v){
+    // two fingers twisted turn the piece about the upright, in hand mode (Nov 28; the field asks `twistTurns`, then gives `onTwist(±1)`)
+    twistTurns(){ const g = liveGame(); return !!(g && g.cur && HAND.piece); },
+    onTwist(s){ const g = liveGame(); if (!g || !g.cur) return false; ask(g, 'spin', s); return true; },
+    /* in hand mode a drag anywhere moves the piece (Nov 28): a cell across for each cube's width the finger goes left or right on the screen (along
+       the board's side nearest the screen's across), and a layer for each cube's height it goes up or down, the piece pulled down onto the stack
+       and lifted off it; in board mode the drag is the view's */
+    claimsPan(u, v, pt){
       const g = liveGame();
       DRAG = null;
-      if (!g || !g.cur || u == null) return false;
-      DRAG = { u, v, x: g.cur.x, y: g.cur.y, p: g.cur };
+      if (!g || !g.cur || !HAND.piece || !pt) return false;
+      DRAG = { sx: pt[0], sy: pt[1], x: g.cur.x, y: g.cur.y, z: g.cur.z, p: g.cur, px: cubePx(g) };
       return true;
     },
-    onPan(dx, dy, at){
+    onPanEnd(){ DRAG = null; },   // (let go: a piece resting on the stack may lock now)
+    onPan(dx, dy, at, pt){
       const g = liveGame();
       if (!g || !DRAG) return false;
-      if (!at || !g.cur) return true;
-      if (g.cur !== DRAG.p) DRAG = { u: at.u, v: at.v, x: g.cur.x, y: g.cur.y, p: g.cur };
-      const P = g.P, wx = DRAG.x + Math.round((at.u - DRAG.u) / SQ(P)), wy = DRAG.y + Math.round((at.v - DRAG.v) / SQ(P));
-      for (let k = 0; k < 12 && (g.cur.x !== wx || g.cur.y !== wy); k++){
-        const sx = Math.sign(wx - g.cur.x), sy = Math.sign(wy - g.cur.y);
-        if (!(sx && shift(g, sx, 0)) && !(sy && shift(g, 0, sy))) break;
+      if (!pt || !g.cur) return true;
+      if (g.cur !== DRAG.p) DRAG = { sx: pt[0], sy: pt[1], x: g.cur.x, y: g.cur.y, z: g.cur.z, p: g.cur, px: cubePx(g) };
+      const [ax, ay] = BD[dirsNow()[1]], n = Math.round((pt[0] - DRAG.sx) / DRAG.px.across), wz = DRAG.z + Math.round((DRAG.sy - pt[1]) / DRAG.px.up);
+      const wx = DRAG.x + ax * n, wy = DRAG.y + ay * n;
+      for (let k = 0; k < 24 && (g.cur.x !== wx || g.cur.y !== wy || g.cur.z !== wz); k++){
+        const sx = Math.sign(wx - g.cur.x), sy = Math.sign(wy - g.cur.y), sz = Math.sign(wz - g.cur.z);
+        if (!(sz && lift(g, sz)) && !(sx && shift(g, sx, 0)) && !(sy && shift(g, 0, sy))) break;
       }
       return true;
     },
@@ -30441,7 +30480,7 @@ const BLOCKOUT_APP = (() => {
         ctx.fillRect(o + (i % P) * t + 1, o + ((i / P) | 0) * t + 1, t - 2, t - 2);
       }
     },
-    _debug: { GAMES, PZ, SET, makePuzzle, puzzleOf, puzzleGame, playSeq, shownPuzzle, starsOf, setMode, setGlass, PIECES, ORI, OPS, LV, newGame, start, step, turn, ask, opFor, shift, hardDrop, lock, plan, pathTo, bakeReel, adopt, gameAt, fits, cellsOf, dropZ, tapsPiece,
+    _debug: { GAMES, PZ, SET, makePuzzle, puzzleOf, puzzleGame, playSeq, shownPuzzle, starsOf, setMode, setGlass, PIECES, ORI, OPS, LV, newGame, start, step, turn, ask, opFor, shift, lift, HAND, cubePx, hardDrop, lock, plan, pathTo, bakeReel, adopt, gameAt, fits, cellsOf, dropZ, tapsPiece,
               games: GAMES, BEST, itemsOf, snap, levelAt, boardIdx, fallEvery,
               levelOf: (c, r) => lvOf(c, r), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, fly: (c, r) => gotoCell(c, r) },
   };
