@@ -1650,3 +1650,12 @@ on the toolbar."). The note above is undone: ⏮ ⏸/⏵ ⏭ ⏹ are the play pa
 the toolbar. The play pad is hidden while the row is open, so a replay begun with the row up showed no buttons; beginning a replay (`onPlayAct`'s
 `rp`, the menu's Replay) now shuts the row. Checked by a probe in 9-ball: the row opened by a real click on the dots, a shot played, the replay
 begun: the row shut, the play pad showing ⏮⏸⏭⏹, no chips in the toolbar; a real click on ⏹ ended it; no page error.
+
+**The row's × is the upper-left button; the bar wordless and easier to take** (Nov 28: "Remove the x from the bottom toolbar.    Don't hide the x
+button on the upper left.   Remove the pull text.   Expand the pull bars hit zone"). With the row open the upper-left button (`#bbHandle`) is no
+longer hidden: it shows an × in its ring and its press shuts the row, as it did; the row's own × (`#bbClose`) is gone. The power bar (`#tsPull`)
+has no "pull" word, and a clear border 16px all round (`box-sizing: content-box`, the fill clipped to the bar inside it) takes the press: the bar
+drawn as before, 23px wide 16px in from the right, its hit zone 55 × 262 px. (A slip on the way: the comment for the word's removal turned the rest
+of its line, which put the inset and the bar on the page, into a comment; caught by the probe.) Checked by a probe in 9-ball: the row opened by a
+real click on the dots, the × at (16, 16), a real click on it shut the row; the bar 55 × 262 px with no text; a real press 6px in from the hit
+zone's left edge, outside the drawn bar, pulled down, shot; no page error.
