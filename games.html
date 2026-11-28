@@ -13052,6 +13052,7 @@ document.addEventListener('pointerdown', e => {
    which is how
    this file ended up with the same projection written three times, one of them
    with no callers at all. One source now, and it is the library. */
+const BB_RING_PITCH = 1.2, BB_RING_MAG = 1.3;   // (the row as a ring, Nov 28: the focus's neighbours 1.2 items apart, the middle tile 1.3 times as large)
 let   BB_ITEM_W = 108;                // per-item extent (BB_ICO + pad), svg.html's ITEM_W — 86 + 22; bbSyncAspect recomputes it
 const BB_ITEM_PAD = 22;               // breathing room either side, kept constant
 /* The strip is a rack of the same boards the field is showing, so its tiles
@@ -13483,7 +13484,7 @@ function bbPixelsToAngle(px){ return (px / bbVirtualWidth()) * Math.PI; }
    π/2 too fast per pixel for that, which is why the wheel carries 0.55.)
    Away from the focus the row moves faster than the finger — the tangent —
    exactly as it already does under the wheel. Nothing saturates, at any n. */
-function bbDragAngle(dx){ return dx * Math.PI / (Math.max(1, bbKeys.length) * BB_ITEM_W); }
+function bbDragAngle(dx){ return dx * Math.PI / (Math.max(1, bbKeys.length) * BB_ITEM_W * BB_RING_PITCH); }   // (a pitch an item at the focus: the ring's, Nov 28)
 /* NO LONGER USED BY THE DRAG (see bbDragAngle above): kept as the inverse
    for anything that wants the angle placing item `u` at offset `x`, and as
    the record of why the drag could not be built on it.
@@ -13526,19 +13527,23 @@ function layoutBoardBrowser(){
      them. this applies to all applications."). The lens is for a row longer than the screen; laid out on it, a short row
      (mini golf's four numbers on a phone) still wrapped round the ring, so one tile sat off the edge and the rest were
      pushed aside from the middle. Now a row that fits stands in one even line, in order, centred, and does not turn. */
-  const _flat = n * BB_ITEM_W <= W;
-  if (n === 1 || _flat){ for (let i = 0; i < n; i++) best[i] = (i - (n - 1) / 2) * BB_ITEM_W; }
-  else {
-    const virtualWidth = bbVirtualWidth();
-    const buffer = 2 * BB_ITEM_W;
-    const aperture = (W + 2 * buffer) / virtualWidth;
-    // A short list can wrap the visible angular window past N, so the same
-    // index shows up more than once — keep the occurrence nearest the focus.
-    for (const idx of VCP.window(bbAngle, n, aperture).items){
-      if (idx >= n) continue;
-      const pos = VCP.place(idx, bbAngle, n, BB_ITEM_W);
-      if (!isFinite(pos)) continue;                    // the θ=π singularity item
-      if (!(idx in best) || Math.abs(pos) < Math.abs(best[idx])) best[idx] = pos;
+  /* THE ROW IS A RING, ITS MIDDLE TILE LARGER (Nov 28: "The bottom browser icons should use the same fish eye effect as the ring, with the center
+     icon larger than the other icons"): laid as the games toolbar's ring is (`RING_LINE`, read from one vantage, `makeRing`): the focus (the item
+     the angle is at, read as a count, continuous) in the middle, item k at d = k − f counted the nearer way round, at x = s/(1 + |s|) of the half row,
+     s = d/H, H set so the focus's neighbours are a pitch apart (`BB_RING_PITCH` items, so the drag still moves one item a pitch: `bbDragAngle`);
+     each tile shrinks with the room it has toward the ends, and the one at the focus is drawn `BB_RING_MAG` times as large, easing back to one
+     size a step either side. Supersedes the VCP placement (one size, a tangent's spread) and Oct 8's even row for a row that fits. */
+  const _sc = {};
+  { const fC = ((-bbAngle * n / Math.PI) % n + n) % n, pitch = BB_ITEM_W * BB_RING_PITCH;
+    const half = Math.max(pitch, halfWidth - pitch / 2), H = Math.max(1, half / pitch - 1), X = d => { const t = d / H; return t / (1 + Math.abs(t)) * half; };   // (RING_LINE.x, written here: the ring is declared further down)
+    const near = Math.round(fC), reach = Math.min(Math.floor((n - 1) / 2) + 1, 400);
+    for (let j = -reach; j <= reach; j++){
+      const idx = (((near + j) % n) + n) % n; if (idx in best) continue;
+      let d = idx - fC; d -= Math.round(d / n) * n;
+      // (a tile is far wider than a ring's chip, so it shrinks as the square root of its room: the ring's own rate left three tiles a side, the outer ones specks)
+      const x = X(d), room = Math.min(X(d + 1) - x, x - X(d - 1)), shrink = Math.min(1, Math.sqrt(Math.max(0, room / pitch)));
+      if (shrink < 0.3) continue;
+      best[idx] = x; _sc[idx] = shrink * (1 + (BB_RING_MAG - 1) * Math.max(0, 1 - Math.abs(d)));
     }
   }
   // Off-screen ones drop here, which is also how the singularity item leaves.
@@ -13590,9 +13595,9 @@ function layoutBoardBrowser(){
        sitting, not something you chose.) */
     t.style.display = '';
     t.style.left = (itemX + halfWidth) + 'px';
-    t.style.transform = 'scale(1)';
+    t.style.transform = 'scale(' + ((_sc[idx] || 1).toFixed(3)) + ')';   // (the ring's size at its place, the middle one larger: Nov 28)
     t.style.opacity = '1';
-    t.style.zIndex = String((isActive ? 200 : 100) - Math.round(norm * 60));
+    t.style.zIndex = String((isActive ? 200 : 100) + Math.round((_sc[idx] || 1) * 40) - Math.round(norm * 60));
     t.classList.toggle('active', isActive);
   }
   // The pool settles at the window's size; anything beyond it was a transient
