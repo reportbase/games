@@ -1615,3 +1615,12 @@ growing without end toward a graze; two decimals (none past 10). A press on the 
 the board's middle where the view looks (`FIELD_WORLD.viewTo`), its turn, tilt and zoom kept; a drag still turns it. Checked by a probe in 9-ball:
 aims giving 0, 0.228 read 0.00, 0.23 (the angle's tangent 0, 0.228); the view moved off the board left its middle 184 and 222 px from where the view
 looks, a real click on the minimap put it at 0. `_debug.cutSlope`.
+
+**A match shuts the row, and the dots become an × that stops it** (Nov 28: "For games like air hockey  when the game starts close the bottom
+browser and replace the icon with the x icon to stop the game."). Pong, air hockey and squash say `running()` (the match on the board you are on
+under way, `state === 'play'`) and take `stopGame()` (that board as it starts, `fresh`). The field watches `running` (every 150 ms, in
+`bbMountDots`): when a game starts the bottom row is shut and the page wears `body.game-running`, which turns the upper-left dots into an × (title
+"Stop the game"), shown even where the app has no row; a press on it asks `stopGame()`; when the game is no longer running (stopped, or over) the
+dots come back. Another app joins by giving the two. Checked by a probe in air hockey: the row opened by a real click on the dots; a match begun
+shut it and put the × at (16, 16); a real click on the × stopped the match and the dots came back; no page error. Not checked: Pong and squash
+(the same two lines), or a phone.
