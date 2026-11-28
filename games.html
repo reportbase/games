@@ -242,6 +242,9 @@
                       box-shadow: 0 1px 4px rgba(0, 0, 0, .6); box-sizing: border-box; pointer-events: none;
                       transition: border-color .12s ease; }
   #bbHandle svg { position: relative; }
+  /* THE DOTS IN THE UPPER LEFT (Nov 28: "Move the bottom button to  show bottom browser to the upper left"): taken out of the row to the page itself
+     (`bbMountDots`) and pinned 16px in from the top left, as the menu's button is from the top right; the same ring, the same press. */
+  body #bbHandle { position: fixed; top: 16px; left: 16px; transform: none; width: 44px; height: 44px; z-index: 30; }
   /* THE DOTS GO WHEN THE ROW IS OPEN, AND THE FILE'S NAME TAKES THEIR PLACE (Nov 1: "show the … name of the file that was loaded on the top of the
      bottom browser, above the images. don't show the three dots when the bottom browser is open."): open, the band's middle is the
      loaded file's name (centred, one line, cut short, between the lock and turn chips and the quick buttons); a long press still
@@ -14586,6 +14589,7 @@ function bbAttachTile(tile){
 (function bbMountDots(){
   const h = document.getElementById('bbHandle');
   if (!h) return;
+  if (h.parentNode !== document.body) document.body.appendChild(h);   // (out of the row, to the upper left: Nov 28)
   // (the row's ×, Nov 22: shuts the row as the dots do when it is open, so an app's own wish about it is asked the same way)
   const x = document.getElementById('bbClose');
   if (x){

@@ -710,3 +710,9 @@ bottom in place of the bottom boards."). The see-through gray behind a held ring
 `#ringValue` stands at the foot in its place, 2rem gold, saying "Heading 45°" (the heading 0–359 the turn ring's middle shows) or "Tilt 57°".
 Let go, the row is back. Checked by a probe: a real drag on each ring showed "Tilt 57°" and "Heading 353°" with the row hidden, the row back and
 the value gone after the release, no background on either ring, no page error; a screenshot shows the value at the foot.
+
+**The row's dots in the upper left** (Nov 28: "Move the bottom button to  show bottom browser to the upper left"). The dots that open the bottom
+row (`#bbHandle`, in their ring) are taken out of the row to the page (`bbMountDots` moves the element to `body`) and pinned 16px in from the top
+left, 44px across, as the menu's button is from the top right. Everything else is as it was: a press opens the row, the dots go while it is open
+and its × shuts it, an app with no row has none (`syncBrowserDots`). Checked by a probe in 9-ball: the dots at (16, 16), 44px; a real click there
+opened the row and the dots went; no page error.
