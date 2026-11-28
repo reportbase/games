@@ -245,6 +245,9 @@
   /* THE DOTS IN THE UPPER LEFT (Nov 28: "Move the bottom button to  show bottom browser to the upper left"): taken out of the row to the page itself
      (`bbMountDots`) and pinned 16px in from the top left, as the menu's button is from the top right; the same ring, the same press. */
   body #bbHandle { position: fixed; top: 16px; left: 16px; transform: none; width: 44px; height: 44px; z-index: 30; }
+  body.game-running #bbHandle svg { display: none; }
+  body.game-running #bbHandle::after { content: '\00d7'; position: relative; font: 600 1.75rem/1 var(--ui-sans, system-ui, sans-serif); color: #fff;
+                                       text-shadow: 0 1px 2px rgba(0, 0, 0, .75); margin-top: -2px; }
   /* THE DOTS GO WHEN THE ROW IS OPEN, AND THE FILE'S NAME TAKES THEIR PLACE (Nov 1: "show the … name of the file that was loaded on the top of the
      bottom browser, above the images. don't show the three dots when the bottom browser is open."): open, the band's middle is the
      loaded file's name (centred, one line, cut short, between the lock and turn chips and the quick buttons); a long press still
@@ -13372,7 +13375,7 @@ function bbHasRow(){
 function syncBrowserDots(){
   const h = document.getElementById('bbHandle');
   if (!h) return;
-  const want = bbHasRow() ? '' : 'none';
+  const want = bbHasRow() || document.body.classList.contains('game-running') ? '' : 'none';   // (the × to stop a game shows whatever the row: Nov 28)
   if (h.style.display !== want) h.style.display = want;
 }
 function syncBrowserButton(){
@@ -14596,9 +14599,23 @@ function bbAttachTile(tile){
     for (const t of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown']) x.addEventListener(t, e => e.stopPropagation());
     x.addEventListener('click', e => { e.stopPropagation(); if (!document.body.classList.contains('bb-collapsed')){ toggleBoardBrowser(false); syncBrowserVisibility(); } });
   }
+  /* A GAME RUNNING SHUTS THE ROW, AND THE DOTS STOP IT (Nov 28: "For games like air hockey  when the game starts close the bottom browser and
+     replace the icon with the x icon to stop the game."): an app that says `running()` (Pong, air hockey, squash: a match under way) is watched
+     here; when its game starts the row is shut and the page wears `body.game-running`, which turns the dots to an ×; a press on the × asks the app's
+     `stopGame()`, and the dots come back when the game is no longer running. */
+  const runApp = () => { try { const a = window.getFieldApp && window.getFieldApp(); return a && a.running && a.running() ? a : null; } catch { return null; } };
+  let wasRun = false;
+  setInterval(() => {
+    const run = !!runApp(); if (run === wasRun) return; wasRun = run;
+    document.body.classList.toggle('game-running', run);
+    if (run && !document.body.classList.contains('bb-collapsed')){ try { toggleBoardBrowser(false); syncBrowserVisibility(); } catch {} }
+    h.title = run ? 'Stop the game' : 'Show the row of boards'; h.setAttribute('aria-label', run ? 'Stop the game' : 'Show or hide the row of boards');
+    try { syncBrowserDots(); } catch {}
+  }, 150);
   h.addEventListener('pointerdown', e => e.stopPropagation());   // never spin the row underneath
   h.addEventListener('click', e => {
     e.stopPropagation();
+    { const a = runApp(); if (a){ try { a.stopGame(); } catch {} try { window.fieldWake && window.fieldWake(); } catch {} return; } }
     toggleBoardBrowser();
     syncBrowserVisibility();
   });
@@ -60417,6 +60434,10 @@ const PONG_APP = (() => {
       return true;
     },
     noDoubleTap(){ const g = liveGame(); return !!(g && g.state === 'play'); },
+    // (Nov 28: "For games like air hockey  when the game starts close the bottom browser and replace the icon with the x icon to stop the game.":
+    //  the field asks `running` to shut the row and turn the upper-left dots to an ×, and `stopGame` when the × is pressed: the board as it starts)
+    running(){ const g = liveGame(); return !!(g && g.state === 'play'); },
+    stopGame(){ const g = liveGame(); if (!g) return; GAMES.set(gkey(g.c, g.r), fresh(g.c, g.r)); try { bbRefreshNow(); } catch {} },
     statTiles(c, r){ return tilesOf(c, r); },
     onStatTap(c, r, i){
       if (i === 0){ const g = gameAt(c, r); LIVE = { c, r }; begin(g); return true; }
@@ -61021,6 +61042,10 @@ const AIRHOCKEY_APP = (() => {
       return true;
     },
     noDoubleTap(){ const g = liveGame(); return !!(g && g.state === 'play'); },
+    // (Nov 28: "For games like air hockey  when the game starts close the bottom browser and replace the icon with the x icon to stop the game.":
+    //  the field asks `running` to shut the row and turn the upper-left dots to an ×, and `stopGame` when the × is pressed: the board as it starts)
+    running(){ const g = liveGame(); return !!(g && g.state === 'play'); },
+    stopGame(){ const g = liveGame(); if (!g) return; GAMES.set(gkey(g.c, g.r), fresh(g.c, g.r)); try { bbRefreshNow(); } catch {} },
     statTiles(c, r){ return tilesOf(c, r); },
     onStatTap(c, r, i){ if (i === 0){ LIVE = { c, r }; begin(gameAt(c, r)); return true; } return setting(i); },
     drawIcon(ctx, sz){
@@ -62073,6 +62098,10 @@ const SQUASH_APP = (() => {
       return true;
     },
     noDoubleTap(){ const g = liveGame(); return !!(g && g.state === 'play'); },
+    // (Nov 28: "For games like air hockey  when the game starts close the bottom browser and replace the icon with the x icon to stop the game.":
+    //  the field asks `running` to shut the row and turn the upper-left dots to an ×, and `stopGame` when the × is pressed: the board as it starts)
+    running(){ const g = liveGame(); return !!(g && g.state === 'play'); },
+    stopGame(){ const g = liveGame(); if (!g) return; GAMES.set(gkey(g.c, g.r), fresh(g.c, g.r)); try { bbRefreshNow(); } catch {} },
     statTiles(c, r){ return tilesOf(c, r); },
     onStatTap(c, r, i){ if (i === 0){ LIVE = { c, r }; begin(gameAt(c, r)); return true; } return setting(i); },
     drawIcon(ctx, sz){
