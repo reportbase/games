@@ -58154,9 +58154,12 @@ const TRICK_APP = (() => {
     tip.style.cssText = 'width:92px;height:92px;border-radius:50%;background:rgba(12,12,17,0.72);cursor:crosshair;touch-action:none';
     const label = document.createElement('div'); label.style.cssText = 'font:0.6875rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#d8d4c8;text-shadow:0 1px 2px #000;text-align:center;pointer-events:none';
     const pull = document.createElement('div'); pull.id = 'tsPull'; pull.title = 'Pull down and let go to shoot: the farther, the harder';
-    pull.style.cssText = 'position:fixed;left:0;top:0;z-index:30;display:none;width:46px;height:min(30vh,230px);border:1px solid rgba(255,255,255,0.18);border-radius:23px;background:rgba(12,12,17,0.6);overflow:hidden;cursor:ns-resize;touch-action:none';
+    /* THE POWER BAR STANDS ON THE RIGHT (Nov 28: "For pool games, always show the power bar on the right.   Make it half the width."): on your shot it
+       is always there, 16px in from the right edge and centred top to bottom, 23px wide (was 46, and came by the finger after a hold); press it, pull
+       down as hard as the shot, let go to shoot (its own handlers, below). */
+    pull.style.cssText = 'position:fixed;right:16px;top:50%;translate:0 -50%;z-index:30;display:none;width:23px;height:min(30vh,230px);border:1px solid rgba(255,255,255,0.18);border-radius:12px;background:rgba(12,12,17,0.6);overflow:hidden;cursor:ns-resize;touch-action:none';
     const fill = document.createElement('div'); fill.style.cssText = 'position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(#d4a05233,#d4a052cc)';
-    const word = document.createElement('span'); word.textContent = 'pull'; word.style.cssText = 'position:absolute;left:0;right:0;bottom:8px;text-align:center;font:0.75rem -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#b8b4a8;pointer-events:none';
+    const word = document.createElement('span'); word.textContent = 'pull'; word.style.cssText = 'position:absolute;left:0;right:0;bottom:8px;text-align:center;font:0.5625rem -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#b8b4a8;pointer-events:none';
     pull.append(fill, word); el.append(tip, label); document.body.appendChild(el); document.body.appendChild(pull);
     Object.assign(CTL, { el, tip, pull, fill, label });
     setInterval(() => { if (CTL.el.style.display !== 'none' && !CTL.pulling && performance.now() - CTL.seen > CTL_GONE) ctlHide(); }, 200);
@@ -58224,7 +58227,8 @@ const TRICK_APP = (() => {
     if (!at) CTL.spin = CTL.spin && !!g && !g.anim && !!w;
     CTL.el.style.display = at ? 'flex' : 'none';
     if (at){ CTL.el.style.left = Math.round(Math.max(4, Math.min(innerWidth - 96, at[0] - 46))) + 'px'; CTL.el.style.top = Math.round(Math.max(4, Math.min(innerHeight - 120, at[1] - 46))) + 'px'; ctlDraw(g); }
-    CTL.pull.style.display = CTL.pulling ? 'block' : 'none';
+    { const mine = g && !g.anim && !ED.on && !(g.nine && (g.nine.turn || g.nine.over || g.nine.rt));
+      CTL.pull.style.display = CTL.pulling || mine ? 'block' : 'none'; }
     cutSync(g, w);
   }
   /* THE ANGLE FROM THE CUE TO THE BALL IT WILL MEET (Nov 27: "Show the angle between the cue stick and the target ball."): the cut angle, between
@@ -58330,7 +58334,8 @@ const TRICK_APP = (() => {
     if (DRAG !== d || d.moved || d.pull || !ctlEnsure()) return;
     const g = d.g; if (g.anim) return;
     { const w = g.balls.find(b => b.cue && !b.sunk), at = w && d.xy ? ballScreen(w.x, w.z) : null;
-      if (at && Math.hypot(at[0] - d.xy[0], at[1] - d.xy[1]) <= SPIN_HIT_PX){
+      // (Nov 28: "Long press shows the spin dial, not tap": a hold anywhere on the table now, not only by the white; the power is the bar's, on the right)
+      if (at){
         d.spinHold = true; CTL.spin = true; ateAt = performance.now() + 1e6;      // (the lift that ends this hold is no tap; put right on the lift)
         /* THE SAME FINGER SETS THE SPIN (Nov 22: "You should be able to adjust the dial after lo[ng] press and pan move.  Currently, I have to release and
            tap  the diall again to adjust."): the hold showed the inset and the finger then had to lift and come down on it. Now, still down, the finger's
@@ -58344,6 +58349,7 @@ const TRICK_APP = (() => {
         const up = () => { removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); removeEventListener('pointermove', mv, true); ateAt = performance.now(); };
         addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); addEventListener('pointermove', mv, true);
         try { window.fieldWake && window.fieldWake(); } catch {} touch(); return; } }
+    return;   // (no bar by the finger since Nov 28: it stands on the right; what follows is kept for the record)
     d.pull = { x0: d.xy[0], y0: d.xy[1], was: g.power, f: 0 }; CTL.g = g; CTL.pulling = d.pull; CTL.spin = false;
     const h = CTL.pull.getBoundingClientRect().height || 220;
     CTL.pull.style.display = 'block'; CTL.fill.style.height = '0';
