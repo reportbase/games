@@ -58618,7 +58618,8 @@ const TRICK_APP = (() => {
       if (g.rp) return [{ key: 'rpPrev', glyph: '⏮', title: 'The shot before', replay: true },
         { key: 'rpPause', glyph: g.rp.paused ? '⏵' : '⏸', title: g.rp.paused ? 'Go on' : 'Stop on this shot', on: g.rp.paused, replay: true },
         { key: 'rpNext', glyph: '⏭', title: 'The next shot', replay: true }, { key: 'rpStop', glyph: '⏹', title: 'End the replay (Escape)', replay: true }];
-      return [{ key: 'view', glyph: '▦', title: WHOLE ? 'Back behind the white, along the shot' : 'The whole table from above', on: WHOLE }]; },
+      // (no whole-table button since Nov 28: "Remove the bottom left full board icon"; the minimap shows the table, a pinch or the wheel the rest)
+      return null; },
     playPadLow: true,                                         // (Nov 22: "Move the full board button to the bottom of the screen and remove the text label.   Hide the button when the bottom browser is visible.")
     onPlayAct(c, r, key){
       const g = liveGame();
