@@ -1659,3 +1659,9 @@ drawn as before, 23px wide 16px in from the right, its hit zone 55 × 262 px. (A
 of its line, which put the inset and the bar on the page, into a comment; caught by the probe.) Checked by a probe in 9-ball: the row opened by a
 real click on the dots, the × at (16, 16), a real click on it shut the row; the bar 55 × 262 px with no text; a real press 6px in from the hit
 zone's left edge, outside the drawn bar, pulled down, shot; no page error.
+
+**The × only for a running game; no focus box** (Nov 28: "Only show the x for games like air hockey.   Remove the buttons square selection box.").
+With the row open the upper-left button keeps its dots (gold, as the open row's were) and its press still shuts the row; the × is only for a game
+under way (`game-running`: Pong, air hockey, squash), as before. The row's own × stays gone. The square the browser drew round the button once
+pressed (the focus outline, and a phone's tap highlight) is taken off it and off the menu's button. Checked by a probe in 9-ball: the row opened by
+a real click, the button shown with its dots and no ×, focused with no outline, a second real click shut the row; no page error.
