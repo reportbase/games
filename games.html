@@ -1243,6 +1243,9 @@
   #ringValue .rvPair { display: inline-block; margin: 0 16px; vertical-align: bottom; }
   body.ring-held #ringValue { display: block; }
   body.ring-held #boardBrowser { visibility: hidden; }
+  /* (Nov 28: "When pinching or tap panning, hide the bottom toolbar.": the games toolbar's ring steps aside while two fingers pinch or a press
+     pans the view, `body.view-moving`, and comes back when the hand lets go) */
+  body.view-moving #gameBar, body.view-moving #ringName { visibility: hidden; }
   #yawZone .ym, #tiltZone .ym { position: absolute; top: 4px; transform-origin: 50% 0; translate: -50% 0; font: 700 1.125rem/1 var(--ui-sans, system-ui, sans-serif);
                  color: rgba(190,208,222,.9); text-shadow: 0 1px 3px rgba(4,6,10,.9); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
   #yawZone .ym::after, #tiltZone .ym::after { content: ''; display: block; width: 1px; height: 7px; margin: 3px auto 0; background: currentColor; opacity: .7; }
@@ -67795,7 +67798,6 @@ function makeRing(strip){
   if (!strip) return null;
   const GAP = 16, RING_GAP_MIN = 4;
   let f = 0, raf = 0, vel = 0, spin = null, _item = 0, geo = null;
-  const fits = (sum, n, W) => sum + (n - 1) * RING_GAP_MIN <= W - 2 * RING_GAP_MIN;
   const flat = () => !geo;   // laid as a row: nothing to spin to
   const items = () => Array.prototype.filter.call(strip.children, b => b.classList.contains('chip') && !b.hidden);
   const itemExtent = () => { if (_item) return _item; let w = 0; for (const b of items()) if (b.offsetWidth > w) w = b.offsetWidth; return (_item = (w || 40) + GAP); };
@@ -67814,14 +67816,7 @@ function makeRing(strip){
     // button widths are greater than the screen width."): the chips' own widths, side by side with the least gap, against
     // the bar's width. While they fit they stand in one even row, centred, each at its own width; only past that the ring.
     btns.forEach(b => { b.style.display = ''; b.style.scale = ''; });
-    const ws = btns.map(b => b.offsetWidth || 40), sum = ws.reduce((a, w) => a + w, 0);
-    if (fits(sum, n, W)){
-      f = 0;
-      const g = Math.max(RING_GAP_MIN, Math.min(GAP, (W - sum) / (n + 1))), total = sum + (n - 1) * g;
-      let x = (W - total) / 2;
-      btns.forEach((b, i) => { b.style.left = (x + ws[i] / 2) + 'px'; b.style.marginLeft = (-ws[i] / 2) + 'px'; b.style.zIndex = '100'; x += ws[i] + g; });
-      return;
-    }
+    /* (Nov 28: "Always show bottom toolbar as a ring.": the even row the chips stood in while they fit is gone; a few chips turn as many do) */
     btns.forEach(b => { b.style.marginLeft = ''; });
     strip.style.pointerEvents = 'auto';
     wrapF(n);
@@ -72205,6 +72200,7 @@ function updateStripMarkers(dt){
   { const yH = yz && yz.classList.contains('dragging'), tH = tz.classList.contains('dragging'), lp = !!(turn.active && turn.longPressed),
           pz = pinchD !== null || performance.now() - _zoomShownAt < 1200, held = yH || tH || lp || pz;
     document.body.classList.toggle('ring-held', held);
+    document.body.classList.toggle('view-moving', lp || pz || !!(turn.active && turn.panned));
     if (held){ if (!M.rv){ M.rv = document.createElement('div'); M.rv.id = 'ringValue'; document.body.appendChild(M.rv); }
       const head = () => ['Heading', Math.round((((st.yaw || 0) % 360) + 360) % 360) % 360 + '\u00b0'], tilt = () => ['Tilt', Math.round(st.pitch) + '\u00b0'];
       const height = () => { const g = camGeom(), bW = SPACING * st.gridScale * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize)); return ['Height', (g.h / bW).toFixed(2)]; };   // (no unit word, Nov 28: "Remove boards text on second line when pinching")
