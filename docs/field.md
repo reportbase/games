@@ -719,3 +719,11 @@ opened the row and the dots went; no page error.
 
 **The ring's value in two rows** (Nov 28: "When panning the rings show the text and value on separate rows."): `#ringValue` at the foot says the
 name (Heading, Tilt) in 1rem over the value in 2rem, centred. Checked by a probe: "Tilt" over "57°", "Heading" over "353°", 22 px apart.
+
+**The foot's readout for a long press pulled and for a pinch** (Nov 28: "Long press pan should show the values on bottom, the same as panning the
+rings.    Pinch should show the zoom height value on bottom as well"). `#ringValue` (the rows of the rings' readout) now comes up for two more
+gestures, hiding the bottom row as it does for the rings: a long press pulled (`turn.active && turn.longPressed`), which turns and tilts the view,
+shows Heading and Tilt side by side (`.rvPair`, each its name over its value); a pinch shows Height, the camera's height in board widths
+(`camGeom().h` over the board's width), while two fingers are down (`pinchD`) and for 1.2 s after a pinch step (`_zoomShownAt`, set by
+`pinchZoom` and by the trackpad's ctrl+wheel). Checked by a probe: a real mouse hold then pull showed "Heading 19° | Tilt 64°", gone on the
+release; a ctrl+wheel showed "Height 0.37 boards", gone after; no page error. Not checked: two real fingers (the touch pinch, `pinchD`).
