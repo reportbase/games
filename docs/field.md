@@ -732,3 +732,6 @@ release; a ctrl+wheel showed "Height 0.37 boards", gone after; no page error. No
   bottom toolbar as a ring."): `makeRing`'s even row for chips that fit is gone, so a few chips turn and shrink toward the ends as many do (the band takes the
   pointer whenever it has chips). While two fingers pinch, a long press steers or a press pans the view (`turn.panned`), `body.view-moving` hides `#gameBar`
   and the ring's name label; they come back when the hand lets go. The block builder's smoke check compares the chips' centres, not their tops.
+- **The rings, unless turned off; bigger ring buttons** (Nov 28: "Show the rings unless turned off by the player.  Ring buttons should be bigger."): the menu's
+  **Rings: on / off** (`#bRings`, after Full screen; localStorage `field.rings`, on unless set to `off`) shows or hides the heading and tilt rings at the top
+  and the button ring at the foot (`body.rings-off`). The ring's chips are 56 px (from every chip's 40), their icons 1.6rem, the bar 60 px tall.
