@@ -254,9 +254,10 @@
      shuts the row, and shut, the dots are back, since they are how it opens. */
   /* (Nov 28: "Remove the x from the bottom toolbar.    Don't hide the x button on the upper left.": the row open, the upper-left button stays up as
      an × that shuts it (its press already toggles the row), and the row's own × (#bbClose) is gone) */
-  body:not(.bb-collapsed) #bbHandle svg { display: none; }
-  body:not(.bb-collapsed) #bbHandle::after { content: '\00d7'; position: relative; font: 600 1.75rem/1 var(--ui-sans, system-ui, sans-serif); color: #fff;
-                                             text-shadow: 0 1px 2px rgba(0, 0, 0, .75); margin-top: -2px; }
+  /* (Nov 28, then: "Only show the x for games like air hockey.   Remove the buttons square selection box.": the row open, the button keeps its dots,
+     gold, and its press shuts the row; the × is only a running game's (`game-running`). No focus box on it, nor on the menu's button.) */
+  #bbHandle:focus, #bbHandle:focus-visible, #menuBtn:focus, #menuBtn:focus-visible { outline: none; }
+  #bbHandle, #menuBtn { -webkit-tap-highlight-color: transparent; }
   #bbClose { display: none !important; }
   body.pad-replay #bbHandle { display: none; }
   body.pad-replay #playPad.low { left: 50%; transform: translateX(-50%); }   /* (the replay's buttons alone, in the middle of the footer, Nov 25) */   /* (Nov 25: the replay's buttons up, the row's dots hidden: playPadTick) */
