@@ -294,12 +294,13 @@ try {
     const m1 = await piece(); await page.mouse.click(p.x, p.y); await drawn(page, 500); const m2 = await piece();
     p = await cell(mr.start.i, mr.start.j); await page.mouse.click(p.x, p.y); await drawn(page, 500);
     out.mr = { laid: m1, next: m2, ran: await page.evaluate(() => { const D = window.getFieldApp()._debug, f = D.LIVE, g = D.GAMES.get(f.c + '_' + f.r); return g.state; }) };
-    // 3D Tetris: tip by the pad
+    // 3D Tetris: tip by the ring's Tip chip (Nov 28: its buttons are the games toolbar ring's, not the pad's; a chip dimmed until a piece falls)
     await go('blockout');
     p = await at(0.5, 0.5); await page.mouse.click(p.x, p.y); await drawn(page, 1200);
     const turns = () => page.evaluate(() => { const D = window.getFieldApp()._debug, f = D.LIVE, g = f && D.games.get(f.c + '_' + f.r); return g ? g.turns : null; });
-    for (let w = 0; w < 10 && !(await pad('tip')); w++) await frame(page, 250);
-    const t0 = await turns(), pt = await pad('tip'); if (pt){ await page.mouse.click(pt[0], pt[1]); await drawn(page, 500); }
+    const tipChip = () => page.evaluate(() => { const b = [...document.querySelectorAll('#gameBar > .tchip')].find(b => b.title.startsWith('Tip the piece away') && !b.classList.contains('dim')); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    for (let w = 0; w < 10 && !(await tipChip()); w++) await frame(page, 250);
+    const t0 = await turns(), pt = await tipChip(); if (pt){ await page.mouse.click(pt[0], pt[1]); await drawn(page, 500); }
     out.bk = [t0, await turns()]; out.bkShut = await shut();
     // the tanks: the next shell by the pad
     await go('tanks');
@@ -313,7 +314,7 @@ try {
       && out.mr.laid && out.mr.next !== out.mr.laid && out.mr.ran !== 'build'
       && out.bk[1] > (out.bk[0] || 0) && out.bkShut && out.tk[0] !== out.tk[1] && out.tk[1] != null;
     if (!ok) failures.push(`[${current}] ${JSON.stringify(out)}`);
-    console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} played with the row shut (marble run: real taps laid ${out.mr.laid} then ${out.mr.next}, a tap on the chute ${out.mr.ran}; 3D Tetris's Tip, the tanks' next shell by real clicks on the pad)`);
+    console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} played with the row shut (marble run: real taps laid ${out.mr.laid} then ${out.mr.next}, a tap on the chute ${out.mr.ran}; 3D Tetris's Tip by a real click on its ring chip, the tanks' next shell by a real click on the pad)`);
   }
   // BEJEWELED (Oct 28: "in bejeweld application, the pieces should all be small raised circles like the white one, but with
   // different colors. also, when sliding pieces, highlight the selected cells."; then "whats next for bejeweld", "1,2,5,6": special
