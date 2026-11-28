@@ -1665,3 +1665,13 @@ With the row open the upper-left button keeps its dots (gold, as the open row's 
 under way (`game-running`: Pong, air hockey, squash), as before. The row's own × stays gone. The square the browser drew round the button once
 pressed (the focus outline, and a phone's tap highlight) is taken off it and off the menu's button. Checked by a probe in 9-ball: the row opened by
 a real click, the button shown with its dots and no ×, focused with no outline, a second real click shut the row; no page error.
+
+**The field's long press back; a round button for the spin dial** (Nov 28: "Restore the standard long press behavior in the pool games.  Add a
+round dial button above the pull bar to show the spin dial."). Trick shots and every game on its engine no longer keep a still finger for
+themselves (`keepsPress` taken off) or start a hold of their own (`HOLD_TM`, `pullStart`): a press held is the field's long press, as in other
+games, and a press that moves still aims. The spin dial is shown by a round button above the power bar (`#tsSpinBtn`, `CTL.spinBtn`, ◎, 44px, the
+menu button's round chip, 6px in from the right, 16px above the bar), shown with the bar on your shot; a press shows the dial over the white, again
+puts it away (its rim gold while the dial is up); its presses are kept from the field as the play pad's are (mousedown and mouseup too, which the
+first try let through, so the field took the press as a tap on the table and put the dial away). Checked by a probe in 9-ball: the button above the
+bar; a real click showed the dial, a second put it away; a real 3 s hold on the table brought no dial; a real drag still turned the cue (0.087 rad);
+no page error. In the headless renderer a frame can come later than `CTL_GONE` (1.2 s), so the probe reads the dial right after each click.

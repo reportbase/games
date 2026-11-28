@@ -58170,6 +58170,14 @@ const TRICK_APP = (() => {
     const fill = document.createElement('div'); fill.style.cssText = 'position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(#d4a05233,#d4a052cc)';
     const word = document.createElement('span'); word.textContent = 'pull'; word.style.cssText = 'position:absolute;left:0;right:0;bottom:8px;text-align:center;font:0.5625rem -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#b8b4a8;pointer-events:none';
     pull.append(fill); el.append(tip, label);   /* (no word on the bar since Nov 28) */  document.body.appendChild(el); document.body.appendChild(pull);
+    /* A ROUND BUTTON FOR THE SPIN DIAL (Nov 28: "Add a round dial button above the pull bar to show the spin dial."): above the power bar, the menu
+       button's round chip; a press shows the spin dial over the white, or puts it away. */
+    const spinBtn = document.createElement('button'); spinBtn.type = 'button'; spinBtn.id = 'tsSpinBtn'; spinBtn.title = 'Spin: where the tip meets the white'; spinBtn.setAttribute('aria-label', spinBtn.title);
+    spinBtn.textContent = '\u25CE';
+    spinBtn.style.cssText = 'position:fixed;right:6px;top:calc(50% - min(30vh,230px)/2 - 60px);z-index:30;display:none;width:44px;height:44px;padding:0;border-radius:50%;box-sizing:border-box;background:rgba(18,21,28,.55);border:1.5px solid rgba(255,255,255,.7);box-shadow:0 1px 4px rgba(0,0,0,.6);color:#fff;font:1.375rem/1 system-ui,sans-serif;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;touch-action:none';
+    document.body.appendChild(spinBtn); CTL.spinBtn = spinBtn;
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'wheel', 'dblclick', 'contextmenu']) spinBtn.addEventListener(t, e => e.stopPropagation());
+    spinBtn.addEventListener('click', e => { e.stopPropagation(); const g = CTL.g; if (!g || g.anim) return; CTL.spin = !CTL.spin; touch(); try { ctlSync(g); } catch {} try { window.fieldWake && window.fieldWake(); } catch {} });
     Object.assign(CTL, { el, tip, pull, fill, label });
     setInterval(() => { if (CTL.el.style.display !== 'none' && !CTL.pulling && performance.now() - CTL.seen > CTL_GONE) ctlHide(); }, 200);
     const stop = e => { e.stopPropagation(); };
@@ -58191,7 +58199,7 @@ const TRICK_APP = (() => {
     const lift = e => { downs.delete(e.pointerId); };
     addEventListener('pointerup', lift, true); addEventListener('pointercancel', lift, true);
     let tapFrom = null;
-    addEventListener('pointerdown', e => { tapFrom = CTL.spin && !el.contains(e.target) ? [e.clientX, e.clientY, performance.now()] : null; }, true);
+    addEventListener('pointerdown', e => { tapFrom = CTL.spin && !el.contains(e.target) && !(CTL.spinBtn && CTL.spinBtn.contains(e.target)) ? [e.clientX, e.clientY, performance.now()] : null; }, true);
     addEventListener('pointerup', e => { const f = tapFrom; tapFrom = null;
       if (f && CTL.spin && Math.hypot(e.clientX - f[0], e.clientY - f[1]) < 10 && performance.now() - f[2] < HOLD_MS){ CTL.spin = false; touch(); try { window.fieldWake && window.fieldWake(); } catch {} } }, true);
     let tipDrag = false;
@@ -58237,7 +58245,7 @@ const TRICK_APP = (() => {
     CTL.el.style.display = at ? 'flex' : 'none';
     if (at){ CTL.el.style.left = Math.round(Math.max(4, Math.min(innerWidth - 96, at[0] - 46))) + 'px'; CTL.el.style.top = Math.round(Math.max(4, Math.min(innerHeight - 120, at[1] - 46))) + 'px'; ctlDraw(g); }
     { const mine = g && !g.anim && !ED.on && !(g.nine && (g.nine.turn || g.nine.over || g.nine.rt));
-      CTL.pull.style.display = CTL.pulling || mine ? 'block' : 'none'; }
+      CTL.pull.style.display = CTL.pulling || mine ? 'block' : 'none'; if (CTL.spinBtn){ CTL.spinBtn.style.display = mine ? 'block' : 'none'; CTL.spinBtn.style.borderColor = CTL.spin ? 'rgba(232,200,106,.95)' : 'rgba(255,255,255,.7)'; } }
     cutSync(g, w);
   }
   /* THE ANGLE FROM THE CUE TO THE BALL IT WILL MEET (Nov 27: "Show the angle between the cue stick and the target ball."): the cut angle, between
@@ -58267,7 +58275,7 @@ const TRICK_APP = (() => {
     CTL.cut.textContent = c.slope < 10 ? c.slope.toFixed(2) : c.slope.toFixed(0); CTL.cut.style.display = 'block'; CTL.cutSlope = c.slope;
     CTL.cut.style.left = Math.round(Math.max(4, Math.min(innerWidth - 60, at[0] + 14))) + 'px'; CTL.cut.style.top = Math.round(Math.max(4, Math.min(innerHeight - 24, at[1] - 24))) + 'px';
   }
-  const ctlHide = () => { if (CTL.el){ CTL.el.style.display = 'none'; CTL.pull.style.display = 'none'; } if (CTL.cut) CTL.cut.style.display = 'none'; CTL.g = null; CTL.pulling = null; CTL.spin = false; mapHide(); };
+  const ctlHide = () => { if (CTL.el){ CTL.el.style.display = 'none'; CTL.pull.style.display = 'none'; if (CTL.spinBtn) CTL.spinBtn.style.display = 'none'; } if (CTL.cut) CTL.cut.style.display = 'none'; CTL.g = null; CTL.pulling = null; CTL.spin = false; mapHide(); };
   /* THE WHOLE TABLE, SMALL, WHILE YOU STAND BEHIND THE WHITE (Nov 23: "When the full board is not shown, show a  minimap in the lower right"). From
      behind the white the far balls hide one another and a ball behind you is not seen at all. While the whole table is not up (`WHOLE`), a small
      picture of it from straight above stands in the lower right, 16px from the edges as the two buttons are: the cloth, the pockets (none on a
@@ -58673,7 +58681,8 @@ const TRICK_APP = (() => {
     },
     onCellHold(c, r){ if (ED.on) return true; restart(c, r); say('The table as it was set.', 1400); return true; },
     // a press and a drag aims, the preview following; in free play a press on a ball moves it (wander's: set up any trick shot)
-    keepsPress: true,
+    // (`keepsPress` taken off, Nov 28: "Restore the standard long press behavior in the pool games.": a still finger held is the field's long press
+    //  again, not the game's; the spin dial is the round button above the power bar, `CTL.spinBtn`)
     claimsPan(u, v, xy){
       if (ED.on) return u != null && edDragStart(u, v);
       const g = liveGame(); if (!g || g.anim) return false;
@@ -58684,11 +58693,11 @@ const TRICK_APP = (() => {
          is 21 ball widths long and lies out over the boards beside, so a hand that takes it there, or anywhere off the table, moves it too; until
          now a press off the played board panned the view. Two fingers, the wheel, the rails and the keys still move the view, and a tap (no drag)
          on another board still selects it. */
-      if (u == null){ if (!xy) return false; DRAG = { g, moved: false, ball: null, dx: 0, dz: 0, xy }; const d0 = DRAG; clearTimeout(HOLD_TM); HOLD_TM = setTimeout(() => pullStart(d0), HOLD_MS); return true; }
+      if (u == null){ if (!xy) return false; DRAG = { g, moved: false, ball: null, dx: 0, dz: 0, xy }; clearTimeout(HOLD_TM); return true; }
       // (nine-ball: only the white, and only in hand)
       const [x, z] = toTable(u, v), hit = g.ch ? null : g.balls.filter(b => !b.sunk && (!g.nine || (b.cue && g.nine.hand))).find(b => Math.hypot(b.x - x, b.z - z) < R * (g.nine ? 1.6 : 1.15));
       DRAG = { g, moved: false, ball: hit || null, dx: hit ? hit.x - x : 0, dz: hit ? hit.z - z : 0, xy: xy || null };
-      if (!hit && xy){ const d0 = DRAG; clearTimeout(HOLD_TM); HOLD_TM = setTimeout(() => pullStart(d0), HOLD_MS); }   // (held still, then pulled: the velocity bar)
+      clearTimeout(HOLD_TM);   // (no hold of the game's since Nov 28: the field's own long press)
       return true;
     },
     onPan(dx, dy, at, xy){
