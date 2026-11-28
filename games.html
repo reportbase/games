@@ -1240,6 +1240,7 @@
                font-variant-numeric: tabular-nums; white-space: nowrap; text-align: center; }
   #ringValue .rvName { display: block; font-size: 1rem; margin-bottom: 6px; }   /* (the name over the value, Nov 28: "show the text and value on separate rows") */
   #ringValue .rvVal { display: block; }
+  #ringValue .rvPair { display: inline-block; margin: 0 16px; vertical-align: bottom; }
   body.ring-held #ringValue { display: block; }
   body.ring-held #boardBrowser { visibility: hidden; }
   #yawZone .ym, #tiltZone .ym { position: absolute; top: 4px; transform-origin: 50% 0; translate: -50% 0; font: 700 1.125rem/1 var(--ui-sans, system-ui, sans-serif);
@@ -4734,8 +4735,10 @@ addEventListener('gesturechange', e => {
    gain, the altitude scaling and the clamp stay in the one place they were.
    PINCH OUT DESCENDS (ratio > 1 → negative deltaY → lower altitude), which is
    the direction the trackpad has always gone. */
+let _zoomShownAt = -1e9;   // (the last pinch's moment, for the height at the foot, Nov 28)
 function pinchZoom(ratio){
   if (!(ratio > 0) || ratio === 1) return;
+  _zoomShownAt = performance.now();
   const dY = -100 * Math.log(ratio);           // the ctrl+wheel this would have been
   target.active = false; target.yaw = null; target.zoom = null;
   const hP = _THREE ? _THREE.MathUtils.lerp(0.75, CAM_H_MAX, st.zoom / 1000) : 30;
@@ -5235,6 +5238,7 @@ function mountControls(opts){
          device question for free, and for the scroll events a pinching hand
          sheds between its pinch events. */
       _padVerdict = true; _padVerdictAt = performance.now();
+      _zoomShownAt = performance.now();   // (the height at the foot while the pad pinches, Nov 28)
       // A trackpad pinch does the same up/down the two-finger scroll does:
       // pinch out → closer (descend), pinch in → higher. Sign is flipped
       // versus scroll because pinch-out arrives as negative deltaY.
@@ -72117,12 +72121,21 @@ function updateStripMarkers(dt){
   M.tiltT.style.top = '0px';
   M.tiltB.style.top = (tz.clientHeight - 1) + 'px';
   // the value at the foot while a ring is held (Nov 28), in place of the bottom row
-  { const yH = yz && yz.classList.contains('dragging'), tH = tz.classList.contains('dragging'), held = yH || tH;
+  /* (and a long press pulled, which turns and tilts the view, and a pinch, which raises and lowers it, Nov 28: "Long press pan should show the
+     values on bottom, the same as panning the rings.    Pinch should show the zoom height value on bottom as well": the heading and the tilt side
+     by side for the hold, the height for the pinch, in board widths, while two fingers are down and 1.2 s after a trackpad's pinch) */
+  { const yH = yz && yz.classList.contains('dragging'), tH = tz.classList.contains('dragging'), lp = !!(turn.active && turn.longPressed),
+          pz = pinchD !== null || performance.now() - _zoomShownAt < 1200, held = yH || tH || lp || pz;
     document.body.classList.toggle('ring-held', held);
     if (held){ if (!M.rv){ M.rv = document.createElement('div'); M.rv.id = 'ringValue'; document.body.appendChild(M.rv); }
-      const name = yH ? 'Heading' : 'Tilt', val = (yH ? Math.round((((st.yaw || 0) % 360) + 360) % 360) % 360 : Math.round(st.pitch)) + '\u00b0';
-      if (M.rv._t !== name + val){ M.rv._t = name + val; M.rv.innerHTML = ''; const a = document.createElement('span'); a.className = 'rvName'; a.textContent = name;
-        const b = document.createElement('span'); b.className = 'rvVal'; b.textContent = val; M.rv.append(a, b); } } }
+      const head = () => ['Heading', Math.round((((st.yaw || 0) % 360) + 360) % 360) % 360 + '\u00b0'], tilt = () => ['Tilt', Math.round(st.pitch) + '\u00b0'];
+      const height = () => { const g = camGeom(), bW = SPACING * st.gridScale * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize)); return ['Height', (g.h / bW).toFixed(2) + ' boards']; };
+      const pairs = yH ? [head()] : tH ? [tilt()] : lp ? [head(), tilt()] : [height()];
+      const key = pairs.map(p => p.join(':')).join('|');
+      if (M.rv._t !== key){ M.rv._t = key; M.rv.innerHTML = '';
+        for (const [name, val] of pairs){ const w = document.createElement('span'); w.className = 'rvPair';
+          const a = document.createElement('span'); a.className = 'rvName'; a.textContent = name;
+          const b = document.createElement('span'); b.className = 'rvVal'; b.textContent = val; w.append(a, b); M.rv.appendChild(w); } } } }
   // the tilt ring (Nov 28): tilt a at d = (a − the view's)/TILT_STEP marks from the middle, at x = s/(1 + |s|) of the half bar, s = d/H, a larger
   // tilt to the right; only the tilts the view can take (the floor to PITCH_MAX), no wrap
   if (!M.tm){ M.tm = []; for (let a = 0; a <= 90; a += TILT_STEP){ const el = document.createElement('div'); el.className = 'ym'; el.dataset.a = a; el.textContent = a + '\u00b0'; tz.appendChild(el); M.tm.push(el); } }
