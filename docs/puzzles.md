@@ -537,6 +537,10 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
   level 6, `LV[5]`: a 10 × 10 pit six layers deep with the pentacubes, falling at 0.6 s a layer; a puzzle there (`PZ[5]`) is two layers with eight pieces out
   of them and two spare. Measured: 40 of 40 puzzles dealt and cleared by their own pieces in 14 ms together; a board no one plays bakes its 40 s reel in
   0.4 s; framed, the pit fills the room between the rings and the buttons (`frameFit` 1.75 at 1280 × 800).
+  **The time at the foot** (Nov 28: "The 3d game time on bottom", the meaning left to Claude): while a board is played, a line over the button ring says the
+  game's time (m:ss, the game's own clock, paused with it) and, in Endless, the layers and the score, in a puzzle the layers of its total and the pieces used
+  (`footStats`, a new field hook drawn by `footStatsTick` as `#footStats`, each name over its value; hidden while a ring's value is shown at the foot). The
+  pit's fit leaves 130 px at the foot for the ring and the line (`fitPit`'s FOOT, was 72).
 - **Soma** (Oct 23: "any games that require 3d spatial rotation", then of the five offered "Soma or burr puzzles"): `SOMA_APP`, id
   `soma`, after 3D Tetris. Piet Hein's seven pieces (`PIECES`, `NAMES`: V, L, T, Z, the tripod P and the two screws A and B, 27
   cubes), turned about all three axes as 3D Tetris's are (its frame, `turnVec`, `opFor`; no gravity, no kicks), filling a figure
