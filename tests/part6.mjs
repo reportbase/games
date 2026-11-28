@@ -43,19 +43,24 @@ try {
       const was = await read(); await page.mouse.down();
       await held(page); await page.mouse.up(); await drawn(page, 900);
       for (let k = 0; k < 12 && (await read()) === was; k++) await frame(page); };
+    // (the dots clicked where they stand by the real mouse, Nov 28: moved to the body at the upper left, Playwright's own click waited out its 30 s for them
+    //  to be "stable" on this slow page, though they stood still, shown, at 16, 16)
+    const clickDots = async () => { const r = await page.evaluate(() => { const b = document.getElementById('bbHandle').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await page.mouse.click(r[0], r[1]); };
     try {
       await page.evaluate(() => { const A = window.FIELD_APPS.find(a => a.id === 'trickshots'); window.setFieldApp(A); const D = A._debug, [c, r] = D.cellOfIdx(1); D.GAMES.clear(); D.fly(c, r); D.LIVE = { c, r }; D.gameAt(c, r); });
       // (settled, not a fixed 3 s: in a part of its own the page is fresh and its frames slow, and a hold during the flight was a pan)
       await drawn(page, 500); await page.evaluate(() => window.__settle());
-      if (!(await shown())){ await page.click('#bbHandle'); await drawn(page, 800); }
+      if (!(await shown())){ await clickDots(); await drawn(page, 800); }
       out.up = await shown();
       // (Nov 22: "Long press should not show hide the bottom browser.   Add an x to the upper left of the bottom browser to close.": the row's real × shuts
       //  it, at the row's upper left; a real long press then leaves it shut, and the real dots open it again)
-      out.xAt = await page.evaluate(() => { const x = document.getElementById('bbClose').getBoundingClientRect(), b = document.getElementById('boardBrowser').getBoundingClientRect(); return x.width > 20 && x.left - b.left < 60 && x.top - b.top < 40; });
-      await page.click('#bbClose'); await drawn(page, 1500);
+      /* (Nov 28: "Remove the x from the bottom toolbar." and "Move the bottom button to show bottom browser to the upper left": the row's own × is gone
+         and the dots stand at the screen's upper left (`#bbHandle`, moved to the body); a real click on them shuts the row as it opened it) */
+      out.xAt = await page.evaluate(() => { const h = document.getElementById('bbHandle').getBoundingClientRect(); return h.width > 20 && h.left < 40 && h.top < 40; });
+      await clickDots(); await drawn(page, 1500);
       out.shut = !(await shown());
       await hold(); out.heldShut = !(await shown());
-      await page.click('#bbHandle'); await drawn(page, 800); out.dotsOpen = await shown();
+      await clickDots(); await drawn(page, 800); out.dotsOpen = await shown();
       await hold(); out.heldOpen = await shown();
       await page.evaluate(() => { const A = window.FIELD_APPS.find(a => a.id === 'simon'); window.setFieldApp(A); });
       await drawn(page, 2500);
@@ -98,7 +103,7 @@ try {
     const ok = !out.err && out.up && out.xAt && out.shut && out.heldShut && out.dotsOpen && out.heldOpen && out.simon && out.simon.before === out.simon.after
       && out.mines && out.mines.holdFlag === true && out.mines.holdRow === true && out.mines.flagMode === 'Taps: flag' && out.mines.tapFlag === true;
     if (!ok) failures.push(`[bottom row] ${JSON.stringify(out)}`);
-    console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} the row's × shut trick shots' row and a real long press left it shut, the dots opened it and a long press left it open; in Simon a hold left the row alone; in Minesweeper a hold on a covered square flagged it and one on an open square did nothing, and Taps: flag (the real F) flagged by a real click`);
+    console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} the dots at the upper left shut trick shots' row and a real long press left it shut, the dots opened it and a long press left it open; in Simon a hold left the row alone; in Minesweeper a hold on a covered square flagged it and one on an open square did nothing, and Taps: flag (the real F) flagged by a real click`);
   }
   // A DOUBLE TAP BRINGS A BOARD IN (Oct 16: "double click should select the board and move it into the default position,
   // unless the game has a good reason not to."): in every game a double tap (real touches) on another board selects it and
@@ -795,10 +800,11 @@ try {
     const r = await page.evaluate(() => { const n = document.getElementById('bbName'), h = document.getElementById('bbHandle'), m = document.getElementById('bLoadImage'), rc = n.getBoundingClientRect();
       return { name: n.textContent, shown: getComputedStyle(n).display !== 'none' && rc.width > 0, dots: getComputedStyle(h).display, menu: m.textContent }; });
     if (r.name !== 'shown-name.md' || !r.shown) bad.push('the file name is not over the open row: ' + JSON.stringify(r));
-    if (r.dots !== 'none') bad.push('the dots are shown while the row is open: ' + r.dots);
+    // (Nov 28: "Don't hide the x button on the upper left.": the dots stay at the screen's upper left, the row open or shut; until then they gave way to the name)
+    if (r.dots === 'none') bad.push('the dots at the upper left went while the row was open');
     if (r.menu !== 'Open\u2026') bad.push('the menu item says ' + JSON.stringify(r.menu));
     if (bad.length) failures.push('[loaded name] ' + bad.join('; '));
-    console.log(`${bad.length ? 'FAIL' : 'ok  '} loaded name: the open row carries the file's name in place of the dots, and the menu item says Open`);
+    console.log(`${bad.length ? 'FAIL' : 'ok  '} loaded name: the open row carries the file's name, the dots stay at the upper left, and the menu item says Open`);
     await page.evaluate(() => { if (!document.body.classList.contains('bb-collapsed')) document.getElementById('bbHandle').click(); });
   }
   // EVERY LOAD IS A FRESH SET (Nov 1: "opening images, reset the display, so the aspect ratio and number of images are set by each loading of a set of
@@ -963,24 +969,26 @@ try {
       if (bd.length) failures.push('[swipe auto move] ' + bd.join('; '));
       console.log(`${bd.length ? 'FAIL' : 'ok  '} swipe auto move: speeds ${sw.slow.toFixed(2)} → ${sw.fast.toFixed(2)} → ${sw.slowAgain.toFixed(2)} screens a second by the swipe, a tap stopped it`);
     }
-    // THE TILT NUB IS GRABBED, NOT CHASED (Nov 4: "I can't grab the tilt nub on the left scroll bar for tilt."): a real press on the nub and a
+    // THE TILT IS GRABBED, NOT CHASED (Nov 4, a ring since Nov 28: "I can't grab the tilt nub on the left scroll bar for tilt."): a real press on the nub and a
     // real drag down the rail must leave the nub under the finger as it goes (it trailed by seconds on the tangent ramp), and let go it stays.
     {
       await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => (a.id || a.name) === 'checkers')));
       await drawn(page, SETTLE_MS);
-      const nub = () => page.evaluate(() => { const m = document.getElementById('tiltMark').getBoundingClientRect(); return { x: m.left + 10, y: m.top + 4 }; });
-      const n0 = await nub();
-      const hit = await page.evaluate(([x, y]) => (document.elementFromPoint(x, y) || {}).id, [n0.x, n0.y]);
+      /* (Nov 28: "Increase the font size.   Move the tilt underneath the rotation and convert it to you": the tilt is a ring under the turn ring,
+         its nub put away; the ring is grabbed in its middle and dragged across by the real mouse, and the tilt follows the finger) */
+      const ring = () => page.evaluate(() => { const r = document.getElementById('tiltZone').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, pitch: window.FIELD_WORLD.st.pitch }; });
+      const n0 = await ring();
+      const hit = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e && (e.id || (e.parentElement && e.parentElement.id)); }, [n0.x, n0.y]);
       await page.mouse.move(n0.x, n0.y); await page.mouse.down();
-      for (let i = 1; i <= 8; i++){ await page.mouse.move(n0.x, n0.y + i * 10); await page.waitForTimeout(30); }
+      for (let i = 1; i <= 8; i++){ await page.mouse.move(n0.x - i * 10, n0.y); await page.waitForTimeout(30); }
       await page.waitForTimeout(150);
-      const n1 = await nub();
+      const n1 = await ring();
       await page.mouse.up();
       const bd = [];
-      if (hit !== 'tiltZone') bd.push('the nub is covered by ' + hit);
-      if (Math.abs(n1.y - (n0.y + 80)) > 12) bd.push(`the nub trailed the finger: finger ${n0.y + 80}, nub ${n1.y.toFixed(1)}`);
-      if (bd.length) failures.push('[tilt nub grab] ' + bd.join('; '));
-      console.log(`${bd.length ? 'FAIL' : 'ok  '} tilt nub grab: dragged 80 px, the nub is at ${(n1.y - n0.y).toFixed(0)} px`);
+      if (hit !== 'tiltZone') bd.push('the tilt ring is covered by ' + hit);
+      if (!(Math.abs(n1.pitch - n0.pitch) >= 3)) bd.push(`the tilt did not follow the drag: ${n0.pitch.toFixed(1)}° to ${n1.pitch.toFixed(1)}°`);
+      if (bd.length) failures.push('[tilt ring grab] ' + bd.join('; '));
+      console.log(`${bd.length ? 'FAIL' : 'ok  '} tilt ring grab: dragged 80 px across, the tilt went from ${n0.pitch.toFixed(1)}° to ${n1.pitch.toFixed(1)}°`);
     }
   }
 } catch (e){
