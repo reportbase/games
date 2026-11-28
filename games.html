@@ -19250,11 +19250,14 @@ const ARCADE = (() => {
   // A difficulty switch, remembered: easy → normal → hard. It takes effect with the next puzzle. at(c, r): a board's own (above).
   // (own: the game has levels of its own by ring, 1 to 5, as Sokoban, the tilt maze and Simon do, so neither the label's
   //  "at the corner" nor the steps at rings 7 and 31 apply: its title says how it goes)
-  function difficulty(key, title, own){
-    let v = load(key, 'normal'); if (!/^(easy|normal|hard)$/.test(v)) v = 'normal';
+  // (extreme: a fourth step after Hard, for a game that has one, Nov 28, 3D Tetris: "Add extreme difficulty level of 10 x 10"; the game reads it
+  //  from `get()` and says what it means, and the field's flight goes to a board of its level, 6)
+  function difficulty(key, title, own, extreme){
+    const ORDER = extreme ? ['easy', 'normal', 'hard', 'extreme'] : ['easy', 'normal', 'hard'];
+    let v = load(key, 'normal'); if (!ORDER.includes(v)) v = 'normal';
     const L = { get: () => v, set: x => { v = x; }, at: (c, r) => levelOn(v, c, r) };
     L.item = { label: () => 'Difficulty: ' + levelName(v), title: (title || '') + (own ? '' : FARTHER),
-               on(){ v = v === 'easy' ? 'normal' : v === 'normal' ? 'hard' : 'easy'; save(key, v); try { window.flyToLevel && window.flyToLevel({ easy: 1, normal: 3, hard: 5 }[v]); } catch {} } };
+               on(){ v = ORDER[(ORDER.indexOf(v) + 1) % ORDER.length]; save(key, v); try { window.flyToLevel && window.flyToLevel({ easy: 1, normal: 3, hard: 5, extreme: 6 }[v]); } catch {} } };
     return L;
   }
   /* BOARD GAMES (Sep 28): after a move, a click; a chime when you take (or turn) pieces, a buzz when
@@ -29571,6 +29574,8 @@ const BLOCKOUT_APP = (() => {
     { P: 5, H: 6, set: BASIC, fall: 0.9,  lock: 0.6 },
     { P: 5, H: 6, set: EXT,   fall: 0.75, lock: 0.5 },
     { P: 5, H: 6, set: EXT,   fall: 0.6,  lock: 0.4 },
+    // (level 6, Extreme only, Nov 28: "Add extreme difficulty level of 10 x 10": every board a 10 × 10 pit, the pentacubes, fast)
+    { P: 10, H: 6, set: EXT,  fall: 0.6,  lock: 0.4 },
   ];
   /* EVERY BOARD ITS OWN PUZZLE (Oct 23: "whats next for 3d tetris", then "1,2": the first "every board its own challenge: a pit
      already part-filled with gaps, and a fixed list of pieces to clear it with", the second the see-through stack, below). A
@@ -29586,12 +29591,13 @@ const BLOCKOUT_APP = (() => {
     { L: 2, k: 4, spare: 1 },
     { L: 3, k: 5, spare: 1 },
     { L: 3, k: 7, spare: 1 },
+    { L: 2, k: 8, spare: 2 },      // (Extreme's 10 × 10: two layers of a hundred cells, eight pieces out of them)
   ];
   const PZ_FALL = 2.5, PZ_LOCK = 1.2, PZ_TRIES = 24, CARVE_TRIES = 300;
   // the menu's Mode (puzzles, or the endless game as it was) and See-through, kept
   const SET = { mode: ARCADE.load('blockout.mode', 'puzzle') === 'endless' ? 'endless' : 'puzzle', glass: ARCADE.load('blockout.glass', 'on') !== 'off' };
   const puzzling = () => SET.mode === 'puzzle';
-  const DL = ARCADE.difficulty('blockout.level', 'Every board plays at its own level, harder the farther it is from the corner: a 3 × 3 pit of flat pieces near it, then 4 × 4, then 5 × 5 with pieces that are not flat and, farther out, pieces of five cubes falling faster. Easy, Normal and Hard move every board a level up.', true);
+  const DL = ARCADE.difficulty('blockout.level', 'Every board plays at its own level, harder the farther it is from the corner: a 3 × 3 pit of flat pieces near it, then 4 × 4, then 5 × 5 with pieces that are not flat and, farther out, pieces of five cubes falling faster. Easy, Normal and Hard move every board a level up. Extreme makes every board a 10 × 10 pit.', true, true);
   const say = BOARD_KIT.say(2000, () => QUIET);
   const fieldGS = BOARD_KIT.gs;
   const gkey = BOARD_KIT.gkey;
@@ -29599,7 +29605,7 @@ const BLOCKOUT_APP = (() => {
   const boardIdx = BOARD_KIT.boardIdx;
   const ringOf = BOARD_KIT.ringOf;
   const ringLevel = BOARD_KIT.ringLevel;
-  const levelAt = idx => BOARD_KIT.levelAt(idx, DL);
+  const levelAt = idx => DL.get() === 'extreme' ? 6 : BOARD_KIT.levelAt(idx, DL);   // (Extreme: every board level 6, the 10 × 10)
   const lvOf = (c, r) => levelAt(boardIdx(c, r));
   let rnd = Math.random, QUIET = false, LIVE = null;
 
