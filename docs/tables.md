@@ -1675,3 +1675,10 @@ puts it away (its rim gold while the dial is up); its presses are kept from the 
 first try let through, so the field took the press as a tap on the table and put the dial away). Checked by a probe in 9-ball: the button above the
 bar; a real click showed the dial, a second put it away; a real 3 s hold on the table brought no dial; a real drag still turned the cue (0.087 rad);
 no page error. In the headless renderer a frame can come later than `CTL_GONE` (1.2 s), so the probe reads the dial right after each click.
+
+**The pull remembered, half at first; a tap on the table shoots** (Nov 28: "Default pull is 50%.   Save last pull value.   Tapping board pulls
+default value."). The power bar's last pull that shot is kept (`PULL.f`, localStorage `trickshots.pull`; half the bar the first time) and the bar's
+fill shows it while it rests. A tap on your table (`onCellTap`) now shoots at it (power 2 + 58 × the pull; 31 at half); with the spin dial up the
+tap only puts the dial away, and a tap during a shot, on the computer's turn or with the rack over does what it did. Checked by a probe in 9-ball:
+the bar half full at first; a tap on the table (`onCellTap` called, not a real touch) shot at power 31; a real 50 px pull shot at 14.5, saved 0.21
+and left the bar at 21%; no page error.

@@ -1237,7 +1237,9 @@
      boards.": while a ring is held, `body.ring-held`, the bottom row of boards is hidden and #ringValue stands there, saying the heading or the tilt.) */
   #ringValue { position: fixed; left: 50%; bottom: 18px; translate: -50% 0; z-index: 60; display: none; pointer-events: none;
                font: 700 2rem/1 var(--ui-sans, system-ui, sans-serif); color: var(--hot); text-shadow: 0 2px 6px rgba(4,6,10,.9);
-               font-variant-numeric: tabular-nums; white-space: nowrap; }
+               font-variant-numeric: tabular-nums; white-space: nowrap; text-align: center; }
+  #ringValue .rvName { display: block; font-size: 1rem; margin-bottom: 6px; }   /* (the name over the value, Nov 28: "show the text and value on separate rows") */
+  #ringValue .rvVal { display: block; }
   body.ring-held #ringValue { display: block; }
   body.ring-held #boardBrowser { visibility: hidden; }
   #yawZone .ym, #tiltZone .ym { position: absolute; top: 4px; transform-origin: 50% 0; translate: -50% 0; font: 700 1.125rem/1 var(--ui-sans, system-ui, sans-serif);
@@ -58153,6 +58155,9 @@ const TRICK_APP = (() => {
      board framed, and while a shot plays (`ctlSync`, each frame from the framed board's viewOf). */
   // (shown only while the board played is CTL_PX across or more, and gone once it has not been drawn for CTL_GONE ms: 1.2 s, since
   //  on a slow machine a frame can take most of a second, and at 0.45 s the controls blinked out between frames, Oct 23)
+  /* THE PULL REMEMBERED (Nov 28: "Default pull is 50%.   Save last pull value.   Tapping board pulls default value."): the bar's last pull that shot
+     is kept (localStorage trickshots.pull; half the bar the first time) and the bar shows it while it rests; a tap on your table shoots at it. */
+  const PULL = { f: (() => { const v = +ARCADE.load('trickshots.pull', '0.5'); return isFinite(v) && v > 0.03 && v <= 1 ? v : 0.5; })() };
   const CTL = { el: null, tip: null, pull: null, fill: null, label: null, drawn: '', g: null, pulling: null, seen: 0 }, CTL_PX = 300, CTL_GONE = 1200;
   function ctlEnsure(){
     if (CTL.el || typeof document === 'undefined') return CTL.el;
@@ -58210,8 +58215,10 @@ const TRICK_APP = (() => {
       P.f = f; fill.style.height = (f * 100) + '%'; setPower(g, 2 + 58 * f); try { window.fieldWake && window.fieldWake(); } catch {} };
     pull.addEventListener('pointerdown', e => { const g = CTL.g; if (!g || g.anim) return; CTL.pulling = { y0: e.clientY, was: g.power, f: 0 }; try { pull.setPointerCapture(e.pointerId); } catch {} try { ARCADE.audio(); } catch {} pullTo(e); e.preventDefault(); });
     pull.addEventListener('pointermove', e => { if (CTL.pulling) pullTo(e); });
-    const pullEnd = go => { const P = CTL.pulling, g = CTL.g; if (!P) return; CTL.pulling = null; fill.style.height = '0';
-      if (g && go && P.f > 0.03) shoot(g); else if (g) setPower(g, P.was); touch(); };
+    const pullEnd = go => { const P = CTL.pulling, g = CTL.g; if (!P) return; CTL.pulling = null;
+      if (g && go && P.f > 0.03){ PULL.f = P.f; try { ARCADE.save('trickshots.pull', String(PULL.f)); } catch {} shoot(g); } else if (g) setPower(g, P.was);
+      fill.style.height = (PULL.f * 100) + '%'; touch(); };
+    fill.style.height = (PULL.f * 100) + '%';
     pull.addEventListener('pointerup', () => pullEnd(true)); pull.addEventListener('pointercancel', () => pullEnd(false));
     return el;
   }
@@ -58665,7 +58672,7 @@ const TRICK_APP = (() => {
         if (u != null) edTap(u, v); return true; }
       LIVE = { c, r }; const g = gameAt(c, r);
       if (!g){ say('This board\'s trick shot is still being made; a moment.', 1500); return true; }
-      if (CTL.spin){ CTL.spin = false; touch(); }                             // (any tap puts the spin inset away, Nov 22)
+      const hadSpin = CTL.spin; if (CTL.spin){ CTL.spin = false; touch(); }   // (any tap puts the spin inset away, Nov 22)
       if (g.rp){ g.rp.paused = !g.rp.paused; touch(); return true; }           // (a replay: a tap stops it on this shot and goes on)
       if (g.anim){ finish(g); behindCue(g); return true; }                    // a tap during the shot jumps to its end (wander's)
       if (g.nine && g.nine.over) return app.onReset(c, r), true;   // (the rack over: a tap racks again)
@@ -58677,7 +58684,10 @@ const TRICK_APP = (() => {
          the cue stick."): a tap on a point used to aim the shot at it, so a stray touch threw the aim away. Now a tap only shuts the spin inset if it
          is up; the cue is moved by dragging it, the arrow keys and the row. */
       if (pickAt(g, u, v)){ behindCue(g); return true; }   // (bumper pool: a tap on one of your balls plays it)
-      CTL.spin = false; touch(); return true;
+      // (Nov 28: a tap on your table shoots at the pull last used, half the bar at first; with the spin dial up the tap only puts it away)
+      if (hadSpin) return true;
+      if (!g.anim && !(g.nine && (g.nine.turn || g.nine.over))){ setPower(g, 2 + 58 * PULL.f); shoot(g); touch(); }
+      return true;
     },
     onCellHold(c, r){ if (ED.on) return true; restart(c, r); say('The table as it was set.', 1400); return true; },
     // a press and a drag aims, the preview following; in free play a press on a ball moves it (wander's: set up any trick shot)
@@ -72110,8 +72120,9 @@ function updateStripMarkers(dt){
   { const yH = yz && yz.classList.contains('dragging'), tH = tz.classList.contains('dragging'), held = yH || tH;
     document.body.classList.toggle('ring-held', held);
     if (held){ if (!M.rv){ M.rv = document.createElement('div'); M.rv.id = 'ringValue'; document.body.appendChild(M.rv); }
-      const t = yH ? 'Heading ' + Math.round((((st.yaw || 0) % 360) + 360) % 360) % 360 + '\u00b0' : 'Tilt ' + Math.round(st.pitch) + '\u00b0';
-      if (M.rv.textContent !== t) M.rv.textContent = t; } }
+      const name = yH ? 'Heading' : 'Tilt', val = (yH ? Math.round((((st.yaw || 0) % 360) + 360) % 360) % 360 : Math.round(st.pitch)) + '\u00b0';
+      if (M.rv._t !== name + val){ M.rv._t = name + val; M.rv.innerHTML = ''; const a = document.createElement('span'); a.className = 'rvName'; a.textContent = name;
+        const b = document.createElement('span'); b.className = 'rvVal'; b.textContent = val; M.rv.append(a, b); } } }
   // the tilt ring (Nov 28): tilt a at d = (a − the view's)/TILT_STEP marks from the middle, at x = s/(1 + |s|) of the half bar, s = d/H, a larger
   // tilt to the right; only the tilts the view can take (the floor to PITCH_MAX), no wrap
   if (!M.tm){ M.tm = []; for (let a = 0; a <= 90; a += TILT_STEP){ const el = document.createElement('div'); el.className = 'ym'; el.dataset.a = a; el.textContent = a + '\u00b0'; tz.appendChild(el); M.tm.push(el); } }
