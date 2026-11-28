@@ -739,3 +739,6 @@ release; a ctrl+wheel showed "Height 0.37 boards", gone after; no page error. No
   (3D Tetris gave them only while a piece fell). `toolBarTick` now keeps a game's last buttons (`_toolBarLast`), dimmed and doing nothing when pressed
   (`data-idle`), until the game gives them again or another app is up; only the menu's Rings: off puts the ring away. 3D Tetris gives its buttons whenever
   its board is framed, dimmed until a piece falls (See-through works either way).
+- **The rings' type the readout's size** (Nov 28: "The font size of the rotate and tllt rings should match the readout on the bottom"): the heading and tilt
+  marks (`.ym`) are 1.375rem bold, the size of the values in the readout at the foot (`#footStats`), from 1.125rem; a mark's room in the ring
+  (`yawRingGeo`'s item) 60px from 50, so they do not crowd (none overlapping at 1280 wide).

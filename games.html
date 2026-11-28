@@ -1261,7 +1261,9 @@
      pans the view, `body.view-moving`, and comes back when the hand lets go) */
   body.view-moving #gameBar, body.view-moving #ringName { visibility: hidden; }
   body.rings-off #yawZone, body.rings-off #tiltZone, body.rings-off #gameBar, body.rings-off #ringName { display: none !important; }
-  #yawZone .ym, #tiltZone .ym { position: absolute; top: 4px; transform-origin: 50% 0; translate: -50% 0; font: 700 1.125rem/1 var(--ui-sans, system-ui, sans-serif);
+  /* (Nov 28: "The font size of the rotate and tllt rings should match the readout on the bottom": the marks the size of #footStats's values, 1.375rem,
+     and a mark's room in the ring, `yawRingGeo`'s item, 60px from 50 so they do not crowd) */
+  #yawZone .ym, #tiltZone .ym { position: absolute; top: 4px; transform-origin: 50% 0; translate: -50% 0; font: 700 1.375rem/1 var(--ui-sans, system-ui, sans-serif);
                  color: rgba(190,208,222,.9); text-shadow: 0 1px 3px rgba(4,6,10,.9); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
   #yawZone .ym::after, #tiltZone .ym::after { content: ''; display: block; width: 1px; height: 7px; margin: 3px auto 0; background: currentColor; opacity: .7; }
   #yawZone .ym.on, #tiltZone .ym.on { color: var(--hot); }
@@ -72126,7 +72128,7 @@ window.PINCH_PITCH_OFF = true;
 /* THE TURN RING'S MEASURES (Nov 28): a mark every YAW_STEP degrees; `item` the room a mark wants; H, the thumb, set so the marks either side of
    the middle are an item apart, half/(H + 1) = item, as the games bar's ring sets its own. */
 const YAW_STEP = 15, TILT_STEP = 5;
-function yawRingGeo(z){ const W = z.clientWidth || 360, item = 50, half = Math.max(item, W / 2 - item / 2); return { mid: W / 2, half, item, H: Math.max(1, half / item - 1) }; }
+function yawRingGeo(z){ const W = z.clientWidth || 360, item = 60, half = Math.max(item, W / 2 - item / 2); return { mid: W / 2, half, item, H: Math.max(1, half / item - 1) }; }
 // Turn the view to a heading, round the ground point the camera is looking at.
 function _turnViewTo(yawDeg){
   const back = camGeom().back, y0 = (st.yaw || 0) * Math.PI / 180;
