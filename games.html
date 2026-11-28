@@ -56489,7 +56489,7 @@ const TRICK_APP = (() => {
       const fr = G.s.frames, k = Math.min(fr.length - 1, Math.floor((now - G.at) / 1000 * 60));
       for (; G.rk < k; G.rk++){ const a = fr[G.rk], b = fr[G.rk + 1], h = G.s.heights[G.rk + 1];
         for (let i = 0; i < G.balls.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) G.rot[i] = roll(G.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
-      if (k < fr.length - 1) return { ...rest, pos: G.balls.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], G.s.heights[k][i]]), trail: { fr, k, hz: 60 } };
+      if (k < fr.length - 1) return { ...rest, pos: sinking(G.s, G.balls, G.balls.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], G.s.heights[k][i]]), (now - G.at) / 1000, 60), trail: { fr, k, hz: 60 } };
       G.s = null; G.k++; G.balls = tableOf(m, G.gm, G.gm.s[G.k].split('|')[0]); G.phase = 'gap'; G.at = now;
     }
     if (G.phase === 'gap'){ if (now - G.at > RUN_GAP * 1000){ G.phase = 'aim'; G.at = now; } wake(); }
@@ -56536,7 +56536,7 @@ const TRICK_APP = (() => {
       const fr = G.s.frames, k = Math.min(fr.length - 1, Math.floor((now - G.at) / 1000 * 60));
       for (; G.rk < k; G.rk++){ const a = fr[G.rk], b = fr[G.rk + 1], h = G.s.heights[G.rk + 1];
         for (let i = 0; i < g.balls.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) G.rot[i] = roll(G.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
-      if (k < fr.length - 1) return { B: g.balls, pos: g.balls.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], G.s.heights[k][i]]), ch: null, rot: G.rot, lv: g.lv, trail: { fr, k, hz: 60 } };
+      if (k < fr.length - 1) return { B: g.balls, pos: sinking(G.s, g.balls, g.balls.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], G.s.heights[k][i]]), (now - G.at) / 1000, 60), ch: null, rot: G.rot, lv: g.lv, trail: { fr, k, hz: 60 } };
       g.nine.hand = false; g.shots++; bgSeeded(G, () => m.finish(g, G.s)); G.s = null;
       if (g.nine.over || g.shots >= m.recShots()){ G.phase = 'over'; G.at = now; } else { G.phase = 'rest'; G.at = now; }
     }
@@ -57702,6 +57702,25 @@ const TRICK_APP = (() => {
     const w = B.find(b => b.cue && !b.sunk); if (w) behindCue({ ...g, balls: B, ang: L.cue.ang, anim: null, rp: null }, g);
     touch();
   }
+  /* A BALL DROPS INTO ITS POCKET (Nov 28: "Show a better animation for when a ball falls into a pocket."): a ball potted used to vanish in the frame
+     it went down. Now for `DROP_T` after it the ball is still drawn, sliding from where it went down into the pocket's middle while it turns once
+     round it, shrinking to a third of its size and sinking below the cloth, eased out, so it is seen to drop through. `pos[i][3]` is the size
+     the drawing gives it (`itemsOf`). Applied wherever a shot is played by the clock: yours and the computer's, a replay, the boards no one plays. */
+  const DROP_T = 0.5;
+  function sinking(s, B, pos, el, hz){
+    if (!s || !s.sunk || !s.sunk.length) return pos;
+    const P = (M() && M().bumper) ? BP_POCK : POCKETS, fr = s.frames;
+    for (const sk of s.sunk){
+      if (!(sk.pocket >= 0) || !P[sk.pocket] || el < sk.t || el > sk.t + DROP_T) continue;
+      const i = B.findIndex(b => b.n === sk.n); if (i < 0 || pos[i]) continue;
+      let k = Math.min(fr.length - 1, Math.floor(sk.t * hz)); while (k > 0 && isNaN(fr[k][2 * i])) k--;
+      const x0 = fr[k][2 * i], z0 = fr[k][2 * i + 1]; if (isNaN(x0)) continue;
+      const [px, pz] = P[sk.pocket], u = (el - sk.t) / DROP_T, e = 1 - (1 - u) * (1 - u), a = e * Math.PI * 1.2, c = Math.cos(a), sn = Math.sin(a);
+      const dx = (x0 - px) * (1 - e), dz = (z0 - pz) * (1 - e);
+      pos[i] = [px + dx * c - dz * sn, pz + dx * sn + dz * c, -R * 0.9 * e, 1 - 0.67 * e];
+    }
+    return pos;
+  }
   function rpView(g){
     const rp = g.rp, B = rp.B, s = rp.s, fr = s.frames, now = performance.now();
     if (rp.paused){ rp.t0 = now - (rp.at || 0) * 1000; } else rp.at = (now - rp.t0) / 1000;
@@ -57712,7 +57731,7 @@ const TRICK_APP = (() => {
     for (; rp.rk < k; rp.rk++){ const a = fr[rp.rk], b = fr[rp.rk + 1], h = s.heights[rp.rk + 1];
       for (let i = 0; i < B.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) rp.rot[i] = roll(rp.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
     if (!rp.paused && e > (fr.length - 1) / 60 + RP_HOLD){ rpGo(g, rp.k + 1); return liveView(g); }
-    return { B, pos: B.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], s.heights[k][i]]), ch: null, lv: g.lv, rot: rp.rot, trail: { fr, k, hz: 60 }, rp: true };
+    return { B, pos: sinking(s, B, B.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], s.heights[k][i]]), e, 60), ch: null, lv: g.lv, rot: rp.rot, trail: { fr, k, hz: 60 }, rp: true };
   }
   function shoot(g){
     if (!g || g.anim || g.rp || (g.nine && g.nine.rt)) return false;
@@ -57809,7 +57828,7 @@ const TRICK_APP = (() => {
       soundsTo(an, el);
       for (; an.rk < k; an.rk++){ const a = fr[an.rk], b = fr[an.rk + 1], h = an.s.heights[an.rk + 1];   // each frame since the last drawn, rolled
         for (let i = 0; i < g.balls.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) g.rot[i] = roll(g.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
-      pos = g.balls.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], an.s.heights[k][i]]);
+      pos = sinking(an.s, g.balls, g.balls.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], an.s.heights[k][i]]), el, 60);
       if (k >= fr.length - 1 && (!g.ch || el > (fr.length - 1) / 60 + 0.9)){ finish(g); behindCue(g); return liveView(g); }   // a try's end held a moment
       return { B: g.balls, pos, ch: g.ch, rot: g.rot, trail: { fr, k, hz: 60 }, lv: g.lv };
     }
@@ -57822,7 +57841,7 @@ const TRICK_APP = (() => {
     if (t < AIM_T){ const o = R.shot, tip = { x: o.tip[0], y: o.tip[1] };
       return { B, pos: B.map(b => [b.x, b.z, 0]), ch: R.S.ch, lv: R.S.lv, rot: B.map((_, i) => R.rots[0].subarray(4 * i, 4 * i + 4)), sim: s, hz: s.hz, see: R.see, cue: { ang: o.a * D, power: o.p, elev: o.el, tip, chalk: true }, paths: 'all' }; }
     const k = Math.min(s.frames.length - 1, Math.floor((t - AIM_T) * s.hz)), f = s.frames[k], h = s.heights[k];
-    return { B, pos: B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], h[i]]), ch: R.S.ch, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: { fr: s.frames, k, hz: s.hz } };
+    return { B, pos: sinking(s, B, B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], h[i]]), t - AIM_T, s.hz), ch: R.S.ch, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: { fr: s.frames, k, hz: s.hz } };
   }
   function viewOf(c, r, bp){
     pump();
@@ -57957,7 +57976,8 @@ const TRICK_APP = (() => {
     V.B.forEach((b, i) => {
       const p = V.pos[i]; if (!p) return; const hgt = p[2] || 0;
       if (hgt > 0.01) out.push({ kind: 'tsShadow', u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * R), color: 0x000000 });
-      out.push({ kind: 'tsB' + b.n, u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * (b.r || R)), lift: Sb((b.r || R) + hgt), rot: V.rot ? V.rot[i] : null, color: 0xffffff });
+      const sz = p[3] == null ? 1 : p[3];   // (a ball dropping into its pocket shrinks: `sinking`)
+      out.push({ kind: 'tsB' + b.n, u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * (b.r || R) * sz), lift: Sb((b.r || R) * sz + hgt), rot: V.rot ? V.rot[i] : null, color: 0xffffff });
     });
     frameItems(out, V);
     // (the called pocket, two red rings about its mouth: CALL YOUR POCKET, above)
