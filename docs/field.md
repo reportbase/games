@@ -727,3 +727,8 @@ shows Heading and Tilt side by side (`.rvPair`, each its name over its value); a
 (`camGeom().h` over the board's width), while two fingers are down (`pinchD`) and for 1.2 s after a pinch step (`_zoomShownAt`, set by
 `pinchZoom` and by the trackpad's ctrl+wheel). Checked by a probe: a real mouse hold then pull showed "Heading 19° | Tilt 64°", gone on the
 release; a ctrl+wheel showed "Height 0.37 boards", gone after; no page error. Not checked: two real fingers (the touch pinch, `pinchD`).
+
+- **The games toolbar is always a ring, and steps aside while the view moves** (Nov 28: "When pinching or tap panning, hide the bottom toolbar.    Always show
+  bottom toolbar as a ring."): `makeRing`'s even row for chips that fit is gone, so a few chips turn and shrink toward the ends as many do (the band takes the
+  pointer whenever it has chips). While two fingers pinch, a long press steers or a press pans the view (`turn.panned`), `body.view-moving` hides `#gameBar`
+  and the ring's name label; they come back when the hand lets go. The block builder's smoke check compares the chips' centres, not their tops.
