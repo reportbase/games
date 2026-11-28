@@ -1644,3 +1644,9 @@ buttons at the foot); they are now chips in the games toolbar at the foot of the
 are), each press the same act (`onPlayAct`). The row's dots are still hidden while they are up: `playPadTick` now reads the `replay` mark on tool
 tiles as on play acts (`pad-replay`). Checked by a probe in 9-ball: a shot by a real pull of the bar, the replay begun, the toolbar shows
 ⏮ ⏸ ⏭ ⏹ and no play pad, the dots hidden; a real click on ⏹ ended the replay and the chips went; no page error.
+
+**The replay's buttons back on the play pad, and a replay shuts the row** (Nov 28: "Replay closes the bottom browser. Don't put the replay buttons
+on the toolbar."). The note above is undone: ⏮ ⏸/⏵ ⏭ ⏹ are the play pad's again (`playActs`), centred at the foot (`pad-replay`), and not chips in
+the toolbar. The play pad is hidden while the row is open, so a replay begun with the row up showed no buttons; beginning a replay (`onPlayAct`'s
+`rp`, the menu's Replay) now shuts the row. Checked by a probe in 9-ball: the row opened by a real click on the dots, a shot played, the replay
+begun: the row shut, the play pad showing ⏮⏸⏭⏹, no chips in the toolbar; a real click on ⏹ ended it; no page error.
