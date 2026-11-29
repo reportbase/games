@@ -1,0 +1,61 @@
+# Notes for an essay: a 3D simulation without trigonometry
+
+Compiled 29 Nov 2026 (Tom: "People lean on trig to much, let's keep pushing non-trig.   Compile what you learned for an essay.").
+Material for an essay, not the essay. Every number below was measured in the page (headless Chromium, `Math`'s trigonometric
+functions wrapped and counted); where something is a reading rather than a measurement it says so.
+
+## The thesis, as the work suggests it
+
+Trigonometry is a format for angles, and angles are how people speak about turns. Inside a simulation nothing needs to be an angle:
+a direction is a vector (or a slope), a turn is a fraction, a meeting is a dot product. Trig appears where a human's angle enters
+the program (an aim, a camera's heading) or leaves it (a number shown). In between it is mostly habit, and some of it is waste.
+
+## What was measured
+
+1. **Zero-g pool's whole game uses no trigonometry.** Three full games played by the computer, levels 1, 3 and 5 (87 shots, 65 balls
+   between them, every shot planned by flying several candidates): **0 trig calls**. Making 500 racks: **0**.
+   - Flight: position plus velocity times the step. Drag: the speed scaled.
+   - Two balls meeting: the line of centres as a vector, one square root for its length, the push along it by dot products.
+   - Walls: a comparison and a sign. Pockets: the squared distance to a corner point against the reach squared (no root at all).
+   - Aiming: the "ghost ball" (where the white must touch the target to send it at a corner) is the target's place moved back along
+     the corner's direction by two radii; how thin the cut is, is a dot product of two unit vectors. The computer's shaky hand is a
+     small random nudge to the direction vector, not an angle error.
+   - Turning the rack: by a half-slope t, the turn ((1 − t²)/(1 + t²), 2t/(1 + t²)), cosine and sine with neither called; a half
+     turn more is the pair negated. (Until 29 Nov it called `cos` and `sin` once per rack.)
+2. **The flat pool engine (trick shots, 9-ball …) uses trig at the edge, not in the physics.** One shot: **10 calls to turn the aim**
+   (`strikeOf`: the player's aim angle and the cue's tip become a direction and a spin) and **3 in the whole flight** of 281 frames.
+   The same finding as wander's ENG audit (no trig in the physics, trig only turning the aim into a direction).
+3. **The field drew about 1,616 trig calls a frame, and 95% of them were one number asked for again.** The board walk
+   (`buildInstances`) computed the camera tilt's cosine and sine inside its loop over rows: the same two values some 1,500 times a
+   frame. Asked once before the loop: **66 a frame**, nothing on the screen changed (the same numbers). The rest is the camera:
+   its field of view (`tan`), its zoom, the rails, all converting the view's angles (heading, tilt) into directions.
+
+## What it suggests
+
+- **Angles are an interface, not a representation.** The view is held as a heading and a tilt in degrees because people turn it that
+  way; every frame converts them back to directions. Held as a direction vector (and turned by a half-slope or a quaternion), the
+  conversions would mostly go. Untested here: a candidate next step for the camera.
+- **The one irreducible operation is the square root** (a length, to make a direction unit). Zero-g pool needs it per contact; pockets
+  avoid it by comparing squares.
+- **Much trig is not mathematics but repetition.** The field's 1,500 calls a frame were a constant recomputed: a habit of writing
+  `Math.cos(angle)` where the value is wanted, rather than keeping the value.
+- **Rational turns compose without drift.** Two half-slopes add by tangent addition, (a + b)/(1 − ab), in fractions; the series'
+  *Reads and Writes* §9 and essay 14 (*Rates, not angles*) take this up. Here it was only used to place a rack.
+
+## Cautions, for the essay to keep honest
+
+- A random half-slope is not a random angle. A half-slope drawn evenly in [−1, 1] gives turns denser toward ±90° than toward 0°
+  (density in the angle ∝ 1 + t²). For a rack's orientation that does not matter; where an even angle matters it does.
+- No speed was measured. Removing trig calls is not shown here to make anything faster; the field's hoist removed ~1,550 calls a
+  frame, which is cheap either way on a modern machine.
+- three.js uses trig inside (perspective, rotations given as angles). The counts above are the page's own calls through `Math`,
+  three.js's included where they go through `Math`; the GPU's work is not counted.
+- Zero-g pool is an easy case: no gravity, no spin, no rolling. The flat engine's spin and cloth are still trig-free in their physics,
+  which is the stronger evidence.
+
+## Where it is in the code
+
+- `ZEROG_APP` in `games.html`: `zgSim`, `zgMeet`, `zgCands`, `zgFirst`, `rackOf` (the half-slope turn).
+- `buildInstances`: `_cosP`, `_sinP` (the hoist).
+- `strikeOf` in `TRICK_APP` (the pool engine's aim, the one place its shots meet trig).
+- `docs/tables.md`, "Zero-g pool", for the game's account.

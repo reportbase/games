@@ -1794,3 +1794,8 @@ EDIT KIT.
   Probed (headless, 44 boards drawn, 90 s): speeds 0.5 ×3, 0.75 ×7, 1 ×15, 1.5 ×6, 2 ×8, 2.5 ×5; every board glowing within 65 s, ten shades at
   once; the first games ended at 75 s, 16 flashes by 90 s. Smoke part 5's zero-g check (run alone) checks the colours at four marks, a
   cleared game's flash and mark, and six speeds.
+- **No trigonometry** (Nov 29: "Does this use any trig", then "Yes.   People lean on trig to much, let's keep pushing non-trig."): the rack is
+  turned by a half-slope (`rackOf`: ((1 − t²)/(1 + t²), 2t/(1 + t²)), a half turn more the pair negated) and the white placed by a plain fraction;
+  `cos` and `sin` were called once per rack. Counted in the page with `Math`'s functions wrapped: three whole games (87 shots, every shot planned)
+  0 trig calls, 500 racks 0. What is left is the camera fit (`fitCube`, the view's heading and tilt). The account, with the field's and the
+  pool engine's counts, is `docs/notes-no-trig.md`.

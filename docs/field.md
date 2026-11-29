@@ -755,3 +755,10 @@ release; a ctrl+wheel showed "Height 0.37 boards", gone after; no page error. No
   Each passes to the game's own tap on the framed board while no game is in play there (Simon, Whack-a-mole and Mania only from ready or over), so a
   game under way is never touched. Left out: games whose first tap is already a move or that have no start (the board games, the puzzles, the tilt maze,
   the tanks, Air raid, the pool games). Checked with real clicks on Breakout, Pong, Simon, Tetris and 3D Tetris: each board brought in playing.
+
+## The tilt's cosine asked once (Nov 29)
+Tom: "People lean on trig to much, let's keep pushing non-trig." Counting `Math`'s trigonometric calls on the zero-g pool field: about 1,616 a
+frame, and some 1,500 of them were `buildInstances` asking for `Math.cos(cg.p)` and `Math.sin(cg.p)` on every row of its walk, the same two
+numbers each time. They are asked once before the rows now (`_cosP`, `_sinP`): 66 a frame, the same values, nothing on the screen changed. The
+rest is the camera's own angles turned into directions (`dynamicFovDeg`, `tabletopZoom`, `camGeom`, the rails). `docs/notes-no-trig.md` has the
+counts.
