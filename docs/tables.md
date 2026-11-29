@@ -1779,3 +1779,5 @@ EDIT KIT.
   tried, so a shot costs one flight, and it waits less while it shows no aim (`AIM_BG` 0.3 s, `REST_BG` 0.25 s; the board brought in keeps its
   1.6 s aim, its rest, and the full planner). Measured the same way: 37 shots in 40 s with the keeping fixed, 117 with the lite planner, and over
   60 s 495 shots with 54% of the boards in flight at any moment. On a phone's or a desktop's GPU the frames are many times more, so more.
+- **No readout** (Nov 29: "Remove the read out on bottom."): the board brought in no longer shows Game, Shots, Left and Par at the foot
+  (`footStats` gone); its title still says how its game goes.
