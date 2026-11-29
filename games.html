@@ -67403,6 +67403,7 @@ const _itemAt = { x: 0, z: 0 };
    `window.fieldFar` counts boards asked and kept, and why a small one was asked (new, epoch, due, size), for the tests. */
 const FAR_PX = 200, FAR_HOLD = 400, FAR_HOLD_MS = 200, FAR_N = { asked: 0, kept: 0, why: { new: 0, epoch: 0, due: 0, size: 0 } };
 window.fieldFar = FAR_N;
+FAR_N.wait = (...a) => _farWait(...a);   // (for the tests: the wait the rule gives, in ms)
 // (for the tests: each board kept now against a fresh ask, the most its pieces are off, in pixels at its size)
 FAR_N.drift = () => { const app = window.getFieldApp && window.getFieldApp(), out = []; if (!app || app !== _itemApp) return out;
   for (const [key, C] of _itemCache){ if (!(C.due > performance.now()) || !C.items || C.seen !== _itemFrame) continue;

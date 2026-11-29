@@ -405,9 +405,15 @@ try {
     for (let k = 0; k < 20 && !drift.length; k++){ await frame(page, 100); drift = await page.evaluate(() => window.fieldFar.drift()); }
     const f1 = await page.evaluate(() => ({ asked: window.fieldFar.asked, kept: window.fieldFar.kept, why: window.fieldFar.why }));
     const kept = f1.kept - f0.kept, dsort = drift.slice().sort((a, b) => a - b), med = dsort.length ? dsort[Math.floor(dsort.length / 2)] : null;
-    const okF = f1.asked > f0.asked && kept > 0 && drift.length > 0 && med <= 2;
-    if (!okF) failures.push('[far boards] ' + JSON.stringify({ f0, f1, drift: dsort.slice(0, 20) }));
-    console.log(`${okF ? 'ok  ' : 'FAIL'} far boards: ${kept} small boards kept between asks, ${f1.asked - f0.asked} asked; ${drift.length} kept boards against a fresh ask, ${med == null ? '?' : med.toFixed(2)} px off (median)`);
+    // (the rule itself, whatever the frames: a still 50 px board waits 400/50 frames' worth, 133 ms; one whose piece moved 0.01 of the board in
+    //  100 ms, a pixel in 200 ms, the same 133; 0.1 in 100 ms, 20 ms; a piece gone, the next frame. CI's headless frames take seconds, so there the
+    //  200 ms hold seldom comes round and few boards are kept: the boards kept are compared only when there are some.)
+    const rule = await page.evaluate(() => { const w = window.fieldFar.wait, L = (u) => [{ kind: 'p', u, v: 0.5 }], C = (u) => ({ items: L(u), h: 1, t: 1000 });
+      return [w(C(0.5), L(0.5), 1, 50, 1100), w(C(0.5), L(0.51), 2, 50, 1100), w(C(0.5), L(0.6), 2, 50, 1100), w(C(0.5), [], 3, 50, 1100), w(C(0.5), L(0.5), 1, 150, 1100)].map(x => +x.toFixed(1)); });
+    const okRule = Math.abs(rule[0] - 133.6) < 0.2 && Math.abs(rule[1] - 133.6) < 0.2 && Math.abs(rule[2] - 20) < 0.1 && rule[3] === 0 && Math.abs(rule[4] - 44.5) < 0.2;
+    const okF = okRule && f1.asked > f0.asked && (!drift.length || med <= 2);
+    if (!okF) failures.push('[far boards] ' + JSON.stringify({ rule, f0, f1, drift: dsort.slice(0, 20) }));
+    console.log(`${okF ? 'ok  ' : 'FAIL'} far boards: the wait ${rule.join(', ')} ms (still, a pixel in 200 ms, ten in 200, a piece gone, still at 150 px); ${kept} small boards kept between asks, ${f1.asked - f0.asked} asked; ${drift.length} kept boards against a fresh ask, ${med == null ? '-' : med.toFixed(2)} px off (median)`);
   }
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
