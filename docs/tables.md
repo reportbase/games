@@ -1771,3 +1771,11 @@ EDIT KIT.
   `pickAt`, the best scores; a tap on the board brought in does nothing. Checked (smoke part 5, run alone): the racks, another rack each game,
   the engine's three cases, the rules, a cleared board; the board brought in seen aiming (its dots drawn), shooting and heard (the cue, 7 balls,
   4 walls); a real click on it changing nothing. Looked at on a screen (headless): the aim on the watched board, the corner lit gold.
+- **Every board moving** (Nov 29: "There is very little activity, most boards don't move"): measured over the field, zoomed out (76 boards drawn,
+  headless, 3.3 frames a second), not one shot was played in 40 s. Only 60 boards' games were kept (`BG`), the oldest made dropped first, and with
+  more than 60 drawn each frame's new boards pushed out the ones drawn a moment before, which began again from their racks the next frame: none
+  ever got as far as a shot. Now a board is moved to the back of `BG` each time it is drawn, so only boards no longer drawn are dropped, up to
+  `BG_CAP` 600. And a board not brought in plans lite (`planGen(g, true)`): the likeliest pot by the geometry alone (`zgCands`), no flights
+  tried, so a shot costs one flight, and it waits less while it shows no aim (`AIM_BG` 0.3 s, `REST_BG` 0.25 s; the board brought in keeps its
+  1.6 s aim, its rest, and the full planner). Measured the same way: 37 shots in 40 s with the keeping fixed, 117 with the lite planner, and over
+  60 s 495 shots with 54% of the boards in flight at any moment. On a phone's or a desktop's GPU the frames are many times more, so more.

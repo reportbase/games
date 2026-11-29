@@ -30694,10 +30694,14 @@ const ZEROG_APP = (() => {
     g.anim = null; g.prev = null;
   }
   // the steady player: the likeliest pots flown at two powers, the most balls down kept; then its hand's error
-  function* planGen(g){
+  // (lite: a board looked at but not brought in flies nothing to plan: it takes the likeliest pot by the geometry alone, so a shot costs one
+  //  flight and a field of them keeps moving; Nov 29: "There is very little activity, most boards don't move")
+  function* planGen(g, lite){
+    if (lite){ const c = zgCands(g.balls)[0], t = nearest(g), w = g.balls[0]; const d = c ? c.d : t ? [t.x - w.x, t.y - w.y, t.z - w.z] : null; if (!d) return null;
+      const l = Math.hypot(...d); return { d: d.map(x => x / l + (rnd() - 0.5) * 2 * BOT_ERR), p: 12 }; }
     const C = zgCands(g.balls).slice(0, 6); let best = null;
     if (!C.length){ const t = nearest(g), w = g.balls[0]; if (t) C.push({ d: [t.x - w.x, t.y - w.y, t.z - w.z] }); }
-    for (const c of C) for (const p of [9, 15]){
+    for (const c of C) for (const p of lite ? [12] : [9, 15]){
       const s = zgSim(g.balls, c.d, p, pkOf(g)); yield;
       const sc = s.sunk.filter(q => q.n).length - (s.sunk.some(q => !q.n) ? 2 : 0) + 0.01 * Math.min(10, s.contacts.length);
       if (!best || sc > best.sc) best = { sc, d: c.d, p };
@@ -30719,16 +30723,21 @@ const ZEROG_APP = (() => {
      `SOON`), shows its aim (the way ahead dotted and the corner lit, longer on the board brought in, `AIM_SEEN`), shoots, and once the cube is
      clear (or its shots are out) holds the end for a moment and racks the board's next game (`G.game`, the rack made from the board's number
      and the game's, so every board goes on with games of its own). The board brought in is heard; its title and the foot say how it goes. */
-  const AIM_SEEN = 1600, AIM_BG = 900, REST = 700, HOLD = 3000;
-  const BG = new Map();
+  const AIM_SEEN = 1600, AIM_BG = 300, REST = 700, REST_BG = 250, HOLD = 3000;   // (a board not brought in shows no aim, so it waits little: AIM_BG, REST_BG)
+  /* (Nov 29: "There is very little activity, most boards don't move": no board was moving at all. Only 60 boards' games were kept, the oldest
+     made dropped first, and zoomed out more than 60 are drawn: each frame's new boards pushed out ones drawn a moment before, which began again
+     from their racks the next frame, round and round, and none ever shot. Now a board is moved to the back each time it is drawn, so only boards
+     no longer drawn are dropped, and up to `BG_CAP` are kept. The boards not brought in plan lite, by the geometry alone.) */
+  const BG = new Map(), BG_CAP = 600;
   function bgOf(c, r){
     const k = gkey(c, r), lv = lvOf(c, r); let G = BG.get(k);
     if (G && G.g.lv !== lv) G = null;
+    if (G && !G.next){ BG.delete(k); BG.set(k, G); }
     if (!G || G.next){ const game = G ? G.game + 1 : 0, g = newGame(boardIdx(c, r), lv, game); g.bot = true; g.state = 'play';
-      G = { g, game, phase: 'plan', at: performance.now(), gen: null, plan: null }; BG.delete(k); BG.set(k, G); if (BG.size > 60) BG.delete(BG.keys().next().value); }
+      G = { g, game, phase: 'plan', at: performance.now(), gen: null, plan: null }; BG.delete(k); BG.set(k, G); if (BG.size > BG_CAP) BG.delete(BG.keys().next().value); }
     const g = G.g, now = performance.now(), framed = !!(LIVE && LIVE.c === c && LIVE.r === r);
     if (G.phase === 'plan'){
-      if (!G.gen) G.gen = planGen(g);
+      if (!G.gen) G.gen = planGen(g, !framed);
       SOON.take(l => { const t0 = performance.now(); let r2; do { r2 = G.gen.next(); } while (!r2.done && performance.now() - t0 < l); if (r2.done){ G.gen = null; G.plan = r2.value; G.phase = 'aim'; G.at = now; if (G.plan){ g.aim = G.plan.d; g.power = G.plan.p; } } });
     }
     if (G.phase === 'aim' && now - G.at > (framed ? AIM_SEEN : AIM_BG)){
@@ -30739,7 +30748,7 @@ const ZEROG_APP = (() => {
       if (framed) soundsTo(g.anim, (now - g.anim.t0) / 1000);
       if ((now - g.anim.t0) / 1000 * ZG_HZ >= g.anim.s.frames.length - 1){ finish(g, g.anim.s); G.phase = g.state === 'done' ? 'over' : 'rest'; G.at = now; if (framed && g.state === 'done' && g.stars) SOUND.clear(); }
     }
-    if (G.phase === 'rest' && now - G.at > REST){ G.phase = 'plan'; }
+    if (G.phase === 'rest' && now - G.at > (framed ? REST : REST_BG)){ G.phase = 'plan'; }
     if (G.phase === 'over' && now - G.at > HOLD) G.next = true;
     return G;
   }
