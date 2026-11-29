@@ -391,6 +391,32 @@ try {
     if (!okL) failures.push('[letters] ' + JSON.stringify(r));
     console.log(`${okL ? 'ok  ' : 'FAIL'} letters: every digit's ink centred in its slot (off by ${Math.max(...r.off).toFixed(3)} of a digit at most), ${Math.min(...r.cap).toFixed(2)}–${Math.max(...r.cap).toFixed(2)} tall and under ${Math.max(...r.wide).toFixed(2)} wide, laid ${r.pitch} apart at height 0.1`);
   }
+  // FAR BOARDS, ASKED AS OFTEN AS THEY CAN SHOW IT (Nov 29: "Seems like the boards on the horizon of far away could reduce or eliminate data draw
+  // cycles", then "Refresh by pixel"): zoomed out in checkers, small boards are kept between asks, and a board kept now is within a couple of pixels
+  // of what a fresh ask gives (its pieces moved less than that since). (Headless frames are slow, so few are kept here; the 200 ms hold is time.)
+  {
+    current = 'far boards';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'checkers')));
+    await drawn(page, 1500);
+    await page.mouse.move(640, 400); for (let k = 0; k < 8; k++){ await page.mouse.wheel(0, -500); await frame(page, 250); }
+    await drawn(page, 2500);
+    const f0 = await page.evaluate(() => ({ asked: window.fieldFar.asked, kept: window.fieldFar.kept }));
+    let drift = [];
+    for (let k = 0; k < 20 && !drift.length; k++){ await frame(page, 100); drift = await page.evaluate(() => window.fieldFar.drift()); }
+    const f1 = await page.evaluate(() => ({ asked: window.fieldFar.asked, kept: window.fieldFar.kept, why: window.fieldFar.why }));
+    // (a board kept while one of its pieces was taken or came on has another count than a fresh ask: that is the hold's latency, up to 200 ms,
+    //  and counted apart; the pixels are judged on the boards whose pieces are the same ones)
+    const kept = f1.kept - f0.kept, gone = drift.filter(d => d === Infinity || d == null).length, dsort = drift.filter(d => d !== Infinity && d != null).sort((a, b) => a - b), med = dsort.length ? dsort[Math.floor(dsort.length / 2)] : null;
+    // (the rule itself, whatever the frames: a still 50 px board waits 400/50 frames' worth, 133 ms; one whose piece moved 0.01 of the board in
+    //  100 ms, a pixel in 200 ms, the same 133; 0.1 in 100 ms, 20 ms; a piece gone, the next frame. CI's headless frames take seconds, so there the
+    //  200 ms hold seldom comes round and few boards are kept: the boards kept are compared only when there are some.)
+    const rule = await page.evaluate(() => { const w = window.fieldFar.wait, L = (u) => [{ kind: 'p', u, v: 0.5 }], C = (u) => ({ items: L(u), h: 1, t: 1000 });
+      return [w(C(0.5), L(0.5), 1, 50, 1100), w(C(0.5), L(0.51), 2, 50, 1100), w(C(0.5), L(0.6), 2, 50, 1100), w(C(0.5), [], 3, 50, 1100), w(C(0.5), L(0.5), 1, 150, 1100)].map(x => +x.toFixed(1)); });
+    const okRule = Math.abs(rule[0] - 133.6) < 0.2 && Math.abs(rule[1] - 133.6) < 0.2 && Math.abs(rule[2] - 20) < 0.1 && rule[3] === 0 && Math.abs(rule[4] - 44.5) < 0.2;
+    const okF = okRule && f1.asked > f0.asked && (!dsort.length || med <= 2);
+    if (!okF) failures.push('[far boards] ' + JSON.stringify({ rule, f0, f1, drift: dsort.slice(0, 20) }));
+    console.log(`${okF ? 'ok  ' : 'FAIL'} far boards: the wait ${rule.join(', ')} ms (still, a pixel in 200 ms, ten in 200, a piece gone, still at 150 px); ${kept} small boards kept between asks, ${f1.asked - f0.asked} asked; ${dsort.length} kept boards against a fresh ask, ${med == null ? '-' : med.toFixed(2)} px off (median), ${gone} with a piece come or gone in the hold`);
+  }
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }
