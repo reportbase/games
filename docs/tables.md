@@ -1840,3 +1840,13 @@ the kit's), so the page works them out and hands them in with the shot (`simBp` 
 names the worker's flight (`simC`, `simB`, `simBpOn`) and what more to hand in. Pool hockey is stepped live and stays on the page.
 A worker's flight is the page's own to the bit for all three. Measured headless, the page's time on their boards a second: bowling 31 → 12 ms,
 bumper pool 34 → 8, three-cushion 10 → 8. Tested: part 5's pool section (the worker check now flies the three), part 7 (bowling, bumper pool) whole.
+
+**Part 5's three stale pool checks brought up to date** (29 Nov 2026, "Fix failure checks"). Each failed on `main` because the page had moved on, not
+because something was broken:
+- *The whole table and back* pressed the play pad's ▦, which went on Nov 28 ("Remove the bottom left full board icon"). It now checks there is no
+  button on the play pad outside a replay; the levels' search it also held (level 5 looks at more shots, a rack played out has a winner) is unchanged.
+- *Behind the white* asked for the view from where it stood, but a game already opens behind the white, so the zoom could not come down. It now
+  first raises the view over the whole table (`viewTo`, tilted 68°, turned a quarter), then asks: tilted 40°, on the shot's line, low, the white low in the middle.
+- *The replay* expected ▦ on the pad before and after, and a game with no shots in its log; the game holds shots from the checks before it. It now
+  expects the pad empty and the log to grow.
+Tested: part 5's pool section, every check passing. Nothing in `games.html` changed.
