@@ -1691,3 +1691,34 @@ pockets are its own (`BP_POCK`); bowling's ditch is no pocket and is left as it 
 computer's (`liveView`), a replay (`rpView`), the boards no one plays (`bakedView`, `bgView`) and the recordings (`shownOf`). Checked by a probe in
 9-ball: background boards sampled over a minute; the 5 into the corner pocket at (−10, 5) drawn curving in from (−9.37, 4.28), its size falling
 0.97 → 0.49 and its height to −0.31 across the samples; no page error. Not looked at on a screen.
+
+## Crowd pool (Nov 29)
+Tom: "The pool engine is very realistic.   I wonder if we could create a scaled up version of that for more complicated situations", then
+"Crowd tables" of the three offered, and "Yes, go ahead" to the plan. `CROWD_APP` (`TRICK_APP.crowd`), id `crowdpool`, an entry of `MATCH`
+('crowd') after bumper pool.
+- **The engine, scaled** (`pairs`, `pairsGrid`, `meet`, `CROWD_N` 40): every pair of balls was asked each substep whether it touched,
+  n(n − 1)/2 questions. Above 40 balls the table is cut into cells a little wider than the widest pair reaches and a ball asks only its own cell
+  and the eight round it, in the old order (i, then each j > i). Below 40 (every other game's rack) the loop is the one it was. Measured against
+  `main` in the page: breaks of 45, 78, 105, 136 and 171 small balls gave the same frames, contacts, pots and final places to the last digit, and
+  took 47–138% of the old loop's time, run to run (noisy; most of a flight is the per-ball work, not the pairs); 9-ball, straight pool, bowling and bumper pool
+  shots flown the same, bit for bit. A hundred balls fly in 60–80 ms in the headless software renderer.
+- **The rack** (`rackCr`): balls half a pool ball across (`CROWD_R`) and an eighth of its weight, `CROWD_ROWS` 9, 11, 13, 15, 17 rows (45, 66,
+  91, 120, 153 balls at levels 1–5), the triangle's place, the white's place on the head string and each ball's colour (`face`, one of the
+  fifteen, drawn as that ball: `itemsOf` uses `b.face || b.n`) the board's own. Each ball its own number `n`, so pots are counted one by one. The
+  pockets are the table's: a small ball drops easily, and a crowd is cleared by breaking it up and driving through it.
+- **The rules** (`crFinish`): you alone; every ball down a point; the white in a pocket back on the head spot and a shot more gone; `CROWD_SHOTS`
+  14, 13, 12, 11, 10 shots by level; the shots out or the table clear ends it. Par (`CROWD_PAR`, a share of the rack) is what the computer's hand
+  at the board's level sank, `crAuto` on three boards a level: 81% at level 2 (53–55 of 66), 69% at 3 (62–65 of 91), 72% at 4 (79–91 of 120),
+  60% at 5 (85–95 of 153); set 0.85, 0.8, 0.7, 0.7, 0.6 (level 1 not measured, set above level 2's). Three stars at par or the table clear, two
+  at three quarters of it, one below.
+- **The computer** (`crPlanGen`, `crCands`) only measures par: ghost-ball pots for the likeliest balls (the ghost the white's and the small
+  ball's radii away), the break into the middle of what is left and at the nearest ball, each at two powers, the most balls down kept.
+- **The preview** (`pathItems`): with more than 40 balls the ways of every ball and the touches drew a blot over the rack; there the white's way
+  is drawn and the ways of the balls it would put down. A ball's end ring is its own size (`b.r`; bowling's balls, 1.15 R, have rings that much
+  larger now).
+- **A board no one plays** (`crowdView`, `CR_VIEW`, 40 boards kept): its own break, flown once in the field's share of time and played again and
+  again (planning shot after shot at a tenth of a second a flight would not fit the share).
+- Checked (smoke part 5, "crowd pool", run alone): the rack sizes by level, unique numbers, the same board the same colours and another board
+  other colours; three balls one shot, the white down two shots gone; the table clear three stars; one ball with the last shot one star; the
+  title; a plan; a game played out; a board no one plays breaking its rack and moving; the real Space shoots. Looked at on a screen (headless):
+  the rack and the aim, and after the break the balls spread with 13 of 66 down. Not played by hand on a phone.

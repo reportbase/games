@@ -55680,14 +55680,38 @@ const TRICK_APP = (() => {
       step = a.fixed ? [0, 0] : isNaN(tau) ? pr([-over * n[0], -over * n[1]]) : [du[0] * tau, du[1] * tau];
       return { step, du, hit: true, n: m, tau: isNaN(tau) ? 0 : tau, hvC: isNaN(tau) ? h + v : c / Math.hypot(p[0] - w[0] * tau, p[1] - w[1] * tau) };
   }
+  /* MANY BALLS, ONE CELL AT A TIME (Nov 29: "The pool engine is very realistic.   I wonder if we could create a scaled up version of that for more
+     complicated situations"): every pair of balls was asked whether it touched, n(n − 1)/2 questions a substep, 11,000 of them for 150 balls. Above
+     `CROWD_N` balls the table is cut into cells a little wider than the widest pair can reach, and a ball asks only the balls in its own cell and the
+     eight round it, in the same order as before (i, then each j > i in turn): two balls in cells apart cannot touch, so what is found is what the
+     whole loop finds. Below `CROWD_N` (every rack of the other games) the loop is as it was, so their shots and their baked games are unchanged. */
+  const CROWD_N = 40;
   function pairs(B, log) {
-      for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
-          const A = B[i], Bb = B[j]; if (A.sunk || Bb.sunk) continue;
-          if (A.y > 0 || Bb.y > 0) { inAir(A, Bb, log); continue; }   // one of them off the cloth: the reading takes the height in
+      if (B.length > CROWD_N) return pairsGrid(B, log);
+      for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) meet(B[i], B[j], log);
+  }
+  function pairsGrid(B, log) {
+      let rm = 0; for (const b of B) if (!b.sunk && b.r > rm) rm = b.r;
+      const cs = 2 * rm + 0.05, cell = new Map(), key = (cx, cz) => cx * 65536 + cz, at = new Array(B.length);
+      for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.sunk) continue;
+          const cx = Math.floor(b.x / cs), cz = Math.floor(b.z / cs), k = key(cx, cz); at[i] = [cx, cz];
+          const L = cell.get(k); if (L) L.push(i); else cell.set(k, [i]); }
+      const near = [];
+      for (let i = 0; i < B.length; i++) { const c = at[i]; if (!c) continue;
+          near.length = 0;
+          for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const L = cell.get(key(c[0] + dx, c[1] + dz)); if (L) for (const j of L) if (j > i) near.push(j); }
+          near.sort((a, b) => a - b);
+          for (const j of near) meet(B[i], B[j], log);
+      }
+  }
+  function meet(A, Bb, log) {
+      {
+          if (A.sunk || Bb.sunk) return;
+          if (A.y > 0 || Bb.y > 0) { inAir(A, Bb, log); return; }   // one of them off the cloth: the reading takes the height in
           const ex = Bb.x - A.x, ez = Bb.z - A.z, d2 = ex * ex + ez * ez, rr = A.r + Bb.r;
-          if (!(rr * rr > d2) || d2 === 0) continue;   // the pair's h + v, squared, below 1: no root taken until it nears contact
+          if (!(rr * rr > d2) || d2 === 0) return;   // the pair's h + v, squared, below 1: no root taken until it nears contact
           const ia = image(A, Bb), ib = image(Bb, A);
-          if (!(ib.v + ia.v > 1)) continue;                 // contact is h + v = 1
+          if (!(ib.v + ia.v > 1)) return;                 // contact is h + v = 1
           const uA = [A.vx / A.r, A.vz / A.r], uB = [Bb.vx / Bb.r, Bb.vz / Bb.r];
           const ra = respond(A, ia, ib, uB, E_BALL, FRAME / SUB), rb = respond(Bb, ib, ia, uA, E_BALL, FRAME / SUB);
           // the grip between them (throw, spin passed on): where they touch, their surfaces slide across each other at
@@ -56742,6 +56766,7 @@ const TRICK_APP = (() => {
   function bgView(idx0){
     const m = M() || MATCH.nine, key = m.pre + idx0, now = performance.now(), wake = () => { try { window.fieldWake && window.fieldWake(); } catch {} };
     { const list = POOL_GAMES[m.key]; if (list && list.length) return bakedView(idx0, m, list, key, now, wake); }
+    if (m.loop) return crowdView(idx0, m, now, wake);   // (crowd pool: its own break, played again, Nov 29)
     let G = BG.get(key);
     if (G){ BG.delete(key); BG.set(key, G); } else { G = bgNew(idx0, 0, m); BG.set(key, G); if (BG.size > BG_CAP) BG.delete(BG.keys().next().value); }
     const g = G.g, pos = () => g.balls.map(b => b.sunk ? null : [b.x, b.z, b.ditch ? BWL_SINK : 0]);
@@ -56898,6 +56923,8 @@ const TRICK_APP = (() => {
                 planGen: (g, lv) => bwlPlanGen(g, lv), title: g => bwlTitle(g), sim: (...a) => simB(...a), brk: false, recShots: () => BWL_REC_SHOTS, bare: true, kitchen: true, ditch: true, app: null },
     bumper:   { key: 'bumper', pre: 'p', best: 'bp:', games: new Map(), rack: idx => rackBp(idx), cue: B => ({ ang: bpAim(B, 0), power: 16, elev: 0 }), fresh: () => bpNew(), see: () => BP_SEE, finish: (g, s) => bpFinish(g, s),
                 planGen: (g, lv) => bpPlanGen(g, lv), title: g => bpTitle(g), sim: (...a) => simBp(...a), brk: false, recShots: () => BP_REC_SHOTS, bare: true, bumper: true, pick: (g, b) => bpCanPick(g.balls, 0, b), app: null },
+    crowd:    { key: 'crowd', pre: 'd', best: 'cr:', games: new Map(), rack: idx => rackCr(idx), cue: B => ({ ang: crAim(B), power: 52, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => crFinish(g, s),
+                planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simulate(...a), brk: false, recShots: () => 1, loop: true, app: null },
   };
   const M = () => { try { const A = window.getFieldApp(); for (const k in MATCH) if (MATCH[k].app === A) return MATCH[k]; } catch {} return null; };
   const matchState = m => Object.assign(m.fresh(), { kind: m.key }), kindOf = g => MATCH[g.nine.kind];
@@ -57596,6 +57623,127 @@ const TRICK_APP = (() => {
       + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
   function bwlAuto(idx, lvA, lvB = lvA, maxShots = 80){ const g = matchAuto('bowl', idx, lvA, lvB, maxShots); return { shots: g.shots, over: g.nine.over, cleared: bwlCleared(g.balls), moves: g.nine.moves, balls: g.balls }; }
+  /* CROWD POOL (Nov 29: "The pool engine is very realistic.   I wonder if we could create a scaled up version of that for more complicated
+     situations", then "Crowd tables", and "Yes, go ahead" to the plan). An entry of `MATCH` ('crowd', id `crowdpool`): the pool table and its engine
+     with one big triangle of small balls racked at the foot, and you alone at the table, a fixed count of shots to sink as many as you can.
+     - THE RACK (`rackCr`): balls half a pool ball across (`CROWD_R`) and an eighth of its weight (the same stuff), packed in `CROWD_ROWS` rows, 45
+       at level 1 up to 153 at level 5; the white a full ball on the head string, a little off the middle by the board's number, and the triangle's
+       place and the balls' colours (`face`, one of the fifteen) the board's own. The pockets are the table's, so a small ball drops easily: a
+       crowd is cleared by breaking it up and driving through it. Every ball has its own number (`n`, 1 to N), so what goes down is counted ball by
+       ball; it wears the colour and number of its `face`.
+     - THE RULES (`crFinish`): every ball down on a shot is one more; the white in a pocket comes back to the head spot and costs a shot more; a
+       ball off the table goes back on the foot spot (`respot`). After `CROWD_SHOTS` shots (fewer farther out, as the balls are more) or the table
+       clear, the board is over: three stars at the board's par or better (`CROWD_PAR`, a fraction of the rack: what the computer's steady hand
+       sank, measured, docs/tables.md), two at three quarters of it, one for less; the table clear is three whatever.
+     - THE CONTACTS: above `CROWD_N` balls the engine asks only the balls nearby (`pairsGrid`), the same contacts in the same order.
+     - THE COMPUTER (`crPlanGen`) never plays you; it is what par was measured with: a ghost-ball pot for the few likeliest balls (the ghost a white
+       and a small ball's radii away, `crCands`), and the break into the thick of the rack, each at two powers, the best by the balls it sank.
+     - A board no one plays shows its own break, worked out once and played again (`crowdView`: a hundred balls take a tenth of a second to fly, too
+       long to plan shot after shot in the field's share of a frame). */
+  const CROWD_ROWS = [9, 11, 13, 15, 17], CROWD_SHOTS = [14, 13, 12, 11, 10], CROWD_R = R / 2, CROWD_SEE = [2, 2, 1, 1, 1];
+  const CROWD_PAR = [0.85, 0.8, 0.7, 0.7, 0.6];   // (of the rack: what the computer's steady hand sank, crAuto, three boards a level: 81%, 69%, 72%, 60% at levels 2–5; level 1 not measured, set above level 2's; docs/tables.md)
+  const crLv = g => Math.max(1, Math.min(5, g.lv || 1)), crTotal = g => g.balls.filter(b => !b.cue).length;
+  function rackCr(idx){
+    const lv = Math.max(1, Math.min(5, levelAt(idx || 0))), rows = CROWD_ROWS[lv - 1], rnd = rng((idx || 0) * 7919 + 53), sp = 2 * CROWD_R + 0.012;
+    const x0 = 0.8 + 0.8 * rnd(), B = [ballOf(0, HEAD[0], (rnd() - 0.5) * 1.6)];
+    for (let row = 0; row < rows; row++) for (let j = 0; j <= row; j++){
+      const n = B.length, face = 1 + Math.floor(rnd() * 15);
+      B.push({ ...ballOf(n, x0 + row * sp * 0.866, (j - row / 2) * sp), r: CROWD_R, m: 1 / 8, face, col: COLS[face], stripe: face >= 9 });
+    }
+    return B;
+  }
+  const crNew = () => ({ turn: 0, hand: false, fouls: [0, 0], left: 0, sank: 0, over: 0, stars: 0, said: '', plan: null, thinkAt: 0, planAt: 0 });
+  const crKey = g => 'cr:' + g.idx + '@' + g.lv;
+  const crPar = g => Math.round(CROWD_PAR[crLv(g) - 1] * crTotal(g));
+  const crLeft = g => g.nine.left || (g.nine.left = CROWD_SHOTS[crLv(g) - 1]);
+  // the break: the white straight at the triangle's head
+  const crAim = B => { const w = B.find(b => b.cue && !b.sunk), o = B.filter(b => !b.cue && !b.sunk).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+    return w && o ? Math.atan2(o.z - w.z, o.x - w.x) : 0; };
+  function crFinish(g, s){
+    const N = g.nine, pots = s.sunk.filter(p => p.n !== 0 && p.pocket >= 0).length, out = whiteOut(s);
+    crLeft(g);
+    g.balls = s.final.map(b => ({ ...b, vx: 0, vz: 0 })); respot(g.balls);
+    N.sank += pots; g.potted += pots; N.left -= out ? 2 : 1;
+    N.said = (pots ? pots + (pots === 1 ? ' ball' : ' balls') + ' down' : 'none down') + (out ? '; ' + out + ': back on the head spot, a shot more gone' : '');
+    const rest = g.balls.filter(b => !b.cue && !b.sunk).length;
+    if (!rest || N.left <= 0){ N.left = Math.max(0, N.left); N.over = 1;
+      if (!g.auto){ const par = crPar(g); N.stars = !rest || N.sank >= par ? 3 : N.sank * 4 >= par * 3 ? 2 : 1; const k = crKey(g); if (!(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } } }
+    else g.ang = crAim(g.balls);
+    N.plan = null; N.gen = null; N.thinkAt = 0; g.anim = null; g.dirty = true; if (!g.auto) touch();
+  }
+  // a pot for each ball and pocket with the white's line to its ghost (the white and the ball touching: their two radii apart) open and cut not too thin
+  function crCands(balls){
+    const w = balls.find(b => b.cue && !b.sunk), out = []; if (!w) return out;
+    for (const t of balls){ if (t.cue || t.sunk) continue;
+      for (const P of POCKETS){
+        const d = Math.hypot(P[0] - t.x, P[1] - t.z), ux = (t.x - P[0]) / d, uz = (t.z - P[1]) / d, gx = t.x + ux * (w.r + t.r), gz = t.z + uz * (w.r + t.r), dx = gx - w.x, dz = gz - w.z, dw = Math.hypot(dx, dz);
+        if (dw < 1e-6) continue;
+        const cut = (dx * -ux + dz * -uz) / dw; if (cut < 0.3) continue;
+        const a = Math.atan2(dz, dx), st = firstStop(balls, w, a); if (!st.ball || st.ball !== t) continue;
+        out.push({ a, q: cut / (1 + dw / 12) / (1 + d / 6) });
+      } }
+    return out.sort((x, y) => y.q - x.q);
+  }
+  const CR_TRY = [2, 3, 4, 5, 6];
+  function* crPlanGen(g, lvIn){
+    const lv = Math.max(1, Math.min(5, lvIn || g.lv || 1)), w = g.balls.find(b => b.cue && !b.sunk);
+    if (!w) return { a: g.ang, p: 30, tip: [0, 0], score: -1 };
+    const aims = crCands(g.balls).slice(0, CR_TRY[lv - 1]).map(c => c.a);
+    // (into the thick of what is left: at its middle, from the ball of it the white meets first)
+    const rest = g.balls.filter(b => !b.cue && !b.sunk), cx = rest.reduce((a, b) => a + b.x, 0) / (rest.length || 1), cz = rest.reduce((a, b) => a + b.z, 0) / (rest.length || 1);
+    aims.push(Math.atan2(cz - w.z, cx - w.x), crAim(g.balls));
+    let best = null;
+    for (const a of aims) for (const p of [24, 44]){
+      const st = strikeOf(a, 0, 0, p, MU_TIP, 0), sm = simulate(g.balls, st.dir, st.speed, st.w, st.vy); yield;
+      if (!sm) continue;
+      const score = sm.sunk.filter(q => q.n !== 0 && q.pocket >= 0).length - (whiteOut(sm) ? 2 : 0);
+      if (!best || score > best.score) best = { a, p, tip: [0, 0], score };
+    }
+    if (!best) best = { a: crAim(g.balls), p: 40, tip: [0, 0], score: -1 };
+    const u1 = Math.random() || 1e-9, u2 = Math.random(), gauss = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    return { a: best.a + gauss * NINE_ERR[lv - 1] * D, p: best.p, tip: best.tip, score: best.score };
+  }
+  function crTitle(g){
+    const N = g.nine, b = BEST[crKey(g)], tot = crTotal(g), left = crLeft(g), par = crPar(g);
+    return 'Crowd pool — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.sank + ' of ' + tot + ' down, tap to rack again'
+      : left + (left === 1 ? ' shot' : ' shots') + ' left · ' + N.sank + ' of ' + tot + ' down') + ' · par ' + par
+      + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
+  }
+  function crAuto(idx, lv, maxShots = 40){ const g = matchAuto('crowd', idx, lv, lv, maxShots); return { shots: g.shots, sank: g.nine.sank, total: crTotal(g), over: g.nine.over }; }
+  // a board no one plays: its break, flown once (CR_VIEW, a few dozen boards kept) and played again and again
+  const CR_VIEW = new Map();
+  function crowdView(idx0, m, now, wake){
+    let G = CR_VIEW.get(idx0);
+    if (G){ CR_VIEW.delete(idx0); CR_VIEW.set(idx0, G); }
+    else { const B = m.rack(idx0); G = { B, lv: levelAt(idx0), rot0: B.map(b => rotStart(idx0, b.face || b.n)), phase: 'aim', at: now, s: null, ang: crAim(B) }; G.rot = G.rot0.slice();
+      CR_VIEW.set(idx0, G); if (CR_VIEW.size > 40) CR_VIEW.delete(CR_VIEW.keys().next().value); }
+    const B = G.B, still = () => B.map(b => b.sunk ? null : [b.x, b.z, 0]), rest = { B, pos: still(), ch: null, rot: G.rot, lv: G.lv };
+    if (G.phase === 'aim'){
+      if (now - G.at < BG_AIM * 1000){ wake(); return { ...rest, cue: { ang: G.ang, power: 52, elev: 0, tip: { x: 0, y: 0 }, chalk: true }, paths: 'off' }; }
+      if (!G.s){
+        if (now - bgAt > 12){ bgAt = now; bgUsed = 0; }
+        if (bgUsed > BG_MS){ wake(); return rest; }
+        const t0 = performance.now(), st = strikeOf(G.ang, 0, 0, 52, MU_TIP, 0); G.s = simulate(B, st.dir, st.speed, st.w, st.vy); bgUsed += performance.now() - t0;
+        if (!G.s){ G.phase = 'hold'; G.at = now; return rest; }
+      }
+      G.phase = 'run'; G.at = now; G.rk = 0; G.rot = G.rot0.slice();
+    }
+    if (G.phase === 'run'){
+      const fr = G.s.frames, k = Math.min(fr.length - 1, Math.floor((now - G.at) / 1000 * 60));
+      for (; G.rk < k; G.rk++){ const a = fr[G.rk], b = fr[G.rk + 1], h = G.s.heights[G.rk + 1];
+        for (let i = 0; i < B.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) G.rot[i] = roll(G.rot[i], (b[2 * i] - a[2 * i]) * R / B[i].r, (b[2 * i + 1] - a[2 * i + 1]) * R / B[i].r); }
+      wake();
+      if (k < fr.length - 1) return { ...rest, pos: sinking(G.s, B, B.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], G.s.heights[k][i]]), (now - G.at) / 1000, 60), trail: { fr, k, hz: 60 } };
+      G.phase = 'hold'; G.at = now;
+    }
+    if (G.phase === 'hold'){
+      const fr = G.s ? G.s.frames : null, last = fr && fr[fr.length - 1];
+      if (now - G.at > HOLD_T * 1000){ G.phase = 'aim'; G.at = now; G.rot = G.rot0.slice(); }
+      wake();
+      if (last) return { ...rest, pos: B.map((b, i) => isNaN(last[2 * i]) ? null : [last[2 * i], last[2 * i + 1], 0]) };
+    }
+    return rest;
+  }
   /* BUMPER POOL (Nov 25: "Add the full rack of balls.   Then create a bumper pool game."): the pool table and its engine, with bumper pool's table and
      rules. An entry of `MATCH` ('bumper'; the field's `bumperpool`).
      - THE TABLE: two pockets, one at each end on the long middle line (`BP_POCK`), each guarded by two bumpers on its open side, and four bumpers
@@ -58144,8 +58292,11 @@ const TRICK_APP = (() => {
   const sightFor = (s, ch, see) => ch ? sightOf(s, see) : aimSight(s, see);
   function pathItems(out, V){
     const s = V.sim, fr = s.frames, sight = sightFor(s, V.ch, V.see), hz = V.hz; let dots = 0;
+    /* (a crowd, Nov 29: a hundred balls' ways and their thousand touches drawn at once were a blot over the rack; there the white's way is drawn
+       and the ways of the balls it would put down, and no touches) */
+    const crowd = V.B.length > CROWD_N, down = crowd ? new Set(s.sunk.filter(p => p.pocket >= 0).map(p => p.n)) : null;
     V.B.forEach((b, i) => {
-      if (b.sunk || (V.paths === 'cue' && !b.cue)) return;
+      if (b.sunk || (V.paths === 'cue' && !b.cue) || (crowd && !b.cue && !down.has(b.n))) return;
       const kEnd = Math.min(fr.length - 1, Math.ceil(sight.cut(b.n) * hz)), col = b.cue ? 0xf2f0ea : b.n === 8 ? 0x9a9aa6 : hexOf(b.col);
       let px = fr[0][2 * i], pz = fr[0][2 * i + 1], acc = 0, moved = false;
       for (let k = 1; k <= kEnd && dots < DOT_MAX; k++){
@@ -58158,9 +58309,9 @@ const TRICK_APP = (() => {
       if (!moved) return;
       const last = fr[fr.length - 1];
       if (kEnd < fr.length - 1){ const e = fr[kEnd]; if (!isNaN(e[2 * i])) out.push({ kind: 'tsRing', u: Ub(e[2 * i]), v: Vb(e[2 * i + 1]), scale: Sb(R), color: 0x9a9aa6 }); }
-      else if (!isNaN(last[2 * i])) out.push({ kind: 'tsRing', u: Ub(last[2 * i]), v: Vb(last[2 * i + 1]), scale: Sb(2 * R), color: col });
+      else if (!isNaN(last[2 * i])) out.push({ kind: 'tsRing', u: Ub(last[2 * i]), v: Vb(last[2 * i + 1]), scale: Sb(2 * (b.r || R)), color: col });
     });
-    if (V.paths === 'all') for (const c of s.contacts) if (sight.inSight(c)) out.push({ kind: 'tsDot', u: Ub(c.x), v: Vb(c.z), scale: Sb(0.24), color: 0xffffff });
+    if (V.paths === 'all' && !crowd) for (const c of s.contacts) if (sight.inSight(c)) out.push({ kind: 'tsDot', u: Ub(c.x), v: Vb(c.z), scale: Sb(0.24), color: 0xffffff });
     for (const p of s.sunk){ if (p.t > sight.cut(p.n) || p.pocket < 0) continue; const [x, z] = POCKETS[p.pocket]; out.push({ kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK + 0.3), color: GOLD }); }
     if (s.first) out.push({ kind: 'tsGhost', u: Ub(s.first.ghost[0]), v: Vb(s.first.ghost[1]), scale: Sb(2 * R), color: 0xf2f0ea });
   }
@@ -58208,7 +58359,7 @@ const TRICK_APP = (() => {
       const p = V.pos[i]; if (!p) return; const hgt = p[2] || 0;
       if (hgt > 0.01) out.push({ kind: 'tsShadow', u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * R), color: 0x000000 });
       const sz = p[3] == null ? 1 : p[3];   // (a ball dropping into its pocket shrinks: `sinking`)
-      out.push({ kind: 'tsB' + b.n, u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * (b.r || R) * sz), lift: Sb((b.r || R) * sz + hgt), rot: V.rot ? V.rot[i] : null, color: 0xffffff });
+      out.push({ kind: 'tsB' + (b.face || b.n), u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * (b.r || R) * sz), lift: Sb((b.r || R) * sz + hgt), rot: V.rot ? V.rot[i] : null, color: 0xffffff });
     });
     frameItems(out, V);
     // (the called pocket, two red rings about its mouth: CALL YOUR POCKET, above)
@@ -59122,6 +59273,13 @@ const TRICK_APP = (() => {
       ctx.fillStyle = '#1c1c20'; for (const [x, y] of [[0.5, 0.4], [0.5, 0.6], [0.42, 0.5], [0.58, 0.5]]){ ctx.beginPath(); ctx.arc(sz * x, sz * y, sz * 0.025, 0, 7); ctx.fill(); }
       for (const [x, y, c] of [[0.3, 0.38, '#c8312b'], [0.3, 0.62, '#c8312b'], [0.7, 0.38, '#ece4cf'], [0.7, 0.62, '#ece4cf']]) dot(ctx, x * sz, y * sz, sz * 0.045, c); },
     debug: { rackBp, simBp, bpJudge, bpFinish, bpPlanGen, bpAuto, bpTitle, bpIn, bpCanPick, bpSetCue, pickAt, bpLayout, bpPostsOf, uvOf: (x, z) => [(x + BW / 2) / BW, (z + BH / 2) / BH], BP_POCK, BP_POSTS, BP_START, BP_GRP, BP_MARK } });
+  app.crowd = matchApp(MATCH.crowd, { name: 'Crowd pool', hint: 'a big triangle of small balls and a few shots: sink as many as you can, par or better for three stars',
+    level: 'How many balls are racked and how few shots you have; a step harder farther out.', again: 'Start this board again', againTip: 'The rack set again, every shot to come.',
+    icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
+      const cols = ['#e8c12a', '#2a5fc8', '#c8312b', '#6a2bb0', '#e07a1f', '#1f8a3a', '#7a1f1f', '#111111'];
+      let k = 0; for (let row = 0; row < 6; row++) for (let j = 0; j <= row; j++) dot(ctx, sz * (0.52 + row * 0.052), sz * (0.5 + (j - row / 2) * 0.06), sz * 0.026, cols[(k++ * 5) % cols.length]);
+      dot(ctx, sz * 0.27, sz * 0.5, sz * 0.045, '#f2f0ea'); },
+    debug: { rackCr, crFinish, crPlanGen, crAuto, crTitle, crCands, crowdView, CR_VIEW, CROWD_ROWS, CROWD_SHOTS, CROWD_PAR, CROWD_N } });
   return app;
 })();
 const NINEBALL_APP = TRICK_APP.nine;   // (9-ball against the computer, on trick shots' engine and table, Nov 22)
@@ -59130,6 +59288,7 @@ const EIGHTBALL_APP = TRICK_APP.eight;   // (8-ball against the computer, on the
 const STRAIGHT_APP = TRICK_APP.straight;   // (straight pool, 14.1, against the computer, on the same engine, Nov 22)
 const ONEPOCKET_APP = TRICK_APP.one;   // (one-pocket against the computer, on the same engine, Nov 22)
 const BANKPOOL_APP = TRICK_APP.bank;   // (bank pool against the computer: only a ball off a cushion counts, Nov 23)
+const CROWD_APP = TRICK_APP.crowd;   // (crowd pool: a big rack of small balls, a few shots to sink as many as you can, Nov 29)
 const BUMPER_APP = TRICK_APP.bumper;   // (bumper pool on the pool table, Nov 25)
 const BOWLING_APP = TRICK_APP.bowl;   // (bowling on the pool table: the pins ten pool balls, bowling's rules, Nov 25)
 const POOLHOCKEY_APP = TRICK_APP.hockey;   // (pool hockey: the pool engine stepped in real time, Nov 22)
@@ -65880,7 +66039,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -65889,7 +66048,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],

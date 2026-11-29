@@ -1680,6 +1680,50 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} bank pool: a ball off a cushion a point and the turn kept, a straight pot back up and the turn passed, a foul a point and a ball back with the white in hand, the fifth point wins, banks found and one planned, a game played out, the real Space breaks`);
   }
 
+  // CROWD POOL (Nov 29: "The pool engine is very realistic.   I wonder if we could create a scaled up version of that for more complicated situations",
+  // then "Crowd tables"): a big triangle of small balls, the rows by level and the board's own colours; every ball down a point, the white down a
+  // shot more gone, the shots out (or the table clear) the end, stars by par; the contacts found cell by cell above forty balls, the same as the whole
+  // loop; a board no one plays breaks its rack; the real Space shoots.
+  {
+    current = 'crowdpool';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'crowdpool')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const cr = await page.evaluate(() => {
+      const A = window.getFieldApp(), D = A._debug, out = {};
+      const lvOf = lv => { for (let i = 0; i < 5000; i++) if (D.levelAt(i) === lv) return i; return -1; }, sizes = [2, 3, 4, 5].map(lv => D.rackCr(lvOf(lv)).length - 1).join();
+      const B = D.rackCr(7), B2 = D.rackCr(7), B3 = D.rackCr(8), faces = b => b.map(x => x.face || 0).join(',');
+      out.rack = [sizes, new Set(B.map(b => b.n)).size === B.length, faces(B) === faces(B2), faces(B) !== faces(B3), B.slice(1).every(b => b.r === B[0].r / 2 && b.m === 1 / 8)].join();
+      out.app = A.name === 'Crowd pool' && A.id === 'crowdpool';
+      const L = D.LIVE, k = L && L.c + '_' + L.r, g = L && D.GAMES.get(k); if (!g) return { ...out, none: true };
+      const fresh = () => { D.GAMES.delete(k); return D.gameAt(L.c, L.r); };
+      const play = (h, sunk) => { const s = { first: { n: 1 }, sunk: sunk.map((n, i) => ({ n, pocket: n ? 2 : 1, t: 1 + i })), contacts: [], cushions: [],
+        final: h.balls.map(b => ({ ...b, sunk: b.sunk || sunk.includes(b.n) })) }; h.anim = { s }; D.crFinish(h, s); return h; };
+      const shots = h => h.nine.left;
+      let h = fresh(); const S0 = D.CROWD_SHOTS[h.lv - 1];
+      h = play(h, [3, 4, 5]); out.three = [S0 - shots(h), h.nine.sank, h.nine.over].join();
+      h = play(h, [0, 6]); out.scratch = [S0 - shots(h), h.nine.sank, h.balls[0].sunk].join();      // the white down: back on the head spot, two shots gone
+      h = fresh(); h = play(h, h.balls.filter(b => !b.cue).map(b => b.n)); out.clear = [h.nine.over, h.nine.stars].join();
+      h = fresh(); h.nine.left = 1; h = play(h, [2]); out.last = [h.nine.over, h.nine.stars].join();       // one ball with the last shot: under three quarters of par, one star
+      out.title = /^Crowd pool — level \d · \d+ shots left · 0 of \d+ down · par \d+/.test(D.titleOf(fresh()));
+      const P = D.crPlanGen ? (() => { const it = D.crPlanGen(fresh(), 3); let r; do { r = it.next(); } while (!r.done); return r.value; })() : null; out.plan = !!P && isFinite(P.a) && P.p > 0;
+      const r = D.crAuto(7, 3); out.auto = r.over === 1 && r.sank > 0;
+      fresh();
+      return out;
+    });
+    // a board no one plays: its break flown once and played (the balls moving between two looks)
+    const bg = await page.evaluate(() => { const D = window.getFieldApp()._debug, now = performance.now(), m = D.MATCH.crowd, wake = () => {};
+      let V = D.crowdView(901, m, now, wake), t = now + 1000; for (let k = 0; k < 40 && !V.trail; k++){ V = D.crowdView(901, m, t, wake); t += 30; }
+      const a = V.pos && V.pos.map(p => p && p.join()).join(';'); const W = D.crowdView(901, m, t + 400, wake), b = W.pos && W.pos.map(p => p && p.join()).join(';');
+      return { ran: !!V.trail, moved: a !== b, n: V.B.length }; });
+    const gC = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim } : null; });
+    await page.keyboard.press('Space'); await drawn(page, 300);
+    const brokeC = await gC();
+    const ok = cr && !cr.none && /^66,91,120,153,true,true,true,true$/.test(cr.rack) && cr.app && cr.three === '1,3,0' && cr.scratch === '3,4,false' && cr.clear === '1,3' && cr.last === '1,1'
+      && cr.title && cr.plan && cr.auto && bg.ran && bg.moved && brokeC && brokeC.shots === 1;
+    if (!ok) failures.push('[crowdpool] ' + JSON.stringify({ cr, bg, brokeC }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} crowd pool: the rack by level (${cr && cr.rack}), each ball a point, the white down two shots gone, the table clear three stars, a short game one, a board no one plays breaking its rack, Space shoots`);
+  }
+
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }
