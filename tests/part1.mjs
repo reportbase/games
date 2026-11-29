@@ -31,69 +31,50 @@ try {
     console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} ${id}`);
   }
 
-  // The turn rail across the top is as tall as the side rails are wide (Oct 10: "the top slider for rotation should be
-  // the same height as the side sliders are wide.")
+  // THE TURN AND THE TILT ARE RINGS AT THE TOP (Nov 28: "The rotation bar on top should is the ring instead of a scroll bar", "Move the tilt
+  // underneath the rotation and convert it to you", "Increase font size", "Move the rings down 6  px."; docs/field.md): the two rings the same,
+  // min(360px, 80vw) wide and 42 px tall, centred across the top, the turn ring 6 px down and the tilt ring under it at 48 px. (These checks
+  // looked for the old rails, a strip across the top as tall as the side rails were wide, until Nov 29.)
   {
-    const rr = await page.evaluate(() => { const g = id => { const e = document.getElementById(id); return e ? e.getBoundingClientRect() : null; };
-      const y = g('yawZone'), t = g('tiltZone'), h = g('thrustZone'); return y && t && h ? { yaw: y.height, tilt: t.width, thrust: h.width } : null; });
-    if (!rr || Math.abs(rr.yaw - rr.tilt) > 0.5 || Math.abs(rr.yaw - rr.thrust) > 0.5) failures.push(`[rails] top rail height vs side rail width: ${JSON.stringify(rr)}`);
-    // THE TILT RAIL PACKED IN THE MIDDLE TOO, WITH A READOUT (Nov 2: "the left scroll bar for tilt should be similary compressed, add a tilt readout."):
-    // a short strip centred on the left edge, and a readout that says the angle the view is tipped at.
-    { const tr = await page.evaluate(() => { const e = document.getElementById('tiltZone'), r = document.getElementById('tiltRead'); if (!e || !r) return null; const b = e.getBoundingClientRect();
-        return { h: b.height, mid: b.top + b.height / 2, vh: innerHeight, txt: r.textContent, pitch: window.tvf.state.pitch }; });
-      if (!tr || tr.h > Math.min(241, tr.vh * 0.61) || Math.abs(tr.mid - tr.vh / 2) > 1) failures.push(`[rails] the tilt rail is not a short strip in the middle: ${JSON.stringify(tr)}`);
-      else if (tr.txt !== Math.round(tr.pitch) + '\u00b0') failures.push(`[rails] the tilt readout does not say the tilt: ${JSON.stringify(tr)}`); }
-    // THE TURN RAIL PACKED IN THE MIDDLE TOO (Nov 2: "the scroll bar should be similarly compressed."): a short strip centred on the screen.
-    { const yr = await page.evaluate(() => { const e = document.getElementById('yawZone'); if (!e) return null; const b = e.getBoundingClientRect(); return { w: b.width, mid: b.left + b.width / 2, vw: innerWidth }; });
-      if (!yr || yr.w > Math.min(241, yr.vw * 0.61) || Math.abs(yr.mid - yr.vw / 2) > 1) failures.push(`[rails] the turn rail is not a short strip in the middle: ${JSON.stringify(yr)}`); }
+    const rr = await page.evaluate(() => { const g = id => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return { w: b.width, h: b.height, top: b.top, mid: b.left + b.width / 2 }; };
+      return { yaw: g('yawZone'), tilt: g('tiltZone'), vw: innerWidth }; });
+    const want = Math.min(360, rr.vw * 0.8), Y = rr.yaw, Tl = rr.tilt;
+    if (!Y || !Tl || Math.abs(Y.w - want) > 1 || Math.abs(Tl.w - want) > 1 || Math.abs(Y.h - Tl.h) > 0.5 || Math.abs(Y.mid - rr.vw / 2) > 1 || Math.abs(Tl.mid - rr.vw / 2) > 1
+        || Math.abs(Y.top - 6) > 1 || Math.abs(Tl.top - 48) > 1)
+      failures.push(`[rails] the turn and tilt rings across the top: ${JSON.stringify(rr)}`);
     // THE COMPASS'S ANGLES PACKED IN THE MIDDLE (Nov 2: "the top rotation angles should be show just in the center, not spread over the complete
     // screen. I want the angles to be tighly packed in the center."): every heading mark on show sits in the middle third of the screen.
     { await drawn(page, 600);
       const cr = await page.evaluate(() => { const els = [...document.querySelectorAll('#compass .cm')].filter(e => e.style.display !== 'none'); return { n: els.length, xs: els.map(e => parseFloat(e.style.left) / innerWidth) }; });
       if (!cr.n || cr.xs.some(x => x < 1 / 3 || x > 2 / 3)) failures.push(`[rails] compass marks not packed in the middle: ${JSON.stringify(cr)}`); }
-    // THE RIGHT RAIL IS A SCROLL BAR FOR WHERE YOU ARE (Oct 25: "the right scroll bar for speed lever should be more like a normal
-    // scroll bar to move the current position. it should follow the auto motion for the direction of movement."): a real drag of
-    // its thumb a quarter of the rail up moves the view a quarter of the 50-board window ahead along the way of motion, and the
-    // thumb is in the middle once let go; a real press on the track near the bottom moves it back; Space's auto motion
-    // carries the thumb up the rail as it steps.
+    // THE RIGHT RAIL PUT AWAY (Nov 28: "Remove the right scroll bar."): `#thrustZone` (the position rail, Oct 25) is not shown; Space's auto
+    // motion still carries you along. (Until Nov 29 this checked a real drag of the rail's thumb, which can no longer be reached.)
     {
-      // (on checkers, then back to the app before it: left on checkers, whose computer players keep every board busy, the main page
-      //  starved the phone's page of the checks after this and its load timed out on CI)
       const prevApp = await page.evaluate(async () => { const was = window.FIELD_APPS.indexOf(window.getFieldApp()); window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'checkers')); await new Promise(ok => setTimeout(ok, 2000)); return was; });
-      const box = await page.evaluate(() => { const r = document.getElementById('thrustZone').getBoundingClientRect(), t = document.getElementById('railThumb');
-        return { x: r.x + r.width / 2, y: r.y, h: r.height, ty: r.y + parseFloat(t.style.top) + parseFloat(t.style.height) / 2 }; });
-      const at = () => page.evaluate(() => { const R = window.__posRail, S = window.FIELD_WORLD.st, el = document.getElementById('railThumb');
-        return { s: S.camX * R.dx + S.camZ * R.dz, top: parseFloat(el.style.top), mid: (document.getElementById('thrustZone').clientHeight - parseFloat(el.style.height)) / 2,
-                 board: Math.hypot(R.dx * window.FIELD_WORLD.spacing()[0], R.dz * window.FIELD_WORLD.spacing()[1]) }; });
+      const at = () => page.evaluate(() => { const S = window.FIELD_WORLD.st, el = document.getElementById('thrustZone'), cs = el && getComputedStyle(el); return { x: S.camX, z: S.camZ, shown: !!el && cs.display !== 'none' && el.getBoundingClientRect().width > 0 }; });
       const a0 = await at();
-      await page.mouse.move(box.x, box.ty); await page.mouse.down();
-      for (let k = 1; k <= 10; k++){ await page.mouse.move(box.x, box.ty - box.h * 0.25 * k / 10); await page.waitForTimeout(30); }
-      await page.mouse.up(); await drawn(page, 400);
-      const a1 = await at();
-      await page.mouse.click(box.x, box.y + box.h * 0.9); await drawn(page, 400);
-      const a2 = await at();
       await page.mouse.move(640, 400); await page.keyboard.press('Space');
       await drawn(page, 3500);
-      const a3 = await at();
+      const a1 = await at();
       await page.keyboard.press('Escape'); await drawn(page, 300);
       await page.evaluate(async i => { if (i >= 0) window.setFieldApp(window.FIELD_APPS[i]); await new Promise(ok => setTimeout(ok, 1500)); }, prevApp);
-      const ahead = (a1.s - a0.s) / a1.board, back = (a2.s - a1.s) / a1.board;
-      if (!(ahead > 11 && ahead < 14) || Math.abs(a1.top - a1.mid) > 3 || !(Math.abs(back) < 0.5) || !(a3.top < a2.top - 3))
-        failures.push(`[position rail] ${JSON.stringify({ a0, a1, a2, a3, ahead, back })}`);
-      else console.log(`ok   position rail: a real drag of the thumb a quarter up moved ${ahead.toFixed(1)} boards ahead, a press low on the track (a tap: Oct 31) moved ${back.toFixed(2)} boards, and auto motion carried the thumb up ${(a2.top - a3.top).toFixed(0)} px`);
+      const moved = Math.hypot(a1.x - a0.x, a1.z - a0.z);
+      if (a0.shown || !(moved > 0.5)) failures.push(`[position rail] ${JSON.stringify({ a0, a1, moved })}`);
+      else console.log(`ok   position rail: put away, and auto motion still carried the view ${moved.toFixed(1)} along`);
     }
   }
 
   // BIGGER ON A TOUCH SCREEN (Oct 17: "why is the button and menu so small in mobile, but not desktop.", then "yes"): with a
-  // mouse the menu button stays 40 px and the menu's rows 11 px words; on a phone (a context with a finger for a pointer)
-  // the button is 48 px, the rows at least 44 px tall with 15 px words, and the menu opens below the bigger button.
+  // mouse the menu's rows 11 px words; on a phone (a context with a finger for a pointer) the rows at least 44 px tall with 15 px words, and
+  // the menu opens below the button. The button itself is 44 px with a mouse and on a phone alike since Nov 28, as the row's dots across from
+  // it are ("Move the bottom button to  show bottom browser to the upper left", docs/field.md); it was 40 and 48.
   {
     const sizes = p => p.evaluate(() => { const b = document.getElementById('menuBtn').getBoundingClientRect(), m = document.getElementById('menu');
       const was = m.hidden; m.hidden = false; const i = m.querySelector('button'), ir = i.getBoundingClientRect(), mr = m.getBoundingClientRect();
       const out = { btn: Math.round(b.height), row: Math.round(ir.height), font: getComputedStyle(i).fontSize, below: mr.top >= b.bottom, inside: mr.left >= 0 && mr.right <= innerWidth };
       m.hidden = was; return out; });
     const desk = await sizes(page);
-    if (desk.btn !== 40 || desk.font !== '11px') failures.push(`[touch sizes] with a mouse the menu changed: ${JSON.stringify(desk)}`);
+    if (desk.btn !== 44 || desk.font !== '11px') failures.push(`[touch sizes] with a mouse the menu changed: ${JSON.stringify(desk)}`);
     const ctx = await browser.newContext(devices['iPhone 14']), phone = await ctx.newPage(); await timeLimit(phone);
     if (process.env.LIBS_DIR){
       const lib = f => readFile(join(process.env.LIBS_DIR, f));
@@ -105,8 +86,8 @@ try {
     await phone.waitForFunction(() => document.querySelector('#menu button'), null, { timeout: 60000 });
     const mob = await sizes(phone);
     await ctx.close();
-    if (mob.btn !== 48 || mob.row < 44 || mob.font !== '15px' || !mob.below || !mob.inside) failures.push(`[touch sizes] on a phone: ${JSON.stringify(mob)} (want a 48 px button, rows of 44 px or more with 15 px words, the menu below it and on the screen)`);
-    else console.log(`ok   touch sizes: a mouse keeps the 40 px button and 11 px menu; a phone gets ${mob.btn} px and ${mob.row} px rows of ${mob.font}`);
+    if (mob.btn !== 44 || mob.row < 44 || mob.font !== '15px' || !mob.below || !mob.inside) failures.push(`[touch sizes] on a phone: ${JSON.stringify(mob)} (want a 44 px button, rows of 44 px or more with 15 px words, the menu below it and on the screen)`);
+    else console.log(`ok   touch sizes: a mouse has the 44 px button and 11 px menu; a phone gets ${mob.btn} px and ${mob.row} px rows of ${mob.font}`);
   }
 
   // THE SYSTEM'S TEXT SIZE (Oct 24: "font size is way to small. its not respecting system font size."): every size of text is in
