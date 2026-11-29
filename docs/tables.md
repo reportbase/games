@@ -1781,3 +1781,16 @@ EDIT KIT.
   60 s 495 shots with 54% of the boards in flight at any moment. On a phone's or a desktop's GPU the frames are many times more, so more.
 - **No readout** (Nov 29: "Remove the read out on bottom."): the board brought in no longer shows Game, Shots, Left and Par at the foot
   (`footStats` gone); its title still says how its game goes.
+- **The look of training** (Nov 29: "This looks to me like a nice visual of simulation training.   More of a fun visual of ai training for
+  example.", "it did not need to be real training, just look real", then "Add the glow and the flash, and various speeds."). Nothing learns:
+  - *The glow* (`glowOf`, `glowColor`): each cube's edges are lit (unlit kind `zgGlow`) by how its board is doing: the mean of its last five
+    games' marks (`G.hist`: par over shots for a cube cleared, at most 1.3; a quarter of the share sunk for one not) with the game under way's pace
+    (balls down a shot against par's) counted in; from red (half par's pace) through amber to green (par or better), in eleven steps so the
+    frame's pieces are kept per colour (`FRAME_ITEMS`). A board not yet seen to play keeps the glass's pale blue.
+  - *The flash* (`endGame`, `FLASH_T` 0.9 s): when a game ends the cube fills with light and fades in four steps (`zgFlash0`–`3`: an item has
+    no opacity of its own), swelling a little, green for a cube cleared, red for one out of shots; then the next rack.
+  - *Speeds* (`SPEEDS`, `speedOf`): each board plays at its own pace by its number, ½, ¾, 1, 1½, 2 or 2½ times, its flights and its waits
+    alike (the board brought in too, heard at its speed), so the field never moves in step.
+  Probed (headless, 44 boards drawn, 90 s): speeds 0.5 ×3, 0.75 ×7, 1 ×15, 1.5 ×6, 2 ×8, 2.5 ×5; every board glowing within 65 s, ten shades at
+  once; the first games ended at 75 s, 16 flashes by 90 s. Smoke part 5's zero-g check (run alone) checks the colours at four marks, a
+  cleared game's flash and mark, and six speeds.
