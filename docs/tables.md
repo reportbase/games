@@ -1755,3 +1755,10 @@ EDIT KIT.
   the cube cleared three stars, out of shots none, the steady player clearing a board, a board no one plays reaching a flight, and real clicks
   starting the board, aiming at a ball and shooting the white. Looked at on a screen (headless): the cube, the aim, a shot in flight. Not
   played by hand, nor on a phone; no sounds yet.
+- **Sounds** (Nov 29: "Add sounds to zero-g pool"): made in the browser as trick shots' are (`knock`: a burst of noise through a band and a short
+  tone under it), each as loud as its impact: the cue's tap (by the power), ball on ball (by the closing speed, the engine's contacts carrying
+  it), a ball off the glass (a thin high ring, 2.9 and 4.4 kHz, the walls now carrying their closing speed `v`), a ball leaving by a corner (a
+  knock falling from 320 to 90 Hz), and four rising notes when a cube is cleared with a star. Heard only on the board being played, as its shot is
+  drawn (`soundsTo`: the shot's touches between the last frame drawn and this), at most four ball sounds and three glass sounds a frame, so a
+  break into the pyramid is a clatter. The menu's Sound (`zerog.sound`) switches them; `heard` counts them. Checked (smoke part 5, run alone):
+  the real shot of the zero-g check heard as the cue, four balls and three walls. Not listened to by a person.
