@@ -762,3 +762,18 @@ frame, and some 1,500 of them were `buildInstances` asking for `Math.cos(cg.p)` 
 numbers each time. They are asked once before the rows now (`_cosP`, `_sinP`): 66 a frame, the same values, nothing on the screen changed. The
 rest is the camera's own angles turned into directions (`dynamicFovDeg`, `tabletopZoom`, `camGeom`, the rails). `docs/notes-no-trig.md` has the
 counts.
+
+## The camera's angles turned once (Nov 29)
+Tom: "Yes, try the camera without trig." The view stays a heading and a tilt in degrees and a field of view: that is how a person turns it and
+how every game sets it (the field, the gestures and many games read and write `st.yaw`, `st.pitch`), so it was not made a direction. What
+changed is how often those angles are turned into sines, cosines and tangents. A dozen of the camera's functions (`dynamicFovDeg`, `camGeom`,
+`panWorldPerPixel`, `boardFillFrac`, `frameBoard`, `tabletopZoom`, `frameSelectedBoardAt`, `buildInstances`, `applyCamera`, `railDir`, the
+frame's time dilation, `_resetAppPhotos`) asked for the same few values over and over; they ask `mSin`, `mCos`, `mTan`, `mAtan`, `mAsin` now
+(`ANGLE_MEMO`, by the module's import), which keep each angle's value the first time it is asked for (up to 512, then begin again; −0 always
+worked out, so a value is the same to the bit as `Math`'s). And the gallery's turn quaternion (`_pq`) is turned only when the turn has moved.
+Counted on the zero-g field (the page's `Math` wrapped): about 80 trig calls a frame before (66 after the tilt's hoist of the same day, more in
+other frames), 0 of the page's own with the view still and one new angle's worth while it turns; what is left is three.js's own, 5 a frame
+(`camera.lookAt` keeping an angle copy of the camera's turn, 3; a texture's matrix, 2). Smoke part 1 (every app, the phone, the field at rest,
+the view moving) run with it.
+Part 1 run with it and on `main` alike: 76 passed; the same four checks failed on both (the rails' sizes and the position rail, the menu
+button's touch size, one stray `system-ui,sans-serif`), so they were failing before this change.

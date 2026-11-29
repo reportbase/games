@@ -59,3 +59,15 @@ the program (an aim, a camera's heading) or leaves it (a number shown). In betwe
 - `buildInstances`: `_cosP`, `_sinP` (the hoist).
 - `strikeOf` in `TRICK_APP` (the pool engine's aim, the one place its shots meet trig).
 - `docs/tables.md`, "Zero-g pool", for the game's account.
+
+## The camera (added the same day)
+
+Asked to try the camera without trig. Holding the view as a direction would mean changing what the field, the gestures and many games read
+and write in degrees, so the degrees stayed as the interface and the conversions went: each camera function asks a small store for an
+angle's sine or tangent, which works it out once. Counted on the zero-g field: from about 80 calls a frame to **0 of the page's own with the
+view still** and one new angle's worth while turning. What remains is **three.js's own, 5 a frame**: `camera.lookAt` keeps an angle (Euler)
+copy of the camera's turn (an `asin` and two `atan2`), and a texture's matrix is rebuilt with the cosine and sine of its (zero) rotation.
+
+So, for the essay: **the whole program, physics, planning and camera, does its work without trigonometry; trig is called only when a person
+turns the view (once per new angle) and inside the drawing library**, which keeps angles for its own interface. The last step, the camera held
+as a direction turned by half-slopes, stays untried.
