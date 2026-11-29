@@ -25201,6 +25201,15 @@ const DEFENDER_APP = (() => {
       return true;
     },
     onFramed(c, r){ HELD.clear(); LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap."): the click that brings a board in (the second
+       on it, the first having selected it) starts its game, as a tap on the framed board would have (the field's `startOnDouble`, mini golf's); a
+       game already under way there is left alone */
+    startOnDouble(c, r){
+      const g = gameAt(c, r);
+      LIVE = { key: gkey(c, r), c, r };
+      if (g.state !== 'play') start(g, false, levelAt(c, r));
+      return true;
+    },
     onCellTap(c, r){
       const g = gameAt(c, r);
       LIVE = { key: gkey(c, r), c, r };
