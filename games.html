@@ -1560,6 +1560,16 @@ window.__FIELD_ASSETS = { files: {"games.min.json":"[{\"states\":[[\"rnbqkbnr\",
 <script type="module">
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.module.min.js';
 
+/* THE CAMERA'S ANGLES TURNED ONCE (Nov 29: "People lean on trig to much, let's keep pushing non-trig.", then "Yes, try the camera without
+   trig"): the view is kept as a heading and a tilt in degrees, and a field of view, because that is how a person turns it and how every game
+   sets it. A dozen of the camera's functions turned those same few angles into sines, cosines and tangents, each time it was asked, some 50 to
+   80 times a frame. They ask here instead (`mSin`, `mCos`, `mTan`, `mAtan`, `mAsin`): the value for an angle is worked out the first time and
+   kept, so a still view asks for no trigonometry at all and a turning one only for its new angles. The same numbers as before, to the bit. (A
+   camera held as a direction, turned by half-slopes, would need none; the degrees are read and set by too many games to change at once.) */
+const ANGLE_MEMO = f => { const m = new Map(); return x => { if (x === 0 && 1 / x < 0) return f(x); let v = m.get(x);   // (−0 its own: a Map holds 0 and −0 as one)
+    if (v === undefined){ v = f(x); if (m.size > 512) m.clear(); m.set(x, v); } return v; }; };
+const mSin = ANGLE_MEMO(x => Math.sin(x)), mCos = ANGLE_MEMO(x => Math.cos(x)), mTan = ANGLE_MEMO(x => Math.tan(x)), mAtan = ANGLE_MEMO(x => Math.atan(x)), mAsin = ANGLE_MEMO(x => Math.asin(x));
+
 /* THE TRACKPAD HALF OF THE BACK-GESTURE REFUSAL (the CSS carries the touch
    half). A two-finger sideways scroll arrives as a wheel event with a large
    deltaX, and the browser turns that into back/forward navigation unless the
@@ -2864,7 +2874,7 @@ function dynamicFovDeg(h){
      (Everything reads the fov through this function — camera, cell walker,
      pan scaling — so the cap stays consistent throughout.) */
   const aspect = innerWidth / Math.max(1, innerHeight);
-  const capV = 2 * Math.atan(Math.tan((L ? L.fovCapH : 75) * Math.PI / 360) / aspect) * 180 / Math.PI;
+  const capV = 2 * mAtan(mTan((L ? L.fovCapH : 75) * Math.PI / 360) / aspect) * 180 / Math.PI;
   return Math.min(fov, capV);
 }
 
@@ -2881,8 +2891,8 @@ function tabletopZoom(){
   const boardW_  = SP_ * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize));
   const pieceH_  = (boardW_ / 8) * 1.05;
   const P        = Math.max((window.LAB ? window.LAB.pitchMin : 35), Math.min(PITCH_MAX, st.pitch)) * Math.PI / 180;
-  const sinP     = Math.sin(P), cosP = Math.cos(P);
-  const tanFovV2 = Math.tan(dynamicFovDeg(0.75) * Math.PI / 180 / 2);   // capped wide fov (see above)
+  const sinP     = mSin(P), cosP = mCos(P);
+  const tanFovV2 = mTan(dynamicFovDeg(0.75) * Math.PI / 180 / 2);   // capped wide fov (see above)
   const tanFovH2 = tanFovV2 * (innerWidth / innerHeight);
   const margin   = 1.05;
   /* FIT THE BOARD THAT IS THERE, NOT A SQUARE OF ITS WIDTH. A board is
@@ -2901,8 +2911,8 @@ function tabletopZoom(){
   const chF = (window.LAB && window.LAB.cellH) || 1;
   const yawR = (target.yaw != null ? target.yaw : (st.yaw || 0)) * Math.PI / 180;
   const hx = boardW_ * cwF / 2, hz = boardW_ * chF / 2;             // world half-extents
-  const a  = Math.abs(hx * Math.cos(yawR)) + Math.abs(hz * Math.sin(yawR));  // across the screen
-  const b  = Math.abs(hx * Math.sin(yawR)) + Math.abs(hz * Math.cos(yawR));  // into the screen
+  const a  = Math.abs(hx * mCos(yawR)) + Math.abs(hz * mSin(yawR));  // across the screen
+  const b  = Math.abs(hx * mSin(yawR)) + Math.abs(hz * mCos(yawR));  // into the screen
   const R_min = Math.max(b * cosP + a / tanFovH2,
                          b * cosP + b * sinP / tanFovV2) * margin;
   let h_min      = R_min * sinP;
@@ -2928,8 +2938,8 @@ function camGeom(){
   const _pieceH = (_bW / 8) * 1.05;
   const _floor = 1.5 * _pieceH;
   if (h < _floor) h = _floor;
-  const back = h / Math.tan(p);
-  const R    = h / Math.sin(p);
+  const back = h / mTan(p);
+  const R    = h / mSin(p);
   return { R, p, h, back };
 }
 
@@ -3048,9 +3058,9 @@ function applyCamera(){
   const yaw = (st.yaw || 0) * Math.PI / 180;
   _cam.position.set(st.camX, h, st.camZ);
   _cam.lookAt(
-    st.camX + back * Math.sin(yaw),
+    st.camX + back * mSin(yaw),
     0,
-    st.camZ + back * Math.cos(yaw)
+    st.camZ + back * mCos(yaw)
   );
 }
 
@@ -3066,11 +3076,11 @@ function frameSelectedBoardAt(zoomTarget){
   st.zoomV = 0;
   const pitchRad = Math.max((window.LAB ? window.LAB.pitchMin : 35), Math.min(PITCH_MAX, st.pitch)) * Math.PI / 180;
   const futureH    = THREE.MathUtils.lerp(0.75, CAM_H_MAX, zoomTarget / 1000);
-  const futureBack = futureH / Math.tan(pitchRad);
+  const futureBack = futureH / mTan(pitchRad);
   const yawAtArrival = (target.yaw !== null) ? target.yaw : (st.yaw || 0);
   const yawRad = yawAtArrival * Math.PI / 180;
-  target.x = target.boardX - futureBack * Math.sin(yawRad);
-  target.z = target.boardZ - futureBack * Math.cos(yawRad);
+  target.x = target.boardX - futureBack * mSin(yawRad);
+  target.z = target.boardZ - futureBack * mCos(yawRad);
   target.zoom = zoomTarget;
   target.active = true;
 }
@@ -4432,8 +4442,8 @@ function setPanMode(on){
 function panWorldPerPixel(){
   const cg = camGeom();
   const FOVv = dynamicFovDeg(cg.h) * Math.PI / 180;
-  const pxK  = (innerHeight / 2) / Math.tan(FOVv / 2);
-  const dist = cg.h / Math.max(1e-3, Math.sin(cg.p));
+  const pxK  = (innerHeight / 2) / mTan(FOVv / 2);
+  const dist = cg.h / Math.max(1e-3, mSin(cg.p));
   return dist / pxK;
 }
 /* HOW MUCH GROUND ONE SCREEN HEIGHT IS WORTH, right now. The same quantity a
@@ -6272,8 +6282,8 @@ function boardFillFrac(){
   const SP = gridSpacing();
   const boardW = SP * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize));
   const FOVv = dynamicFovDeg(h) * Math.PI / 180;
-  const pxK  = (innerHeight / 2) / Math.tan(FOVv / 2);
-  const dist = h / Math.max(1e-3, Math.sin(cg.p));   // camera → framed board
+  const pxK  = (innerHeight / 2) / mTan(FOVv / 2);
+  const dist = h / Math.max(1e-3, mSin(cg.p));   // camera → framed board
   return (boardW / dist * pxK) / innerHeight;         // ≈1 when the board fills the view height
 }
 /* Frame the selected board. To lift it in the view (so its near/bottom edge
@@ -6286,8 +6296,8 @@ function frameBoard(fit){
   const yawDeg = (target.yaw != null ? target.yaw : (st.yaw || 0));   // the heading being framed (rotation sets target.yaw first)
   const yaw    = yawDeg * Math.PI / 180;
   const _rows = liftRows();
-  const ox  = Math.sin(yaw) * t1 * _rows;   // camera-forward (into the scene)
-  const oz  = Math.cos(yaw) * t1 * _rows;
+  const ox  = mSin(yaw) * t1 * _rows;   // camera-forward (into the scene)
+  const oz  = mCos(yaw) * t1 * _rows;
   const bx = target.boardX, bz = target.boardZ;
   target.boardX = bx - ox; target.boardZ = bz - oz;   // aim a row nearer → board rides higher
   /* `frameFit` (Oct 23, 3D Tetris: "any games that require 3d spatial rotation", then "2"): an app whose pieces stand tall
@@ -15812,8 +15822,8 @@ function buildInstances(){
   const SPX = gridSpacingX(), SPZ = gridSpacingZ();
   const cgx = Math.round(st.camX / SPX), cgz = Math.round(st.camZ / SPZ);
   const _yaw = (st.yaw || 0) * Math.PI / 180;
-  const _fx = Math.sin(_yaw), _fz = Math.cos(_yaw);
-  const _rx = Math.cos(_yaw), _rz = -Math.sin(_yaw);
+  const _fx = mSin(_yaw), _fz = mCos(_yaw);
+  const _rx = mCos(_yaw), _rz = -mSin(_yaw);
   /* THE WALK ON BOARDS THAT ARE NOT SQUARE, TURNED (Nov 22: "When I zoom out to maximum height, the boards at the edge of the screen are hidden."):
      the boards in view are found by walking cells (ox, oz) and reading each one's place ahead (`fwdF`, in rows SPZ deep) and across (`lat`, in
      columns SPX wide). That reading turned the cell's numbers by the yaw as though a cell were square: right at a yaw of 0 or 180, where ahead is
@@ -15830,7 +15840,7 @@ function buildInstances(){
   /* Pixels per world unit at unit distance, and the board's world width. Both
      are needed by the depth arithmetic below, so they are computed here rather
      than further down where they used to sit. */
-  const pxK = (innerHeight / 2) / Math.tan(FOVv / 2);
+  const pxK = (innerHeight / 2) / mTan(FOVv / 2);
   const boardWrow0 = SP * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize));
   const _cellDepth = (window.LAB && window.LAB.cellH) || 1;   // lattice depth of a board
   try { _fabGeom.k = boardWrow0 * _cellDepth * pxK * camHt;
@@ -15871,12 +15881,12 @@ function buildInstances(){
      tilting toward the horizon made the field end in a hard line with sky
      above it, boards still eleven pixels across where they stopped. The
      shallower you look the further you see, and this said the opposite. */
-  const _farD  = camHt / Math.tan(_farA);
+  const _farD  = camHt / mTan(_farA);
   /* How far a board stays big enough to be worth drawing. Screen-based, so it
      does not shrink just because the camera is low — and it is the same rule
      the row loop culls on, so the two can no longer disagree. */
   const _farDSize = boardWrow0 * pxK / Math.max(0.1, ROW_MIN_BP);
-  const _nearD = camHt / Math.tan(_nearA);
+  const _nearD = camHt / mTan(_nearA);
   const FARDEPTH = Math.max(6, Math.min(1500, Math.ceil(Math.max(_farD, _farDSize) / SPZ) + 20));
   const NEAR_ROWS = Math.max(3, Math.ceil(_nearD / SPZ) + 2);
   const pawnK = Math.max(1, Math.min(PAWN_MAXK, st.rung));
@@ -15892,8 +15902,8 @@ function buildInstances(){
 
   // Lateral half-count by direct trig — O(1) per row. (NOT the library's
   // itemAt: see the note below, which is why this is written out.)
-  const FOVh = 2 * Math.atan(Math.tan(FOVv / 2) * (innerWidth / innerHeight));
-  const tanH = Math.tan(FOVh / 2);
+  const FOVh = 2 * mAtan(mTan(FOVv / 2) * (innerWidth / innerHeight));
+  const tanH = mTan(FOVh / 2);
   /* ── HOW FAR YOU CAN SEE, measured on the ray that sees furthest ────────
      Everything that fades with distance is measured against this, and it has
      to be the distance to the furthest ground the screen actually shows —
@@ -15906,11 +15916,11 @@ function buildInstances(){
      ray = x·right + y·up + forward, at the top corner; its elevation below
      horizontal is what the furthest visible ground subtends. */
   {
-    const cy = Math.cos(cg.p), sy = Math.sin(cg.p);
-    const ty = Math.tan(FOVv / 2), tx = tanH;
+    const cy = mCos(cg.p), sy = mSin(cg.p);
+    const ty = mTan(FOVv / 2), tx = tanH;
     const dy = ty * cy - sy, dz = -ty * sy - cy;
-    const cornA = Math.asin(-dy / Math.max(1e-6, Math.hypot(tx, dy, dz)));
-    _fabGeom.rVis = camHt / Math.sin(Math.max(0.0087, Math.min(_farA, cornA)));
+    const cornA = mAsin(-dy / Math.max(1e-6, Math.hypot(tx, dy, dz)));
+    _fabGeom.rVis = camHt / mSin(Math.max(0.0087, Math.min(_farA, cornA)));
   }
   /* Slack past the edge of the screen, as a FRACTION of the distance — so
      the cull boundary sits the same fraction of a screen outside the view
@@ -15955,7 +15965,7 @@ function buildInstances(){
   const rowData = [];
   /* (Nov 29: "People lean on trig to much, let's keep pushing non-trig."): the tilt's cosine and sine were asked for again on every row, the
      same two numbers some 1,500 times a frame, nearly all the trigonometry the page did; asked once, before the rows, they are the same numbers */
-  const _cosP = Math.cos(cg.p), _sinP = Math.sin(cg.p);
+  const _cosP = mCos(cg.p), _sinP = mSin(cg.p);
   for (let dz = -NEAR_ROWS; dz < FARDEPTH; dz++){
     const along   = dz * SPZ;
     const dist    = Math.max(1, along);
@@ -16005,16 +16015,16 @@ function buildInstances(){
   // SECONDARY VISIBILITY: per-cell screen-space inFOV check with motion
   // margins (yaw-lead, forward prefetch) so cells the camera is about to
   // reveal between frames don't pop in.
-  const sinP = Math.sin(cg.p), cosP = Math.cos(cg.p);
-  const tanFovH2 = Math.tan(FOVh / 2);
-  const tanFovV2 = Math.tan(FOVv / 2);
+  const sinP = mSin(cg.p), cosP = mCos(cg.p);
+  const tanFovH2 = mTan(FOVh / 2);
+  const tanFovV2 = mTan(FOVv / 2);
   const speed = Math.hypot(st.panVX, st.panVZ);
   const yawSpeed = Math.abs(turn.active ? (function(){
     const dx = turn.currentX - turn.anchorX;
     let xfrac = dx / (innerWidth / 2);
     if (xfrac >  1) xfrac =  1;
     if (xfrac < -1) xfrac = -1;
-    return TURN_K * Math.sin(xfrac * TURN_CAP) * Math.PI / 180;
+    return TURN_K * mSin(xfrac * TURN_CAP) * Math.PI / 180;
   })() : 0);
   const marginBase   = SP * 1.2;
   const marginMotion = speed * 0.15;
@@ -16131,10 +16141,10 @@ function buildInstances(){
     // Use PERSISTENT held velocity so Doppler reads the cruise β,
     // not the transient dial-handle position.
     _doppBeta  = st.heldBeta  || 0;
-    _doppGamma = 1 / Math.max(1e-6, Math.cos(st.heldTheta || 0));
+    _doppGamma = 1 / Math.max(1e-6, mCos(st.heldTheta || 0));
     const _yawD = (st.yaw || 0) * Math.PI / 180;
-    _doppGazeX = Math.sin(_yawD);
-    _doppGazeZ = Math.cos(_yawD);
+    _doppGazeX = mSin(_yawD);
+    _doppGazeZ = mCos(_yawD);
   }
 
   /* RESERVE THE MARGIN'S FOUR INSTANCES FIRST. The margin is emitted after
@@ -17993,7 +18003,7 @@ function frame(now){
     animDilationLast = now;
     // Use the PERSISTENT held θ so dilation persists past dial release
     // (otherwise releasing thaws time back to lab rate instantly).
-    const _factor = Math.abs(Math.cos(st.heldTheta || 0));
+    const _factor = Math.abs(mCos(st.heldTheta || 0));
     animDilationOffset += dtReal * (1 - _factor);
   } else {
     animDilationLast = now;
@@ -67704,14 +67714,15 @@ function _resetAppPhotos(){
       try { if (window.__syncFieldFabric) window.__syncFieldFabric(); } catch {}
     }
   }
-  _pq.setFromAxisAngle(_photoYawAxis, _photoYawCur);
+  // (turned only when the turn has moved: at rest it is the same quaternion every frame, Nov 29, the camera without trig)
+  if (_pq._yaw !== _photoYawCur){ _pq.setFromAxisAngle(_photoYawAxis, _photoYawCur); _pq._yaw = _photoYawCur; }
   /* Mid-turn a board sweeps outside its cell, so it shrinks to fit and comes
      back. The old formula assumed a square (1 at rest, 0.71 at 45°); this is
      the same idea for a w×h board in a W×H cell — the rotated bounding box
      against the cell on both axes. A half-turn of a rectangle passes through
      90°, where a 2:3 board is 3:2 and needs the room. */
   {
-    const c = Math.abs(Math.cos(_photoYawCur)), s = Math.abs(Math.sin(_photoYawCur));
+    const c = Math.abs(mCos(_photoYawCur)), s = Math.abs(mSin(_photoYawCur));
     const w = LATTICE.x, h = LATTICE.z;              // board ∝ cell, so cell = 1:1 in these units
     const bbW = w * c + h * s, bbH = w * s + h * c;
     _photoYawScale = Math.min(w / Math.max(1e-4, bbW), h / Math.max(1e-4, bbH));
@@ -72820,8 +72831,8 @@ const RAIL = window.__posRail = { has: false, ax: 0, az: 0, dx: 0, dz: 1, drag: 
 function railDir(){
   let x = LAST_DRIFT.x, z = LAST_DRIFT.z;
   if (x || z){ if (autoMode){ x = Math.round(x); z = Math.round(z); if (!x && !z) x = 1; } }
-  else if (autoMode){ const y = (st.yaw || 0) * Math.PI / 180; x = Math.round(Math.cos(y)); z = Math.round(-Math.sin(y)); if (!x && !z) x = 1; }   // (stepBoard's own fallback)
-  else { const y = (st.yaw || 0) * Math.PI / 180; x = Math.sin(y); z = Math.cos(y); }
+  else if (autoMode){ const y = (st.yaw || 0) * Math.PI / 180; x = Math.round(mCos(y)); z = Math.round(-mSin(y)); if (!x && !z) x = 1; }   // (stepBoard's own fallback)
+  else { const y = (st.yaw || 0) * Math.PI / 180; x = mSin(y); z = mCos(y); }
   const m = Math.hypot(x, z) || 1; return { x: x / m, z: z / m };
 }
 const railBoard = () => Math.hypot(RAIL.dx * gridSpacingX(), RAIL.dz * gridSpacingZ()) || gridSpacing();
