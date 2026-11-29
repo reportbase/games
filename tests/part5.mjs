@@ -1734,7 +1734,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     current = 'zerogpool';
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'zerogpool')));
     await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
-    const zg = await page.evaluate(() => {
+    const zg = await page.evaluate(async () => {
       const A = window.getFieldApp(), D = A._debug, out = {}, H = D.ZG_H;
       out.racks = [1, 2, 3, 4, 5].map(lv => { const B = D.rackOf(7, lv); let md = 9; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) md = Math.min(md, Math.hypot(B[i].x - B[j].x, B[i].y - B[j].y, B[i].z - B[j].z));
         return (B.length - 1) + (md >= 2 * D.ZG_R && B.every(b => Math.max(Math.abs(b.x), Math.abs(b.y), Math.abs(b.z)) < H - b.r) ? '' : '!'); }).join();
@@ -1758,6 +1758,14 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const G = { g: D.newGame(9, 2), hist: [], flashAt: -1e9, flashCol: 0 }; G.g.shots = 13; G.g.balls.forEach(b => { if (b.n) b.sunk = true; });
       D.endGame(G, 1000); out.flash = [G.flashAt === 1000, G.flashCol === 0x8dffb0, G.hist.length === 1 && G.hist[0] === 1].join();
       const sp = new Set(); for (let i = 0; i < 200; i++) sp.add(D.speedOf(i)); out.speeds = sp.size;
+      // the boards played on the other cores (Nov 29: "How can we draw boards on there own core?"): workers made, and a worker's plan and flight the
+      // page's own to the bit, full and lite
+      out.workers = D.zgWorkers();
+      if (out.workers){ const B = D.rackOf(12, 3, 0), pk = D.LV[2].pk; out.sameOnWorker = true;
+        for (const lite of [false, true]){ const rn = (() => { let a = 4242 >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();
+          const it = D.zgPlanGen(B, pk, lite, rn); let x; do { x = it.next(); } while (!x.done); const s0 = D.zgSim(B, x.value.d, x.value.p, pk);
+          const res = await new Promise(ok => { const W = D.ZW.list[0], id = 1e6 + (lite ? 1 : 0); D.ZW.jobs.set(id, ok); W.busy++; W.w.postMessage({ balls: B, pk, lite, seed: 4242, id }); });
+          out.sameOnWorker = out.sameOnWorker && !!res.s && res.s.frames.length === s0.frames.length && res.s.frames.every((f, k) => f.every((v, i) => Object.is(v, s0.frames[k][i]))) && res.plan.p === x.value.p; } }
       return out;
     });
     // the board brought in, watched: its aim shown, its shot flown and heard; a real click on it changes nothing
@@ -1770,9 +1778,9 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const clickNothing = !!before && !!after && after.shots >= before.shots && !(await page.evaluate(() => !!(window.getFieldApp()._debug.GAMES)));
     const ok = zg && zg.racks === '10,10,20,20,35' && zg.nextGame && zg.headOn && zg.meet && zg.corner && zg.scratch === '2,9,false,true' && zg.clear === 'done,3'
       && zg.outOf === 'done,0' && zg.auto && zg.noPlay && watched && clickNothing
-      && zg.glow === 'true,true,true,true' && zg.flash === 'true,true,true' && zg.speeds >= 5;
+      && zg.glow === 'true,true,true,true' && zg.flash === 'true,true,true' && zg.speeds >= 5 && zg.workers >= 1 && zg.sameOnWorker;
     if (!ok) failures.push('[zerogpool] ' + JSON.stringify({ zg, W, sawAim, sawRun, clickNothing }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} zero-g pool: the racks (${zg && zg.racks}), another rack each game, a head-on hit, a corner pocket, the white down two shots, the cube cleared three stars, out of shots none, the steady player clearing a board, the board brought in aiming, shooting and heard (${W && [W.heard.cue, W.heard.ball, W.heard.wall].join('/')}), a click on it nothing, the glow, the flash, ${zg && zg.speeds} speeds`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} zero-g pool: the racks (${zg && zg.racks}), another rack each game, a head-on hit, a corner pocket, the white down two shots, the cube cleared three stars, out of shots none, the steady player clearing a board, the board brought in aiming, shooting and heard (${W && [W.heard.cue, W.heard.ball, W.heard.wall].join('/')}), a click on it nothing, the glow, the flash, ${zg && zg.speeds} speeds, ${zg && zg.workers} workers flying as the page does`);
   }
 
 } catch (e){
