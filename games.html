@@ -30891,11 +30891,7 @@ const ZEROG_APP = (() => {
         + (g.state === 'done' ? (g.stars ? BOARD_KIT.stars(g.stars) + ' cleared in ' + g.shots + ' shots' : 'out of shots, ' + left(g) + ' left')
           : g.shots + (g.shots === 1 ? ' shot, ' : ' shots, ') + left(g) + ' left') + ' · par ' + par + (g.said ? ' · ' + g.said : '');
     },
-    footStats(c, r){
-      if (!LIVE || LIVE.c !== c || LIVE.r !== r) return null;
-      const G = BG.get(gkey(c, r)); if (!G) return null; const g = G.g;
-      return [['Game', String(G.game + 1)], ['Shots', String(g.shots)], ['Left', left(g) + ' / ' + (g.balls.length - 1)], ['Par', String(parOf(g))]];
-    },
+    // (no readout at the foot, Nov 29: "Remove the read out on bottom.": the boards are a thing to watch; each board's title still says how it goes)
     // (the menu's "start this board again": its rack from the start)
     onReset(c, r){ BG.delete(gkey(c, r)); LIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
     onFramed(c, r){ LIVE = c == null ? null : { c, r }; },
