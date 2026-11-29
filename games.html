@@ -30534,27 +30534,25 @@ const BLOCKOUT_APP = (() => {
      are drawn where they float (`lift`). It is looked round as any board is, turned, tilted and zoomed: the field's own view.
    - EVERY BOARD ITS OWN (`newGame`): the pyramid's size and the pockets' by the level (`LV`: 10 balls and wide pockets at level 1 to 35 and
      narrower at 5), and the pyramid's place and turn, the white's place and the balls' colours by the board's number.
-   - AIMING: a tap on a ball aims at it: at the line that sends it into the corner most open to it (`zgCands`, the white at its ghost), or
-     straight at it if none is; a tap on the white shoots. The ring at the foot nudges the aim left, right, up and down (the arrow keys), sets
-     the power (− and +) and shoots (Space). The shot is seen ahead: the white's way to its first two touches, the ball it meets first, and a
-     corner it would put a ball in lit gold.
-   - THE RULES: every ball down is one fewer; the white down comes back to its start and costs a shot more; at three times par the board is
-     over. Three stars at par or under, two within half as many again, one for clearing it at all.
-   - A BOARD NO ONE PLAYS plays itself: the steady player's shots, planned a few flights at a time in the boards' share (`SOON`). */
+   - WATCHED, NOT PLAYED (Nov 29: "Do this 3d game as a  computer simulation , just let the player watch the games."): the steady player is
+     at every board, the one brought in as well (`bgOf`): it picks a pot (`zgCands`: a ball into the corner most open to it, the white at its
+     ghost), shows its aim (the white's way ahead dotted, the first ball's way, a corner it would put a ball in lit gold), and shoots. On the
+     board brought in the aim is held longer and the shot is heard. It was played by hand for its first day (a tap on a ball aimed at it, a tap
+     on the white shot, the ring nudged the aim and set the power); that is gone.
+   - THE RULES it plays by: every ball down is one fewer; the white down comes back to its start and costs a shot more; at three times par the
+     game is over. Its stars against par, and then the board racks its next game. */
 const ZEROG_APP = (() => {
   const ZG_F = 0.72, ZG_R = 0.42, BASE = 0x0e1420, EDGE = 0x9fb4cc, HOLE = 0x05070a;
   const COLS = [0xf2f0ea, 0xe8c12a, 0x2a5fc8, 0xc8312b, 0x6a2bb0, 0xe07a1f, 0x1f8a3a, 0x7a1f1f, 0x18181c, 0xf0d860, 0x6f9be8, 0xe86a5e, 0xa477d8, 0xf4a860, 0x5cc27a, 0xb04a4a];
   // per level: the pyramid's layers (10 or 20 or 35 balls), the pockets' reach from the corner point, and the steady player's aim (radians)
   const LV = [{ L: 3, pk: 1.3 }, { L: 3, pk: 1.1 }, { L: 4, pk: 1.2 }, { L: 4, pk: 1.05 }, { L: 5, pk: 1.1 }];
   const PAR_K = [1.25, 1.3, 1.3, 1.35, 1.3];   // (par: shots a ball, what the steady player took: 1.23, 1.30, 1.27, 1.35, 1.29 over six boards a level, docs/tables.md)
-  const BOT_ERR = 0.012, POW = [4, 24], START_POW = 11;
+  const BOT_ERR = 0.012, START_POW = 11;
   const DL = ARCADE.difficulty('zerog.level', 'Every board its own cube: the pyramid larger and the pockets narrower the farther it is from the corner.');
   const gkey = BOARD_KIT.gkey, boardIdx = BOARD_KIT.boardIdx, rng = BOARD_KIT.rng;
   const levelAt = idx => BOARD_KIT.levelAt(idx, DL), lvOf = (c, r) => levelAt(boardIdx(c, r));
-  const { BEST, saveBest } = BOARD_KIT.best('zerog.best');
   const SOON = BOARD_KIT.budget(8);
-  let LIVE = null, LASTPT = null;
-  addEventListener('pointerup', e => { LASTPT = [e.clientX, e.clientY]; }, true);
+  let LIVE = null;
   /* THE ENGINE IN THREE DIMENSIONS. A ball is { n, x, y, z, vx, vy, vz, r, m, sunk }; the cube's walls are at ±ZG_H on each axis and its eight
      corners are the pockets: a ball whose centre comes within ZG_PK of a corner point drops out of the game there. Nothing falls (no gravity), so
      nothing rolls: a ball flies straight until it meets a ball or a wall, and the air takes a little of its speed (ZG_DRAG of it a second, and
@@ -30654,8 +30652,8 @@ const ZEROG_APP = (() => {
   }
   /* ─── THE GAME ─── */
   // a board's own rack: a pyramid of LV.L layers 0.86 apart (a hair more than touching), turned and moved a little by the board's number
-  function rackOf(idx, lv){
-    const R = rng((idx || 0) * 7919 + 211), L = LV[lv - 1].L, sp = 2 * ZG_R + 0.02, out = [];
+  function rackOf(idx, lv, game = 0){
+    const R = rng((idx || 0) * 7919 + 211 + game * 104729), L = LV[lv - 1].L, sp = 2 * ZG_R + 0.02, out = [];
     const a = R() * Math.PI * 2, b = (R() - 0.5) * 0.6, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
     const off = [(R() - 0.5) * 0.8 + 0.6, (R() - 0.5) * 0.8, (R() - 0.5) * 0.8];
     const raw = [];
@@ -30671,8 +30669,8 @@ const ZEROG_APP = (() => {
     return [white, ...out];
   }
   const parOf = g => Math.max(2, Math.round(PAR_K[g.lv - 1] * (g.balls.length - 1)));
-  function newGame(idx, lv){
-    const balls = rackOf(idx, lv), g = { idx, lv, balls, start: { x: balls[0].x, y: balls[0].y, z: balls[0].z }, shots: 0, state: 'ready', anim: null, prev: null, power: START_POW, aim: null, said: '', stars: 0 };
+  function newGame(idx, lv, game = 0){
+    const balls = rackOf(idx, lv, game), g = { idx, lv, balls, start: { x: balls[0].x, y: balls[0].y, z: balls[0].z }, shots: 0, state: 'ready', anim: null, prev: null, power: START_POW, aim: null, said: '', stars: 0 };
     aimAt(g, nearest(g)); return g;
   }
   const left = g => g.balls.filter(b => b.n && !b.sunk).length;
@@ -30683,26 +30681,14 @@ const ZEROG_APP = (() => {
     const d = C ? C.d : [t.x - w.x, t.y - w.y, t.z - w.z], l = Math.hypot(...d) || 1;
     g.aim = d.map(x => x / l); g.prev = null; g.target = t.n;
   }
-  // a nudge of the aim: about the upright (yaw) or about the level line square to it (pitch), by a in radians
-  function nudge(g, yaw, pitch){
-    let [x, y, z] = g.aim;
-    if (yaw){ const c = Math.cos(yaw), s = Math.sin(yaw); [x, z] = [x * c - z * s, x * s + z * c]; }
-    if (pitch){ const h = Math.hypot(x, z) || 1e-9, e = Math.atan2(y, h) + pitch, e2 = Math.max(-1.5, Math.min(1.5, e)); y = Math.sin(e2); x = x / h * Math.cos(e2); z = z / h * Math.cos(e2); }
-    g.aim = [x, y, z]; g.prev = null;
-  }
   const pkOf = g => LV[g.lv - 1].pk;
-  function shoot(g){
-    if (g.state !== 'play' || g.anim) return false;
-    const s = zgSim(g.balls, g.aim, g.power, pkOf(g)); g.anim = { s, t0: performance.now(), power: g.power, heard: -1 }; g.prev = null; try { ARCADE.audio(); } catch {} return true;
-  }
   function finish(g, s){
     const down = s.sunk.filter(q => q.n).length, out = s.sunk.some(q => !q.n);
     g.balls = s.final; g.shots += out ? 2 : 1;
     if (out){ const w = g.balls[0]; Object.assign(w, { sunk: false, ...g.start }); for (let k = 0; k < 30 && g.balls.some(b => b !== w && !b.sunk && Math.hypot(b.x - w.x, b.y - w.y, b.z - w.z) < 2 * ZG_R + 0.05); k++) w.y = Math.max(-3.4, Math.min(3.4, g.start.y + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.5)); }
     g.said = (down ? down + (down === 1 ? ' ball' : ' balls') + ' down' : 'none down') + (out ? '; the white in a corner: back to its start, a shot more' : '');
     const par = parOf(g);
-    if (!left(g)){ g.state = 'done'; g.stars = g.shots <= par ? 3 : g.shots <= par * 1.5 ? 2 : 1;
-      if (!g.bot){ const k = g.idx + '@' + g.lv; if (!(BEST.get(k) <= g.shots)){ BEST.set(k, g.shots); saveBest(); } } }
+    if (!left(g)){ g.state = 'done'; g.stars = g.shots <= par ? 3 : g.shots <= par * 1.5 ? 2 : 1; }
     else if (g.shots >= 3 * par){ g.state = 'done'; g.stars = 0; g.said += '; out of shots'; }
     else if (!g.target || g.balls.find(b => b.n === g.target).sunk) aimAt(g, nearest(g)); else aimAt(g, g.balls.find(b => b.n === g.target));
     g.anim = null; g.prev = null;
@@ -30728,28 +30714,33 @@ const ZEROG_APP = (() => {
       return { shots: g.shots, left: left(g), balls: g.balls.length - 1, par: parOf(g), state: g.state };
     } finally { rnd = Math.random; }
   }
-  const GAMES = new Map();
-  const gameAt = (c, r) => { const k = gkey(c, r); let g = GAMES.get(k); const lv = lvOf(c, r); if (!g || g.lv !== lv){ g = newGame(boardIdx(c, r), lv); GAMES.set(k, g); } return g; };
-  const liveGame = () => { if (!LIVE) return null; const g = GAMES.get(gkey(LIVE.c, LIVE.r)); return g && g.state === 'play' ? g : null; };
-  function start(g){ if (g.state === 'done'){ const n = newGame(g.idx, g.lv); Object.assign(g, n); } g.state = 'play'; }
-  // a board no one plays: the steady player at it, a shot at a time
+  /* EVERY BOARD PLAYS ITSELF (Nov 29: "Do this 3d game as a  computer simulation , just let the player watch the games."): no board is
+     played by hand. The steady player is at every board, the one brought in too, a shot at a time: it plans (`planGen`, in the boards' share,
+     `SOON`), shows its aim (the way ahead dotted and the corner lit, longer on the board brought in, `AIM_SEEN`), shoots, and once the cube is
+     clear (or its shots are out) holds the end for a moment and racks the board's next game (`G.game`, the rack made from the board's number
+     and the game's, so every board goes on with games of its own). The board brought in is heard; its title and the foot say how it goes. */
+  const AIM_SEEN = 1600, AIM_BG = 900, REST = 700, HOLD = 3000;
   const BG = new Map();
   function bgOf(c, r){
     const k = gkey(c, r), lv = lvOf(c, r); let G = BG.get(k);
     if (G && G.g.lv !== lv) G = null;
-    if (!G){ const g = newGame(boardIdx(c, r), lv); g.bot = true; g.state = 'play'; G = { g, phase: 'plan', at: performance.now(), gen: null, plan: null }; BG.set(k, G); if (BG.size > 60) BG.delete(BG.keys().next().value); }
-    const g = G.g, now = performance.now();
+    if (!G || G.next){ const game = G ? G.game + 1 : 0, g = newGame(boardIdx(c, r), lv, game); g.bot = true; g.state = 'play';
+      G = { g, game, phase: 'plan', at: performance.now(), gen: null, plan: null }; BG.delete(k); BG.set(k, G); if (BG.size > 60) BG.delete(BG.keys().next().value); }
+    const g = G.g, now = performance.now(), framed = !!(LIVE && LIVE.c === c && LIVE.r === r);
     if (G.phase === 'plan'){
       if (!G.gen) G.gen = planGen(g);
       SOON.take(l => { const t0 = performance.now(); let r2; do { r2 = G.gen.next(); } while (!r2.done && performance.now() - t0 < l); if (r2.done){ G.gen = null; G.plan = r2.value; G.phase = 'aim'; G.at = now; if (G.plan){ g.aim = G.plan.d; g.power = G.plan.p; } } });
     }
-    if (G.phase === 'aim' && now - G.at > 900){
-      if (!G.plan){ G.phase = 'over'; G.at = now; }
-      else SOON.take(() => { g.anim = { s: zgSim(g.balls, g.aim, g.power, pkOf(g)), t0: now }; G.phase = 'run'; });
+    if (G.phase === 'aim' && now - G.at > (framed ? AIM_SEEN : AIM_BG)){
+      if (!G.plan){ g.state = 'done'; G.phase = 'over'; G.at = now; }
+      else SOON.take(() => { g.anim = { s: zgSim(g.balls, g.aim, g.power, pkOf(g)), t0: now, power: g.power, heard: -1 }; g.prev = null; G.phase = 'run'; });
     }
-    if (G.phase === 'run' && g.anim && (now - g.anim.t0) / 1000 * ZG_HZ >= g.anim.s.frames.length - 1){ finish(g, g.anim.s); G.phase = g.state === 'done' ? 'over' : 'rest'; G.at = now; }
-    if (G.phase === 'rest' && now - G.at > 700){ G.phase = 'plan'; }
-    if (G.phase === 'over' && now - G.at > 2500) BG.delete(k);
+    if (G.phase === 'run' && g.anim){
+      if (framed) soundsTo(g.anim, (now - g.anim.t0) / 1000);
+      if ((now - g.anim.t0) / 1000 * ZG_HZ >= g.anim.s.frames.length - 1){ finish(g, g.anim.s); G.phase = g.state === 'done' ? 'over' : 'rest'; G.at = now; if (framed && g.state === 'done' && g.stars) SOUND.clear(); }
+    }
+    if (G.phase === 'rest' && now - G.at > REST){ G.phase = 'plan'; }
+    if (G.phase === 'over' && now - G.at > HOLD) G.next = true;
     return G;
   }
 
@@ -30833,17 +30824,6 @@ const ZEROG_APP = (() => {
     }
     return out;
   }
-  // a ball under a point of the screen (the framed board): the nearest drawn within its own radius and a little
-  function pickAt(g, pt){
-    try {
-      const W = window.FIELD_WORLD, T = W.target, bW = W.boardW(); let best = null;
-      g.balls.forEach(b => { if (b.sunk) return; const q = UV(b.x, b.y, b.z), p = new W.THREE.Vector3(T.boardX + (0.5 - q.u) * bW, 0.02 + q.lift * bW, T.boardZ + (0.5 - q.v) * bW).project(W.camera);
-        const e = new W.THREE.Vector3(T.boardX + (0.5 - q.u) * bW + b.r * K * bW, 0.02 + q.lift * bW, T.boardZ + (0.5 - q.v) * bW).project(W.camera);
-        const x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight, rad = Math.max(10, Math.hypot((e.x - p.x) / 2 * innerWidth, (e.y - p.y) / 2 * innerHeight)), d = Math.hypot(x - pt[0], y - pt[1]);
-        if (d < rad * 1.3 + 6 && (!best || p.z < best.z)) best = { b, z: p.z }; });
-      return best ? best.b : null;
-    } catch { return null; }
-  }
   // the factor and lift that put the cube whole between the top's rings and the foot's buttons (3D Tetris's fitPit, for a cube ZG_F on a side)
   let _fitKey = '', _fitVal = null;
   function fitCube(){
@@ -30869,21 +30849,6 @@ const ZEROG_APP = (() => {
     _fitKey = key; _fitVal = { af: hi, rows: fits(hi) };
     return _fitVal;
   }
-  const TILES = [['◀', 'Aim left (←)', -1, 0], ['▶', 'Aim right (→)', 1, 0], ['▲', 'Aim up (↑)', 0, 1], ['▼', 'Aim down (↓)', 0, -1]];
-  const STEP = 0.02;
-  addEventListener('keydown', e => {
-    let me = false; try { me = window.getFieldApp() === app; } catch {}
-    if (!me || e.ctrlKey || e.metaKey || e.altKey || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
-    const g = liveGame(); if (!g) return;
-    const k = e.key, mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[k];
-    if (mv){ nudge(g, mv[0] * STEP, mv[1] * STEP); }
-    else if (k === ' '){ shoot(g); }
-    else if (k === '-' || k === '_'){ g.power = Math.max(POW[0], g.power - 1); g.prev = null; }
-    else if (k === '=' || k === '+'){ g.power = Math.min(POW[1], g.power + 1); g.prev = null; }
-    else return;
-    e.preventDefault(); e.stopPropagation(); try { fieldItemsChanged(); } catch {}
-  }, true);
-
   const app = {
     name: 'Zero-g pool',
     realtime: true,
@@ -30905,68 +30870,28 @@ const ZEROG_APP = (() => {
       zgLit: T => { const g = new T.SphereGeometry(0.5, 16, 12); g.userData.opacity = 0.55; g.userData.unlit = true; return g; },
     },
     cellGrid(){ return { n: 1, colors: [BASE] }; },
-    cellItems(c, r){
-      const framed = !!(LIVE && LIVE.c === c && LIVE.r === r), g0 = GAMES.get(gkey(c, r));
-      if (g0 && g0.lv === lvOf(c, r) && (framed || g0.state !== 'ready')){
-        const g = g0;
-        if (g.anim && framed) soundsTo(g.anim, (performance.now() - g.anim.t0) / 1000);
-        if (g.anim && (performance.now() - g.anim.t0) / 1000 * ZG_HZ >= g.anim.s.frames.length - 1){ finish(g, g.anim.s); if (framed && g.state === 'done' && g.stars) SOUND.clear(); }
-        return itemsOf(g, framed);
-      }
-      return itemsOf(bgOf(c, r).g, false);
-    },
+    // (the way ahead is shown on the board brought in while the steady player aims)
+    cellItems(c, r){ const G = bgOf(c, r), framed = !!(LIVE && LIVE.c === c && LIVE.r === r); return itemsOf(G.g, framed && G.phase === 'aim'); },
     menu: [{ head: 'Zero-g pool', items: [
-      { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); BG.clear(); try { fieldItemsChanged(); } catch {} } },
+      { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); BG.clear(); try { fieldItemsChanged(); } catch {} } },
       SND.item,
     ]}],
     cellTitle(c, r){
-      const lv = lvOf(c, r), g = GAMES.get(gkey(c, r)), b = BEST.get(boardIdx(c, r) + '@' + lv), L = LV[lv - 1];
-      const n = L.L * (L.L + 1) * (L.L + 2) / 6, head = 'Zero-g pool — level ' + lv + ', ' + n + ' balls' + (b != null ? ' · best ' + b + ' shots' : '');
-      if (!g || g.lv !== lv || g.state === 'ready') return head + ' · tap a ball to aim at it, tap the white to shoot';
-      const par = parOf(g);
-      return head + ' · ' + (g.state === 'done' ? (g.stars ? BOARD_KIT.stars(g.stars) + ' cleared in ' + g.shots + ' shots' : 'out of shots, ' + left(g) + ' left') + ', tap to play again'
-        : g.shots + (g.shots === 1 ? ' shot, ' : ' shots, ') + left(g) + ' left') + ' · par ' + par + (g.said ? ' · ' + g.said : '');
-    },
-    toolTiles(c, r){
-      if (!LIVE || LIVE.c !== c || LIVE.r !== r) return null;
-      const g = liveGame(), dim = !g;
-      return [...TILES.map(([glyph, title]) => ({ glyph, title, dim })), { glyph: '−', title: 'Less power (−)', dim }, { glyph: '+', title: 'More power (+)', dim }, { glyph: '⦿', title: 'Shoot (Space)', dim }];
-    },
-    onToolTap(c, r, i){
-      const g = liveGame(); if (!g || g.anim) return false;
-      if (i < TILES.length){ nudge(g, TILES[i][2] * STEP, TILES[i][3] * STEP); }
-      else if (i === TILES.length){ g.power = Math.max(POW[0], g.power - 1); g.prev = null; }
-      else if (i === TILES.length + 1){ g.power = Math.min(POW[1], g.power + 1); g.prev = null; }
-      else if (i === TILES.length + 2) shoot(g);
-      try { fieldItemsChanged(); } catch {}
-      return true;
+      const G = bgOf(c, r), g = G.g, n = g.balls.length - 1, par = parOf(g);
+      return 'Zero-g pool — level ' + g.lv + ', ' + n + ' balls, game ' + (G.game + 1) + ' · the computer: '
+        + (g.state === 'done' ? (g.stars ? BOARD_KIT.stars(g.stars) + ' cleared in ' + g.shots + ' shots' : 'out of shots, ' + left(g) + ' left')
+          : g.shots + (g.shots === 1 ? ' shot, ' : ' shots, ') + left(g) + ' left') + ' · par ' + par + (g.said ? ' · ' + g.said : '');
     },
     footStats(c, r){
       if (!LIVE || LIVE.c !== c || LIVE.r !== r) return null;
-      const g = GAMES.get(gkey(c, r)); if (!g || g.state === 'ready' || g.lv !== lvOf(c, r)) return null;
-      return [['Shots', String(g.shots)], ['Left', left(g) + ' / ' + (g.balls.length - 1)], ['Par', String(parOf(g))], ['Power', String(g.power)]];
+      const G = BG.get(gkey(c, r)); if (!G) return null; const g = G.g;
+      return [['Game', String(G.game + 1)], ['Shots', String(g.shots)], ['Left', left(g) + ' / ' + (g.balls.length - 1)], ['Par', String(parOf(g))]];
     },
-    running(){ return !!liveGame(); },
-    stopGame(){ if (!LIVE) return; GAMES.delete(gkey(LIVE.c, LIVE.r)); try { fieldItemsChanged(); bbRefreshNow(); } catch {} },
-    onReset(c, r){ GAMES.delete(gkey(c, r)); const g = gameAt(c, r); LIVE = { c, r }; start(g); return true; },
-    onSelect(c, r){ gameAt(c, r); return true; },
-    onFramed(c, r){ LIVE = c == null ? null : { c, r }; if (LIVE) gameAt(c, r); },
-    noDoubleTap(){ return !!liveGame(); },
-    get tapMargin(){ return 0.6; },   // (a ball floating high is seen over the next board's ground)
-    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') start(g); LIVE = { c, r }; return true; },
-    onCellTap(c, r, u, v){
-      const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1);
-      if (off && !(LIVE && LIVE.c === c && LIVE.r === r)) return false;
-      LIVE = { c, r };
-      const g = gameAt(c, r);
-      if (g.state !== 'play'){ start(g); try { fieldItemsChanged(); } catch {} return true; }
-      if (g.anim) return true;
-      const b = LASTPT ? pickAt(g, LASTPT) : null;
-      if (!b) return !off;
-      if (b.n === 0) shoot(g); else aimAt(g, b);
-      try { fieldItemsChanged(); } catch {}
-      return true;
-    },
+    // (the menu's "start this board again": its rack from the start)
+    onReset(c, r){ BG.delete(gkey(c, r)); LIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
+    onFramed(c, r){ LIVE = c == null ? null : { c, r }; },
+    // (a tap on the board brought in is its own and does nothing: there is nothing to do but watch)
+    onCellTap(c, r, u, v){ const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1); return !off && !!(LIVE && LIVE.c === c && LIVE.r === r); },
     drawIcon(ctx, sz){
       ctx.fillStyle = '#0e1420'; ctx.fillRect(0, 0, sz, sz);
       const a = sz * 0.2, b = sz * 0.62, o = sz * 0.16;
@@ -30977,8 +30902,8 @@ const ZEROG_APP = (() => {
       [[0.56, 0.5, '#e8c12a'], [0.64, 0.46, '#c8312b'], [0.6, 0.58, '#2a5fc8'], [0.68, 0.56, '#1f8a3a'], [0.62, 0.4, '#6a2bb0']].forEach(([x, y, c]) => dot(x, y, 0.045, c));
       dot(0.36, 0.56, 0.05, '#f2f0ea');
     },
-    _debug: { GAMES, BG, LV, PAR_K, heard, SND, zgSim, zgCands, zgFirst, rackOf, newGame, aimAt, nudge, shoot, finish, planGen, autoGame, gameAt, start, itemsOf, pickAt, parOf, left, bgOf, levelAt, boardIdx, BEST,
-              ZG_CORNERS, ZG_H, ZG_R, levelOf: (c, r) => lvOf(c, r), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get LASTPT(){ return LASTPT; } },
+    _debug: { BG, LV, PAR_K, heard, SND, zgSim, zgCands, zgFirst, rackOf, newGame, aimAt, finish, planGen, autoGame, itemsOf, parOf, left, bgOf, levelAt, boardIdx,
+              ZG_CORNERS, ZG_H, ZG_R, levelOf: (c, r) => lvOf(c, r), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; } },
   };
   return app;
 })();

@@ -1762,3 +1762,12 @@ EDIT KIT.
   drawn (`soundsTo`: the shot's touches between the last frame drawn and this), at most four ball sounds and three glass sounds a frame, so a
   break into the pyramid is a clatter. The menu's Sound (`zerog.sound`) switches them; `heard` counts them. Checked (smoke part 5, run alone):
   the real shot of the zero-g check heard as the cue, four balls and three walls. Not listened to by a person.
+- **Watched, not played** (Nov 29: "Do this 3d game as a  computer simulation , just let the player watch the games."): every board, the one
+  brought in too, is the steady player's (`bgOf`): it plans in the boards' share, shows its aim (1.6 s on the board brought in, `AIM_SEEN`; 0.9 s
+  elsewhere): the white's way, the first ball's way and the corner lit gold. Then it shoots, and once the cube is clear (or out of shots) it holds
+  the end for 3 s and racks the board's next game (`G.game`; the rack made from the board's number and the game's, `rackOf(idx, lv, game)`). The
+  board brought in is heard; its title says the level, the balls, the game and how the computer is doing against par, and the foot shows Game,
+  Shots, Left and Par. The player's part is gone: the taps that aimed and shot, the ring's aim and power buttons, the keys, `GAMES`,
+  `pickAt`, the best scores; a tap on the board brought in does nothing. Checked (smoke part 5, run alone): the racks, another rack each game,
+  the engine's three cases, the rules, a cleared board; the board brought in seen aiming (its dots drawn), shooting and heard (the cue, 7 balls,
+  4 walls); a real click on it changing nothing. Looked at on a screen (headless): the aim on the watched board, the corner lit gold.

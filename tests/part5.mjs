@@ -1724,62 +1724,48 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} crowd pool: the rack by level (${cr && cr.rack}), each ball a point, the white down two shots gone, the table clear three stars, a short game one, a board no one plays breaking its rack, Space shoots`);
   }
 
-  // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"): pool in a glass cube, no gravity, the eight corners the pockets. The
-  // racks by level (a pyramid, no two balls overlapping, inside the cube); a head-on hit hands on the white's speed, a glancing one meets the ball
-  // first, a ball sent at a corner drops; the white down comes back and costs two shots; the cube cleared under par three stars; the steady player clears a
-  // board; a board no one plays shoots; and real clicks: one starts the board, one on a ball aims at it, one on the white shoots.
+  // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the
+  // player watch the games."): pool in a glass cube, no gravity, the eight corners the pockets, every board played by the computer. The racks by
+  // level (a pyramid, no two balls overlapping, inside the cube); a head-on hit hands on the white's speed, a glancing one meets the ball first, a
+  // ball sent at a corner drops; the white down comes back and costs two shots; the cube cleared under par three stars, out of shots none; the
+  // steady player clears a board; the next game's rack is another; the board brought in shows its aim, shoots and is heard, and a real click on it
+  // changes nothing.
   {
     current = 'zerogpool';
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'zerogpool')));
     await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
-    const zg = await page.evaluate(async () => {
+    const zg = await page.evaluate(() => {
       const A = window.getFieldApp(), D = A._debug, out = {}, H = D.ZG_H;
       out.racks = [1, 2, 3, 4, 5].map(lv => { const B = D.rackOf(7, lv); let md = 9; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) md = Math.min(md, Math.hypot(B[i].x - B[j].x, B[i].y - B[j].y, B[i].z - B[j].z));
         return (B.length - 1) + (md >= 2 * D.ZG_R && B.every(b => Math.max(Math.abs(b.x), Math.abs(b.y), Math.abs(b.z)) < H - b.r) ? '' : '!'); }).join();
+      const x0 = B => B.map(b => b.x.toFixed(3)).join(); out.nextGame = x0(D.rackOf(7, 3, 0)) !== x0(D.rackOf(7, 3, 1)) && x0(D.rackOf(7, 3, 1)) === x0(D.rackOf(7, 3, 1));
       const ball = (n, x, y, z) => ({ n, x, y, z, vx: 0, vy: 0, vz: 0, r: D.ZG_R, m: 1, sunk: false });
       let s = D.zgSim([ball(0, -2, 0, 0), ball(1, 0, 0, 0)], [1, 0, 0], 10), c = s.contacts[0];
       out.headOn = !!c && c.a === 0 && c.b === 1 && s.first === 1 && c.v > 9;
-      s = D.zgSim([ball(0, -2, 0.3, 0.1), ball(1, 0, 0, 0)], [1, 0.15, 0.05], 6);
-      out.meet = s.contacts.length >= 1 && s.first === 1;
+      s = D.zgSim([ball(0, -2, 0.3, 0.1), ball(1, 0, 0, 0)], [1, 0.15, 0.05], 6); out.meet = s.contacts.length >= 1 && s.first === 1;
       s = D.zgSim([ball(0, 0, 0, 0)], [1, 1, 1], 14, 1.1); out.corner = s.sunk.length === 1 && s.sunk[0].corner === 7;
-      const L = D.LIVE, k = L && L.c + '_' + L.r; if (!L) return { ...out, none: true };
-      const fresh = () => { D.GAMES.delete(k); const g = D.gameAt(L.c, L.r); D.start(g); return g; };
-      let g = fresh(); const st0 = { ...g.start };
+      const fresh = () => { const g = D.newGame(9, 2); g.state = 'play'; g.bot = true; return g; };
       const fake = (g, sunk) => ({ sunk: sunk.map(n => ({ n, t: 1, corner: 0 })), contacts: [], first: null, final: g.balls.map(b => ({ ...b, sunk: b.sunk || sunk.includes(b.n) })) });
+      let g = fresh(); const st0 = { ...g.start };
       D.finish(g, fake(g, [0, 2])); out.scratch = [g.shots, D.left(g), g.balls[0].sunk, Math.abs(g.balls[0].x - st0.x) < 1e-9].join();
       g = fresh(); D.finish(g, fake(g, g.balls.filter(b => b.n).map(b => b.n))); out.clear = [g.state, g.stars].join();
       g = fresh(); g.shots = 3 * D.parOf(g) - 1; D.finish(g, fake(g, [3])); out.outOf = [g.state, g.stars].join();
       const r = D.autoGame(11, 1, 200, 5); out.auto = r.left === 0 && r.shots > 5;
-      out.title = /^Zero-g pool — level \d, \d+ balls/.test(A.cellTitle(L.c, L.r));
-      D.GAMES.delete(k);
-      // a board no one plays: planned, aimed, flown
-      let G = null; for (let n = 0; n < 200 && !(G && G.phase === 'run'); n++){ G = D.bgOf(L.c + 1, L.r); await new Promise(ok => setTimeout(ok, 50)); }
-      out.bg = !!G && G.phase === 'run';
+      out.noPlay = !A.toolTiles && !A.startOnDouble;
       return out;
     });
-    // real clicks: the board started, a ball aimed at, the white shot
-    const proj = () => page.evaluate(() => { const D = window.getFieldApp()._debug, W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r), K = 0.72 / 8;
-      if (!g) return null;
-      const pr = b => { const p = new W.THREE.Vector3(T.boardX - b.x * K * bW, 0.02 + ((b.y + 4) * K + 0.012) * bW, T.boardZ - b.z * K * bW).project(W.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight, b.n]; };
-      return { state: g.state, target: g.target, shots: g.shots, anim: !!g.anim, pts: g.balls.filter(b => !b.sunk).map(pr) }; });
-    await page.mouse.click(640, 400); await drawn(page, 1500);
-    let P = await proj();
-    const started = !!P && P.state === 'play';
-    let aimed = false, shot = false;
-    if (started){
-      const far = P.pts.slice(1).filter(p => p[0] > 60 && p[0] < 1220 && p[1] > 110 && p[1] < 660).sort((a, b) => a[1] - b[1])[0];
-      if (far){ await page.mouse.click(far[0], far[1]); await drawn(page, 800); P = await proj(); aimed = P.target === far[2]; }
-      await page.mouse.click(P.pts[0][0], P.pts[0][1]); await drawn(page, 600); P = await proj(); shot = P.anim || P.shots === 1;
-    }
-    // the shot heard as it is drawn (Nov 29: "Add sounds to zero-g pool"): the cue's tap, and a ball or the glass
-    let snd = null;
-    for (let k = 0; k < 40; k++){ snd = await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r); return { ...D.heard, done: !!g && !g.anim }; });
-      if (snd.done) break; await frame(page, 400); }
-    const heard = !!snd && snd.done && snd.cue >= 1 && snd.ball + snd.wall >= 1;
-    const ok = zg && !zg.none && zg.racks === '10,10,20,20,35' && zg.headOn && zg.meet && zg.corner && zg.scratch === '2,9,false,true' && zg.clear === 'done,3'
-      && zg.outOf === 'done,0' && zg.auto && zg.title && zg.bg && started && aimed && shot && heard;
-    if (!ok) failures.push('[zerogpool] ' + JSON.stringify({ zg, started, aimed, shot, snd }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} zero-g pool: the racks (${zg && zg.racks}), a head-on hit, a corner pocket, the white down two shots, the cube cleared three stars, out of shots none, the steady player clearing a board, a board no one plays shooting, real clicks starting, aiming and shooting, the shot heard (${snd && [snd.cue, snd.ball, snd.wall, snd.pocket].join('/')})`);
+    // the board brought in, watched: its aim shown, its shot flown and heard; a real click on it changes nothing
+    const look = () => page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, L = D.LIVE; if (!L) return null; const G = D.BG.get(L.c + '_' + L.r); if (!G) return null;
+      const items = A.cellItems(L.c, L.r); return { phase: G.phase, shots: G.g.shots, dots: items.filter(i => i.kind === 'zgDot').length, heard: { ...D.heard }, title: A.cellTitle(L.c, L.r) }; });
+    let W = null, sawAim = false, sawRun = false;
+    for (let k = 0; k < 80; k++){ W = await look(); if (W && W.phase === 'aim' && W.dots > 5) sawAim = true; if (W && W.phase === 'run') sawRun = true; if (W && W.shots >= 1 && sawAim) break; await frame(page, 300); }
+    const watched = !!W && sawAim && sawRun && W.shots >= 1 && W.heard.cue >= 1 && W.heard.ball + W.heard.wall >= 1 && /^Zero-g pool — level \d, \d+ balls, game 1 · the computer: /.test(W.title);
+    const before = await look(); await page.mouse.click(640, 420); await drawn(page, 600); const after = await look();
+    const clickNothing = !!before && !!after && after.shots >= before.shots && !(await page.evaluate(() => !!(window.getFieldApp()._debug.GAMES)));
+    const ok = zg && zg.racks === '10,10,20,20,35' && zg.nextGame && zg.headOn && zg.meet && zg.corner && zg.scratch === '2,9,false,true' && zg.clear === 'done,3'
+      && zg.outOf === 'done,0' && zg.auto && zg.noPlay && watched && clickNothing;
+    if (!ok) failures.push('[zerogpool] ' + JSON.stringify({ zg, W, sawAim, sawRun, clickNothing }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} zero-g pool: the racks (${zg && zg.racks}), another rack each game, a head-on hit, a corner pocket, the white down two shots, the cube cleared three stars, out of shots none, the steady player clearing a board, the board brought in aiming, shooting and heard (${W && [W.heard.cue, W.heard.ball, W.heard.wall].join('/')}), a click on it nothing`);
   }
 
 } catch (e){
