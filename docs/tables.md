@@ -1700,7 +1700,7 @@ Tom: "The pool engine is very realistic.   I wonder if we could create a scaled 
   n(n − 1)/2 questions. Above 40 balls the table is cut into cells a little wider than the widest pair reaches and a ball asks only its own cell
   and the eight round it, in the old order (i, then each j > i). Below 40 (every other game's rack) the loop is the one it was. Measured against
   `main` in the page: breaks of 45, 78, 105, 136 and 171 small balls gave the same frames, contacts, pots and final places to the last digit, and
-  ran 0.65–1.5× the time of the old loop (most of a flight is the per-ball work, not the pairs); 9-ball, straight pool, bowling and bumper pool
+  took 47–138% of the old loop's time, run to run (noisy; most of a flight is the per-ball work, not the pairs); 9-ball, straight pool, bowling and bumper pool
   shots flown the same, bit for bit. A hundred balls fly in 60–80 ms in the headless software renderer.
 - **The rack** (`rackCr`): balls half a pool ball across (`CROWD_R`) and an eighth of its weight, `CROWD_ROWS` 9, 11, 13, 15, 17 rows (45, 66,
   91, 120, 153 balls at levels 1–5), the triangle's place, the white's place on the head string and each ball's colour (`face`, one of the
