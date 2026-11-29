@@ -56961,7 +56961,7 @@ const TRICK_APP = (() => {
      asked for in two seconds is dropped. Where a worker cannot be made, the generator runs here a slice at a time instead (it
      `yield`s after each shot): the urgent job every frame up to URGENT_MS (`pump`, from viewOf), the rest in the browser's idle
      time (`idlePump`, at most IDLE_MS a turn). A board waiting shows its bare table. */
-  const PUZ = new Map(), JOBS = new Map(), PUZ_CAP = 800, URGENT_MS = 18, IDLE_MS = 40, WK_N = 2;
+  const PUZ = new Map(), JOBS = new Map(), PUZ_CAP = 800, URGENT_MS = 18, IDLE_MS = 40, WK_N = Math.max(2, Math.min(6, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 3) - 1));   // (two, or a core each beyond the page's own up to six, Nov 29: the boards' flights too)
   const WK = { list: [], failed: false };
   let pumpFrame = -1, pumpUsed = 0, idleOn = false;
   const pkey = (idx, lv) => idx * 8 + lv;
@@ -56969,7 +56969,11 @@ const TRICK_APP = (() => {
     const A = 'const TRICK_APP = (() => {', B = '  // ══ IN THE FIELD (Oct 22)';
     const sc = [...document.scripts].find(x => x.textContent.includes(A) && x.textContent.includes(B)); if (!sc) return null;
     const t = sc.textContent, a = t.indexOf(A) + A.length, b = t.indexOf(B, a);
-    return t.slice(a, b) + '\nonmessage = e => { const d = e.data; if (d.solveId){ let R = null; try { R = runGen(solveMine(puzzleOf(d.solve))); } catch (err) {} postMessage({ solveId: d.solveId, R }); return; }'
+    return t.slice(a, b) + '\nonmessage = e => { const d = e.data;'
+      // (a board's flight, Nov 29: the engine's `simulate` on the table it is handed, the frames' buffers handed back, the touches without their balls)
+      + ' if (d.simId){ let s = null; try { s = simulate(...d.args); if (s) for (const c of s.contacts){ delete c.A; delete c.Bb; } } catch (err) { s = null; }'
+      + ' postMessage({ simId: d.simId, s }, s ? [...s.frames, ...s.heights].map(f => f.buffer) : []); return; }'
+      + ' if (d.solveId){ let R = null; try { R = runGen(solveMine(puzzleOf(d.solve))); } catch (err) {} postMessage({ solveId: d.solveId, R }); return; }'
       + ' const { idx, lv } = d; let P = null; try { P = runGen(makePuzzle(idx, lv)); } catch (err) {} postMessage({ idx, lv, P: P ? plainOf(P) : null }); };\n';
   }
   function workers(){
@@ -56978,15 +56982,29 @@ const TRICK_APP = (() => {
       const src = workerSrc(); if (!src || typeof Worker === 'undefined') throw 0;
       const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
       for (let i = 0; i < WK_N; i++){
-        const W = { w: new Worker(url), busy: null };
-        W.w.onmessage = e => { const { idx, lv, P } = e.data, k = pkey(idx, lv); W.busy = null; JOBS.delete(k);
+        const W = { w: new Worker(url), busy: null, sims: 0 };
+        W.w.onmessage = e => { if (e.data.simId){ const cb = SIMS.get(e.data.simId); SIMS.delete(e.data.simId); W.sims--; if (cb) cb(e.data.s); return; }
+          const { idx, lv, P } = e.data, k = pkey(idx, lv); W.busy = null; JOBS.delete(k);
           if (P){ PUZ.set(k, puzzleOf(P)); if (PUZ.size > PUZ_CAP) PUZ.delete(PUZ.keys().next().value); }
           try { fieldItemsChanged(); } catch {} wkNext(); };
-        W.w.onerror = () => { WK.failed = true; for (const X of WK.list) try { X.w.terminate(); } catch {} WK.list = []; for (const J of JOBS.values()) J.sent = false; };
+        W.w.onerror = () => { WK.failed = true; for (const X of WK.list) try { X.w.terminate(); } catch {} WK.list = []; for (const J of JOBS.values()) J.sent = false;
+          const cbs = [...SIMS.values()]; SIMS.clear(); cbs.forEach(cb => cb(null)); };
         WK.list.push(W);
       }
     } catch { WK.failed = true; WK.list = []; }
     return WK.list.length;
+  }
+  /* A BOARD'S FLIGHT ON ANOTHER CORE (Nov 29: "Yes, do the other pool games next", after zero-g pool's): a board no one plays flies each shot it
+     shows with the engine's `simulate`, which the workers already hold (everything above IN THE FIELD). `simAsk(args, cb)` hands the flight to
+     the worker with the fewest in hand and calls back with what `simulate` gives (null if it failed); false when there are no workers, and the
+     board flies it here as before. For the games whose shot is `simulate` itself (`wsim` on their `MATCH` entry): 9-ball, 8-ball, one-pocket,
+     bank pool, straight pool, and crowd pool's break. Bowling, bumper pool and three-cushion wrap the engine in code below IN THE FIELD, so theirs
+     are flown here still. */
+  const SIMS = new Map(), SIM_N = { asked: 0, back: 0 }; let simNext = 1;
+  function simAsk(args, cb){
+    if (!workers()) return false;
+    const W = WK.list.reduce((a, b) => (b.sims || 0) < (a.sims || 0) ? b : a), id = simNext++;
+    SIMS.set(id, sm => { SIM_N.back++; cb(sm); }); SIM_N.asked++; W.sims = (W.sims || 0) + 1; W.w.postMessage({ simId: id, args }); return true;
   }
   // the jobs in the order they are wanted: the urgent first, then those asked for most lately (stale ones dropped)
   function jobOrder(urgentOnly){
@@ -57232,11 +57250,21 @@ const TRICK_APP = (() => {
     if (G.phase === 'aim'){
       if (last){ if (now - G.at > HOLD_T * 1000){ G.k = 0; G.balls = tableOf(m, G.gm, G.gm.s[0].split('|')[0]); G.at = now; wake(); } rest.pos = pos(); return rest; }
       const [, a, p, tx, ty] = G.gm.s[G.k].split('|'), shot = { a: un36(a, 1e4), p: un36(p, 10), tip: [un36(tx, 1000), un36(ty, 1000)] };
+      // (asked of another core while the cue is shown, and played when it comes back; Nov 29)
+      if (m.wsim && !G.ask){ const st = strikeOf(shot.a, shot.tip[0], shot.tip[1], shot.p, MU_TIP, 0), kAt = G.k;
+        G.ask = simAsk([G.balls, st.dir, st.speed, st.w, st.vy], sm => { if (BG.get(key) === G && G.k === kAt && G.phase === 'aim') G.ws = sm || 'none'; }) ? 'sent' : 'here'; }
       if (now - G.at < BG_AIM * 1000){ wake(); return { ...rest, pos: pos(), cue: { ang: shot.a, power: shot.p, elev: 0, tip: { x: shot.tip[0], y: shot.tip[1] }, chalk: true }, paths: 'off' }; }
-      if (now - bgAt > 12){ bgAt = now; bgUsed = 0; }
-      if (bgUsed > BG_MS){ wake(); rest.pos = pos(); return rest; }   // (one board's shot a frame or so: the flight costs a few ms)
-      const t0 = performance.now(), st = strikeOf(shot.a, shot.tip[0], shot.tip[1], shot.p, MU_TIP, 0), sm = m.sim(G.balls, st.dir, st.speed, st.w, st.vy);
-      bgUsed += performance.now() - t0;
+      let sm;
+      if (G.ask === 'sent'){
+        if (!G.ws){ wake(); return { ...rest, pos: pos(), cue: { ang: shot.a, power: shot.p, elev: 0, tip: { x: shot.tip[0], y: shot.tip[1] }, chalk: true }, paths: 'off' }; }   // (the cue held until it comes)
+        sm = G.ws === 'none' ? null : G.ws;
+      } else {
+        if (now - bgAt > 12){ bgAt = now; bgUsed = 0; }
+        if (bgUsed > BG_MS){ wake(); rest.pos = pos(); return rest; }   // (one board's shot a frame or so: the flight costs a few ms)
+        const t0 = performance.now(), st = strikeOf(shot.a, shot.tip[0], shot.tip[1], shot.p, MU_TIP, 0); sm = m.sim(G.balls, st.dir, st.speed, st.w, st.vy);
+        bgUsed += performance.now() - t0;
+      }
+      G.ask = null; G.ws = null;
       if (!sm){ G.k++; G.at = now; } else { G.s = sm; G.rk = 0; G.phase = 'run'; G.at = now; }
     }
     if (G.phase === 'run'){
@@ -57405,17 +57433,17 @@ const TRICK_APP = (() => {
   const nineNew = () => ({ turn: 0, hand: false, fouls: [0, 0], over: 0, stars: 0, said: '', plan: null, thinkAt: 0, planAt: 0 });
   const MATCH = {
     nine:     { key: 'nine', pre: '', best: 'n9:', games: new Map(), rack: i => rack9(i), cue: CUE0, fresh: () => nineNew(), see: () => NINE_SEE, finish: (g, s) => nineFinish(g, s),
-                planGen: (g, lv) => ninePlanGen(g, lv), title: g => nineTitle(g), sim: (...a) => simulate(...a), brk: true, recShots: () => NINE_REC_SHOTS, app: null },
+                planGen: (g, lv) => ninePlanGen(g, lv), title: g => nineTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
     eight:    { key: 'eight', pre: 'e', best: 'e8:', games: new Map(), rack: i => rack8(i), cue: CUE0, fresh: () => eightNew(), see: () => NINE_SEE, finish: (g, s) => eightFinish(g, s),
-                planGen: (g, lv) => eightPlanGen(g, lv), title: g => eightTitle(g), sim: (...a) => simulate(...a), brk: true, recShots: () => NINE_REC_SHOTS, app: null },
+                planGen: (g, lv) => eightPlanGen(g, lv), title: g => eightTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
     hockey:   { key: 'hockey', pre: 'h', best: 'ph:', games: new Map(), rack: i => rackH(i), cue: CUE0, fresh: () => hkNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => hkTitle(g),
                 sim: (...a) => simC(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => hkRecGen(i), app: null },
     one:      { key: 'one', pre: 'o', best: 'o1:', games: new Map(), rack: i => rackS(i), cue: CUE0, fresh: () => oneNew(), see: () => NINE_SEE, finish: (g, s) => oneFinish(g, s),
-                planGen: (g, lv) => onePlanGen(g, lv), title: g => oneTitle(g), sim: (...a) => simulate(...a), brk: true, recShots: () => NINE_REC_SHOTS, app: null },
+                planGen: (g, lv) => onePlanGen(g, lv), title: g => oneTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
     bank:     { key: 'bank', pre: 'k', best: 'bk:', games: new Map(), rack: i => rack9(i), cue: CUE0, fresh: () => bankNew(), see: () => NINE_SEE, finish: (g, s) => bankFinish(g, s),
-                planGen: (g, lv) => bankPlanGen(g, lv), title: g => bankTitle(g), sim: (...a) => simulate(...a), brk: true, recShots: () => NINE_REC_SHOTS, app: null },
+                planGen: (g, lv) => bankPlanGen(g, lv), title: g => bankTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
     straight: { key: 'straight', pre: 's', best: 's14:', games: new Map(), rack: i => rackS(i), cue: CUE0, fresh: () => strNew(), see: () => NINE_SEE, finish: (g, s) => strFinish(g, s),
-                planGen: (g, lv) => strPlanGen(g, lv), title: g => strTitle(g), sim: (...a) => simulate(...a), brk: true, recShots: () => NINE_REC_SHOTS, app: null },
+                planGen: (g, lv) => strPlanGen(g, lv), title: g => strTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
     carom:    { key: 'carom', pre: 'c', best: 'c3:', games: new Map(), rack: i => rackC(i), cue: B => ({ ang: carAim(B), power: 22, elev: 0 }), fresh: () => carNew(), see: () => CAR_SEE, finish: (g, s) => carFinish(g, s),
                 planGen: (g, lv) => carPlanGen(g, lv), title: g => carTitle(g), sim: (...a) => simC(...a), brk: false, recShots: () => CAR_REC_SHOTS, bare: true, app: null },
     bowl:     { key: 'bowl', pre: 'w', best: 'bw:', games: new Map(), rack: idx => rackB(idx), cue: B => ({ ang: bwlAim(B), power: 24, elev: 0 }), fresh: () => bwlNew(), see: () => BWL_SEE, finish: (g, s) => bwlFinish(g, s),
@@ -57423,7 +57451,7 @@ const TRICK_APP = (() => {
     bumper:   { key: 'bumper', pre: 'p', best: 'bp:', games: new Map(), rack: idx => rackBp(idx), cue: B => ({ ang: bpAim(B, 0), power: 16, elev: 0 }), fresh: () => bpNew(), see: () => BP_SEE, finish: (g, s) => bpFinish(g, s),
                 planGen: (g, lv) => bpPlanGen(g, lv), title: g => bpTitle(g), sim: (...a) => simBp(...a), brk: false, recShots: () => BP_REC_SHOTS, bare: true, bumper: true, pick: (g, b) => bpCanPick(g.balls, 0, b), app: null },
     crowd:    { key: 'crowd', pre: 'd', best: 'cr:', games: new Map(), rack: idx => rackCr(idx), cue: B => ({ ang: crAim(B), power: 52, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => crFinish(g, s),
-                planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simulate(...a), brk: false, recShots: () => 1, loop: true, app: null },
+                planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, app: null },
   };
   const M = () => { try { const A = window.getFieldApp(); for (const k in MATCH) if (MATCH[k].app === A) return MATCH[k]; } catch {} return null; };
   const matchState = m => Object.assign(m.fresh(), { kind: m.key }), kindOf = g => MATCH[g.nine.kind];
@@ -58220,10 +58248,17 @@ const TRICK_APP = (() => {
     if (G.phase === 'aim'){
       if (now - G.at < BG_AIM * 1000){ wake(); return { ...rest, cue: { ang: G.ang, power: 52, elev: 0, tip: { x: 0, y: 0 }, chalk: true }, paths: 'off' }; }
       if (!G.s){
-        if (now - bgAt > 12){ bgAt = now; bgUsed = 0; }
-        if (bgUsed > BG_MS){ wake(); return rest; }
-        const t0 = performance.now(), st = strikeOf(G.ang, 0, 0, 52, MU_TIP, 0); G.s = simulate(B, st.dir, st.speed, st.w, st.vy); bgUsed += performance.now() - t0;
-        if (!G.s){ G.phase = 'hold'; G.at = now; return rest; }
+        if (G.ask !== 'here'){   // (on another core, Nov 29: asked once, the cue held until it comes back)
+          if (!G.ask){ const st = strikeOf(G.ang, 0, 0, 52, MU_TIP, 0); G.ask = simAsk([B, st.dir, st.speed, st.w, st.vy], sm => { G.ws = sm || 'none'; }) ? 'sent' : 'here'; }
+          if (G.ask === 'sent'){ if (!G.ws){ wake(); return { ...rest, cue: { ang: G.ang, power: 52, elev: 0, tip: { x: 0, y: 0 }, chalk: true }, paths: 'off' }; }
+            G.s = G.ws === 'none' ? null : G.ws; G.ws = null; if (!G.s){ G.phase = 'hold'; G.at = now; return rest; } }
+        }
+        if (!G.s){
+          if (now - bgAt > 12){ bgAt = now; bgUsed = 0; }
+          if (bgUsed > BG_MS){ wake(); return rest; }
+          const t0 = performance.now(), st = strikeOf(G.ang, 0, 0, 52, MU_TIP, 0); G.s = simulate(B, st.dir, st.speed, st.w, st.vy); bgUsed += performance.now() - t0;
+          if (!G.s){ G.phase = 'hold'; G.at = now; return rest; }
+        }
       }
       G.phase = 'run'; G.at = now; G.rk = 0; G.rot = G.rot0.slice();
     }
@@ -59659,7 +59694,7 @@ const TRICK_APP = (() => {
       ctx.strokeStyle = 'rgba(242,240,234,0.8)'; ctx.lineWidth = Math.max(1, sz / 40); ctx.setLineDash([sz / 30, sz / 30]); ctx.beginPath(); ctx.moveTo(sz * 0.25, sz * 0.6); ctx.lineTo(sz * 0.62, sz * 0.4); ctx.lineTo(sz * 0.9, sz * 0.3); ctx.stroke(); ctx.setLineDash([]);
       for (const [x, y, c] of [[0.25, 0.6, '#f2f0ea'], [0.66, 0.42, '#e3c33b'], [0.74, 0.55, '#d23a2f']]){ ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, sz * 0.045, 0, 7); ctx.fill(); }
     },
-    _debug: { bakeGame, bakedCheck, POOL_GAMES, simulate, strikeOf, sightOf, firstStop, spinChecks, CHALLENGES, LAYOUTS, setupOf, cueOf, recSoon, shownOf, viewOf, liveView, itemsOf, tilesOf, titleOf, paint,
+    _debug: { simAsk, SIMS, SIM_N, WK, workers, bakeGame, bakedCheck, POOL_GAMES, simulate, strikeOf, sightOf, firstStop, spinChecks, CHALLENGES, LAYOUTS, setupOf, cueOf, recSoon, shownOf, viewOf, liveView, itemsOf, tilesOf, titleOf, paint,
               fresh, gameAt, shoot, finish, undo, aimAt, nudge, setPower, setElev, setTip, onTile, boardIdx, cellOfIdx, toTable, Ub, Vb, Sb, GAMES, RECS, BEST, SET, heard,
               grip: mu => { muB = mu ?? null; }, R, LX, LZ, POCKETS, ASP, D,
               makePuzzle, genOnce, runGen, trial, windowOf, GEN_LV, PUZ, JOBS, WK, workerSrc, plainOf, puzzleOf, goalFor, pump, puzzleSoon, levelAt, levelOf: (c, r) => levelAt(boardIdx(c, r)), ringOf,

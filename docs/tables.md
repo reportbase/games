@@ -1814,3 +1814,20 @@ EDIT KIT.
   a half), so no gain there is claimed; on a machine with a GPU the cores the software renderer took are the workers'. With workers taken away
   the field played on on the page's own share (93 shots on 24 boards in 20 s). Smoke part 5's zero-g check (run alone) adds: workers made, and a
   worker's flight the page's to the bit.
+
+### The pool games' boards on the other cores (29 Nov 2026)
+
+Tom: "Yes, do the other pool games next" (after zero-g pool's boards went to workers). The boards no one plays in 9-ball, 8-ball,
+one-pocket, bank pool, straight pool and crowd pool now fly the shot they show on trick shots' own workers (`workerSrc`, the engine's text up to
+IN THE FIELD), not on the page. A MATCH entry marked `wsim` asks `simAsk(args, cb)` (the least busy worker, `SIMS` the waiting callbacks, a
+worker's error answering them all with null); `bakedView` and `crowdView` send the ask when a board starts aiming and show the cue until the
+reply comes (`G.ask`, `G.ws`), and fly on the page as before when there are no workers. The workers number one fewer than the machine's cores,
+2 to 6 (`WK_N`, 2 before). A worker's flight is the page's own to the bit (a 9-ball break of 274 frames, crowd pool's 67-ball break with 16 down).
+Measured headless: the page's time on 9-ball's background boards 17 → 9 ms a second; crowd pool's (one break a board) 4 → 4.
+
+Not moved: bowling, bumper pool and three-cushion (and pool hockey), whose sims (`simB`, `simBp`, `simC`) sit below IN THE FIELD, so the workers'
+text does not hold them; moving them means putting them above that line, which must stay kit-free.
+
+Tested: part 5's pool checks. A new check flies a 9-ball and a crowd break on a worker against the page (bit for bit) and counts the boards'
+shots flown there; crowd pool's "a board no one plays" check now waits between looks for the reply. Part 5's whole-table, behind-the-white
+and replay checks fail on `main` too and still do.

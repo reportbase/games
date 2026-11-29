@@ -1711,8 +1711,9 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       return out;
     });
     // a board no one plays: its break flown once and played (the balls moving between two looks)
-    const bg = await page.evaluate(() => { const D = window.getFieldApp()._debug, now = performance.now(), m = D.MATCH.crowd, wake = () => {};
-      let V = D.crowdView(901, m, now, wake), t = now + 1000; for (let k = 0; k < 40 && !V.trail; k++){ V = D.crowdView(901, m, t, wake); t += 30; }
+    // (its flight may be asked of a worker since Nov 29, so the look waits between tries for the reply)
+    const bg = await page.evaluate(async () => { const D = window.getFieldApp()._debug, now = performance.now(), m = D.MATCH.crowd, wake = () => {};
+      let V = D.crowdView(901, m, now, wake), t = now + 1000; for (let k = 0; k < 200 && !V.trail; k++){ await new Promise(r => setTimeout(r, 25)); V = D.crowdView(901, m, t, wake); t += 30; }
       const a = V.pos && V.pos.map(p => p && p.join()).join(';'); const W = D.crowdView(901, m, t + 400, wake), b = W.pos && W.pos.map(p => p && p.join()).join(';');
       return { ran: !!V.trail, moved: a !== b, n: V.B.length }; });
     const gC = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim } : null; });
@@ -1781,6 +1782,23 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       && zg.glow === 'true,true,true,true' && zg.flash === 'true,true,true' && zg.speeds >= 5 && zg.workers >= 1 && zg.sameOnWorker;
     if (!ok) failures.push('[zerogpool] ' + JSON.stringify({ zg, W, sawAim, sawRun, clickNothing }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} zero-g pool: the racks (${zg && zg.racks}), another rack each game, a head-on hit, a corner pocket, the white down two shots, the cube cleared three stars, out of shots none, the steady player clearing a board, the board brought in aiming, shooting and heard (${W && [W.heard.cue, W.heard.ball, W.heard.wall].join('/')}), a click on it nothing, the glow, the flash, ${zg && zg.speeds} speeds, ${zg && zg.workers} workers flying as the page does`);
+  }
+
+  // THE POOL GAMES' BOARDS ON THE OTHER CORES (Nov 29: "Yes, do the other pool games next"): a 9-ball board no one plays flies the shot it shows on a
+  // worker, and a worker's flight is the page's own to the bit (a 9-ball break and crowd pool's 67-ball break).
+  {
+    current = 'nineball';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'nineball')));
+    const pw = await page.evaluate(async () => { const D = window.getFieldApp()._debug, out = { workers: D.workers() }; if (!out.workers) return out;
+      const same = (a, b) => !!a && !!b && a.frames.length === b.frames.length && a.frames.every((f, k) => f.every((v, i) => Object.is(v, b.frames[k][i]))) && a.sunk.length === b.sunk.length;
+      out.same = true;
+      for (const [B, a] of [[D.MATCH.nine.rack(5), 0.02], [D.MATCH.crowd.rack(40), 0]]){ const st = D.strikeOf(a, 0.1, -0.1, 52, 0.6, 0), s0 = D.simulate(B, st.dir, st.speed, st.w, st.vy);
+        const s1 = await new Promise(ok => D.simAsk([B, st.dir, st.speed, st.w, st.vy], ok)); out.same = out.same && same(s0, s1); }
+      return out; });
+    let n = null; for (let k = 0; k < 40; k++){ await frame(page, 400); n = await page.evaluate(() => ({ ...window.getFieldApp()._debug.SIM_N })); if (n.back >= 4) break; }
+    const ok = pw.workers >= 1 && pw.same && n && n.back >= 4;
+    if (!ok) failures.push('[pool on workers] ' + JSON.stringify({ pw, n }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} the pool games' boards on the other cores: ${pw.workers} workers, a flight the page's own to the bit, ${n && n.back} of the boards' shots flown there`);
   }
 
 } catch (e){
