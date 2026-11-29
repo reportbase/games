@@ -15953,12 +15953,15 @@ function buildInstances(){
   }
 
   const rowData = [];
+  /* (Nov 29: "People lean on trig to much, let's keep pushing non-trig."): the tilt's cosine and sine were asked for again on every row, the
+     same two numbers some 1,500 times a frame, nearly all the trigonometry the page did; asked once, before the rows, they are the same numbers */
+  const _cosP = Math.cos(cg.p), _sinP = Math.sin(cg.p);
   for (let dz = -NEAR_ROWS; dz < FARDEPTH; dz++){
     const along   = dz * SPZ;
     const dist    = Math.max(1, along);
     const camDist = Math.sqrt(camHt*camHt + along*along);
     // …and the forward distance, which is what the frustum's width scales on.
-    const _fwdCam = along * Math.cos(cg.p) + camHt * Math.sin(cg.p);
+    const _fwdCam = along * _cosP + camHt * _sinP;
     const half    = fieldLateralHalf(camDist, _fwdCam);
     const boardPx = boardWrow0 / dist * pxK;
     /* HOW TALL the board is on screen — not how wide. At a grazing angle a
@@ -30654,7 +30657,12 @@ const ZEROG_APP = (() => {
   // a board's own rack: a pyramid of LV.L layers 0.86 apart (a hair more than touching), turned and moved a little by the board's number
   function rackOf(idx, lv, game = 0){
     const R = rng((idx || 0) * 7919 + 211 + game * 104729), L = LV[lv - 1].L, sp = 2 * ZG_R + 0.02, out = [];
-    const a = R() * Math.PI * 2, b = (R() - 0.5) * 0.6, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    /* TURNED WITHOUT TRIGONOMETRY (Nov 29: "Yes.   People lean on trig to much, let's keep pushing non-trig."): a turn is given by its half-slope
+       t, the slope of half its angle, and is the pair ((1 − t²)/(1 + t²), 2t/(1 + t²)), the cosine and the sine with neither called: t from −1
+       to 1 is a turn from −90° to 90°, and a half turn more is the pair negated (`flip`), so every way round comes from one fraction. The tilt is
+       a half-slope up to ±0.15, about ±17°. */
+    const turn = t => [(1 - t * t) / (1 + t * t), 2 * t / (1 + t * t)], flip = R() < 0.5 ? -1 : 1;
+    let [ca, sa] = turn(R() * 2 - 1), [cb, sb] = turn((R() - 0.5) * 0.3); ca *= flip; sa *= flip;
     const off = [(R() - 0.5) * 0.8 + 0.6, (R() - 0.5) * 0.8, (R() - 0.5) * 0.8];
     const raw = [];
     for (let l = 0; l < L; l++){ const k = L - l;   // (layer l a triangle of k on a side, sitting in the hollows of the one under it)
@@ -30664,8 +30672,8 @@ const ZEROG_APP = (() => {
     raw.forEach(([x0, y0, z0], q) => { const x = x0 - m[0], y = y0 - m[1], z = z0 - m[2];
       const x1 = x * ca - z * sa, z1 = x * sa + z * ca, y1 = y * cb - z1 * sb, z2 = y * sb + z1 * cb;
       out.push({ n: q + 1, x: x1 + off[0], y: y1 + off[1], z: z2 + off[2], vx: 0, vy: 0, vz: 0, r: ZG_R, m: 1, sunk: false, col: COLS[1 + Math.floor(R() * 15)] }); });
-    const t = R() * Math.PI * 2, wy = (R() - 0.5) * 2;
-    const white = { n: 0, x: -3.1, y: wy, z: Math.sin(t) * 1.6, vx: 0, vy: 0, vz: 0, r: ZG_R, m: 1, sunk: false, col: COLS[0], cue: true };
+    const wz = (R() * 2 - 1) * 1.6, wy = (R() - 0.5) * 2;
+    const white = { n: 0, x: -3.1, y: wy, z: wz, vx: 0, vy: 0, vz: 0, r: ZG_R, m: 1, sunk: false, col: COLS[0], cue: true };
     return [white, ...out];
   }
   const parOf = g => Math.max(2, Math.round(PAR_K[g.lv - 1] * (g.balls.length - 1)));
