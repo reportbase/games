@@ -67389,6 +67389,32 @@ function _boardVisible(cx, cz, bWX, bWZ){
 }
 /* (Oct 13, Levels: an app may want to know where the board it is asked about stands, for its distance from the eye.) */
 const _itemAt = { x: 0, z: 0 };
+/* FAR BOARDS, ASKED AS OFTEN AS THEY CAN SHOW IT (Nov 29: "Seems like the boards on the horizon of far away could reduce or eliminate data draw
+   cycles", then "Refresh by pixel"). Zoomed all the way out in 9-ball, 907 boards were on the screen and asking each for its pieces every frame
+   took 43 ms of the frame, 78% of it boards under 200 px across, where a ball's step in a frame is a small part of a pixel. A board under FAR_PX
+   across (not the one framed, not an app that asks for every frame) is asked again once its pieces could have moved about a pixel on the screen
+   since the last time (`_farWait`): the most any piece moved between its last two asks, in pixels a frame at the board's size now, gives the frames
+   that make one pixel; a board whose pieces came or went or changed colour is asked the next frame; a still board at most FAR_HOLD frames later
+   (more the smaller it is, so a ball struck on a far board starts within a pixel or two of where it should). Its size changing by 5% (detail fades
+   by size), the epoch (`fieldItemsChanged`) or another app asks it again at once. Every piece is still drawn in full every frame: only how often
+   the game is asked for them changes. On Oct 11 boards were asked every 3, 6 or 12 frames by size and drawn at a degraded size, and on Oct 12
+   ("restore full drawing functionaility. no special handeling") that went; this asks by what the eye could see move, and degrades nothing.
+   `window.fieldFar` counts boards asked and kept, for the tests. */
+const FAR_PX = 200, FAR_HOLD = 400, FAR_N = { asked: 0, kept: 0 };
+window.fieldFar = FAR_N;
+function _farWait(C, L, h, bp){
+  const cap = Math.max(1, Math.min(12, Math.floor(FAR_HOLD / bp)));
+  if (!C || !C.items || !L) return 1;
+  if (C.h === h) return cap;
+  const A = C.items; if (A.length !== L.length) return 1;
+  let m = 0;
+  for (let i = 0; i < L.length; i++){ const a = A[i], b = L[i]; if (a.kind !== b.kind || a.color !== b.color) return 1;
+    const d = Math.max(Math.abs((b.u || 0) - (a.u || 0)), Math.abs((b.v || 0) - (a.v || 0)), Math.abs((b.lift || 0) - (a.lift || 0)),
+      Math.abs((b.scale || 0) - (a.scale || 0)), Math.abs((b.morph || 0) - (a.morph || 0)), 0.1 * Math.abs((b.yaw || 0) - (a.yaw || 0)));
+    if (d > m) m = d; }
+  const pxPerFrame = m * bp / Math.max(1, _itemFrame - C.at);
+  return pxPerFrame <= 0 ? cap : Math.max(1, Math.min(cap, Math.floor(1 / pxPerFrame)));
+}
 function _boardItems(app, ix, iz, bp, framed, cx, cz, bWX, bWZ){
   _itemAt.x = cx; _itemAt.z = cz;
   if (app !== _itemApp){ _itemCache.clear(); _itemApp = app; }
@@ -67400,9 +67426,12 @@ function _boardItems(app, ix, iz, bp, framed, cx, cz, bWX, bWZ){
     const L = framed && _framedPre && _framedPre.key === key && _framedPre.stamp === _frameStamp ? _framedPre.L : app.cellItems(ix, iz, bp);
     // (kept with h 0, so a board no longer selected counts as a change when it is next asked)
     _itemCache.set(key, { items: L, h: 0, at: _itemFrame, seen: _itemFrame, epoch: _itemEpoch }); return L; }
+  // (a small board kept until its pieces could have moved a pixel on the screen: FAR BOARDS, ASKED AS OFTEN AS THEY CAN SHOW IT, Nov 29)
+  if (C && bp < FAR_PX && C.epoch === _itemEpoch && C.next > _itemFrame && C.bp && Math.abs(bp - C.bp) < 0.05 * C.bp){ C.seen = _itemFrame; FAR_N.kept++; return C.items; }
   const L = app.cellItems(ix, iz, bp), h = _itemsHash(L);   // (at its own size, as the selected board is: Oct 12)
   if (!C || C.h !== h) REST.change = performance.now();      // (something on the boards moved: the field does not rest yet)
-  _itemCache.set(key, { items: L, h, at: _itemFrame, seen: _itemFrame, epoch: _itemEpoch });
+  FAR_N.asked++;
+  _itemCache.set(key, { items: L, h, at: _itemFrame, seen: _itemFrame, epoch: _itemEpoch, bp, next: bp < FAR_PX ? _itemFrame + _farWait(C, L, h, bp) : 0 });
   /* boards long out of view, once a frame at most (Oct 14: "it crashes the computer at far horizon"): asked on every board
      while the cache was over 4,000, it went through all of them each time, and with 16,000 boards in view, every one seen
      lately, it took 16,000 × 16,000 steps a frame and dropped nothing. */
