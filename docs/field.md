@@ -785,3 +785,16 @@ Four of smoke part 1's checks had been failing since the Nov 28 changes, on `mai
 - **position rail**: `#thrustZone` not shown, and Space's auto motion still carrying the view along (was: a real drag of the rail's thumb).
 - **touch sizes**: the menu button 44 px with a mouse and on a phone, as the row's dots are (was 40 and 48); the menu's rows unchanged.
 - **one sans**: a real stray, trick shots' spin button named `system-ui,sans-serif` for itself; it takes `var(--ui-sans)` now.
+- **Far boards, asked as often as they can show it** (Nov 29: "Seems like the boards on the horizon of far away could reduce or eliminate data draw
+  cycles", then "Refresh by pixel" of three choices put). Zoomed all the way out in 9-ball 907 boards were on the screen and asking each for its pieces
+  took 43 ms a frame, 78% of it boards under 200 px across, where a ball's step in a frame is a small part of a pixel. `_boardItems` now keeps a board
+  under `FAR_PX` (200 px; not the one framed, not an app with `itemsEveryFrame`) on its last list until its pieces could have moved about a pixel
+  (`_farWait`: the most a piece moved between its last two asks, in pixels a millisecond at the board's size now; pieces come, gone or recoloured,
+  the next frame; a still board `FAR_HOLD_MS` 200 ms at most, less the larger it is). A 5% change of its size, the epoch or another app asks it at once.
+  Every piece is still drawn in full every frame; only how often the game is asked for them changed. (Oct 11's every 3, 6 or 12 frames by size, drawn
+  degraded, went on Oct 12, "no special handeling"; this one asks by what could be seen to move.) Counted in time, not frames: first written in frames,
+  a still board would have been held for many seconds on a slow device's frames.
+  Measured headless with the page's clock moved 16.7 ms a frame (a probe's, as at 60 fps): boards under 200 px asked a frame 866 → 108 in 9-ball, 424
+  → 225 in checkers. Pieces' error against a fresh ask: 9-ball none; checkers median 0.23 px, p99 3.1 px (1.1 every frame), a move on a far board
+  begun up to 200 ms late. `window.fieldFar` counts boards asked and kept and why (`new`, `epoch`, `due`, `size`), `fieldFar.drift()` gives each
+  board kept now against a fresh ask in pixels. Part 1's "far boards" check: zoomed out in checkers, boards kept, kept ones within 2 px (0.56 median).

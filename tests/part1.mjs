@@ -391,6 +391,24 @@ try {
     if (!okL) failures.push('[letters] ' + JSON.stringify(r));
     console.log(`${okL ? 'ok  ' : 'FAIL'} letters: every digit's ink centred in its slot (off by ${Math.max(...r.off).toFixed(3)} of a digit at most), ${Math.min(...r.cap).toFixed(2)}–${Math.max(...r.cap).toFixed(2)} tall and under ${Math.max(...r.wide).toFixed(2)} wide, laid ${r.pitch} apart at height 0.1`);
   }
+  // FAR BOARDS, ASKED AS OFTEN AS THEY CAN SHOW IT (Nov 29: "Seems like the boards on the horizon of far away could reduce or eliminate data draw
+  // cycles", then "Refresh by pixel"): zoomed out in checkers, small boards are kept between asks, and a board kept now is within a couple of pixels
+  // of what a fresh ask gives (its pieces moved less than that since). (Headless frames are slow, so few are kept here; the 200 ms hold is time.)
+  {
+    current = 'far boards';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'checkers')));
+    await drawn(page, 1500);
+    await page.mouse.move(640, 400); for (let k = 0; k < 8; k++){ await page.mouse.wheel(0, -500); await frame(page, 250); }
+    await drawn(page, 2500);
+    const f0 = await page.evaluate(() => ({ asked: window.fieldFar.asked, kept: window.fieldFar.kept }));
+    let drift = [];
+    for (let k = 0; k < 20 && !drift.length; k++){ await frame(page, 100); drift = await page.evaluate(() => window.fieldFar.drift()); }
+    const f1 = await page.evaluate(() => ({ asked: window.fieldFar.asked, kept: window.fieldFar.kept, why: window.fieldFar.why }));
+    const kept = f1.kept - f0.kept, dsort = drift.slice().sort((a, b) => a - b), med = dsort.length ? dsort[Math.floor(dsort.length / 2)] : null;
+    const okF = f1.asked > f0.asked && kept > 0 && drift.length > 0 && med <= 2;
+    if (!okF) failures.push('[far boards] ' + JSON.stringify({ f0, f1, drift: dsort.slice(0, 20) }));
+    console.log(`${okF ? 'ok  ' : 'FAIL'} far boards: ${kept} small boards kept between asks, ${f1.asked - f0.asked} asked; ${drift.length} kept boards against a fresh ask, ${med == null ? '?' : med.toFixed(2)} px off (median)`);
+  }
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }
