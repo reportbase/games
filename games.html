@@ -56969,9 +56969,12 @@ const TRICK_APP = (() => {
     const A = 'const TRICK_APP = (() => {', B = '  // ══ IN THE FIELD (Oct 22)';
     const sc = [...document.scripts].find(x => x.textContent.includes(A) && x.textContent.includes(B)); if (!sc) return null;
     const t = sc.textContent, a = t.indexOf(A) + A.length, b = t.indexOf(B, a);
-    return t.slice(a, b) + '\nonmessage = e => { const d = e.data;'
+    // (and the pieces below the line a board's flight needs, each kit-free, marked ON THE WORKERS TOO: bowling's ditch, bumper pool's bumpers, the pocketless table)
+    let more = '', i = b; const O = '  // >>> ON THE WORKERS TOO\n', C = '  // <<< end of ON THE WORKERS TOO';
+    while ((i = t.indexOf(O, i)) >= 0){ const j = t.indexOf(C, i); if (j < 0) break; more += t.slice(i + O.length, j); i = j + C.length; }
+    return t.slice(a, b) + more + '\nconst FLY = { simulate, simB, simBpOn, simC };\nonmessage = e => { const d = e.data;'
       // (a board's flight, Nov 29: the engine's `simulate` on the table it is handed, the frames' buffers handed back, the touches without their balls)
-      + ' if (d.simId){ let s = null; try { s = simulate(...d.args); if (s) for (const c of s.contacts){ delete c.A; delete c.Bb; } } catch (err) { s = null; }'
+      + ' if (d.simId){ let s = null; try { s = FLY[d.fn || "simulate"](...d.args); if (s) for (const c of s.contacts){ delete c.A; delete c.Bb; } } catch (err) { s = null; }'
       + ' postMessage({ simId: d.simId, s }, s ? [...s.frames, ...s.heights].map(f => f.buffer) : []); return; }'
       + ' if (d.solveId){ let R = null; try { R = runGen(solveMine(puzzleOf(d.solve))); } catch (err) {} postMessage({ solveId: d.solveId, R }); return; }'
       + ' const { idx, lv } = d; let P = null; try { P = runGen(makePuzzle(idx, lv)); } catch (err) {} postMessage({ idx, lv, P: P ? plainOf(P) : null }); };\n';
@@ -56998,13 +57001,15 @@ const TRICK_APP = (() => {
      shows with the engine's `simulate`, which the workers already hold (everything above IN THE FIELD). `simAsk(args, cb)` hands the flight to
      the worker with the fewest in hand and calls back with what `simulate` gives (null if it failed); false when there are no workers, and the
      board flies it here as before. For the games whose shot is `simulate` itself (`wsim` on their `MATCH` entry): 9-ball, 8-ball, one-pocket,
-     bank pool, straight pool, and crowd pool's break. Bowling, bumper pool and three-cushion wrap the engine in code below IN THE FIELD, so theirs
-     are flown here still. */
+     bank pool, straight pool, and crowd pool's break. Then (the same day, "Merge and continue") three-cushion, bowling and bumper pool too: the
+     few pieces of theirs below IN THE FIELD (`noPock` and `simC`, the ditch's `simB`, bumper pool's `simBpOn`) are marked ON THE WORKERS TOO and
+     added to the workers' text after it; each uses only names above the line (nothing of a kit), and bumper pool's bumpers, laid out by the board's
+     level, are handed in with the shot. A `wsim` that is a function says which flight and what more to hand in. Pool hockey's is stepped live. */
   const SIMS = new Map(), SIM_N = { asked: 0, back: 0 }; let simNext = 1;
-  function simAsk(args, cb){
+  function simAsk(args, cb, fn){
     if (!workers()) return false;
     const W = WK.list.reduce((a, b) => (b.sims || 0) < (a.sims || 0) ? b : a), id = simNext++;
-    SIMS.set(id, sm => { SIM_N.back++; cb(sm); }); SIM_N.asked++; W.sims = (W.sims || 0) + 1; W.w.postMessage({ simId: id, args }); return true;
+    SIMS.set(id, sm => { SIM_N.back++; cb(sm); }); SIM_N.asked++; W.sims = (W.sims || 0) + 1; W.w.postMessage({ simId: id, args, fn }); return true;
   }
   // the jobs in the order they are wanted: the urgent first, then those asked for most lately (stale ones dropped)
   function jobOrder(urgentOnly){
@@ -57252,7 +57257,8 @@ const TRICK_APP = (() => {
       const [, a, p, tx, ty] = G.gm.s[G.k].split('|'), shot = { a: un36(a, 1e4), p: un36(p, 10), tip: [un36(tx, 1000), un36(ty, 1000)] };
       // (asked of another core while the cue is shown, and played when it comes back; Nov 29)
       if (m.wsim && !G.ask){ const st = strikeOf(shot.a, shot.tip[0], shot.tip[1], shot.p, MU_TIP, 0), kAt = G.k;
-        G.ask = simAsk([G.balls, st.dir, st.speed, st.w, st.vy], sm => { if (BG.get(key) === G && G.k === kAt && G.phase === 'aim') G.ws = sm || 'none'; }) ? 'sent' : 'here'; }
+        const W = m.wsim === true ? { fn: 'simulate', more: [] } : m.wsim(G.balls);
+        G.ask = simAsk([G.balls, st.dir, st.speed, st.w, st.vy, ...W.more], sm => { if (BG.get(key) === G && G.k === kAt && G.phase === 'aim') G.ws = sm || 'none'; }, W.fn) ? 'sent' : 'here'; }
       if (now - G.at < BG_AIM * 1000){ wake(); return { ...rest, pos: pos(), cue: { ang: shot.a, power: shot.p, elev: 0, tip: { x: shot.tip[0], y: shot.tip[1] }, chalk: true }, paths: 'off' }; }
       let sm;
       if (G.ask === 'sent'){
@@ -57445,11 +57451,11 @@ const TRICK_APP = (() => {
     straight: { key: 'straight', pre: 's', best: 's14:', games: new Map(), rack: i => rackS(i), cue: CUE0, fresh: () => strNew(), see: () => NINE_SEE, finish: (g, s) => strFinish(g, s),
                 planGen: (g, lv) => strPlanGen(g, lv), title: g => strTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
     carom:    { key: 'carom', pre: 'c', best: 'c3:', games: new Map(), rack: i => rackC(i), cue: B => ({ ang: carAim(B), power: 22, elev: 0 }), fresh: () => carNew(), see: () => CAR_SEE, finish: (g, s) => carFinish(g, s),
-                planGen: (g, lv) => carPlanGen(g, lv), title: g => carTitle(g), sim: (...a) => simC(...a), brk: false, recShots: () => CAR_REC_SHOTS, bare: true, app: null },
+                planGen: (g, lv) => carPlanGen(g, lv), title: g => carTitle(g), sim: (...a) => simC(...a), wsim: () => ({ fn: 'simC', more: [] }), brk: false, recShots: () => CAR_REC_SHOTS, bare: true, app: null },
     bowl:     { key: 'bowl', pre: 'w', best: 'bw:', games: new Map(), rack: idx => rackB(idx), cue: B => ({ ang: bwlAim(B), power: 24, elev: 0 }), fresh: () => bwlNew(), see: () => BWL_SEE, finish: (g, s) => bwlFinish(g, s),
-                planGen: (g, lv) => bwlPlanGen(g, lv), title: g => bwlTitle(g), sim: (...a) => simB(...a), brk: false, recShots: () => BWL_REC_SHOTS, bare: true, kitchen: true, ditch: true, app: null },
+                planGen: (g, lv) => bwlPlanGen(g, lv), title: g => bwlTitle(g), sim: (...a) => simB(...a), wsim: () => ({ fn: 'simB', more: [] }), brk: false, recShots: () => BWL_REC_SHOTS, bare: true, kitchen: true, ditch: true, app: null },
     bumper:   { key: 'bumper', pre: 'p', best: 'bp:', games: new Map(), rack: idx => rackBp(idx), cue: B => ({ ang: bpAim(B, 0), power: 16, elev: 0 }), fresh: () => bpNew(), see: () => BP_SEE, finish: (g, s) => bpFinish(g, s),
-                planGen: (g, lv) => bpPlanGen(g, lv), title: g => bpTitle(g), sim: (...a) => simBp(...a), brk: false, recShots: () => BP_REC_SHOTS, bare: true, bumper: true, pick: (g, b) => bpCanPick(g.balls, 0, b), app: null },
+                planGen: (g, lv) => bpPlanGen(g, lv), title: g => bpTitle(g), sim: (...a) => simBp(...a), wsim: B => ({ fn: 'simBpOn', more: [bpPostsOf(B)] }), brk: false, recShots: () => BP_REC_SHOTS, bare: true, bumper: true, pick: (g, b) => bpCanPick(g.balls, 0, b), app: null },
     crowd:    { key: 'crowd', pre: 'd', best: 'cr:', games: new Map(), rack: idx => rackCr(idx), cue: B => ({ ang: crAim(B), power: 52, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => crFinish(g, s),
                 planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, app: null },
   };
@@ -57902,8 +57908,11 @@ const TRICK_APP = (() => {
       + (N.over ? '' : on8 ? ' · the 8 is on' : N.grp[N.turn] ? ' · the ' + GRP_NAME[N.grp[N.turn]] + ' are on' : ' · the table is open')
       + ' · you: ' + left(0) + ' · the computer: ' + left(1) + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
+  // >>> ON THE WORKERS TOO
   const noPock = f => { const P = POCKETS.splice(0); try { return f(); } finally { POCKETS.push(...P); } };
-  const simC = (...a) => noPock(() => simulate(...a)), simM = (...a) => (M() || MATCH.nine).sim(...a);
+  const simC = (...a) => noPock(() => simulate(...a));
+  // <<< end of ON THE WORKERS TOO
+  const simM = (...a) => (M() || MATCH.nine).sim(...a);
   const CAR_TO = 3, CAR_SEE = [1, 1, 1, 1, 0], CAR_ERR = [2.4, 1.6, 1.0, 0.7, 0.45], CAR_ANG = [48, 72, 96, 120, 144], CAR_REC_SHOTS = 30;
   const CAR_TRY = [[[30, 0]], [[30, 0]], [[24, 0], [34, 0]], [[24, 0], [34, 0], [30, 0.4], [30, -0.4]], [[22, 0], [30, 0], [40, 0], [30, 0.4], [30, -0.4]]];
   const CAR_NAME = { 1: 'yellow', 3: 'red' };
@@ -58005,7 +58014,9 @@ const TRICK_APP = (() => {
      passes the table's edge has fallen into the ditch beyond it from that frame on, lying there sunk (`BWL_SINK` below the cloth) where it went
      over, the contacts it would have made out there struck, and the shot ends when what is left on the table is still. In the final state a ball
      in the ditch is off the table (`sunk`, `off`), so a pin there is down and the white there before it met a pin is a gutter ball. */
+  // >>> ON THE WORKERS TOO
   const BWL_SINK = -0.55 * R;
+  // <<< end of ON THE WORKERS TOO
   /* THE DITCH KEEPS WHAT FALLS IN, AND STOPS WHAT COMES AFTER (Nov 25: "Remove the billboard.   Leave the balls in the ditch.   Let the player hit the
      cue ball from the ditch.  Going on the ditch does not end the game.    The balls in the ditch block other balls from going in the ditch."). The
      ditch is a strip `BWL_DW` wide round the table, its middle line `BWL_DW`/2 past the edge. A ball that falls in lies on that line where it went over
@@ -58014,7 +58025,9 @@ const TRICK_APP = (() => {
      push and gives the whole rebound; the engine reads a pair's masses from their sizes, so a heavy `m` alone did not hold it), so a ball rolling at it
      rebounds off it short of the edge: what is in the ditch keeps the next ball out there. The white struck from the ditch is not caught again until it
      has been back on the table; one that never comes out stays where it lay. */
+  // >>> ON THE WORKERS TOO
   const BWL_DW = 2 * 1.15 * R + 0.1, BWL_WALL = 1e9;
+  // <<< end of ON THE WORKERS TOO
   /* THE BALLS ROLL ALONG THE DITCH (Nov 25: "The balls can move in the ditch lateraly.  Make this a two player game, first player to clear his balls
      wins"). Until now a ball that fell in lay where it went over, fixed. Now the ditch is a trough: the table is flown with its cushions swapped for a
      frame at the ditch's outer edge (`BWL_FRAME`) and no pockets, and the engine's `TRAP` puts a ball whose middle passes the table's edge on a rail
@@ -58022,6 +58035,7 @@ const TRICK_APP = (() => {
      along it, and stands against one square to it). So a ball in the ditch rolls on along it, is knocked along it by what comes after, stops at the
      frame's ends, and still keeps out a ball that meets it square. A ball keeps its rail from shot to shot. The white struck from the ditch is off
      its rail (`esc`) until it has been back on the table; one that never comes out is put back on the ditch's middle line where it stopped. */
+  // >>> ON THE WORKERS TOO
   const BWL_FRAME = [[-1, 0, b => b.x + LX / 2 + BWL_DW], [1, 0, b => LX / 2 + BWL_DW - b.x], [0, -1, b => b.z + LZ / 2 + BWL_DW], [0, 1, b => LZ / 2 + BWL_DW - b.z]];
   const bwlOut = (x, z) => Math.abs(x) > LX / 2 || Math.abs(z) > LZ / 2;
   const bwlRail = (x, z) => Math.abs(z) - LZ / 2 >= Math.abs(x) - LX / 2 ? { rail: [1, 0], rp: Math.sign(z || 1) * (LZ / 2 + BWL_DW / 2) }
@@ -58047,6 +58061,7 @@ const TRICK_APP = (() => {
     s.ditch = fell;
     return s;
   }
+  // <<< end of ON THE WORKERS TOO
   /* NO FRAMES (Nov 25: "Don't limit to two moves. …"), then NO END (the same day's next: "Remove the billboard. …"): a move a ball, every pin it
      took down a point, the pins in the ditch staying there, the white played from where it stopped, one player. That was replaced the same day by:
      A RACE OF TWO (Nov 25: "The balls can move in the ditch lateraly.  Make this a two player game, first player to clear his balls wins"):
@@ -58295,7 +58310,9 @@ const TRICK_APP = (() => {
        likely as straight) and powers, scored its balls in, less yours in, less its brought back, and a little for the struck ball's nearing its
        pocket; then its hand's error, `BP_ERR` by level.
      - A board no one plays shows a game played out, the computer against itself (`nineRecGen`). */
+  // >>> ON THE WORKERS TOO
   const BP_X = 8.2, BP_BR = 0.32, BP_POCK = [[-BP_X, 0], [BP_X, 0]];
+  // <<< end of ON THE WORKERS TOO
   const BP_POSTS = [[-(BP_X - 1.25), -1], [-(BP_X - 1.25), 1], [BP_X - 1.25, -1], [BP_X - 1.25, 1], [0, -1.5], [0, 1.5], [-1.5, 0], [1.5, 0]];
   const BP_GRP = [[16, 17, 18, 19, 20], [21, 22, 23, 24, 25]], BP_MARK = [16, 21], bpOwner = n => n <= 20 ? 0 : 1, bpPocketOf = o => o === 0 ? 1 : 0;
   /* A TABLE A BOARD (Nov 26: "5", of "every board its own game, harder farther out"): the bumpers are the board's own (`bpLayout`, seeded by its
@@ -58344,8 +58361,11 @@ const TRICK_APP = (() => {
     const pk = BP_POCK[bpPocketOf(t)], can = g.balls.filter(b => bpCanPick(g.balls, t, b)).sort((a, b) => Math.hypot(a.x - pk[0], a.z - pk[1]) - Math.hypot(b.x - pk[0], b.z - pk[1]));
     const pick = can.find(b => b.n === BP_MARK[t]) || can[0]; g.balls.forEach(b => { b.cue = b === pick; }); g.ang = bpAim(g.balls, t);
   }
-  function simBp(B, ang, power, w, vy){
-    const n = B.length, posts = bpPostsOf(B).map(([x, z], k) => ({ ...ballOf(100 + k, x, z), r: BP_BR, m: 1e9, fixed: true, px: x, pz: z, cue: false }));
+  // (the bumpers handed in, so the flight can be made on a worker, which has no board layouts: `simBpOn`, Nov 29)
+  const simBp = (B, ang, power, w, vy) => simBpOn(B, ang, power, w, vy, bpPostsOf(B));
+  // >>> ON THE WORKERS TOO
+  function simBpOn(B, ang, power, w, vy, at){
+    const n = B.length, posts = at.map(([x, z], k) => ({ ...ballOf(100 + k, x, z), r: BP_BR, m: 1e9, fixed: true, px: x, pz: z, cue: false }));
     const P = POCKETS.splice(0, POCKETS.length, ...BP_POCK); let s;
     TRAP = b => { if (b.fixed){ b.x = b.px; b.z = b.pz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; } };
     try { s = simulate([...B, ...posts], ang, power, w, vy); } finally { TRAP = null; POCKETS.splice(0, POCKETS.length, ...P); }
@@ -58357,6 +58377,7 @@ const TRICK_APP = (() => {
     if (s.first && s.first.n >= 100) s.first = null;
     return s;
   }
+  // <<< end of ON THE WORKERS TOO
   // what a shot did: each side's balls in its own pocket and counted, and the balls that go back
   function bpJudge(balls, s){
     const was = new Set(balls.filter(b => b.sunk).map(b => b.n)), marked = [0, 1].map(o => was.has(BP_MARK[o])), good = [[], []], back = [];

@@ -1794,11 +1794,16 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       out.same = true;
       for (const [B, a] of [[D.MATCH.nine.rack(5), 0.02], [D.MATCH.crowd.rack(40), 0]]){ const st = D.strikeOf(a, 0.1, -0.1, 52, 0.6, 0), s0 = D.simulate(B, st.dir, st.speed, st.w, st.vy);
         const s1 = await new Promise(ok => D.simAsk([B, st.dir, st.speed, st.w, st.vy], ok)); out.same = out.same && same(s0, s1); }
+      // (three-cushion, bowling and bumper pool, whose flights wrap the engine below IN THE FIELD: the same on a worker, Nov 29)
+      out.kinds = {};
+      for (const k of ['carom', 'bowl', 'bumper']){ const m = D.MATCH[k], B = m.rack(7 + k.length), c = m.cue(B), st = D.strikeOf(c.ang, 0, 0, c.power, 0.6, 0), W = m.wsim(B);
+        const s0 = m.sim(B, st.dir, st.speed, st.w, st.vy), s1 = await new Promise(ok => D.simAsk([B, st.dir, st.speed, st.w, st.vy, ...W.more], ok, W.fn));
+        out.kinds[k] = same(s0, s1) && s0.frames.length; out.same = out.same && !!out.kinds[k]; }
       return out; });
     let n = null; for (let k = 0; k < 40; k++){ await frame(page, 400); n = await page.evaluate(() => ({ ...window.getFieldApp()._debug.SIM_N })); if (n.back >= 4) break; }
     const ok = pw.workers >= 1 && pw.same && n && n.back >= 4;
     if (!ok) failures.push('[pool on workers] ' + JSON.stringify({ pw, n }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} the pool games' boards on the other cores: ${pw.workers} workers, a flight the page's own to the bit, ${n && n.back} of the boards' shots flown there`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} the pool games' boards on the other cores: ${pw.workers} workers, a flight the page's own to the bit (${JSON.stringify(pw.kinds)}), ${n && n.back} of the boards' shots flown there`);
   }
 
 } catch (e){
