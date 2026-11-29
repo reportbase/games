@@ -30526,6 +30526,420 @@ const BLOCKOUT_APP = (() => {
   };
   return app;
 })();
+/* ═══ ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube" of the three offered): pool in a glass cube with nothing pulling
+   anything down. A pyramid of balls floats in the middle; the eight corners of the cube are the pockets; the white is sent along any line in
+   three dimensions and the balls fly straight, meet as smooth spheres, come off the walls, and slow in the air. Clear the cube in as few shots
+   as you can: par is the shots a steady player took.
+   - THE BOARD: the cube stands on the board (`ZG_F` of it across), its edges drawn as thin bars and its corners as dark round holes; the balls
+     are drawn where they float (`lift`). It is looked round as any board is, turned, tilted and zoomed: the field's own view.
+   - EVERY BOARD ITS OWN (`newGame`): the pyramid's size and the pockets' by the level (`LV`: 10 balls and wide pockets at level 1 to 35 and
+     narrower at 5), and the pyramid's place and turn, the white's place and the balls' colours by the board's number.
+   - AIMING: a tap on a ball aims at it: at the line that sends it into the corner most open to it (`zgCands`, the white at its ghost), or
+     straight at it if none is; a tap on the white shoots. The ring at the foot nudges the aim left, right, up and down (the arrow keys), sets
+     the power (− and +) and shoots (Space). The shot is seen ahead: the white's way to its first two touches, the ball it meets first, and a
+     corner it would put a ball in lit gold.
+   - THE RULES: every ball down is one fewer; the white down comes back to its start and costs a shot more; at three times par the board is
+     over. Three stars at par or under, two within half as many again, one for clearing it at all.
+   - A BOARD NO ONE PLAYS plays itself: the steady player's shots, planned a few flights at a time in the boards' share (`SOON`). */
+const ZEROG_APP = (() => {
+  const ZG_F = 0.72, ZG_R = 0.42, BASE = 0x0e1420, EDGE = 0x9fb4cc, HOLE = 0x05070a;
+  const COLS = [0xf2f0ea, 0xe8c12a, 0x2a5fc8, 0xc8312b, 0x6a2bb0, 0xe07a1f, 0x1f8a3a, 0x7a1f1f, 0x18181c, 0xf0d860, 0x6f9be8, 0xe86a5e, 0xa477d8, 0xf4a860, 0x5cc27a, 0xb04a4a];
+  // per level: the pyramid's layers (10 or 20 or 35 balls), the pockets' reach from the corner point, and the steady player's aim (radians)
+  const LV = [{ L: 3, pk: 1.3 }, { L: 3, pk: 1.1 }, { L: 4, pk: 1.2 }, { L: 4, pk: 1.05 }, { L: 5, pk: 1.1 }];
+  const PAR_K = [1.25, 1.3, 1.3, 1.35, 1.3];   // (par: shots a ball, what the steady player took: 1.23, 1.30, 1.27, 1.35, 1.29 over six boards a level, docs/tables.md)
+  const BOT_ERR = 0.012, POW = [4, 24], START_POW = 11;
+  const DL = ARCADE.difficulty('zerog.level', 'Every board its own cube: the pyramid larger and the pockets narrower the farther it is from the corner.');
+  const gkey = BOARD_KIT.gkey, boardIdx = BOARD_KIT.boardIdx, rng = BOARD_KIT.rng;
+  const levelAt = idx => BOARD_KIT.levelAt(idx, DL), lvOf = (c, r) => levelAt(boardIdx(c, r));
+  const { BEST, saveBest } = BOARD_KIT.best('zerog.best');
+  const SOON = BOARD_KIT.budget(8);
+  let LIVE = null, LASTPT = null;
+  addEventListener('pointerup', e => { LASTPT = [e.clientX, e.clientY]; }, true);
+  /* THE ENGINE IN THREE DIMENSIONS. A ball is { n, x, y, z, vx, vy, vz, r, m, sunk }; the cube's walls are at ±ZG_H on each axis and its eight
+     corners are the pockets: a ball whose centre comes within ZG_PK of a corner point drops out of the game there. Nothing falls (no gravity), so
+     nothing rolls: a ball flies straight until it meets a ball or a wall, and the air takes a little of its speed (ZG_DRAG of it a second, and
+     ZG_SLOW units a second besides), so every shot comes to rest. A flight is stepped ZG_SUB times a frame; two balls touch where their centres are
+     closer than their radii added, and meet as two smooth spheres do: the push along the line of centres, shared by their masses, with ZG_E of the
+     closing speed given back; a wall gives back ZG_EW of it. Above ZG_GRID balls they are asked in cells, as the pool table's are. */
+  const ZG_H = 4, ZG_PK = 1.15, ZG_E = 0.95, ZG_EW = 0.82, ZG_DRAG = 0.45, ZG_SLOW = 0.35, ZG_SUB = 8, ZG_HZ = 60, ZG_MAXT = 12, ZG_GRID = 400;
+  const ZG_CORNERS = [];
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) ZG_CORNERS.push([sx * ZG_H, sy * ZG_H, sz * ZG_H]);
+  function zgMeet(A, Bb, out, t){
+    const dx = Bb.x - A.x, rr0 = A.r + Bb.r; if (dx > rr0 || dx < -rr0) return;
+    const dy = Bb.y - A.y; if (dy > rr0 || dy < -rr0) return;
+    const dz = Bb.z - A.z, d2 = dx * dx + dy * dy + dz * dz, rr = A.r + Bb.r;
+    if (!(d2 < rr * rr) || d2 === 0) return;
+    const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d, im = 1 / A.m + 1 / Bb.m;
+    const over = rr - d; A.x -= nx * over * (1 / A.m) / im; A.y -= ny * over * (1 / A.m) / im; A.z -= nz * over * (1 / A.m) / im;
+    Bb.x += nx * over * (1 / Bb.m) / im; Bb.y += ny * over * (1 / Bb.m) / im; Bb.z += nz * over * (1 / Bb.m) / im;
+    const vr = (Bb.vx - A.vx) * nx + (Bb.vy - A.vy) * ny + (Bb.vz - A.vz) * nz;
+    if (!(vr < 0)) return;
+    const J = -(1 + ZG_E) * vr / im;
+    A.vx -= J / A.m * nx; A.vy -= J / A.m * ny; A.vz -= J / A.m * nz;
+    Bb.vx += J / Bb.m * nx; Bb.vy += J / Bb.m * ny; Bb.vz += J / Bb.m * nz;
+    if (out) out.push({ a: A.n, b: Bb.n, t, x: A.x + nx * A.r, y: A.y + ny * A.r, z: A.z + nz * A.r, v: -vr });
+  }
+  function zgPairs(B, out, t){
+    if (B.length <= ZG_GRID){ for (let i = 0; i < B.length; i++) if (!B[i].sunk) for (let j = i + 1; j < B.length; j++) if (!B[j].sunk) zgMeet(B[i], B[j], out, t); return; }
+    let rm = 0; for (const b of B) if (!b.sunk && b.r > rm) rm = b.r;
+    const cs = 2 * rm + 0.05, cell = new Map(), key = (a, b, c) => (a + 512) * 1048576 + (b + 512) * 1024 + (c + 512), at = [];
+    for (let i = 0; i < B.length; i++){ const b = B[i]; if (b.sunk) continue;
+      const c = [Math.floor(b.x / cs), Math.floor(b.y / cs), Math.floor(b.z / cs)]; at[i] = c; const k = key(...c), L = cell.get(k); if (L) L.push(i); else cell.set(k, [i]); }
+    const near = [];
+    for (let i = 0; i < B.length; i++){ const c = at[i]; if (!c) continue; near.length = 0;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let e = -1; e <= 1; e++){ const L = cell.get(key(c[0] + a, c[1] + b, c[2] + e)); if (L) for (const j of L) if (j > i) near.push(j); }
+      near.sort((p, q) => p - q); for (const j of near) zgMeet(B[i], B[j], out, t); }
+  }
+  // fly the shot: the white (B[0]) sent along dir (made a unit) at speed; the balls are copied, not changed
+  function zgSim(B0, dir, speed, pk = ZG_PK){
+    const B = B0.map(b => ({ ...b, vx: 0, vy: 0, vz: 0 })), w = B[0], l = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+    w.vx = dir[0] / l * speed; w.vy = dir[1] / l * speed; w.vz = dir[2] / l * speed;
+    const h = 1 / ZG_HZ / ZG_SUB, n = B.length, frames = [], contacts = [], sunk = [], walls = [];
+    const snap = () => { const f = new Float32Array(3 * n); for (let i = 0; i < n; i++){ const b = B[i]; f[3 * i] = b.sunk ? NaN : b.x; f[3 * i + 1] = b.y; f[3 * i + 2] = b.z; } frames.push(f); };
+    snap();
+    let first = null;
+    for (let k = 1; k <= ZG_MAXT * ZG_HZ; k++){
+      for (let s = 0; s < ZG_SUB; s++){
+        const t = (k - 1 + s / ZG_SUB) / ZG_HZ;
+        for (const b of B){ if (b.sunk) continue;
+          b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h;
+          const sp = Math.hypot(b.vx, b.vy, b.vz);
+          if (sp > 0){ const ns = Math.max(0, sp * (1 - ZG_DRAG * h) - ZG_SLOW * h); b.vx *= ns / sp; b.vy *= ns / sp; b.vz *= ns / sp; }
+        }
+        const before = contacts.length; zgPairs(B, contacts, t);
+        if (first == null) for (let c = before; c < contacts.length; c++){ const C = contacts[c]; if (C.a === w.n || C.b === w.n){ first = C.a === w.n ? C.b : C.a; break; } }
+        for (const b of B){ if (b.sunk) continue;
+          const ax = Math.abs(b.x), ay = Math.abs(b.y), az = Math.abs(b.z), near = ZG_H - pk;
+          if (ax > near && ay > near && az > near){   // (only near a corner is a pocket asked about)
+            const ex = ZG_H - ax, ey = ZG_H - ay, ez = ZG_H - az;
+            if (ex * ex + ey * ey + ez * ez < pk * pk){ b.sunk = true; sunk.push({ n: b.n, t, corner: (b.x > 0 ? 4 : 0) + (b.y > 0 ? 2 : 0) + (b.z > 0 ? 1 : 0) }); continue; }
+          }
+          const lim = ZG_H - b.r; let hit = false;
+          if (b.x > lim){ b.x = 2 * lim - b.x; if (b.vx > 0){ b.vx *= -ZG_EW; hit = true; } } else if (b.x < -lim){ b.x = -2 * lim - b.x; if (b.vx < 0){ b.vx *= -ZG_EW; hit = true; } }
+          if (b.y > lim){ b.y = 2 * lim - b.y; if (b.vy > 0){ b.vy *= -ZG_EW; hit = true; } } else if (b.y < -lim){ b.y = -2 * lim - b.y; if (b.vy < 0){ b.vy *= -ZG_EW; hit = true; } }
+          if (b.z > lim){ b.z = 2 * lim - b.z; if (b.vz > 0){ b.vz *= -ZG_EW; hit = true; } } else if (b.z < -lim){ b.z = -2 * lim - b.z; if (b.vz < 0){ b.vz *= -ZG_EW; hit = true; } }
+          if (hit) walls.push({ n: b.n, t });
+        }
+      }
+      snap();
+      if (B.every(b => b.sunk || Math.hypot(b.vx, b.vy, b.vz) < 1e-3)) break;
+    }
+    return { frames, hz: ZG_HZ, contacts, sunk, walls, first, final: B.map(b => ({ ...b, vx: 0, vy: 0, vz: 0 })) };
+  }
+
+  // the first ball the white meets going along d (a unit), and how far it goes first
+  function zgFirst(B, w, d){
+    let t = Infinity, ball = null;
+    for (const b of B){ if (b === w || b.sunk) continue;
+      const ox = b.x - w.x, oy = b.y - w.y, oz = b.z - w.z, al = ox * d[0] + oy * d[1] + oz * d[2], p2 = ox * ox + oy * oy + oz * oz - al * al, rr = w.r + b.r;
+      if (al > 0 && p2 < rr * rr){ const tt = al - Math.sqrt(rr * rr - p2); if (tt < t){ t = tt; ball = b; } } }
+    return { t, ball };
+  }
+  // the pots the geometry offers: each ball into each corner, the white sent at its ghost (the white touching it on the far side from the
+  // corner), the line to the ghost open and the cut not too thin; best first (straighter, shorter)
+  function zgCands(B){
+    const w = B[0], out = [];
+    if (!w || w.sunk) return out;
+    for (const t of B){ if (t === w || t.sunk) continue;
+      for (const C of ZG_CORNERS){
+        const ux = C[0] - t.x, uy = C[1] - t.y, uz = C[2] - t.z, ul = Math.hypot(ux, uy, uz), u = [ux / ul, uy / ul, uz / ul], k = w.r + t.r;
+        const g = [t.x - u[0] * k, t.y - u[1] * k, t.z - u[2] * k], dx = g[0] - w.x, dy = g[1] - w.y, dz = g[2] - w.z, dl = Math.hypot(dx, dy, dz);
+        if (dl < 1e-6) continue;
+        const d = [dx / dl, dy / dl, dz / dl], cut = d[0] * u[0] + d[1] * u[1] + d[2] * u[2];
+        if (cut < 0.35) continue;
+        if (zgFirst(B, w, d).ball !== t) continue;
+        out.push({ d, n: t.n, corner: ZG_CORNERS.indexOf(C), q: cut / (1 + dl / 6) / (1 + ul / 5) });
+      } }
+    return out.sort((a, b) => b.q - a.q);
+  }
+  /* ─── THE GAME ─── */
+  // a board's own rack: a pyramid of LV.L layers 0.86 apart (a hair more than touching), turned and moved a little by the board's number
+  function rackOf(idx, lv){
+    const R = rng((idx || 0) * 7919 + 211), L = LV[lv - 1].L, sp = 2 * ZG_R + 0.02, out = [];
+    const a = R() * Math.PI * 2, b = (R() - 0.5) * 0.6, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    const off = [(R() - 0.5) * 0.8 + 0.6, (R() - 0.5) * 0.8, (R() - 0.5) * 0.8];
+    const raw = [];
+    for (let l = 0; l < L; l++){ const k = L - l;   // (layer l a triangle of k on a side, sitting in the hollows of the one under it)
+      for (let i = 0; i < k; i++) for (let j = 0; j < k - i; j++)
+        raw.push([(i + j / 2 + l / 2) * sp, l * sp * Math.sqrt(2 / 3), (j + l / 3) * sp * Math.sqrt(3) / 2]); }
+    const m = [0, 1, 2].map(a => raw.reduce((s, p) => s + p[a], 0) / raw.length);
+    raw.forEach(([x0, y0, z0], q) => { const x = x0 - m[0], y = y0 - m[1], z = z0 - m[2];
+      const x1 = x * ca - z * sa, z1 = x * sa + z * ca, y1 = y * cb - z1 * sb, z2 = y * sb + z1 * cb;
+      out.push({ n: q + 1, x: x1 + off[0], y: y1 + off[1], z: z2 + off[2], vx: 0, vy: 0, vz: 0, r: ZG_R, m: 1, sunk: false, col: COLS[1 + Math.floor(R() * 15)] }); });
+    const t = R() * Math.PI * 2, wy = (R() - 0.5) * 2;
+    const white = { n: 0, x: -3.1, y: wy, z: Math.sin(t) * 1.6, vx: 0, vy: 0, vz: 0, r: ZG_R, m: 1, sunk: false, col: COLS[0], cue: true };
+    return [white, ...out];
+  }
+  const parOf = g => Math.max(2, Math.round(PAR_K[g.lv - 1] * (g.balls.length - 1)));
+  function newGame(idx, lv){
+    const balls = rackOf(idx, lv), g = { idx, lv, balls, start: { x: balls[0].x, y: balls[0].y, z: balls[0].z }, shots: 0, state: 'ready', anim: null, prev: null, power: START_POW, aim: null, said: '', stars: 0 };
+    aimAt(g, nearest(g)); return g;
+  }
+  const left = g => g.balls.filter(b => b.n && !b.sunk).length;
+  const nearest = g => { const w = g.balls[0]; return g.balls.filter(b => b.n && !b.sunk).sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y, a.z - w.z) - Math.hypot(b.x - w.x, b.y - w.y, b.z - w.z))[0]; };
+  // aim at a ball: into the corner most open to it if there is one, else straight at it
+  function aimAt(g, t){
+    if (!t) return; const w = g.balls[0], C = zgCands(g.balls).filter(c => c.n === t.n)[0];
+    const d = C ? C.d : [t.x - w.x, t.y - w.y, t.z - w.z], l = Math.hypot(...d) || 1;
+    g.aim = d.map(x => x / l); g.prev = null; g.target = t.n;
+  }
+  // a nudge of the aim: about the upright (yaw) or about the level line square to it (pitch), by a in radians
+  function nudge(g, yaw, pitch){
+    let [x, y, z] = g.aim;
+    if (yaw){ const c = Math.cos(yaw), s = Math.sin(yaw); [x, z] = [x * c - z * s, x * s + z * c]; }
+    if (pitch){ const h = Math.hypot(x, z) || 1e-9, e = Math.atan2(y, h) + pitch, e2 = Math.max(-1.5, Math.min(1.5, e)); y = Math.sin(e2); x = x / h * Math.cos(e2); z = z / h * Math.cos(e2); }
+    g.aim = [x, y, z]; g.prev = null;
+  }
+  const pkOf = g => LV[g.lv - 1].pk;
+  function shoot(g){
+    if (g.state !== 'play' || g.anim) return false;
+    const s = zgSim(g.balls, g.aim, g.power, pkOf(g)); g.anim = { s, t0: performance.now() }; g.prev = null; return true;
+  }
+  function finish(g, s){
+    const down = s.sunk.filter(q => q.n).length, out = s.sunk.some(q => !q.n);
+    g.balls = s.final; g.shots += out ? 2 : 1;
+    if (out){ const w = g.balls[0]; Object.assign(w, { sunk: false, ...g.start }); for (let k = 0; k < 30 && g.balls.some(b => b !== w && !b.sunk && Math.hypot(b.x - w.x, b.y - w.y, b.z - w.z) < 2 * ZG_R + 0.05); k++) w.y = Math.max(-3.4, Math.min(3.4, g.start.y + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.5)); }
+    g.said = (down ? down + (down === 1 ? ' ball' : ' balls') + ' down' : 'none down') + (out ? '; the white in a corner: back to its start, a shot more' : '');
+    const par = parOf(g);
+    if (!left(g)){ g.state = 'done'; g.stars = g.shots <= par ? 3 : g.shots <= par * 1.5 ? 2 : 1;
+      if (!g.bot){ const k = g.idx + '@' + g.lv; if (!(BEST.get(k) <= g.shots)){ BEST.set(k, g.shots); saveBest(); } } }
+    else if (g.shots >= 3 * par){ g.state = 'done'; g.stars = 0; g.said += '; out of shots'; }
+    else if (!g.target || g.balls.find(b => b.n === g.target).sunk) aimAt(g, nearest(g)); else aimAt(g, g.balls.find(b => b.n === g.target));
+    g.anim = null; g.prev = null;
+  }
+  // the steady player: the likeliest pots flown at two powers, the most balls down kept; then its hand's error
+  function* planGen(g){
+    const C = zgCands(g.balls).slice(0, 6); let best = null;
+    if (!C.length){ const t = nearest(g), w = g.balls[0]; if (t) C.push({ d: [t.x - w.x, t.y - w.y, t.z - w.z] }); }
+    for (const c of C) for (const p of [9, 15]){
+      const s = zgSim(g.balls, c.d, p, pkOf(g)); yield;
+      const sc = s.sunk.filter(q => q.n).length - (s.sunk.some(q => !q.n) ? 2 : 0) + 0.01 * Math.min(10, s.contacts.length);
+      if (!best || sc > best.sc) best = { sc, d: c.d, p };
+    }
+    if (!best) return null;
+    const l = Math.hypot(...best.d); return { d: best.d.map(x => x / l + (rnd() - 0.5) * 2 * BOT_ERR), p: best.p };
+  }
+  let rnd = Math.random;
+  function autoGame(idx, lv, maxShots = 200, seed){
+    if (seed != null) rnd = rng(seed);
+    try { const g = newGame(idx, lv); g.bot = true; g.state = 'play';
+      while (g.state === 'play' && g.shots < maxShots){ const it = planGen(g); let r; do { r = it.next(); } while (!r.done); if (!r.value) break;
+        g.aim = r.value.d; g.power = r.value.p; finish(g, zgSim(g.balls, g.aim, g.power, pkOf(g))); }
+      return { shots: g.shots, left: left(g), balls: g.balls.length - 1, par: parOf(g), state: g.state };
+    } finally { rnd = Math.random; }
+  }
+  const GAMES = new Map();
+  const gameAt = (c, r) => { const k = gkey(c, r); let g = GAMES.get(k); const lv = lvOf(c, r); if (!g || g.lv !== lv){ g = newGame(boardIdx(c, r), lv); GAMES.set(k, g); } return g; };
+  const liveGame = () => { if (!LIVE) return null; const g = GAMES.get(gkey(LIVE.c, LIVE.r)); return g && g.state === 'play' ? g : null; };
+  function start(g){ if (g.state === 'done'){ const n = newGame(g.idx, g.lv); Object.assign(g, n); } g.state = 'play'; }
+  // a board no one plays: the steady player at it, a shot at a time
+  const BG = new Map();
+  function bgOf(c, r){
+    const k = gkey(c, r), lv = lvOf(c, r); let G = BG.get(k);
+    if (G && G.g.lv !== lv) G = null;
+    if (!G){ const g = newGame(boardIdx(c, r), lv); g.bot = true; g.state = 'play'; G = { g, phase: 'plan', at: performance.now(), gen: null, plan: null }; BG.set(k, G); if (BG.size > 60) BG.delete(BG.keys().next().value); }
+    const g = G.g, now = performance.now();
+    if (G.phase === 'plan'){
+      if (!G.gen) G.gen = planGen(g);
+      SOON.take(l => { const t0 = performance.now(); let r2; do { r2 = G.gen.next(); } while (!r2.done && performance.now() - t0 < l); if (r2.done){ G.gen = null; G.plan = r2.value; G.phase = 'aim'; G.at = now; if (G.plan){ g.aim = G.plan.d; g.power = G.plan.p; } } });
+    }
+    if (G.phase === 'aim' && now - G.at > 900){
+      if (!G.plan){ G.phase = 'over'; G.at = now; }
+      else SOON.take(() => { g.anim = { s: zgSim(g.balls, g.aim, g.power, pkOf(g)), t0: now }; G.phase = 'run'; });
+    }
+    if (G.phase === 'run' && g.anim && (now - g.anim.t0) / 1000 * ZG_HZ >= g.anim.s.frames.length - 1){ finish(g, g.anim.s); G.phase = g.state === 'done' ? 'over' : 'rest'; G.at = now; }
+    if (G.phase === 'rest' && now - G.at > 700){ G.phase = 'plan'; }
+    if (G.phase === 'over' && now - G.at > 2500) BG.delete(k);
+    return G;
+  }
+
+  /* ─── DRAWING ─── */
+  const K = ZG_F / (2 * ZG_H);
+  const UV = (x, y, z) => ({ u: 0.5 + x * K, v: 0.5 + z * K, lift: (y + ZG_H) * K + 0.012 });
+  const bar = (x, y, z, sx, sy, sz, color, kind) => ({ kind: kind || 'zgBar', ...UV(x, y, z), scale: 1, sx: sx * K, sy: sy * K, sz: sz * K, color });
+  let FRAME_ITEMS = null;
+  function frameItems(){
+    if (FRAME_ITEMS) return FRAME_ITEMS;
+    const H = ZG_H, out = [], t = 0.07, Lh = 2 * H;
+    for (const a of [-H, H]) for (const b of [-H, H]){ out.push(bar(0, a, b, Lh, t, t, EDGE)); out.push(bar(a, 0, b, t, Lh, t, EDGE)); out.push(bar(a, b, 0, t, t, Lh, EDGE)); }
+    out.push(bar(0, -H - 0.04, 0, Lh, 0.04, Lh, 0x16202e));                    // (the floor it stands on)
+    out.push({ kind: 'zgGlass', ...UV(0, 0, 0), scale: 1, sx: Lh * K, sy: Lh * K, sz: Lh * K, color: 0x9fd0ff });   // (the glass, faintly)
+    return (FRAME_ITEMS = out);
+  }
+  const ball = (x, y, z, r, color, kind) => ({ kind: kind || 'zgBall', ...UV(x, y, z), scale: 2 * r * K, color });
+  function posAt(s, k){ const f = s.frames[Math.min(s.frames.length - 1, Math.max(0, k))]; return i => isNaN(f[3 * i]) ? null : [f[3 * i], f[3 * i + 1], f[3 * i + 2]]; }
+  function itemsOf(g, aimOn){
+    const out = frameItems().slice(), pk = pkOf(g);
+    let lit = null;
+    if (aimOn && g.state === 'play' && !g.anim){
+      if (!g.prev) g.prev = zgSim(g.balls, g.aim, g.power, pk);
+      lit = new Set(g.prev.sunk.filter(q => q.n).map(q => q.corner));
+    }
+    ZG_CORNERS.forEach((C, i) => out.push(ball(C[0], C[1], C[2], pk * 0.42, lit && lit.has(i) ? 0xf2c14e : HOLE, lit && lit.has(i) ? 'zgLit' : 'zgPock')));
+    let P = i => { const b = g.balls[i]; return b.sunk ? null : [b.x, b.y, b.z]; };
+    if (g.anim){ const k = Math.floor((performance.now() - g.anim.t0) / 1000 * ZG_HZ); P = posAt(g.anim.s, k); }
+    // (each ball's shadow on the cube's floor, straight below it: in a picture of three dimensions it is how high a ball floats that is lost)
+    g.balls.forEach((b, i) => { const p = P(i); if (!p) return; out.push(ball(p[0], p[1], p[2], b.r, b.col));
+      out.push({ kind: 'zgShadow', ...UV(p[0], -ZG_H + 0.02, p[2]), scale: 1.8 * b.r * K, color: 0x000000 }); });
+    if (aimOn && g.state === 'play' && !g.anim && g.prev){
+      // the shot ahead: the white's way to its second touch, the first ball's way, dots 0.35 apart
+      const s = g.prev, w = s.contacts.filter(c => c.a === 0 || c.b === 0), endW = w.length > 1 ? Math.round(w[1].t * ZG_HZ) : s.frames.length - 1;
+      const fi = s.first == null ? -1 : g.balls.findIndex(b => b.n === s.first);
+      const way = (i, k1, col, sz) => { let last = null, acc = 0; for (let k = 0; k <= k1 && k < s.frames.length; k++){ const p = posAt(s, k)(i); if (!p) break; if (last){ acc += Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]); if (acc >= 0.35){ acc = 0; out.push(ball(p[0], p[1], p[2], sz, col, 'zgDot')); } } last = p; } };
+      way(0, endW, 0xffffff, 0.07);
+      if (fi > 0) way(fi, s.frames.length - 1, g.balls[fi].col, 0.07);
+      // the cue: dots behind the white, as many as the power
+      const wb = g.balls[0]; for (let k = 1; k <= Math.round(g.power / 2); k++) out.push(ball(wb.x - g.aim[0] * (0.6 + 0.22 * k), wb.y - g.aim[1] * (0.6 + 0.22 * k), wb.z - g.aim[2] * (0.6 + 0.22 * k), 0.05, 0xc9a26a, 'zgDot'));
+    }
+    return out;
+  }
+  // a ball under a point of the screen (the framed board): the nearest drawn within its own radius and a little
+  function pickAt(g, pt){
+    try {
+      const W = window.FIELD_WORLD, T = W.target, bW = W.boardW(); let best = null;
+      g.balls.forEach(b => { if (b.sunk) return; const q = UV(b.x, b.y, b.z), p = new W.THREE.Vector3(T.boardX + (0.5 - q.u) * bW, 0.02 + q.lift * bW, T.boardZ + (0.5 - q.v) * bW).project(W.camera);
+        const e = new W.THREE.Vector3(T.boardX + (0.5 - q.u) * bW + b.r * K * bW, 0.02 + q.lift * bW, T.boardZ + (0.5 - q.v) * bW).project(W.camera);
+        const x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight, rad = Math.max(10, Math.hypot((e.x - p.x) / 2 * innerWidth, (e.y - p.y) / 2 * innerHeight)), d = Math.hypot(x - pt[0], y - pt[1]);
+        if (d < rad * 1.3 + 6 && (!best || p.z < best.z)) best = { b, z: p.z }; });
+      return best ? best.b : null;
+    } catch { return null; }
+  }
+  // the factor and lift that put the cube whole between the top's rings and the foot's buttons (3D Tetris's fitPit, for a cube ZG_F on a side)
+  let _fitKey = '', _fitVal = null;
+  function fitCube(){
+    const T = THREE, pitch = Math.max((window.LAB ? window.LAB.pitchMin : 35), Math.min(PITCH_MAX, st.pitch)), yawDeg = (target.yaw != null ? target.yaw : (st.yaw || 0));
+    const key = [innerWidth, innerHeight, pitch.toFixed(1), yawDeg.toFixed(1), st.objSize, st.gridScale].join('|');
+    if (key === _fitKey) return _fitVal;
+    const bW = gridSpacing() * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize)), t1 = bW / 8, yaw = yawDeg * Math.PI / 180, pR = pitch * Math.PI / 180;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), o = 0.5 - ZG_F / 2, pts = [];
+    for (const u of [o, o + ZG_F]) for (const v of [o, o + ZG_F]) for (const l of [0, ZG_F + 0.03]) pts.push(new T.Vector3((0.5 - u) * bW, 0.02 + l * bW, (0.5 - v) * bW));
+    const TOP = 100, FOOT = 130, SIDE = 12, w = innerWidth, h = innerHeight, cam = new T.PerspectiveCamera(60, w / Math.max(1, h), 0.01, 5000), q = new T.Vector3();
+    const box = (af, rows) => {
+      const zoom = tabletopZoom() * FRAME_FIT * af, ch = T.MathUtils.lerp(0.75, CAM_H_MAX, zoom / 1000), back = ch / Math.tan(pR), ax = -fx * t1 * rows, az = -fz * t1 * rows;
+      cam.fov = dynamicFovDeg(ch); cam.updateProjectionMatrix(); cam.position.set(ax - back * fx, ch, az - back * fz); cam.lookAt(ax, 0, az); cam.updateMatrixWorld();
+      let L = Infinity, R = -Infinity, U = Infinity, D = -Infinity;
+      for (const p of pts){ q.copy(p).project(cam); if (q.z >= 1) return null; const x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h; L = Math.min(L, x); R = Math.max(R, x); U = Math.min(U, y); D = Math.max(D, y); }
+      return [L, R, U, D];
+    };
+    const centred = af => { let lo = -40, hi = 40; for (let k = 0; k < 40; k++){ const m = (lo + hi) / 2, B = box(af, m); if (!B || (B[2] - TOP) < (h - FOOT - B[3])) hi = m; else lo = m; } return (lo + hi) / 2; };
+    const fits = af => { const rows = centred(af), B = box(af, rows); return B && B[0] >= SIDE && B[1] <= w - SIDE && B[2] >= TOP && B[3] <= h - FOOT ? rows : null; };
+    let lo = 0.2, hi = 12;
+    if (fits(hi) == null){ _fitKey = key; _fitVal = null; return null; }
+    for (let k = 0; k < 30 && hi - lo > 1e-3; k++){ const m = (lo + hi) / 2; if (fits(m) != null) hi = m; else lo = m; }
+    _fitKey = key; _fitVal = { af: hi, rows: fits(hi) };
+    return _fitVal;
+  }
+  const TILES = [['◀', 'Aim left (←)', -1, 0], ['▶', 'Aim right (→)', 1, 0], ['▲', 'Aim up (↑)', 0, 1], ['▼', 'Aim down (↓)', 0, -1]];
+  const STEP = 0.02;
+  addEventListener('keydown', e => {
+    let me = false; try { me = window.getFieldApp() === app; } catch {}
+    if (!me || e.ctrlKey || e.metaKey || e.altKey || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+    const g = liveGame(); if (!g) return;
+    const k = e.key, mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[k];
+    if (mv){ nudge(g, mv[0] * STEP, mv[1] * STEP); }
+    else if (k === ' '){ shoot(g); }
+    else if (k === '-' || k === '_'){ g.power = Math.max(POW[0], g.power - 1); g.prev = null; }
+    else if (k === '=' || k === '+'){ g.power = Math.min(POW[1], g.power + 1); g.prev = null; }
+    else return;
+    e.preventDefault(); e.stopPropagation(); try { fieldItemsChanged(); } catch {}
+  }, true);
+
+  const app = {
+    name: 'Zero-g pool',
+    realtime: true,
+    // (framed so the whole cube stands between the rings at the top and the buttons at the foot, as 3D Tetris frames its pit)
+    get frameFit(){ try { const F = fitCube(); if (F) return F.af; } catch {} return 3; },
+    get frameLift(){ try { const F = fitCube(); if (F) return F.rows; } catch {} return 1; },
+    pitchFloor: 3,
+    pitchMax: 89,
+    fitView(F){ F.st.pitch = 58; zoomBoardToFit(); },
+    cellFar: { light: 0x1a2433, dark: BASE },
+    itemMinPx: 3,
+    itemGeometries: {
+      zgBall: T => new T.SphereGeometry(0.5, 22, 16),
+      zgDot: T => { const g = new T.SphereGeometry(0.5, 8, 6); g.userData.unlit = true; return g; },
+      zgBar: T => new T.BoxGeometry(1, 1, 1),
+      zgGlass: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.opacity = 0.05; g.userData.unlit = true; return g; },
+      zgPock: T => { const g = new T.SphereGeometry(0.5, 16, 12); g.userData.opacity = 0.55; return g; },
+      zgShadow: T => { const g = new T.CylinderGeometry(0.5, 0.5, 0.01, 18); g.userData.opacity = 0.35; g.userData.unlit = true; return g; },
+      zgLit: T => { const g = new T.SphereGeometry(0.5, 16, 12); g.userData.opacity = 0.55; g.userData.unlit = true; return g; },
+    },
+    cellGrid(){ return { n: 1, colors: [BASE] }; },
+    cellItems(c, r){
+      const framed = !!(LIVE && LIVE.c === c && LIVE.r === r), g0 = GAMES.get(gkey(c, r));
+      if (g0 && g0.lv === lvOf(c, r) && (framed || g0.state !== 'ready')){
+        const g = g0;
+        if (g.anim && (performance.now() - g.anim.t0) / 1000 * ZG_HZ >= g.anim.s.frames.length - 1){ finish(g, g.anim.s); }
+        return itemsOf(g, framed);
+      }
+      return itemsOf(bgOf(c, r).g, false);
+    },
+    menu: [{ head: 'Zero-g pool', items: [
+      { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); BG.clear(); try { fieldItemsChanged(); } catch {} } },
+    ]}],
+    cellTitle(c, r){
+      const lv = lvOf(c, r), g = GAMES.get(gkey(c, r)), b = BEST.get(boardIdx(c, r) + '@' + lv), L = LV[lv - 1];
+      const n = L.L * (L.L + 1) * (L.L + 2) / 6, head = 'Zero-g pool — level ' + lv + ', ' + n + ' balls' + (b != null ? ' · best ' + b + ' shots' : '');
+      if (!g || g.lv !== lv || g.state === 'ready') return head + ' · tap a ball to aim at it, tap the white to shoot';
+      const par = parOf(g);
+      return head + ' · ' + (g.state === 'done' ? (g.stars ? BOARD_KIT.stars(g.stars) + ' cleared in ' + g.shots + ' shots' : 'out of shots, ' + left(g) + ' left') + ', tap to play again'
+        : g.shots + (g.shots === 1 ? ' shot, ' : ' shots, ') + left(g) + ' left') + ' · par ' + par + (g.said ? ' · ' + g.said : '');
+    },
+    toolTiles(c, r){
+      if (!LIVE || LIVE.c !== c || LIVE.r !== r) return null;
+      const g = liveGame(), dim = !g;
+      return [...TILES.map(([glyph, title]) => ({ glyph, title, dim })), { glyph: '−', title: 'Less power (−)', dim }, { glyph: '+', title: 'More power (+)', dim }, { glyph: '⦿', title: 'Shoot (Space)', dim }];
+    },
+    onToolTap(c, r, i){
+      const g = liveGame(); if (!g || g.anim) return false;
+      if (i < TILES.length){ nudge(g, TILES[i][2] * STEP, TILES[i][3] * STEP); }
+      else if (i === TILES.length){ g.power = Math.max(POW[0], g.power - 1); g.prev = null; }
+      else if (i === TILES.length + 1){ g.power = Math.min(POW[1], g.power + 1); g.prev = null; }
+      else if (i === TILES.length + 2) shoot(g);
+      try { fieldItemsChanged(); } catch {}
+      return true;
+    },
+    footStats(c, r){
+      if (!LIVE || LIVE.c !== c || LIVE.r !== r) return null;
+      const g = GAMES.get(gkey(c, r)); if (!g || g.state === 'ready' || g.lv !== lvOf(c, r)) return null;
+      return [['Shots', String(g.shots)], ['Left', left(g) + ' / ' + (g.balls.length - 1)], ['Par', String(parOf(g))], ['Power', String(g.power)]];
+    },
+    running(){ return !!liveGame(); },
+    stopGame(){ if (!LIVE) return; GAMES.delete(gkey(LIVE.c, LIVE.r)); try { fieldItemsChanged(); bbRefreshNow(); } catch {} },
+    onReset(c, r){ GAMES.delete(gkey(c, r)); const g = gameAt(c, r); LIVE = { c, r }; start(g); return true; },
+    onSelect(c, r){ gameAt(c, r); return true; },
+    onFramed(c, r){ LIVE = c == null ? null : { c, r }; if (LIVE) gameAt(c, r); },
+    noDoubleTap(){ return !!liveGame(); },
+    get tapMargin(){ return 0.6; },   // (a ball floating high is seen over the next board's ground)
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') start(g); LIVE = { c, r }; return true; },
+    onCellTap(c, r, u, v){
+      const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1);
+      if (off && !(LIVE && LIVE.c === c && LIVE.r === r)) return false;
+      LIVE = { c, r };
+      const g = gameAt(c, r);
+      if (g.state !== 'play'){ start(g); try { fieldItemsChanged(); } catch {} return true; }
+      if (g.anim) return true;
+      const b = LASTPT ? pickAt(g, LASTPT) : null;
+      if (!b) return !off;
+      if (b.n === 0) shoot(g); else aimAt(g, b);
+      try { fieldItemsChanged(); } catch {}
+      return true;
+    },
+    drawIcon(ctx, sz){
+      ctx.fillStyle = '#0e1420'; ctx.fillRect(0, 0, sz, sz);
+      const a = sz * 0.2, b = sz * 0.62, o = sz * 0.16;
+      ctx.strokeStyle = '#9fb4cc'; ctx.lineWidth = Math.max(1, sz * 0.025);
+      ctx.strokeRect(a, a + o * 0.6, b, b); ctx.strokeRect(a + o, a - o * 0.4, b, b);
+      ctx.beginPath(); for (const [x, y] of [[0, 0], [b, 0], [0, b], [b, b]]){ ctx.moveTo(a + x, a + o * 0.6 + y); ctx.lineTo(a + o + x, a - o * 0.4 + y); } ctx.stroke();
+      const dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, 7); ctx.fill(); };
+      [[0.56, 0.5, '#e8c12a'], [0.64, 0.46, '#c8312b'], [0.6, 0.58, '#2a5fc8'], [0.68, 0.56, '#1f8a3a'], [0.62, 0.4, '#6a2bb0']].forEach(([x, y, c]) => dot(x, y, 0.045, c));
+      dot(0.36, 0.56, 0.05, '#f2f0ea');
+    },
+    _debug: { GAMES, BG, LV, PAR_K, zgSim, zgCands, zgFirst, rackOf, newGame, aimAt, nudge, shoot, finish, planGen, autoGame, gameAt, start, itemsOf, pickAt, parOf, left, bgOf, levelAt, boardIdx, BEST,
+              ZG_CORNERS, ZG_H, ZG_R, levelOf: (c, r) => lvOf(c, r), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get LASTPT(){ return LASTPT; } },
+  };
+  return app;
+})();
 /* ═══ EDIT KIT (Oct 27: "what other needlessly complicated things could be removed?", then "remove dead code and the shared
    kits"): six games make their own boards in the bottom row (the tilt maze, Sokoban, tower defense, pinball, trick shots and
    Soma), and each wrote out the same plumbing. Here once, `EDIT_KIT.make(o)`, given the game's editor state `o.ED` (`on`,
@@ -66039,7 +66453,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, ZEROG_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -66048,7 +66462,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [ZEROG_APP, 'zerogpool'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],

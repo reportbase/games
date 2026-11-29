@@ -1722,3 +1722,36 @@ Tom: "The pool engine is very realistic.   I wonder if we could create a scaled 
   other colours; three balls one shot, the white down two shots gone; the table clear three stars; one ball with the last shot one star; the
   title; a plan; a game played out; a board no one plays breaking its rack and moving; the real Space shoots. Looked at on a screen (headless):
   the rack and the aim, and after the break the balls spread with 13 of 66 down. Not played by hand on a phone.
+
+## Zero-g pool (Nov 29)
+Tom: "What about a 3d situation", then "Zero-g cube" of three offered (a cube with no gravity, a stacked rack under gravity, a bowl). `ZEROG_APP`,
+id `zerogpool`, an app of its own (not an entry of trick shots' `MATCH`: its table, its view and its aiming are all three-dimensional), before
+EDIT KIT.
+- **The engine** (`zgSim`, `zgMeet`, `zgPairs`): balls `{ n, x, y, z, vx, vy, vz, r, m }` in a cube of side 8 (`ZG_H` 4), no gravity, so nothing
+  rolls and there is no spin: a ball flies straight, meets another as smooth spheres meet (the push along the line of centres, `ZG_E` 0.95 of the
+  closing speed given back), comes off a wall (`ZG_EW` 0.82), and the air slows it (`ZG_DRAG` 0.45 of its speed a second and `ZG_SLOW` 0.35 units
+  a second), so a shot ends in four or five seconds. Eight steps a frame at 60 Hz. The pockets are the cube's eight corners: a ball whose centre
+  comes within the level's reach of a corner point drops there. In Node, warm: a flight of 10 balls 3 ms, 35 balls 16 ms, 56 balls 31 ms, 84
+  balls 81 ms (a cell grid, as crowd pool's, was slower than every pair with a quick test on x and y at these counts, so it is left off,
+  `ZG_GRID` 400). A head-on hit hands the white's speed on.
+- **The rack** (`rackOf`): a pyramid of 3, 3, 4, 4, 5 layers (10, 10, 20, 20, 35 balls) by level, the pockets' reach 1.3, 1.1, 1.2, 1.05, 1.1;
+  the pyramid turned and moved, the white's place and the colours by the board's number. 56 balls was tried and left out: the steady player
+  needed more than 60 shots.
+- **Aiming**: a tap on a ball aims at it, into the corner most open to it (`zgCands`: the white at its ghost, the line to the ghost clear, the cut
+  not under 0.35), or straight at it; a tap on the white shoots. The ring at the foot: ◀ ▶ ▲ ▼ nudge the aim (also the arrow keys), − + the power
+  (4–24), ⦿ shoots (also Space). Taps are told apart by projecting each ball to the screen at the last pointer's place (`pickAt`, `LASTPT`, the
+  app's own pointerup listener, so the field's tap call is unchanged). The shot is seen ahead: the white's way to its second touch, the first
+  ball's way, the corner it would put a ball in lit gold, and dots behind the white as many as the power. Each ball's shadow on the cube's floor
+  says how high it floats.
+- **Rules**: every ball down one fewer; the white in a corner back to its start, two shots for that one; at three times par the board is over
+  with no stars. Three stars at par or under, two within one and a half par, one for clearing it.
+- **Par** (`PAR_K`, shots a ball): the steady player (`planGen`: the six likeliest pots at two powers, the most down kept, then an aim error of
+  0.012) cleared six boards a level in 1.23, 1.30, 1.27, 1.35, 1.29 shots a ball (12, 13, 25, 27, 45 shots), so par 1.25, 1.3, 1.3, 1.35, 1.3 of
+  the balls. The pockets' size moved it less than the count of balls does.
+- **The view** (`fitCube`, 3D Tetris's `fitPit` for the cube): the whole cube between the top's rings and the foot's buttons, opening at 58°;
+  the cube is 0.72 of the board, so the board in front does not stand over it.
+- **A board no one plays** (`bgOf`): the steady player, a shot at a time, planned in the boards' share (`BOARD_KIT.budget(8)`).
+- Checked (smoke part 5, "zero-g pool", run alone): the racks, a head-on hit, a glancing first touch, a corner pocket, the white down two shots,
+  the cube cleared three stars, out of shots none, the steady player clearing a board, a board no one plays reaching a flight, and real clicks
+  starting the board, aiming at a ball and shooting the white. Looked at on a screen (headless): the cube, the aim, a shot in flight. Not
+  played by hand, nor on a phone; no sounds yet.
