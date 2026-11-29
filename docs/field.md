@@ -748,3 +748,10 @@ release; a ctrl+wheel showed "Height 0.37 boards", gone after; no page error. No
   (`bbDragAngle`) still moves one item a pitch; a tile shrinks as the square root of its room toward the ends (the ring's own rate left three tiles a side, the
   outer ones specks), gone below 0.3, and the one at the focus is `BB_RING_MAG` (1.3) times as large, easing back to one size a step either side. The VCP
   placement (one size, a tangent's spread) and Oct 8's even row for a row that fits are gone. A row of 19 tiles at 1280 wide shows 11, from 43 to 174 px.
+- **The second click starts the game, in every game that waits to be started** (Nov 29: "When I tap a board a second time, the game should start, don't
+  require a third tap.", of Defender, then "Yes, add it to the other games"): the click that brings a board in (the second on it, the first selecting it)
+  calls the app's `startOnDouble`, and nineteen more games have one now: Breakout, the crossing, Snake, Tron, Missile Command, Asteroids, Tetris, 3D
+  Tetris, Bomber, Pac-Man, tower defense, Invaders, Mania, pinball, Simon, Whack-a-mole, Pong, air hockey and squash (with Defender and mini golf before).
+  Each passes to the game's own tap on the framed board while no game is in play there (Simon, Whack-a-mole and Mania only from ready or over), so a
+  game under way is never touched. Left out: games whose first tap is already a move or that have no start (the board games, the puzzles, the tilt maze,
+  the tanks, Air raid, the pool games). Checked with real clicks on Breakout, Pong, Simon, Tetris and 3D Tetris: each board brought in playing.

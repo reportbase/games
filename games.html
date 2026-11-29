@@ -25754,6 +25754,9 @@ const BREAKOUT_APP = (() => {
       HELD.clear();
       LIVE = (c == null) ? null : { key: gkey(c, r), c, r };
     },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r){
       const g = gameAt(c, r);
       LIVE = { key: gkey(c, r), c, r };
@@ -26244,6 +26247,9 @@ const CROSSING_APP = (() => {
        or right, tap ahead and it goes forward, behind and it goes back —
        whichever way is further. A tap on the pawn itself is forward. So the
        whole game is taps, and a swipe is only a second way to say it. */
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       const g = gameAt(c, r);
       LIVE = { key: gkey(c, r), c, r };
@@ -27143,6 +27149,9 @@ const SNAKE_APP = (() => {
     onFramed(c, r){ LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
     /* A TAP PAUSES (Oct 1: "in snake, tapping the board should toggle the pause"); the next tap
        resumes. A waiting board starts on a tap as before. Turning is the swipe, the keys and tilt. */
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       const g = gameAt(c, r);
       LIVE = { key: gkey(c, r), c, r };
@@ -27567,6 +27576,9 @@ const TRON_APP = (() => {
     onSelect(c, r){ gameAt(c, r); return true; },   // selecting frames the board; it waits for a tap
     onFramed(c, r){ LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
     // A tap turns toward it: across the way you are riding, to the side the tap is on.
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       LIVE = { key: gkey(c, r), c, r };
       const g = gameAt(c, r);
@@ -28294,6 +28306,9 @@ const MISSILE_APP = (() => {
     onReset(c, r){ const g = gameAt(c, r); g.state = 'over'; start(g); g.state = 'wait'; g.last = 0; LIVE = { key: gkey(c, r), c, r }; return true; },
     onSelect(c, r){ gameAt(c, r); return true; },   // selecting frames the board; it waits for a tap
     onFramed(c, r){ LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       LIVE = { key: gkey(c, r), c, r };
       const g = gameAt(c, r);
@@ -29013,6 +29028,9 @@ const ASTEROIDS_APP = (() => {
     onSelect(c, r){ gameAt(c, r); return true; },   // selecting frames the board; it waits for a tap
     onFramed(c, r){ LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
     // A tap: turn to the spot and fire once.
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       LIVE = { key: gkey(c, r), c, r };
       const g = gameAt(c, r);
@@ -29530,6 +29548,9 @@ const TETRIS_APP = (() => {
     onSelect(c, r){ gameAt(c, r); return true; },   // Sep 27: selecting frames the board; it waits for a tap
     onFramed(c, r){ LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
     // A tap turns the piece; a tap in the left margin, where the hold box is, holds it.
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       LIVE = { key: gkey(c, r), c, r };
       const g = gameAt(c, r);
@@ -30446,6 +30467,9 @@ const BLOCKOUT_APP = (() => {
       try { const W = window.FIELD_WORLD, f = LIVE || W.cellAt(W.target.boardX, W.target.boardZ); if (f){ const L = LV[lvOf(f.c, f.r) - 1]; P = L.P; H = L.H; } } catch {}
       return 0.45 * H * SQ(P) / 0.72;
     },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1);
       if (off){ const g0 = liveGame(); if (!(g0 && g0.cur && LIVE.c === c && LIVE.r === r && tapsPiece(g0, u, v))) return false; }
@@ -33280,6 +33304,9 @@ const BOMBER_APP = (() => {
     onReset(c, r){ const g = gameAt(c, r); g.state = 'over'; start(g); g.state = 'wait'; g.last = 0; LIVE = { key: gkey(c, r), c, r }; return true; },
     onSelect(c, r){ gameAt(c, r); return true; },   // Sep 27: selecting frames the board; it waits for a tap
     onFramed(c, r){ LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       LIVE = { key: gkey(c, r), c, r };
       const g = gameAt(c, r);
@@ -33959,6 +33986,9 @@ const PACMAN_APP = (() => {
     onSelect(c, r){ gameAt(c, r); return true; },   // Sep 27: selecting frames the board; it waits for a tap
     onFramed(c, r){ LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
     // A tap turns toward it: across if Pac-Man is going up or down, else up or down.
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       LIVE = { key: gkey(c, r), c, r };
       const g = gameAt(c, r);
@@ -34800,6 +34830,9 @@ const TD_APP = (() => {
     onSelect(c, r){ gameAt(c, r); return true; },   // Sep 27: selecting frames the board; it waits for a tap
     onFramed(c, r){ LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
     // A tap: on a ring option, that; on the entrance, the next wave; on a square, open its ring.
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       if (ED.on) return edTap(c, r, u, v);
       LIVE = { key: gkey(c, r), c, r };
@@ -37690,6 +37723,9 @@ const INVADERS_APP = (() => {
     onReset(c, r){ const g = gameAt(c, r); g.state = 'over'; g.lv = lvAt(c, r); start(g); g.state = 'wait'; g.last = 0; LIVE = { key: gkey(c, r), c, r }; return true; },
     onSelect(c, r){ gameAt(c, r); return true; },   // Sep 27: selecting frames the board; it waits for a tap
     onFramed(c, r){ HELD.clear(); LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r){
       const g = gameAt(c, r);
       LIVE = { key: gkey(c, r), c, r };
@@ -46125,6 +46161,9 @@ const MANIA_APP = (() => {
       g.resume = 'play'; g.state = 'wait'; g.last = 0; LIVE = { key: gkey(c, r), c, r }; return true; },
     onSelect(c, r){ gameAt(c, r); return true; },
     onFramed(c, r){ LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state === 'ready' || g.state === 'over') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       LIVE = { key: gkey(c, r), c, r };
       const g = gameAt(c, r);
@@ -51040,6 +51079,9 @@ const PINBALL_APP = (() => {
     onReset(c, r){ LIVE = { c, r }; GAMES.set(gkey(c, r), fresh(c, r)); return true; },
     onSelect(){ return true; },
     onFramed(c, r){ const GS = fieldGS(), w = v => ((v % GS) + GS) % GS; LIVE = c == null ? null : { c: w(c), r: w(r) }; },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       if (ED.on) return edTap(c, r, u, v);
       const g = gameAt(c, r), was = LIVE && LIVE.c === c && LIVE.r === r;
@@ -51407,6 +51449,9 @@ const SIMON_APP = (() => {
       if (at && sliderOn(g)){ SLIDE.moved = true; look(g, viewAt(g, at.u)); }
       return true;
     },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state === 'ready' || g.state === 'over') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       if (SLIDE){ const moved = SLIDE.moved; SLIDE = null; if (moved) return true; }
       LIVE = { c, r };
@@ -52148,6 +52193,9 @@ const MOLE_APP = (() => {
     // (Simon's lesson, Oct 15: "the simon buttons are very hard to push". Two quick taps on one hole are two whacks, not a
     //  double-tap that reframes the view and never reaches the game.)
     noDoubleTap(){ const g = liveGame(); return !!g && (g.state === 'count' || g.state === 'play'); },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state === 'ready' || g.state === 'over') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r, u, v){
       LIVE = { c, r };
       let g = gameAt(c, r);
@@ -60667,6 +60715,9 @@ const PONG_APP = (() => {
     onReset(c, r){ LIVE = { c, r }; GAMES.set(gkey(c, r), fresh(c, r)); return true; },
     onSelect(){ return true; },
     onFramed(c, r){ const GS = fieldGS(), w = v => ((v % GS) + GS) % GS; LIVE = c == null ? null : { c: w(c), r: w(r) }; },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r){
       const g = gameAt(c, r), was = LIVE && LIVE.c === c && LIVE.r === r;
       LIVE = { c, r };
@@ -61275,6 +61326,9 @@ const AIRHOCKEY_APP = (() => {
     onReset(c, r){ LIVE = { c, r }; GAMES.set(gkey(c, r), fresh(c, r)); return true; },
     onSelect(){ return true; },
     onFramed(c, r){ const GS = fieldGS(), w = v => ((v % GS) + GS) % GS; LIVE = c == null ? null : { c: w(c), r: w(r) }; },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r){
       const g = gameAt(c, r), was = LIVE && LIVE.c === c && LIVE.r === r;
       LIVE = { c, r };
@@ -62331,6 +62385,9 @@ const SQUASH_APP = (() => {
     onReset(c, r){ LIVE = { c, r }; GAMES.set(gkey(c, r), fresh(c, r)); return true; },
     onSelect(){ return true; },
     onFramed(c, r){ const GS = fieldGS(), w = v => ((v % GS) + GS) % GS; LIVE = c == null ? null : { c: w(c), r: w(r) }; },
+    /* (Nov 29: "When I tap a board a second time, the game should start, don't require a third tap.", then "Yes, add it to the other games"): the click
+       that brings a board in starts its game, as a tap on the framed board would have (the field's `startOnDouble`); a game under way is left alone */
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state !== 'play') app.onCellTap(c, r, null, null); return true; },
     onCellTap(c, r){
       const g = gameAt(c, r), was = LIVE && LIVE.c === c && LIVE.r === r;
       LIVE = { c, r };
