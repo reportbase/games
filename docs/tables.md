@@ -1850,3 +1850,17 @@ because something was broken:
 - *The replay* expected ▦ on the pad before and after, and a game with no shots in its log; the game holds shots from the checks before it. It now
   expects the pad empty and the log to grow.
 Tested: part 5's pool section, every check passing. Nothing in `games.html` changed.
+
+**Trick shots' smoke check brought up to the controls as they are** (29 Nov 2026, "Fix the bottom row and trick shot"). The check had failed on
+`main` since the Nov 27–28 changes, because it drove the controls they replaced; the game was right each time:
+- *A drag* turned the cue onto the finger's line; since Nov 27 ("Roatating the cue stick is to fast.") it turns by `TURN_GAIN`, a third, of the
+  finger's turn about the white. The check now wants the aim it had plus a third of the drag's turn, and the view turned to look along it.
+- *A tap* on the white, and one on the cloth, changed nothing; since Nov 28 ("Tapping board pulls default value.") a tap on the table shoots at
+  the pull kept. Each now has to shoot, and the table is put back as it was before the next step (its balls, counts and history: a shot that
+  solves the challenge is not undone by `undo`).
+- *A press held* by the white brought the spin dial; since Nov 28 ("Restore the standard long press behavior in the pool games.  Add a round dial
+  button above the pull bar") it is the field's long press. The check now wants a 1.5 s hold to bring no dial, shoot nothing and leave the aim;
+  the ◎ button (`#tsSpinBtn`) to bring the dial over the white; a click on the dial up and right to strike the white high and right.
+- *The velocity bar* came by the finger on a hold; it stands on the right on your shot since Nov 28. The check now presses the bar itself and pulls
+  it down: one shot, the bar gone while it runs.
+Tested: part 5's trick shots check, passing.

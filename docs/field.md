@@ -798,3 +798,7 @@ Four of smoke part 1's checks had been failing since the Nov 28 changes, on `mai
   → 225 in checkers. Pieces' error against a fresh ask: 9-ball none; checkers median 0.23 px, p99 3.1 px (1.1 every frame), a move on a far board
   begun up to 200 ms late. `window.fieldFar` counts boards asked and kept and why (`new`, `epoch`, `due`, `size`), `fieldFar.drift()` gives each
   board kept now against a fresh ask in pixels. Part 1's "far boards" check: zoomed out in checkers, boards kept, kept ones within 2 px (0.56 median).
+- **Part 3's bottom-row check is the ring's** (29 Nov 2026, "Fix the bottom row and trick shot"): "bottom row centred" wanted Oct 8's even row
+  for a row that fits, which Nov 28's ring ("The bottom browser icons should use the same fish eye effect as the ring, with the center icon larger")
+  replaced, so it failed on `main` (tiles at 484, 550, 640, 730 in 1280). Now "bottom row a ring": the largest tile at the row's middle, its two
+  neighbours as far either side, the tiles shrinking away from it. Tested: part 3, passing.

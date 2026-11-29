@@ -262,8 +262,12 @@ try {
       live.off = await page.evaluate(([x, y]) => !window.FIELD_WORLD.uvAt(x, y), [p1.x, p1.y]);
       // (the hold that shows the velocity bar or the spin inset is put off for this drag: a frame here can outlast it before the drag's first move arrives)
       await page.evaluate(() => window.getFieldApp()._debug.holdMs(1e7));
+      // (since Nov 27, "Roatating the cue stick is to fast.", the cue turns by TURN_GAIN, a third, of the turn the finger makes about the white, from the
+      //  aim it had: from (3, −2) to (0, −11) about the white is −56.3°, so the cue goes −18.8° from where it was; Nov 29)
+      const dragFrom = (await gs()).ang, gain = await page.evaluate(() => window.getFieldApp()._debug.turnGain), fTurn = (Math.atan2(-11, 0) - Math.atan2(-2, 3)) * 180 / Math.PI;
+      live.dragWant = dragFrom + gain * fTurn;
       await page.mouse.move(p0.x, p0.y); await page.mouse.down(); await page.mouse.move(p1.x, p1.y, { steps: 8 });
-      for (let k = 0; k < 20 && Math.abs((await gs()).ang - 90) > 8; k++) await frame(page, 250);
+      for (let k = 0; k < 20 && Math.abs((await gs()).ang - live.dragWant) > 3; k++) await frame(page, 250);
       await page.mouse.up();
       await page.evaluate(() => window.getFieldApp()._debug.holdMs(450));
       live.dragged = (await gs()).ang;
@@ -276,22 +280,35 @@ try {
       //  nothing; the real Space plays the shot)
       // (Nov 22, later: "Move tap the cue ball to  long press to show target readout.  Increase hit zone for long [p]ress.": a tap on the white shows
       //  nothing; a press held 40 px from it, inside the wide mark, shows the inset, and its lift shoots and aims nothing)
-      const pw = await at(w.x, w.z);
-      await page.mouse.click(pw.x, pw.y); await drawn(page, 600);
+      // (the table as it was before the tap, put back once its shot has run: a shot that solves the challenge is not undone by undo)
+      const KEEP = ['balls', 'shots', 'tries', 'solvedIn', 'history', 'ang', 'power', 'tip', 'potted', 'why'];
+      const shotSnap = () => page.evaluate(([[c, r], K]) => { const g = window.getFieldApp()._debug.GAMES.get(c + '_' + r); window.__tsSnap = JSON.stringify(Object.fromEntries(K.map(k => [k, g[k]]))); }, [fc, KEEP]);
+      const shotUndone = async () => { for (let k = 0; k < 60 && (await gs()).anim; k++) await frame(page, 250);
+        await page.evaluate(([c, r]) => { const g = window.getFieldApp()._debug.GAMES.get(c + '_' + r), S = JSON.parse(window.__tsSnap); Object.assign(g, S); g.anim = null; g.dirty = true; }, fc); await drawn(page, 300); };
+      // (since Nov 28, "Tapping board pulls default value.", that tap shoots at the pull kept: it is let run and undone, so the table is as it was)
+      const pw = await at(w.x, w.z), s00 = (await gs()).shots;
+      await shotSnap(); await page.mouse.click(pw.x, pw.y); await drawn(page, 600);
       live.tapNo = await page.evaluate(() => { const e = document.getElementById('tsCtl'); return !e || e.style.display === 'none'; });
+      { const q0 = await gs(); live.tapShot = q0.shots > s00 || !!q0.anim; }
+      await shotUndone();
       const ang0 = (await gs()).ang;
-      await page.mouse.move(pw.x + 40, pw.y); await page.mouse.down(); await page.waitForFunction(() => { const e = document.getElementById('tsCtl'); return e && e.style.display !== 'none'; }, null, { timeout: 20000 }).catch(() => {});
-      // (Nov 22: "You should be able to adjust the dial after lo[ng] press and pan move.": still down, the same press moved up and right strikes the white
-      //  high and right; the tip is put back for the shot that follows)
-      await page.mouse.move(pw.x + 60, pw.y - 25, { steps: 4 });
-      for (let k = 0; k < 20 && !((await gs()).tip.y > 0.2); k++) await frame(page, 250);
-      live.holdTip = (await gs()).tip;
-      await page.mouse.up();
-      await page.evaluate(([c, r]) => { const D = window.getFieldApp()._debug; D.setTip(D.GAMES.get(c + '_' + r), 0, 0); }, fc);
-      await drawn(page, 400); live.holdAng = Math.abs((await gs()).ang - ang0) < 1e-6;
+      // (Nov 28: "Restore the standard long press behavior in the pool games.  Add a round dial button above the pull bar to show the spin dial.":
+      //  a press held on the table is the field's long press and brings no dial; the ◎ button above the bar shows the dial over the white; a click on
+      //  the dial above and right of its middle strikes the white high and right; the tip is put back for the shot that follows)
+      const spinBtn = () => page.evaluate(() => { const e = document.getElementById('tsSpinBtn'), r = e && e.getBoundingClientRect(); return r && r.width && e.style.display !== 'none' ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; });
+      const dialUp = () => page.evaluate(() => { const e = document.getElementById('tsCtl'); return !!e && e.style.display !== 'none'; });
+      { const s1 = (await gs()).shots; await page.mouse.move(pw.x + 40, pw.y); await page.mouse.down(); await page.waitForTimeout(1500); live.holdNoDial = !(await dialUp()); await page.mouse.up(); await drawn(page, 400);
+        live.holdNoDial = live.holdNoDial && (await gs()).shots === s1; }
+      live.holdAng = Math.abs((await gs()).ang - ang0) < 1e-6;
+      { const b = await spinBtn(); if (b){ await page.mouse.click(b.x, b.y); } await drawn(page, 200); }
       live.spinAt = await page.evaluate(([x, y]) => { const e = document.getElementById('tsTip'), r = e && e.getBoundingClientRect(), shown = !!r && r.width > 0 && document.getElementById('tsCtl').style.display !== 'none';
         return { shown, near: shown && Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y) < 30, shots: null }; }, [pw.x, pw.y]);
       live.spinAt.shots = (await gs()).shots; live.spinAt.anim = (await gs()).anim;
+      { const tb = await page.evaluate(() => { const e = document.getElementById('tsTip'), r = e && e.getBoundingClientRect(); return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width } : null; });
+        if (tb){ await page.mouse.click(tb.x + 0.3 * 0.36 * tb.w, tb.y - 0.4 * 0.36 * tb.w); await drawn(page, 200); }
+        live.holdTip = (await gs()).tip;
+        const b = await spinBtn(); if (b && await dialUp()){ await page.mouse.click(b.x, b.y); await drawn(page, 200); }
+        await page.evaluate(([c, r]) => { const D = window.getFieldApp()._debug; D.setTip(D.GAMES.get(c + '_' + r), 0, 0); }, fc); }
       await page.keyboard.press('Space');
       const rot0 = await page.evaluate(k => window.getFieldApp()._debug.GAMES.get(k).rot[0].join(), fc[0] + '_' + fc[1]);
       live.playing = (await gs()).anim;
@@ -308,24 +325,26 @@ try {
       // the row: Spin steps the tip to follow, power + steps it up by one
       live.row = await page.evaluate(([c, r]) => { const D = window.getFieldApp()._debug, g = D.GAMES.get(c + '_' + r), p = g.power; D.onTile(g, 5); D.onTile(g, 4);
         return { tip: g.tip.y, power: g.power - p, tiles: D.tilesOf(g).length }; }, fc);
-      // the real spin inset (shown by a real click on the white): a click above its middle strikes the white high; the velocity bar (Nov 22: "Long press and
-      // pull show the velocity bar."): a real press held on the table shows it, a pull fills it and sets the power, and letting go shoots
+      // the real spin inset (shown by the ◎ button since Nov 28): a click above its middle strikes the white high; the velocity bar (Nov 22: "Long press and
+      // pull show the velocity bar."; on the right since Nov 28): a real press on it pulled down fills it and sets the power, and letting go shoots
       // (the table is solved by now, and a click on a solved table sets it up again: that click first, then the one that shows the inset)
-      { const g1 = await gs(), w1 = g1.balls[0], q = await at(w1.x, w1.z); await page.mouse.click(q.x, q.y); await drawn(page, 800); const g2 = await gs(), w2 = g2.balls[0], q2 = await at(w2.x, w2.z); await page.mouse.move(q2.x, q2.y); await page.mouse.down(); await page.waitForFunction(() => { const e = document.getElementById('tsCtl'); return e && e.style.display !== 'none'; }, null, { timeout: 20000 }).catch(() => {}); await page.mouse.up(); }
+      { const g1 = await gs(), w1 = g1.balls[0], q = await at(w1.x, w1.z); await page.mouse.click(q.x, q.y); await drawn(page, 800); const g2 = await gs(), w2 = g2.balls[0], q2 = await at(w2.x, w2.z); const b = await spinBtn(); if (b) await page.mouse.click(b.x, b.y); await page.waitForFunction(() => { const e = document.getElementById('tsCtl'); return e && e.style.display !== 'none'; }, null, { timeout: 20000 }).catch(() => {}); }
       const tipBox = await page.evaluate(() => { const e = document.getElementById('tsTip'), r = e && e.getBoundingClientRect(); return r && r.width && document.getElementById('tsCtl').style.display !== 'none' ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width } : null; });
       if (tipBox){ await page.mouse.click(tipBox.x - 0.2 * 0.36 * tipBox.w, tipBox.y - 0.5 * 0.36 * tipBox.w); live.inset = (await gs()).tip; }
       // (Nov 22: "Tapping the screen clears the dials of they are open.   Tapping the screen should not move the cue stick.": a real click on the cloth,
-      //  away from the white, puts the inset away and leaves the aim where it was)
-      { const g1 = await gs(), w1 = g1.balls[0], q = await at(w1.x > 0 ? w1.x - 5 : w1.x + 5, -2); await page.mouse.click(q.x, q.y);
+      //  away from the white, puts the inset away and leaves the aim where it was. Since Nov 28, "Tapping board pulls default value.", a tap on the
+      //  table shoots, at the pull kept: the dial shows only while a press is held, so a click has none to put away, and it shoots, Nov 29)
+      { const g1 = await gs(), w1 = g1.balls[0], q = await at(w1.x > 0 ? w1.x - 5 : w1.x + 5, -2); await shotSnap(); await page.mouse.click(q.x, q.y);
         await page.waitForFunction(() => { const e = document.getElementById('tsCtl'); return !e || e.style.display === 'none'; }, null, { timeout: 15000 }).catch(() => {});
-        live.tapClears = await page.evaluate(() => { const e = document.getElementById('tsCtl'); return !e || e.style.display === 'none'; }); live.tapDbg = await page.evaluate(([x, y]) => { const D = window.getFieldApp()._debug, t = document.elementFromPoint(x, y); return { spin: D.CTL.spin, ate: Math.round(D.ateIn), under: t && (t.id || t.tagName), anim: !!D.GAMES.get(D.LIVE.c + '_' + D.LIVE.r).anim }; }, [q.x, q.y]); live.tapAim = Math.abs((await gs()).ang - g1.ang) < 1e-9 && (await gs()).shots === g1.shots; }
+        live.tapClears = await page.evaluate(() => { const e = document.getElementById('tsCtl'); return !e || e.style.display === 'none'; }); live.tapDbg = await page.evaluate(([x, y]) => { const D = window.getFieldApp()._debug, t = document.elementFromPoint(x, y); return { spin: D.CTL.spin, ate: Math.round(D.ateIn), under: t && (t.id || t.tagName), anim: !!D.GAMES.get(D.LIVE.c + '_' + D.LIVE.r).anim }; }, [q.x, q.y]); { const g3 = await gs(); live.tapAim = g3.shots === g1.shots + 1 || (g3.shots === g1.shots && live.tapDbg.anim); } await shotUndone(); }
       { const g1 = await gs(), w1 = g1.balls[0], q = await at(w1.x > 0 ? w1.x - 4 : w1.x + 4, 0), s0 = g1.shots;
+        // (the bar stands at the right whenever it is your shot since Nov 28, "Make it half the width.   Long press shows the spin dial, not tap.")
         const barUp = () => page.evaluate(() => { const e = document.getElementById('tsPull'); return !!e && e.style.display !== 'none'; });
         live.barBefore = await barUp();
-        await page.mouse.move(q.x, q.y); await page.mouse.down();
-        for (let k = 0; k < 40 && !(await barUp()); k++) await page.waitForTimeout(250);
+        const bar = await page.evaluate(() => { const r = document.getElementById('tsPull').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 4, h: r.height }; });
+        await page.mouse.move(bar.x, bar.y); await page.mouse.down(); await drawn(page, 200);
         live.barHeld = await barUp();
-        await page.mouse.move(q.x, q.y + 80, { steps: 6 });
+        await page.mouse.move(bar.x, bar.y + 0.5 * bar.h, { steps: 6 });
         for (let k = 0; k < 20 && (await gs()).power < 15; k++) await frame(page, 250);
         live.pulled = (await gs()).power; await page.mouse.up(); await drawn(page, 300); live.pull = { shots: (await gs()).shots - s0, anim: (await gs()).anim, bar: await barUp() };
         for (let k = 0; k < 40 && (await gs()).anim; k++) await frame(page, 250); }
@@ -357,12 +376,12 @@ try {
       return { cycle: +R.cycle.toFixed(1), moved: +moved.toFixed(2), sawCue, sawPlay, balls: it.filter(i => /^tsB\d+$/.test(i.kind)).length, cushions: kinds('tsBox'), cue: kinds('tsCueIdle'), dots: kinds('tsDot'), ghost: kinds('tsGhost'),
                yaws: it.filter(i => i.kind === 'tsCueIdle').every(i => i.rot), inside: it.every(i => i.u > -0.02 && i.u < 1.02 && i.v > -0.02 && i.v < 1.02), photo: !!D.paint(256) }; });
     const r = rules, ok = Object.values(r.spin).every(Boolean) && r.sols.every(Boolean) && r.cells && r.miss.tries === 1 && r.miss.why && r.miss.back
-      && live.cell === 0 && Math.abs(live.dragged - 90) < 10 && live.off && Math.abs(Math.abs(((live.yaw % 360) + 540) % 360 - 180) - 180) < 12 && live.playing && live.after && !live.after.anim && live.after.tries === 1 && live.after.solvedIn === 1
+      && live.cell === 0 && Math.abs(live.dragged - live.dragWant) < 4 && live.off && Math.abs((((live.yaw + live.dragged + 90) % 360) + 540) % 360 - 180) < 12 && live.playing && live.after && !live.after.anim && live.after.tries === 1 && live.after.solvedIn === 1
       && live.row.tip > 0.3 && live.row.power === 1 && live.row.tiles === 12 && live.space.anim && live.free.challenge === 0 && live.free.potted === 1 && live.free.shots === 1 && live.free.back === 1
       && r.gen.solved && r.gen.par5 > r.gen.par1 && r.gen.w5 < r.gen.w1 && r.gen.see[0] > r.gen.see[1] && r.gen.same && r.gen.levels[0] <= r.gen.levels[2] && r.gen.stars === '3,2,1'
       && r.call && r.call.pocket >= 0 && r.call.l1 && r.call.ok && /another pocket/.test(r.call.wrong || '') && r.call.see4 === 0 && r.call.ringed === 2
       && live.rolled.balls >= 2 && live.rolled.stars === 3 && live.rolled.cue && live.rolled.cue.len >= 20 && live.rolled.cue.onTop && live.rolled.cue.behind && live.rolled.best === 1 && live.inset && live.inset.y > 0.3 && live.inset.x < -0.05
-      && live.tapNo && live.holdAng && live.tapClears && live.tapAim && live.holdTip && live.holdTip.x > 0.15 && live.holdTip.y > 0.2 && live.spinAt && live.spinAt.shown && live.spinAt.near && !live.spinAt.anim && live.spinAt.shots === 0 && !live.barBefore && live.barHeld && live.pull && !live.pull.bar
+      && live.tapNo && live.tapShot && live.holdNoDial && live.holdAng && live.tapClears && live.tapAim && live.holdTip && live.holdTip.x > 0.15 && live.holdTip.y > 0.2 && live.spinAt && live.spinAt.shown && live.spinAt.near && !live.spinAt.anim && live.spinAt.shots === 0 && live.barBefore && live.barHeld && live.pull && !live.pull.bar
       && live.pulled > 10 && live.pull && live.pull.shots === 1 && live.next && live.next[0] === 0 && !live.next[1]
       && shown.moved > 0.5 && shown.sawCue && shown.sawPlay && shown.balls >= 2 && shown.cushions === 6 && shown.cue === 0 && shown.dots > 10 && shown.ghost >= 1 && shown.yaws && shown.inside && shown.photo;
     if (!ok) failures.push(`[${current}] ${JSON.stringify({ rules, live, shown })}`);
