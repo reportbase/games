@@ -100,3 +100,8 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
     gold, wave and pieces out.
   - A board with a map shows it waiting, not the bot's recording; Reset and Difficulty start it again (the waves and the
     pieces' strength are still the Difficulty's). The menu's Forget this board's map puts the board back.
+
+- **Defender: the second click starts it** (Nov 29: "Let's work on defender.  When I tap a board a second time, the game should start, don't require a third
+  tap."): the click that brings a board in (the second on it, the first having selected it) starts its game, as a tap on the framed board would have
+  (`startOnDouble`, the field's hook, as mini golf's); a game already under way there is left alone. Checked with real clicks: the first selected board
+  (0, 5), the second framed it with its game playing.
