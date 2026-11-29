@@ -777,3 +777,11 @@ other frames), 0 of the page's own with the view still and one new angle's worth
 the view moving) run with it.
 Part 1 run with it and on `main` alike: 76 passed; the same four checks failed on both (the rails' sizes and the position rail, the menu
 button's touch size, one stray `system-ui,sans-serif`), so they were failing before this change.
+
+## Part 1's checks brought up to the rings (Nov 29)
+Four of smoke part 1's checks had been failing since the Nov 28 changes, on `main` too: they looked for what those changes took away. Now:
+- **rails**: the turn and tilt rings across the top, both `min(360px, 80vw)` wide and the same height, centred, the turn ring 6 px down and the
+  tilt ring at 48 px (was: a turn rail as tall as the side rails were wide, and short strips in the middle of the top and the left edge).
+- **position rail**: `#thrustZone` not shown, and Space's auto motion still carrying the view along (was: a real drag of the rail's thumb).
+- **touch sizes**: the menu button 44 px with a mouse and on a phone, as the row's dots are (was 40 and 48); the menu's rows unchanged.
+- **one sans**: a real stray, trick shots' spin button named `system-ui,sans-serif` for itself; it takes `var(--ui-sans)` now.
