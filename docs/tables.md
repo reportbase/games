@@ -1799,3 +1799,18 @@ EDIT KIT.
   `cos` and `sin` were called once per rack. Counted in the page with `Math`'s functions wrapped: three whole games (87 shots, every shot planned)
   0 trig calls, 500 racks 0. What is left is the camera fit (`fitCube`, the view's heading and tilt). The account, with the field's and the
   pool engine's counts, is `docs/notes-no-trig.md`.
+- **Boards played on the other cores** (Nov 29: "How can we draw boards on there own core?", then "Yes, start with zero-g pool"). The drawing
+  stays one renderer (one scene, one instanced draw a kind across every board; a canvas or core per board would break the one view, and a browser
+  allows some 16 WebGL contexts). What moved is a board's work: planning its shot and flying it run in workers (`ZW`, `ZW_N` =
+  `hardwareConcurrency` − 1, at most 6), each made from the engine's own text between `// >>> ZERO-G ENGINE` and `// <<< end of ZERO-G ENGINE`
+  (`zgWorkerSrc`; the planner made a function of the balls alone for it, `zgPlanGen`, `zgNearest`, `zgRng`). A board asks once (`zgAsk`: its
+  balls, its pockets' reach, lite or full, a seed for the hand's error), goes on drawing, and plays back the flight it is handed (the frames'
+  buffers transferred, not copied). A board plans in full while a worker is free and lite when every worker is busy; the board brought in never
+  waits. A worker that fails or cannot be made (`ZW.failed`) puts every board back on the page's own share, as before. No shared memory: GitHub
+  Pages cannot send the headers it needs.
+  Measured (headless, 4 cores, so 3 workers; the software renderer draws on the same cores): a worker's plan and flight are the page's to the bit,
+  full and lite. The boards' work on the page's own thread (`cellItems`, ms a second) 4 and 5 against 16 and 18 on `main` (44 and 170 boards):
+  about 70% less. Shots, boards in flight and frames a second were level within this machine's noise (runs of the same build differed by up to
+  a half), so no gain there is claimed; on a machine with a GPU the cores the software renderer took are the workers'. With workers taken away
+  the field played on on the page's own share (93 shots on 24 boards in 20 s). Smoke part 5's zero-g check (run alone) adds: workers made, and a
+  worker's flight the page's to the bit.
