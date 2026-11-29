@@ -306,9 +306,10 @@ try {
   }
   console.log(`${failures.length === before4 ? 'ok  ' : 'FAIL'} ${current}`);
 
-  // The bottom row: when every tile fits there is no fisheye, the tiles stand in one even row, in order, centred (Oct 8:
-  // "if all subpanels can fit on the bottom panel dont use fisheye and center them. this applies to all applications.")
-  current = 'bottom row centred';
+  // The bottom row is a ring, its middle tile larger (Nov 28: "The bottom browser icons should use the same fish eye effect as the ring, with the
+  // center icon larger than the other icons"; it was one even row when every tile fitted, Oct 8, which that replaced): the largest tile stands at the
+  // row's middle, its two neighbours as far either side, and the tiles shrink away from it.
+  current = 'bottom row a ring';
   const before6 = failures.length;
   // (mini golf's row is the editor's since Oct 10, "remove the game mode", so four stand-in tiles are lent it for this)
   await page.evaluate(() => { const A = window.getFieldApp(); A._statTiles0 = A.statTiles; A.statTiles = () => [1, 2, 3, 4].map(n => ({ label: 'T' + n, value: n }));
@@ -318,12 +319,16 @@ try {
     const st = document.getElementById('boardBrowser');
     if (!st || st.hidden) return null;
     const ts = [...st.querySelectorAll('*')].filter(t => t.parentElement === st && t.style.left && t.style.display !== 'none');
-    return { W: st.clientWidth, xs: ts.map(t => parseFloat(t.style.left)).sort((a, b) => a - b) };
+    const sc = t => { const m = /scale\(([\d.]+)\)/.exec(t.style.transform || ''); return m ? +m[1] : 1; };
+    const L = ts.map(t => ({ x: parseFloat(t.style.left), s: sc(t) })).sort((a, b) => a.x - b.x);
+    return { W: st.clientWidth, xs: L.map(q => q.x), ss: L.map(q => q.s) };
   });
   if (!row || row.xs.length !== 4) failures.push(`[${current}] mini golf's row shows ${row ? row.xs.length : 'no'} tiles, expected its 4 numbers`);
   else {
-    const gaps = row.xs.slice(1).map((x, i) => x - row.xs[i]), mid = (row.xs[0] + row.xs[row.xs.length - 1]) / 2;
-    if (Math.max(...gaps) - Math.min(...gaps) > 1 || Math.abs(mid - row.W / 2) > 1) failures.push(`[${current}] tiles at ${row.xs.map(x => x.toFixed(0)).join(', ')} in ${row.W}: not one even row, centred`);
+    const f = row.ss.indexOf(Math.max(...row.ss)), x0 = row.xs[f], dl = f > 0 ? x0 - row.xs[f - 1] : null, dr = f + 1 < row.xs.length ? row.xs[f + 1] - x0 : null;
+    const shrink = row.ss.every((s, i) => i === f || s < row.ss[f]) && row.ss.every((s, i) => i < f ? (i === 0 || s >= row.ss[i - 1]) : i > f ? (i === row.ss.length - 1 || s >= row.ss[i + 1]) : true);
+    const even = dl == null || dr == null || Math.abs(dl - dr) <= 1;
+    if (Math.abs(x0 - row.W / 2) > 1 || !even || !shrink) failures.push(`[${current}] tiles at ${row.xs.map(x => x.toFixed(0)).join(', ')} (sizes ${row.ss.join(', ')}) in ${row.W}: not a ring with its largest tile in the middle`);
   }
   await page.evaluate(() => { const A = window.getFieldApp(); A.statTiles = A._statTiles0; delete A._statTiles0; try { window.refreshFieldBrowser && window.refreshFieldBrowser(); } catch {} });
   console.log(`${failures.length === before6 ? 'ok  ' : 'FAIL'} ${current}`);
