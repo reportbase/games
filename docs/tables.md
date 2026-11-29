@@ -1831,3 +1831,12 @@ text does not hold them; moving them means putting them above that line, which m
 Tested: part 5's pool checks. A new check flies a 9-ball and a crowd break on a worker against the page (bit for bit) and counts the boards'
 shots flown there; crowd pool's "a board no one plays" check now waits between looks for the reply. Part 5's whole-table, behind-the-white
 and replay checks fail on `main` too and still do.
+
+Then (29 Nov, "Merge and continue") three-cushion, bowling and bumper pool too. Their flights wrap the engine in a few pieces below IN THE FIELD
+(`noPock` and `simC`, the ditch's constants and `simB`, bumper pool's constants and `simBpOn`); those pieces are marked
+`// >>> ON THE WORKERS TOO` … `// <<< end of ON THE WORKERS TOO` and `workerSrc` adds them after the engine's text, so the line itself still has
+nothing of a kit above it. A marked piece may use only names above the line. Bumper pool's bumpers are laid out by the board's level (`levelAt`,
+the kit's), so the page works them out and hands them in with the shot (`simBp` is now `simBpOn(…, bpPostsOf(B))`); a `wsim` that is a function
+names the worker's flight (`simC`, `simB`, `simBpOn`) and what more to hand in. Pool hockey is stepped live and stays on the page.
+A worker's flight is the page's own to the bit for all three. Measured headless, the page's time on their boards a second: bowling 31 → 12 ms,
+bumper pool 34 → 8, three-cushion 10 → 8. Tested: part 5's pool section (the worker check now flies the three), part 7 (bowling, bumper pool) whole.
