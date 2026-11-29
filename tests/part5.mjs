@@ -1315,29 +1315,24 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     // degrees.  The zoom height should be very low so the player is close to the bal[l]."): asked for, the view tilts to 40°, looks along the shot and
     // comes down low, the white in the lower middle of the screen
     for (let k = 0; k < 80 && (await g9()).anim; k++) await frame(page, 300);
-    const bh = await page.evaluate(async () => { const A = window.getFieldApp(), D = A._debug, W = window.FIELD_WORLD, L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r), z0 = W.st.zoom;
+    // (the view starts raised over the whole table: a game already opens behind the white, so asking from there would show nothing, Nov 29)
+    const bh = await page.evaluate(async () => { const A = window.getFieldApp(), D = A._debug, W = window.FIELD_WORLD, L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r);
+      W.viewTo({ x: W.target.boardX, z: W.target.boardZ, yaw: (W.st.yaw || 0) + 90, pitch: 68, zoom: W.zoomFor(1.6 * W.boardW()) }); await window.__settle(); const z0 = W.st.zoom;
       D.behind(true); D.behindCue(g); await window.__settle();
       const w = g.balls.find(b => b.cue && !b.sunk), T = W.target, bW = W.boardW(), LB = window.LAB || {};
       const p = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(w.x)) * bW * (LB.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(w.z)) * bW * (LB.cellH || 1)).project(W.camera);
       const want = Math.atan2(-Math.cos(g.ang), -Math.sin(g.ang)) * 180 / Math.PI, off = ((W.st.yaw - want) % 360 + 540) % 360 - 180;
       return { pitch: W.st.pitch, off, lower: W.st.zoom < z0 * 0.5, x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; });
-    // THE WHOLE TABLE AND BACK (Nov 22: "Proceed with 2 and 3", the second a play-pad button between the two views): the pad's real button tilts the view
-    // up over the whole table and the next press brings it back behind the white. And the levels' search (the third): level 5 looks at more shots than
-    // level 1, and a rack played out with no table drawn ends with a winner.
-    const pad = async () => { const b = await page.$('#playPad button'); if (!b) return false; const r = await b.boundingBox(); await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2); await drawn(page, 400); await page.evaluate(() => window.__settle()); return true; };
-    const vw = () => page.evaluate(() => { const W = window.FIELD_WORLD; return { pitch: W.st.pitch, zoom: W.st.zoom, whole: window.getFieldApp()._debug.WHOLE }; });
-    // (Nov 22: "Move the full board button to the bottom of the screen and remove the text label.   Hide the button when the bottom browser is visible.")
-    const low = await page.evaluate(() => { const p = document.getElementById('playPad'), b = p && p.querySelector('button'); if (!b) return null; const r = b.getBoundingClientRect(), shut = document.body.classList.contains('bb-collapsed');
-      document.body.classList.remove('bb-collapsed'); const gone = getComputedStyle(p).display === 'none'; document.body.classList.toggle('bb-collapsed', shut);
-      return { low: p.classList.contains('low'), label: !!b.querySelector('span'), foot: innerHeight - r.bottom < 40 && r.width > 40, shut, gone, back: getComputedStyle(p).display !== 'none' }; });
-    const v0 = await vw(), p1 = await pad(), v1 = await vw(), p2 = await pad(), v2 = await vw();
+    // NO WHOLE-TABLE BUTTON (Nov 28: "Remove the bottom left full board icon"; it was the play pad's ▦ from Nov 22, "Proceed with 2 and 3"): the
+    // play pad holds no button outside a replay. And the levels' search (the request's third): level 5 looks at more shots than level 1, and a rack
+    // played out with no table drawn ends with a winner.
+    const low = await page.evaluate(() => { const p = document.getElementById('playPad'); return { buttons: p ? p.querySelectorAll('button').length : 0, glyph: p ? p.textContent.includes('▦') : false }; });
     const ai = await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r), n = lv => { let k = 0; const it = D.ninePlanGen(g, lv); while (!it.next().done) k++; return k; };
       const q = D.leaveQ(g.balls, D.lowOf(g.balls).n), r = D.nineAuto(7, 3, 3);
       return { n1: n(1), n5: n(5), q, over: r.over, shots: r.shots }; });
-    const okW = low && low.low && !low.label && low.foot && low.shut && low.gone && low.back && p1 && p2 && !v0.whole && v1.whole && v1.pitch > 60 && v1.zoom > v0.zoom && !v2.whole && Math.abs(v2.pitch - 40) < 0.5 && Math.abs(v2.zoom - v0.zoom) < 0.05 * Math.max(1, v0.zoom)
-      && ai.n5 > ai.n1 && ai.q >= 0 && ai.q <= 1 && (ai.over === 1 || ai.over === 2) && ai.shots > 1;
-    if (!okW) failures.push('[pool whole table and the levels\' search] ' + JSON.stringify({ low, v0, v1, v2, ai }));
-    console.log(`${okW ? 'ok  ' : 'FAIL'} pool: the pad's button to the whole table (tilt ${v1.pitch}°) and back behind the white; the computer looks at ${ai.n1} shots at level 1 and ${ai.n5} at level 5, a rack played out in ${ai.shots} shots`);
+    const okW = low.buttons === 0 && !low.glyph && ai.n5 > ai.n1 && ai.q >= 0 && ai.q <= 1 && (ai.over === 1 || ai.over === 2) && ai.shots > 1;
+    if (!okW) failures.push('[pool no whole-table button and the levels\' search] ' + JSON.stringify({ low, ai }));
+    console.log(`${okW ? 'ok  ' : 'FAIL'} pool: no whole-table button on the play pad; the computer looks at ${ai.n1} shots at level 1 and ${ai.n5} at level 5, a rack played out in ${ai.shots} shots`);
     // A BOARD NO ONE PLAYS SHOWS A WHOLE RACK (Nov 22: "Can the auto play boards play complete games, not just the break"): its recording runs many shots
     // to the 9 going down, and what the board shows moves on through it
     const rec = await page.evaluate(async () => { const D = window.getFieldApp()._debug, R = D.nineRecSoon(40, true), i9 = R.S.B.findIndex(b => b.n === 9), last = R.s.frames[R.s.frames.length - 1];
@@ -1608,7 +1603,8 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
   // A GAME PLAYED AGAIN (Nov 23: "Can you replay a game?", "Yes"): every shot of a match is kept as it is struck; the menu's one item Replay (Nov 25:
   // "the menu should just show one menu item called replay, … escape key or stop button cancels replay mode.") plays them back on the board, each
   // flown again from the balls as they lay to where the game itself went on from; the footer then has only ⏮ ⏸ ⏭ ⏹, the ▦ and the row's dots
-  // hidden; ⏭ ⏸ ⏮ step and stop it, Escape gives the game back untouched, and the pad is ▦ again.
+  // hidden; ⏭ ⏸ ⏮ step and stop it, Escape gives the game back untouched, and the pad is empty again (no ▦ since Nov 28; the game may hold
+  // shots from the checks before, so the log only has to grow, Nov 29).
   {
     current = 'replay';
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'nineball')));
@@ -1636,8 +1632,8 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     await press('⏸'); const r4 = await rS();
     await press('⏮'); const r5 = await rS();
     await page.keyboard.press('Escape'); await drawn(page, 400); const r6 = await rS(); r6.dots = await dots();
-    const ok = r0 && r0.log === 0 && r0.pad === '▦' && r1 && r1.log >= 3 && flown.length >= 2 && flown.every(d => d < 1e-9)
-      && m1 === 'Replay' && r2.rp && r2.rp[0] === 0 && r2.pad === '⏮⏸⏭⏹' && r2.dots === 'none' && r2.menu === '' && r6.pad === '▦' && r6.dots !== 'none' && /played again · shot 1 of/.test(r2.title) && r3.rp && r3.rp[0] === 1 && r4.rp && r4.rp[1] === true && r5.rp && r5.rp[0] <= 1 && r6.rp === null && r6.log >= r1.log;
+    const ok = r0 && r0.pad === '' && r1 && r1.log >= 3 && r1.log > r0.log && flown.length >= 2 && flown.every(d => d < 1e-9)
+      && m1 === 'Replay' && r2.rp && r2.rp[0] === 0 && r2.pad === '⏮⏸⏭⏹' && r2.dots === 'none' && r2.menu === '' && r6.pad === '' && r6.dots !== 'none' && /played again · shot 1 of/.test(r2.title) && r3.rp && r3.rp[0] === 1 && r4.rp && r4.rp[1] === true && r5.rp && r5.rp[0] <= 1 && r6.rp === null && r6.log >= r1.log;
     if (!ok) failures.push('[replay] ' + JSON.stringify({ m1, r0, r1, flown, r2, r3, r4, r5, r6 }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} pool replay: a match's shots kept as they are struck, each flown again to where the game went on from, the menu's Replay plays it with only ⏮ ⏸ ⏭ ⏹ on the footer (no ▦, no dots), they step and stop it, Escape leaves it (${r1 ? r1.log : '?'} shots)`);
   }
