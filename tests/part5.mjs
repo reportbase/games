@@ -1771,10 +1771,15 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       if (far){ await page.mouse.click(far[0], far[1]); await drawn(page, 800); P = await proj(); aimed = P.target === far[2]; }
       await page.mouse.click(P.pts[0][0], P.pts[0][1]); await drawn(page, 600); P = await proj(); shot = P.anim || P.shots === 1;
     }
+    // the shot heard as it is drawn (Nov 29: "Add sounds to zero-g pool"): the cue's tap, and a ball or the glass
+    let snd = null;
+    for (let k = 0; k < 40; k++){ snd = await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r); return { ...D.heard, done: !!g && !g.anim }; });
+      if (snd.done) break; await frame(page, 400); }
+    const heard = !!snd && snd.done && snd.cue >= 1 && snd.ball + snd.wall >= 1;
     const ok = zg && !zg.none && zg.racks === '10,10,20,20,35' && zg.headOn && zg.meet && zg.corner && zg.scratch === '2,9,false,true' && zg.clear === 'done,3'
-      && zg.outOf === 'done,0' && zg.auto && zg.title && zg.bg && started && aimed && shot;
-    if (!ok) failures.push('[zerogpool] ' + JSON.stringify({ zg, started, aimed, shot }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} zero-g pool: the racks (${zg && zg.racks}), a head-on hit, a corner pocket, the white down two shots, the cube cleared three stars, out of shots none, the steady player clearing a board, a board no one plays shooting, real clicks starting, aiming and shooting`);
+      && zg.outOf === 'done,0' && zg.auto && zg.title && zg.bg && started && aimed && shot && heard;
+    if (!ok) failures.push('[zerogpool] ' + JSON.stringify({ zg, started, aimed, shot, snd }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} zero-g pool: the racks (${zg && zg.racks}), a head-on hit, a corner pocket, the white down two shots, the cube cleared three stars, out of shots none, the steady player clearing a board, a board no one plays shooting, real clicks starting, aiming and shooting, the shot heard (${snd && [snd.cue, snd.ball, snd.wall, snd.pocket].join('/')})`);
   }
 
 } catch (e){

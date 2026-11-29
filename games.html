@@ -30614,11 +30614,11 @@ const ZEROG_APP = (() => {
             const ex = ZG_H - ax, ey = ZG_H - ay, ez = ZG_H - az;
             if (ex * ex + ey * ey + ez * ez < pk * pk){ b.sunk = true; sunk.push({ n: b.n, t, corner: (b.x > 0 ? 4 : 0) + (b.y > 0 ? 2 : 0) + (b.z > 0 ? 1 : 0) }); continue; }
           }
-          const lim = ZG_H - b.r; let hit = false;
-          if (b.x > lim){ b.x = 2 * lim - b.x; if (b.vx > 0){ b.vx *= -ZG_EW; hit = true; } } else if (b.x < -lim){ b.x = -2 * lim - b.x; if (b.vx < 0){ b.vx *= -ZG_EW; hit = true; } }
-          if (b.y > lim){ b.y = 2 * lim - b.y; if (b.vy > 0){ b.vy *= -ZG_EW; hit = true; } } else if (b.y < -lim){ b.y = -2 * lim - b.y; if (b.vy < 0){ b.vy *= -ZG_EW; hit = true; } }
-          if (b.z > lim){ b.z = 2 * lim - b.z; if (b.vz > 0){ b.vz *= -ZG_EW; hit = true; } } else if (b.z < -lim){ b.z = -2 * lim - b.z; if (b.vz < 0){ b.vz *= -ZG_EW; hit = true; } }
-          if (hit) walls.push({ n: b.n, t });
+          const lim = ZG_H - b.r; let hit = 0;
+          if (b.x > lim){ b.x = 2 * lim - b.x; if (b.vx > 0){ hit = Math.max(hit, b.vx); b.vx *= -ZG_EW; } } else if (b.x < -lim){ b.x = -2 * lim - b.x; if (b.vx < 0){ hit = Math.max(hit, -b.vx); b.vx *= -ZG_EW; } }
+          if (b.y > lim){ b.y = 2 * lim - b.y; if (b.vy > 0){ hit = Math.max(hit, b.vy); b.vy *= -ZG_EW; } } else if (b.y < -lim){ b.y = -2 * lim - b.y; if (b.vy < 0){ hit = Math.max(hit, -b.vy); b.vy *= -ZG_EW; } }
+          if (b.z > lim){ b.z = 2 * lim - b.z; if (b.vz > 0){ hit = Math.max(hit, b.vz); b.vz *= -ZG_EW; } } else if (b.z < -lim){ b.z = -2 * lim - b.z; if (b.vz < 0){ hit = Math.max(hit, -b.vz); b.vz *= -ZG_EW; } }
+          if (hit) walls.push({ n: b.n, t, v: hit });
         }
       }
       snap();
@@ -30693,7 +30693,7 @@ const ZEROG_APP = (() => {
   const pkOf = g => LV[g.lv - 1].pk;
   function shoot(g){
     if (g.state !== 'play' || g.anim) return false;
-    const s = zgSim(g.balls, g.aim, g.power, pkOf(g)); g.anim = { s, t0: performance.now() }; g.prev = null; return true;
+    const s = zgSim(g.balls, g.aim, g.power, pkOf(g)); g.anim = { s, t0: performance.now(), power: g.power, heard: -1 }; g.prev = null; try { ARCADE.audio(); } catch {} return true;
   }
   function finish(g, s){
     const down = s.sunk.filter(q => q.n).length, out = s.sunk.some(q => !q.n);
@@ -30752,6 +30752,46 @@ const ZEROG_APP = (() => {
     if (G.phase === 'over' && now - G.at > 2500) BG.delete(k);
     return G;
   }
+
+  /* ─── SOUNDS (Nov 29: "Add sounds to zero-g pool") ─── made in the browser, as trick shots' are (a burst of noise through a band, and a
+     short tone under it), each as loud as its impact: the cue's tap, ball on ball, a ball off the glass (a thin ring, it is a glass cube), a ball
+     leaving by a corner (a dull knock falling away), and the cube cleared. Heard on the board being played, as its shot is drawn (`soundsTo`, the
+     shot's own touches between the last frame and this), no more than a few of a kind a frame, so a break into a pyramid is a clatter, not a
+     roar. The menu's Sound switches them; `heard` counts them (for the checks). */
+  const SND = ARCADE.sounds('zerog.sound', 'The cue\'s tap, ball on ball, the glass, a corner, each as loud as its impact — made in the browser.');
+  const heard = { cue: 0, ball: 0, wall: 0, pocket: 0, clear: 0 };
+  let noise = null;
+  function audio(){ if (!SND.on) return null; let a = null; try { a = ARCADE.audio(); } catch {} if (!a) return null;
+    if (!noise){ noise = a.createBuffer(1, Math.round(a.sampleRate * 0.4), a.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    return a; }
+  function knock(gain, { f, q, nd, tone, tone1, td, mix }, delay = 0){
+    const a = audio(); if (!a || !(gain > 0.003)) return;
+    const t0 = a.currentTime + 0.005 + delay, out = a.createGain(); out.gain.value = Math.min(1, gain); out.connect(a.destination);
+    if (nd){ const src = a.createBufferSource(), bp = a.createBiquadFilter(), ng = a.createGain(); src.buffer = noise;
+      bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      ng.gain.setValueAtTime(1, t0); ng.gain.exponentialRampToValueAtTime(1e-4, t0 + nd);
+      src.connect(bp); bp.connect(ng); ng.connect(out); src.start(t0, Math.random() * 0.2); src.stop(t0 + nd + 0.02); }
+    if (tone){ const o = a.createOscillator(), og = a.createGain(), j = 0.97 + 0.06 * Math.random(); o.frequency.setValueAtTime(tone * j, t0);
+      if (tone1) o.frequency.exponentialRampToValueAtTime(tone1 * j, t0 + td);
+      og.gain.setValueAtTime(mix, t0); og.gain.exponentialRampToValueAtTime(1e-4, t0 + td); o.connect(og); og.connect(out); o.start(t0); o.stop(t0 + td + 0.02); }
+  }
+  const loud = (v, full) => 0.9 * Math.pow(Math.min(1, v / full), 0.8);
+  const SOUND = {
+    cue: v => { heard.cue++; knock(0.6 * loud(v, 20), { f: 1400, q: 1.5, nd: 0.03, tone: 520, td: 0.05, mix: 0.25 }); },
+    ball: v => { heard.ball++; knock(loud(v, 15), { f: 3600, q: 3, nd: 0.025, tone: 2100, td: 0.06, mix: 0.35 }); },
+    wall: v => { heard.wall++; knock(0.45 * loud(v, 15), { f: 5200, q: 6, nd: 0.015, tone: 2900, td: 0.35, mix: 0.3 }); knock(0.12 * loud(v, 15), { tone: 4370, td: 0.25, mix: 0.3 }); },
+    pocket: () => { heard.pocket++; knock(0.5, { f: 220, q: 0.7, nd: 0.1, tone: 320, tone1: 90, td: 0.35, mix: 0.6 }); },
+    clear: () => { heard.clear++; if (!audio()) return; [523, 659, 784, 1047].forEach((f, i) => knock(0.35, { tone: f, td: 0.4, mix: 0.4 }, i * 0.09)); },
+  };
+  function soundsTo(an, e){
+    const s = an.s, from = an.heard == null ? -1 : an.heard; an.heard = e;
+    if (from < 0) SOUND.cue(an.power || 10);
+    let nb = 0, nw = 0;
+    for (const c of s.contacts) if (c.t > from && c.t <= e && nb++ < 4) SOUND.ball(c.v || 5);
+    for (const w of s.walls) if (w.t > from && w.t <= e && nw++ < 3) SOUND.wall(w.v || 5);
+    for (const p of s.sunk) if (p.t > from && p.t <= e) SOUND.pocket();
+  }
+  addEventListener('pointerdown', () => { try { if (SND.on && window.getFieldApp() === app) ARCADE.audio(); } catch {} }, true);
 
   /* ─── DRAWING ─── */
   const K = ZG_F / (2 * ZG_H);
@@ -30869,13 +30909,15 @@ const ZEROG_APP = (() => {
       const framed = !!(LIVE && LIVE.c === c && LIVE.r === r), g0 = GAMES.get(gkey(c, r));
       if (g0 && g0.lv === lvOf(c, r) && (framed || g0.state !== 'ready')){
         const g = g0;
-        if (g.anim && (performance.now() - g.anim.t0) / 1000 * ZG_HZ >= g.anim.s.frames.length - 1){ finish(g, g.anim.s); }
+        if (g.anim && framed) soundsTo(g.anim, (performance.now() - g.anim.t0) / 1000);
+        if (g.anim && (performance.now() - g.anim.t0) / 1000 * ZG_HZ >= g.anim.s.frames.length - 1){ finish(g, g.anim.s); if (framed && g.state === 'done' && g.stars) SOUND.clear(); }
         return itemsOf(g, framed);
       }
       return itemsOf(bgOf(c, r).g, false);
     },
     menu: [{ head: 'Zero-g pool', items: [
       { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); BG.clear(); try { fieldItemsChanged(); } catch {} } },
+      SND.item,
     ]}],
     cellTitle(c, r){
       const lv = lvOf(c, r), g = GAMES.get(gkey(c, r)), b = BEST.get(boardIdx(c, r) + '@' + lv), L = LV[lv - 1];
@@ -30935,7 +30977,7 @@ const ZEROG_APP = (() => {
       [[0.56, 0.5, '#e8c12a'], [0.64, 0.46, '#c8312b'], [0.6, 0.58, '#2a5fc8'], [0.68, 0.56, '#1f8a3a'], [0.62, 0.4, '#6a2bb0']].forEach(([x, y, c]) => dot(x, y, 0.045, c));
       dot(0.36, 0.56, 0.05, '#f2f0ea');
     },
-    _debug: { GAMES, BG, LV, PAR_K, zgSim, zgCands, zgFirst, rackOf, newGame, aimAt, nudge, shoot, finish, planGen, autoGame, gameAt, start, itemsOf, pickAt, parOf, left, bgOf, levelAt, boardIdx, BEST,
+    _debug: { GAMES, BG, LV, PAR_K, heard, SND, zgSim, zgCands, zgFirst, rackOf, newGame, aimAt, nudge, shoot, finish, planGen, autoGame, gameAt, start, itemsOf, pickAt, parOf, left, bgOf, levelAt, boardIdx, BEST,
               ZG_CORNERS, ZG_H, ZG_R, levelOf: (c, r) => lvOf(c, r), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get LASTPT(){ return LASTPT; } },
   };
   return app;
