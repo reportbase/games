@@ -1751,7 +1751,13 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       g = fresh(); D.finish(g, fake(g, g.balls.filter(b => b.n).map(b => b.n))); out.clear = [g.state, g.stars].join();
       g = fresh(); g.shots = 3 * D.parOf(g) - 1; D.finish(g, fake(g, [3])); out.outOf = [g.state, g.stars].join();
       const r = D.autoGame(11, 1, 200, 5); out.auto = r.left === 0 && r.shots > 5;
-      out.noPlay = !A.toolTiles && !A.startOnDouble;
+      out.noPlay = !A.toolTiles && !A.startOnDouble && !A.footStats;
+      // the look of training (Nov 29: "Add the glow and the flash, and various speeds."): red, amber, green by the share of par; a game's end a
+      // flash and a mark on the glow; the boards' speeds spread
+      out.glow = [D.glowColor(null) === 0x9fb4cc, D.glowColor(0.3) === 0xd03e34, D.glowColor(0.75) === 0xe8a82e, D.glowColor(1.2) === 0x3cd06a].join();
+      const G = { g: D.newGame(9, 2), hist: [], flashAt: -1e9, flashCol: 0 }; G.g.shots = 13; G.g.balls.forEach(b => { if (b.n) b.sunk = true; });
+      D.endGame(G, 1000); out.flash = [G.flashAt === 1000, G.flashCol === 0x8dffb0, G.hist.length === 1 && G.hist[0] === 1].join();
+      const sp = new Set(); for (let i = 0; i < 200; i++) sp.add(D.speedOf(i)); out.speeds = sp.size;
       return out;
     });
     // the board brought in, watched: its aim shown, its shot flown and heard; a real click on it changes nothing
@@ -1763,9 +1769,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const before = await look(); await page.mouse.click(640, 420); await drawn(page, 600); const after = await look();
     const clickNothing = !!before && !!after && after.shots >= before.shots && !(await page.evaluate(() => !!(window.getFieldApp()._debug.GAMES)));
     const ok = zg && zg.racks === '10,10,20,20,35' && zg.nextGame && zg.headOn && zg.meet && zg.corner && zg.scratch === '2,9,false,true' && zg.clear === 'done,3'
-      && zg.outOf === 'done,0' && zg.auto && zg.noPlay && watched && clickNothing;
+      && zg.outOf === 'done,0' && zg.auto && zg.noPlay && watched && clickNothing
+      && zg.glow === 'true,true,true,true' && zg.flash === 'true,true,true' && zg.speeds >= 5;
     if (!ok) failures.push('[zerogpool] ' + JSON.stringify({ zg, W, sawAim, sawRun, clickNothing }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} zero-g pool: the racks (${zg && zg.racks}), another rack each game, a head-on hit, a corner pocket, the white down two shots, the cube cleared three stars, out of shots none, the steady player clearing a board, the board brought in aiming, shooting and heard (${W && [W.heard.cue, W.heard.ball, W.heard.wall].join('/')}), a click on it nothing`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} zero-g pool: the racks (${zg && zg.racks}), another rack each game, a head-on hit, a corner pocket, the white down two shots, the cube cleared three stars, out of shots none, the steady player clearing a board, the board brought in aiming, shooting and heard (${W && [W.heard.cue, W.heard.ball, W.heard.wall].join('/')}), a click on it nothing, the glow, the flash, ${zg && zg.speeds} speeds`);
   }
 
 } catch (e){

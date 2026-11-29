@@ -30728,29 +30728,63 @@ const ZEROG_APP = (() => {
      made dropped first, and zoomed out more than 60 are drawn: each frame's new boards pushed out ones drawn a moment before, which began again
      from their racks the next frame, round and round, and none ever shot. Now a board is moved to the back each time it is drawn, so only boards
      no longer drawn are dropped, and up to `BG_CAP` are kept. The boards not brought in plan lite, by the geometry alone.) */
+  /* LOOKING LIKE TRAINING (Nov 29: "This looks to me like a nice visual of simulation training.   More of a fun visual of ai training for
+     example.", "it did not need to be real training, just look real", then "Add the glow and the flash, and various speeds."): nothing learns,
+     but the field reads as runs side by side.
+     - THE GLOW: each cube's edges are lit by how its board is doing (`glowOf`): the share of par its recent games came to (`G.hist`, the last
+       five: par over shots for a cube cleared, a quarter of the share sunk for one not), with the game under way's pace counted in (balls down a
+       shot against par's), from red (half of par's pace or worse) through amber to green (par or better). A board not yet seen to play is the
+       glass's own pale blue.
+     - THE FLASH: when a game ends the cube fills with light and fades (`FLASH_T`), green for a cube cleared, red for one out of shots, like an
+       epoch closing; then the next rack.
+     - SPEEDS: each board plays at its own pace (`SPEEDS`, by its number: half speed to two and a half times), its flights and its waits alike,
+       so the field never moves in step. The board brought in plays at its own speed too, and is heard at it. */
+  const SPEEDS = [0.5, 0.75, 1, 1, 1.5, 2, 2.5], FLASH_T = 900, HIST_N = 5;
+  const speedOf = idx => SPEEDS[Math.floor(rng((idx || 0) * 977 + 13)() * SPEEDS.length)];
+  function glowOf(G){
+    const g = G.g, v = G.hist.slice(), down = g.balls.filter(b => b.n && b.sunk).length;
+    if (g.shots >= 2 && g.state === 'play') v.push(Math.min(1.3, down / g.shots * PAR_K[g.lv - 1]));
+    if (!v.length) return null;
+    return v.reduce((a, b) => a + b, 0) / v.length;
+  }
+  const RED = [0xd0, 0x3e, 0x34], AMBER = [0xe8, 0xa8, 0x2e], GREEN = [0x3c, 0xd0, 0x6a];
+  function glowColor(score){
+    if (score == null) return EDGE;
+    const t = Math.max(0, Math.min(1, (score - 0.5) / 0.5)), q = Math.round(t * 10) / 10, [a, b, u] = q < 0.5 ? [RED, AMBER, q * 2] : [AMBER, GREEN, (q - 0.5) * 2];
+    return (Math.round(a[0] + (b[0] - a[0]) * u) << 16) | (Math.round(a[1] + (b[1] - a[1]) * u) << 8) | Math.round(a[2] + (b[2] - a[2]) * u);
+  }
   const BG = new Map(), BG_CAP = 600;
   function bgOf(c, r){
     const k = gkey(c, r), lv = lvOf(c, r); let G = BG.get(k);
     if (G && G.g.lv !== lv) G = null;
     if (G && !G.next){ BG.delete(k); BG.set(k, G); }
     if (!G || G.next){ const game = G ? G.game + 1 : 0, g = newGame(boardIdx(c, r), lv, game); g.bot = true; g.state = 'play';
-      G = { g, game, phase: 'plan', at: performance.now(), gen: null, plan: null }; BG.delete(k); BG.set(k, G); if (BG.size > BG_CAP) BG.delete(BG.keys().next().value); }
-    const g = G.g, now = performance.now(), framed = !!(LIVE && LIVE.c === c && LIVE.r === r);
+      G = { g, game, phase: 'plan', at: performance.now(), gen: null, plan: null, sp: speedOf(boardIdx(c, r)), hist: G ? G.hist : [], flashAt: G ? G.flashAt : -1e9, flashCol: G ? G.flashCol : 0 }; BG.delete(k); BG.set(k, G); if (BG.size > BG_CAP) BG.delete(BG.keys().next().value); }
+    const g = G.g, now = performance.now(), framed = !!(LIVE && LIVE.c === c && LIVE.r === r), sp = G.sp;
     if (G.phase === 'plan'){
       if (!G.gen) G.gen = planGen(g, !framed);
       SOON.take(l => { const t0 = performance.now(); let r2; do { r2 = G.gen.next(); } while (!r2.done && performance.now() - t0 < l); if (r2.done){ G.gen = null; G.plan = r2.value; G.phase = 'aim'; G.at = now; if (G.plan){ g.aim = G.plan.d; g.power = G.plan.p; } } });
     }
-    if (G.phase === 'aim' && now - G.at > (framed ? AIM_SEEN : AIM_BG)){
-      if (!G.plan){ g.state = 'done'; G.phase = 'over'; G.at = now; }
-      else SOON.take(() => { g.anim = { s: zgSim(g.balls, g.aim, g.power, pkOf(g)), t0: now, power: g.power, heard: -1 }; g.prev = null; G.phase = 'run'; });
+    if (G.phase === 'aim' && now - G.at > (framed ? AIM_SEEN : AIM_BG) / sp){
+      if (!G.plan){ g.state = 'done'; G.phase = 'over'; G.at = now; endGame(G, now); }
+      else SOON.take(() => { g.anim = { s: zgSim(g.balls, g.aim, g.power, pkOf(g)), t0: now, power: g.power, heard: -1, sp }; g.prev = null; G.phase = 'run'; });
     }
     if (G.phase === 'run' && g.anim){
-      if (framed) soundsTo(g.anim, (now - g.anim.t0) / 1000);
-      if ((now - g.anim.t0) / 1000 * ZG_HZ >= g.anim.s.frames.length - 1){ finish(g, g.anim.s); G.phase = g.state === 'done' ? 'over' : 'rest'; G.at = now; if (framed && g.state === 'done' && g.stars) SOUND.clear(); }
+      if (framed) soundsTo(g.anim, (now - g.anim.t0) / 1000 * sp);
+      if ((now - g.anim.t0) / 1000 * sp * ZG_HZ >= g.anim.s.frames.length - 1){ finish(g, g.anim.s); G.phase = g.state === 'done' ? 'over' : 'rest'; G.at = now;
+        if (g.state === 'done') endGame(G, now);
+        if (framed && g.state === 'done' && g.stars) SOUND.clear(); }
     }
-    if (G.phase === 'rest' && now - G.at > (framed ? REST : REST_BG)){ G.phase = 'plan'; }
-    if (G.phase === 'over' && now - G.at > HOLD) G.next = true;
+    if (G.phase === 'rest' && now - G.at > (framed ? REST : REST_BG) / sp){ G.phase = 'plan'; }
+    if (G.phase === 'over' && now - G.at > HOLD / sp) G.next = true;
     return G;
+  }
+
+  // a game ended: its mark on the glow, and the flash
+  function endGame(G, now){
+    const g = G.g, n = g.balls.length - 1, down = g.balls.filter(b => b.n && b.sunk).length, clear = down === n;
+    G.hist.push(clear ? Math.min(1.3, parOf(g) / Math.max(1, g.shots)) : 0.25 * down / n); if (G.hist.length > HIST_N) G.hist.shift();
+    G.flashAt = now; G.flashCol = clear ? 0x8dffb0 : 0xff8a7a;
   }
 
   /* ─── SOUNDS (Nov 29: "Add sounds to zero-g pool") ─── made in the browser, as trick shots' are (a burst of noise through a band, and a
@@ -30797,19 +30831,21 @@ const ZEROG_APP = (() => {
   const K = ZG_F / (2 * ZG_H);
   const UV = (x, y, z) => ({ u: 0.5 + x * K, v: 0.5 + z * K, lift: (y + ZG_H) * K + 0.012 });
   const bar = (x, y, z, sx, sy, sz, color, kind) => ({ kind: kind || 'zgBar', ...UV(x, y, z), scale: 1, sx: sx * K, sy: sy * K, sz: sz * K, color });
-  let FRAME_ITEMS = null;
-  function frameItems(){
-    if (FRAME_ITEMS) return FRAME_ITEMS;
-    const H = ZG_H, out = [], t = 0.07, Lh = 2 * H;
-    for (const a of [-H, H]) for (const b of [-H, H]){ out.push(bar(0, a, b, Lh, t, t, EDGE)); out.push(bar(a, 0, b, t, Lh, t, EDGE)); out.push(bar(a, b, 0, t, t, Lh, EDGE)); }
+  const FRAME_ITEMS = new Map();
+  function frameItems(col = EDGE){
+    if (FRAME_ITEMS.has(col)) return FRAME_ITEMS.get(col);
+    const H = ZG_H, out = [], t = 0.07, Lh = 2 * H, kind = col === EDGE ? 'zgBar' : 'zgGlow';
+    for (const a of [-H, H]) for (const b of [-H, H]){ out.push(bar(0, a, b, Lh, t, t, col, kind)); out.push(bar(a, 0, b, t, Lh, t, col, kind)); out.push(bar(a, b, 0, t, t, Lh, col, kind)); }
     out.push(bar(0, -H - 0.04, 0, Lh, 0.04, Lh, 0x16202e));                    // (the floor it stands on)
     out.push({ kind: 'zgGlass', ...UV(0, 0, 0), scale: 1, sx: Lh * K, sy: Lh * K, sz: Lh * K, color: 0x9fd0ff });   // (the glass, faintly)
-    return (FRAME_ITEMS = out);
+    FRAME_ITEMS.set(col, out); return out;
   }
   const ball = (x, y, z, r, color, kind) => ({ kind: kind || 'zgBall', ...UV(x, y, z), scale: 2 * r * K, color });
   function posAt(s, k){ const f = s.frames[Math.min(s.frames.length - 1, Math.max(0, k))]; return i => isNaN(f[3 * i]) ? null : [f[3 * i], f[3 * i + 1], f[3 * i + 2]]; }
-  function itemsOf(g, aimOn){
-    const out = frameItems().slice(), pk = pkOf(g);
+  function itemsOf(g, aimOn, G){
+    const out = frameItems(G ? glowColor(glowOf(G)) : EDGE).slice(), pk = pkOf(g);
+    if (G){ const e = (performance.now() - G.flashAt) / FLASH_T;   // (the flash: the cube filled with light, swelling a little as it fades)
+      if (e >= 0 && e < 1){ const L = 2 * ZG_H * (1 + 0.06 * e); out.push({ kind: 'zgFlash' + Math.min(3, Math.floor(e * 4)), ...UV(0, 0, 0), scale: 1, sx: L * K, sy: L * K, sz: L * K, color: G.flashCol }); } }
     let lit = null;
     if (aimOn && g.state === 'play' && !g.anim){
       if (!g.prev) g.prev = zgSim(g.balls, g.aim, g.power, pk);
@@ -30817,7 +30853,7 @@ const ZEROG_APP = (() => {
     }
     ZG_CORNERS.forEach((C, i) => out.push(ball(C[0], C[1], C[2], pk * 0.42, lit && lit.has(i) ? 0xf2c14e : HOLE, lit && lit.has(i) ? 'zgLit' : 'zgPock')));
     let P = i => { const b = g.balls[i]; return b.sunk ? null : [b.x, b.y, b.z]; };
-    if (g.anim){ const k = Math.floor((performance.now() - g.anim.t0) / 1000 * ZG_HZ); P = posAt(g.anim.s, k); }
+    if (g.anim){ const k = Math.floor((performance.now() - g.anim.t0) / 1000 * (g.anim.sp || 1) * ZG_HZ); P = posAt(g.anim.s, k); }
     // (each ball's shadow on the cube's floor, straight below it: in a picture of three dimensions it is how high a ball floats that is lost)
     g.balls.forEach((b, i) => { const p = P(i); if (!p) return; out.push(ball(p[0], p[1], p[2], b.r, b.col));
       out.push({ kind: 'zgShadow', ...UV(p[0], -ZG_H + 0.02, p[2]), scale: 1.8 * b.r * K, color: 0x000000 }); });
@@ -30876,11 +30912,14 @@ const ZEROG_APP = (() => {
       zgGlass: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.opacity = 0.05; g.userData.unlit = true; return g; },
       zgPock: T => { const g = new T.SphereGeometry(0.5, 16, 12); g.userData.opacity = 0.55; return g; },
       zgShadow: T => { const g = new T.CylinderGeometry(0.5, 0.5, 0.01, 18); g.userData.opacity = 0.35; g.userData.unlit = true; return g; },
+      zgGlow: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.unlit = true; return g; },
+      // (the flash fades in four steps, a kind each: an item has no opacity of its own)
+      ...Object.fromEntries([0.45, 0.3, 0.17, 0.07].map((o, i) => ['zgFlash' + i, T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.opacity = o; g.userData.unlit = true; return g; }])),
       zgLit: T => { const g = new T.SphereGeometry(0.5, 16, 12); g.userData.opacity = 0.55; g.userData.unlit = true; return g; },
     },
     cellGrid(){ return { n: 1, colors: [BASE] }; },
     // (the way ahead is shown on the board brought in while the steady player aims)
-    cellItems(c, r){ const G = bgOf(c, r), framed = !!(LIVE && LIVE.c === c && LIVE.r === r); return itemsOf(G.g, framed && G.phase === 'aim'); },
+    cellItems(c, r){ const G = bgOf(c, r), framed = !!(LIVE && LIVE.c === c && LIVE.r === r); return itemsOf(G.g, framed && G.phase === 'aim', G); },
     menu: [{ head: 'Zero-g pool', items: [
       { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); BG.clear(); try { fieldItemsChanged(); } catch {} } },
       SND.item,
@@ -30907,7 +30946,7 @@ const ZEROG_APP = (() => {
       [[0.56, 0.5, '#e8c12a'], [0.64, 0.46, '#c8312b'], [0.6, 0.58, '#2a5fc8'], [0.68, 0.56, '#1f8a3a'], [0.62, 0.4, '#6a2bb0']].forEach(([x, y, c]) => dot(x, y, 0.045, c));
       dot(0.36, 0.56, 0.05, '#f2f0ea');
     },
-    _debug: { BG, LV, PAR_K, heard, SND, zgSim, zgCands, zgFirst, rackOf, newGame, aimAt, finish, planGen, autoGame, itemsOf, parOf, left, bgOf, levelAt, boardIdx,
+    _debug: { SPEEDS, speedOf, glowOf, glowColor, endGame, BG, LV, PAR_K, heard, SND, zgSim, zgCands, zgFirst, rackOf, newGame, aimAt, finish, planGen, autoGame, itemsOf, parOf, left, bgOf, levelAt, boardIdx,
               ZG_CORNERS, ZG_H, ZG_R, levelOf: (c, r) => lvOf(c, r), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; } },
   };
   return app;
