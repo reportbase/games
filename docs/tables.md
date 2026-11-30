@@ -1993,3 +1993,22 @@ the planets' phases are not today's, said in the title. Jupiter's moons set in t
 Measured over 26 s: every period within 0.15% of the real one but the outer planets (Saturn 0.76% short: Jupiter's pull), energy kept to 10⁻⁶,
 Laplace's angle 179°. The clock was first set from the list's last body, which for the Earth is the satellite: the Moon then took 24 days a
 second and never came round; now it is the farthest. Part 5's gravity check gained a fourth line; run alone with the other three, all pass.
+
+**Gravity lab: resonances, tides and a slingshot** (30 Nov 2026: "What's next", then "2 3 4"). Three more experiments; the boards go round
+twelve. `grPlace` (a body on its orbit from its elements) and `grCentre` (the whole's centre of mass at rest) are now the real sky's and these.
+- **Resonances** (`rsNew`, `rsCount`, `rsWatch`): 1 Jupiter's Trojans (50 grains 60° ahead and behind, spread ±20°), 2 a hundred with Saturn,
+  3 Neptune and Pluto set in their 3:2 lock (Pluto's mean longitude from 3λP − 2λN − ϖP = 180°), 4 and 5 bodies on Pluto-like orbits half in
+  the lock and half out of it. Measured over 60 s: the Trojans 49 to 50 of 50 still 30°–100° ahead or behind; Pluto's nearest to Neptune 21.6 AU
+  (the real least, over the lock's long swing, about 17); within 4 AU of Neptune 0 of 20 locked bodies, 14 of 20 not.
+- **Tides** (`rcNew`, `rcTogether`, `rcLim`): a moon of 150 grains (mass 0.6, radius 0.2) about a planet of 30, at 1.25, 1.1, 1, 0.85 and 0.6
+  times its limit. The limit is measured: where the planet's reach (the Hill radius) equals the moon's radius, the moon came apart at any
+  distance the cube holds; at 3 and 3.5 times that it held (73%, 79% after 30 s), at 2.5 and 2 it did not (under 3%): its grains swing well
+  past its radius. So the limit is 2.8 times (`RC_HOLD`). A first moon a fifth as heavy came apart everywhere. The moon's middle is followed by
+  the grains together last time (`S.inMoon`), not by a place: found by place, it was lost between the check's snapshots and read as torn.
+  Measured: 78% together after 40 s at 1.25, 70% at 1, none at 0.85 by 40 s, none at 0.6 by 10 s.
+- **A slingshot** (`slNew`, `slWatch`): a Sun of 40, a planet of 1.6 on a circle, a probe set at its nearest point to the planet (behind it,
+  ahead, over its pole, closer, closer and slower) and the whole stepped back 0.55 s to begin. Each speed is read as if taken at one place
+  (against the Sun, the speed its energy about the Sun gives at the planet's distance; against the planet, far from it), because the probe
+  climbs the Sun's pull as it passes and read plainly the climb hid the gain (behind the planet, 6.24 in and 6.05 out). Measured: behind
+  4.30 → 6.95 against the Sun, ahead 6.78 → 4.56, against the planet within 6% (the Sun's pull across the pass). Played at 0.3 speed.
+Part 5's gravity check gained a fifth line; run alone with the other four, all pass.
