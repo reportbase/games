@@ -67405,7 +67405,15 @@ const _itemAt = { x: 0, z: 0 };
    "Freeze the pieces" under 50 px): a board under FREEZE_PX across keeps the pieces it was last given and is not asked again at all, its motion
    or not, until its size changes by 5%, the epoch, another app, or it grows past FREEZE_PX (and is asked by the rule above). It is still drawn,
    every piece, every frame: a picture of its game as it last was. `fieldFar.frozen` counts the asks it saved; `fieldFar.small()` lists the small
-   boards kept now (their size and the frame they were last asked), for the tests. */
+   boards kept now (their size and the frame they were last asked), for the tests.
+   FOR LATER, NOT BUILT (Nov 30: "Write that down somewhere in the source for future consideration"): the freeze saves the asks, the CPU's side,
+   but a frozen board's pieces are still drawn every frame, the GPU's side. If the field ever stutters zoomed far out again, the next step is the
+   other choice put on Nov 30, a real picture: draw each board under FREEZE_PX once into a texture (an atlas of small board pictures, one cell a
+   board, kept while it holds still and drawn again when it is asked again), and show it as one flat square, as the far field's fabric shows a
+   board's mat colour but with its pieces in it. Its cost: a picture swaps in for the pieces at FREEZE_PX, so "Draw only what is seen, in full …
+   never by swapping pieces" (CLAUDE.md) would need amending as "a board holds still" was, and the handoff at the size must not be seen to jump
+   (the same camera, lights and detail when the picture is made, and redone when the board's size changes by 5%). Measure the GPU's share first
+   (`window.fieldLOD.itemTris`, the frame's draw time zoomed out) to see that it is worth it. */
 const FAR_PX = 200, FAR_HOLD = 400, FAR_HOLD_MS = 200, FREEZE_PX = 50, FAR_N = { asked: 0, kept: 0, frozen: 0, why: { new: 0, epoch: 0, due: 0, size: 0 } };
 window.fieldFar = FAR_N;
 FAR_N.wait = (...a) => _farWait(...a);   // (for the tests: the wait the rule gives, in ms)
