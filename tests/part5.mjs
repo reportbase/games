@@ -1830,21 +1830,32 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     await drawn(page, 1500);
     const gl = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, out = {};
       const E = S => { let e = 0; for (let i = 0; i < S.n; i++) e += S.vx[i] ** 2 + S.vy[i] ** 2 + S.vz[i] ** 2; return e; };
-      out.kinds = [0, 1, 2, 3].map(i => D.glNew(i, 1).kind).join(); out.ns = [D.glNew(0, 1).n, D.glNew(0, 5).n].join();
-      const G = D.glNew(4, 3), e0 = E(G); for (let k = 0; k < 120 * 20; k++) D.glStep(G, 1 / 120);
+      out.kinds = [0, 1, 2, 3, 4].map(i => D.glNew(i, 1).kind).join(); out.ns = [D.glNew(0, 1).n, D.glNew(0, 5).n].join();
+      const G = D.glNew(10, 3), e0 = E(G); for (let k = 0; k < 120 * 20; k++) D.glStep(G, 1 / 120);
       const vr = Math.sqrt(E(G) / G.n); let slow = 0; for (let i = 0; i < G.n; i++) if (Math.hypot(G.vx[i], G.vy[i], G.vz[i]) < vr) slow++;
       out.energy = Math.abs(E(G) / e0 - 1) < 1e-9; out.slow = +(slow / G.n).toFixed(3);
       out.inside = [...G.x, ...G.y, ...G.z].every(v => Math.abs(v) <= D.GL_H - D.GL_R + 1e-9);
-      const M = D.glNew(5, 3); out.mix0 = D.glMixed(M); while (M.t < 60) D.glStep(M, 1 / 120); out.mix60 = +D.glMixed(M).toFixed(2);
+      const M = D.glNew(11, 3); out.mix0 = D.glMixed(M); while (M.t < 60) D.glStep(M, 1 / 120); out.mix60 = +D.glMixed(M).toFixed(2);
       // (Nov 30, "1 2": Brownian motion, its energy kept and its way longer than how far it got; a granular gas cooling and clumping)
       const B = D.glNew(2, 3), b0 = D.glEnergy(B); while (B.t < 40) D.glStep(B, 1 / 120);
       out.brown = { energy: Math.abs(D.glEnergy(B) / b0 - 1) < 1e-9, walked: +B.walked.toFixed(1), far: +Math.hypot(B.x[0], B.y[0], B.z[0]).toFixed(1), trail: B.trail.length };
       const C = D.glNew(3, 5), c0 = D.glClumped(C); while (C.t < 10) D.glStep(C, 1 / 120);
       out.cool = { left: +(D.glEnergy(C) / C.e0).toFixed(3), clump0: +c0.toFixed(2), clump10: +D.glClumped(C).toFixed(2) };
+      // (Nov 30, "1 2" again: the wall that moves warms the gas near Poisson's law, 1.92 for the centres' room at 40% of the box (2.04 to 2.16 measured), and back near
+      // the start when it is out again, every ball before it; heard: the glass ticks, mixing chimes, the heavy ball thuds)
+      const P = D.glNew(4, 3), Tof = S => D.glEnergy(S) / S.n / 1.5;
+      while (P.t < D.GL_PIST_T - 1e-9) D.glStep(P, 1 / 120);
+      let before = true; for (let i = 0; i < P.n; i++) if (P.x[i] > P.wall - P.rad[i] + 1e-9) before = false;
+      out.piston = { vol: +((P.wall + D.GL_H) / (2 * D.GL_H)).toFixed(2), warm: +(Tof(P) / P.T0).toFixed(2), before };
+      while (P.t < 2 * D.GL_PIST_T - 1e-9) D.glStep(P, 1 / 120); out.piston.back = +(Tof(P) / P.T0).toFixed(2);
+      const h0 = { ...D.glHeard }; D.glSound(G, 1 / 60); D.glSound(G, 1 / 60); D.glSound(M, 3); B.bigHit = 1; D.glSound(B, 1 / 60);
+      out.heard = ['tick', 'chime', 'thud'].map(k => D.glHeard[k] - h0[k]).join(); out.sound = A.menu[0].items.some(it => /Sound/.test(typeof it.label === 'function' ? it.label() : it.label));
       const L = window.FIELD_WORLD.cellAt(window.FIELD_WORLD.target.boardX, window.FIELD_WORLD.target.boardZ); out.title = A.cellTitle(L.c, L.r);
       return out; });
-    const ok = gl.kinds === 'gas,mix,brown,cool' && gl.brown.energy && gl.brown.walked > gl.brown.far && gl.brown.trail > 100 && gl.cool.left < 0.1 && gl.cool.clump10 > gl.cool.clump0 + 0.05 && gl.ns === '60,260' && gl.energy && gl.inside && Math.abs(gl.slow - 0.608) < 0.08 && gl.mix0 === 0 && gl.mix60 > 0.8 && /^Gas lab — /.test(gl.title);
+    const ok = gl.kinds === 'gas,mix,brown,cool,piston' && gl.piston.vol === 0.4 && gl.piston.before && gl.piston.warm > 1.75 && gl.piston.warm < 2.3 && gl.piston.back > 0.95 && gl.piston.back < 1.2
+      && /^[1-9]\d*,1,1$/.test(gl.heard) && gl.sound && gl.brown.energy && gl.brown.walked > gl.brown.far && gl.brown.trail > 100 && gl.cool.left < 0.1 && gl.cool.clump10 > gl.cool.clump0 + 0.05 && gl.ns === '60,260' && gl.energy && gl.inside && Math.abs(gl.slow - 0.608) < 0.08 && gl.mix0 === 0 && gl.mix60 > 0.8 && /^Gas lab — /.test(gl.title);
     if (!ok) failures.push('[gaslab] ' + JSON.stringify(gl));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gas lab: a wall that moves, at ${gl.piston.vol} of the volume ${gl.piston.warm}× as warm (Poisson 1.92), out again ${gl.piston.back}×; heard (ticks, chime, thud) ${gl.heard};`);
     console.log(`${ok ? 'ok  ' : 'FAIL'} gas lab: a gas and mixing (${gl.kinds}), ${gl.ns} balls by level, the energy kept, every ball inside, ${gl.slow} of the speeds below the rms (Maxwell 0.608), mixing 0 to ${gl.mix60} in a minute; Brownian: walked ${gl.brown.walked}, ${gl.brown.far} from the start; cooling: ${gl.cool.left} of the energy left in 10 s, clumped ${gl.cool.clump0} to ${gl.cool.clump10}`);
   }
 

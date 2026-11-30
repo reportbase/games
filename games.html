@@ -30869,11 +30869,11 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
   const SND = ARCADE.sounds('zerog.sound', 'The cue\'s tap, ball on ball, the glass, a corner, each as loud as its impact — made in the browser.');
   const heard = { cue: 0, ball: 0, wall: 0, pocket: 0, clear: 0 };
   let noise = null;
-  function audio(){ if (!SND.on) return null; let a = null; try { a = ARCADE.audio(); } catch {} if (!a) return null;
+  function audio(sw = SND){ if (!sw.on) return null; let a = null; try { a = ARCADE.audio(); } catch {} if (!a) return null;   // (sw: whose switch, zero-g pool's or Gas lab's)
     if (!noise){ noise = a.createBuffer(1, Math.round(a.sampleRate * 0.4), a.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     return a; }
-  function knock(gain, { f, f1, q, nd, swell, tone, tone1, td, mix }, delay = 0){   // (f1: the band slides to it; swell: the noise rises over that share of nd before it fades)
-    const a = audio(); if (!a || !(gain > 0.003)) return;
+  function knock(gain, { f, f1, q, nd, swell, tone, tone1, td, mix, sw }, delay = 0){   // (f1: the band slides to it; swell: the noise rises over that share of nd before it fades)
+    const a = audio(sw); if (!a || !(gain > 0.003)) return;
     const t0 = a.currentTime + 0.005 + delay, out = a.createGain(); out.gain.value = Math.min(1, gain); out.connect(a.destination);
     if (nd){ const src = a.createBufferSource(), bp = a.createBiquadFilter(), ng = a.createGain(); src.buffer = noise;
       bp.type = 'bandpass'; bp.frequency.setValueAtTime(f, t0); if (f1) bp.frequency.exponentialRampToValueAtTime(f1, t0 + nd); bp.Q.value = q;
@@ -31091,9 +31091,32 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
        radius 0.35, each touch giving back half (GL_COOL_N, GL_COOL_R, GL_COOL_E), it grows, 0.05 to 0.33 over 45 s, while the energy is gone to
        2% in the first 5 s: the clumps gather slowly in the cold gas that is left. */
   const GL_BIG = 5, GL_TRAIL_DT = 0.1, GL_TRAIL_N = 400, GL_COOL_E = 0.5, GL_STICK = 0.05, GL_NEAR = 0.12, GL_COOL_R = 0.35, GL_COOL_N = [300, 350, 400, 450, 500], GL_COOL_T = 45;
-  const GL_KINDS = ['gas', 'mix', 'brown', 'cool'];
+  /* (Nov 30, "1 2" of what came next again: a wall that moves, and Gas lab heard.) A fifth experiment, the boards now going round five:
+     - A WALL THAT MOVES (the gas laws): the cube's right-hand wall (+x) is a piston, a gold plate, that slides in at a steady GL_PIST_U a second
+       until the box is GL_PIST_V (40%) of its volume, then back out, a stroke of GL_PIST_T a second each way. A ball meeting it comes back as it
+       would from a wall standing still, seen from the wall: vx = 2u − vx, u the wall's speed. Coming in, every ball the wall meets leaves faster,
+       so the gas warms; going out, slower, so it cools. An ideal gas squeezed slowly with no heat let in or out keeps T·V^(2/3) (Poisson's law,
+       the adiabat of a gas of three degrees of freedom), so at 40% of the box it would be (1/0.4)^(2/3) = 1.84 times as warm, or 1.92 for the room
+       the balls' centres have (a radius short of every wall: 37.5% of it), and its pressure, p = n·T/V, about 5 times. Measured (150 balls, 1/120 s
+       steps): 2.04 to 2.16 times as warm at the 40% mark, and back to 1.05 to 1.11 when the wall is out again: a little over, and not quite back,
+       because the wall warms only the speeds along x and the touches share them out over a few seconds (a ball goes about the box between
+       touches), so the squeeze is not slow enough to be wholly reversible. At a 15 s stroke (0.32 a second) it was 2.08 and 1.18; balls of radius
+       0.25 or 0.35, touching more often, came back to 1.05 and 1.02 but warmed more, 2.3 and 2.9, as a dense gas does (they fill much of the
+       room). So the stroke is 30 s each way, the wall at 0.16 a second against the balls' 3. The balls are coloured by speed against
+       the speed they started at, so the gas reddens as it is squeezed and turns back as the wall comes out; the title gives the volume, the
+       temperature and the pressure, and the temperature against its start. It starts again after GL_PIST_RUNS strokes in and out, before what
+       the touches make irreversible (the balls are not points) has warmed it far.
+     - HEARD (the menu's Sound, Gas lab's own switch, played on the board brought in only, through zero-g pool's `knock`): the glass ticks as the
+       balls meet it, a share of the hits (GL_TICK) at most three a frame, each as loud as the ball's speed, so the patter thickens and sharpens as
+       the pressure rises and dies away as a granular gas cools; the mixing boards chime every GL_CHIME s, the note rising (two octaves) as the
+       colours mix; the heavy Brownian ball thuds when it reaches the glass. `glHeard` counts them (for the checks). */
+  const GL_KINDS = ['gas', 'mix', 'brown', 'cool', 'piston'], GL_PIST_V = 0.4, GL_PIST_T = 30, GL_PIST_RUNS = 2, GL_TICK = 0.12, GL_CHIME = 2.5;
+  const GL_PIST_U = (1 - GL_PIST_V) * 2 * GL_H / GL_PIST_T;
+  // the piston's place at time t: from the glass at GL_H in to the 40% mark and back, at a steady speed (and its velocity)
+  const glWall = t => { const k = (t / GL_PIST_T) % 2, f = k < 1 ? k : 2 - k; return GL_H - f * (1 - GL_PIST_V) * 2 * GL_H; };
+  const glWallU = t => ((t / GL_PIST_T) % 2) < 1 ? -GL_PIST_U : GL_PIST_U;
   function glNew(idx, lv, run = 0){
-    const kind = GL_KINDS[idx % 4], big = kind === 'brown' ? 1 : 0, r0 = kind === 'cool' ? GL_COOL_R : GL_R, n = (kind === 'cool' ? GL_COOL_N : GL_N)[lv - 1] + big, R = rng(idx * 104729 + 17 + run * 7919);
+    const kind = GL_KINDS[idx % GL_KINDS.length], big = kind === 'brown' ? 1 : 0, r0 = kind === 'cool' ? GL_COOL_R : GL_R, n = (kind === 'cool' ? GL_COOL_N : GL_N)[lv - 1] + big, R = rng(idx * 104729 + 17 + run * 7919);
     const x = new Float64Array(n), y = new Float64Array(n), z = new Float64Array(n), vx = new Float64Array(n), vy = new Float64Array(n), vz = new Float64Array(n);
     const red = new Uint8Array(n), rad = new Float64Array(n).fill(r0), mass = new Float64Array(n).fill(1);
     if (big){ rad[0] = GL_BIG * r0; mass[0] = GL_BIG * GL_BIG * GL_BIG; }
@@ -31109,8 +31132,9 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
       const k = (kind === 'mix' ? GL_MIX_V : GL_V0) / Math.sqrt(l2); vx[i] = dx * k; vy[i] = dy * k; vz[i] = dz * k; red[i] = side < 0 ? 1 : 0;
     }
     const S = { idx, lv, kind, run, n, big, r0, x, y, z, vx, vy, vz, red, rad, mass, e: kind === 'cool' ? GL_COOL_E : 1, t: 0, at: performance.now(),
-      push: 0, pushT: 0, pressure: 0, mixed: 0, mixedAt: 0, trail: big ? [[0, 0, 0]] : null, trailT: 0, walked: 0 };
-    S.e0 = glEnergy(S); return S;
+      push: 0, pushT: 0, pushA: 0, pressure: 0, mixed: 0, mixedAt: 0, trail: big ? [[0, 0, 0]] : null, trailT: 0, walked: 0,
+      wall: GL_H, hits: 0, hitV: 0, bigHit: 0, heardHits: 0, tickAcc: 0, chimeT: 0 };
+    S.e0 = glEnergy(S); S.T0 = S.e0 / n / 1.5; return S;
   }
   const glEnergy = S => { let e = 0; for (let i = 0; i < S.n; i++) e += S.mass[i] * (S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i]); return e / 2; };
   // one pair: pushed apart along their line by their masses, and the closing speed along it given back S.e of (whole when slower than GL_STICK)
@@ -31125,13 +31149,20 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
   }
   function glStep(S, h){
     const { n, x, y, z, vx, vy, vz, rad, mass, big } = S;
+    const pist = S.kind === 'piston', W = pist ? glWall(S.t + h) : GL_H, u = pist ? glWallU(S.t + h) : 0;
+    if (pist) S.wall = W;
+    let hits = 0, hitV = 0;
     for (let i = 0; i < n; i++){
       x[i] += vx[i] * h; y[i] += vy[i] * h; z[i] += vz[i] * h;
-      const lim = GL_H - rad[i], m2 = 2 * mass[i];
-      if (x[i] > lim){ x[i] = 2 * lim - x[i]; if (vx[i] > 0){ S.push += m2 * vx[i]; vx[i] = -vx[i]; } } else if (x[i] < -lim){ x[i] = -2 * lim - x[i]; if (vx[i] < 0){ S.push -= m2 * vx[i]; vx[i] = -vx[i]; } }
-      if (y[i] > lim){ y[i] = 2 * lim - y[i]; if (vy[i] > 0){ S.push += m2 * vy[i]; vy[i] = -vy[i]; } } else if (y[i] < -lim){ y[i] = -2 * lim - y[i]; if (vy[i] < 0){ S.push -= m2 * vy[i]; vy[i] = -vy[i]; } }
-      if (z[i] > lim){ z[i] = 2 * lim - z[i]; if (vz[i] > 0){ S.push += m2 * vz[i]; vz[i] = -vz[i]; } } else if (z[i] < -lim){ z[i] = -2 * lim - z[i]; if (vz[i] < 0){ S.push -= m2 * vz[i]; vz[i] = -vz[i]; } }
+      const lim = GL_H - rad[i], m2 = 2 * mass[i], xl = W - rad[i];
+      const was = Math.abs(vx[i]) + Math.abs(vy[i]) + Math.abs(vz[i]);
+      // (the +x wall, the piston where there is one: the ball comes back as from a still wall seen from the wall, vx = 2u − vx)
+      if (x[i] > xl){ x[i] = Math.min(xl, 2 * xl - x[i]); if (vx[i] > u){ S.push += m2 * (vx[i] - u); hits++; hitV += Math.abs(vx[i] - u); vx[i] = 2 * u - vx[i]; } } else if (x[i] < -lim){ x[i] = -2 * lim - x[i]; if (vx[i] < 0){ S.push -= m2 * vx[i]; hits++; hitV -= vx[i]; vx[i] = -vx[i]; } }
+      if (y[i] > lim){ y[i] = 2 * lim - y[i]; if (vy[i] > 0){ S.push += m2 * vy[i]; hits++; hitV += vy[i]; vy[i] = -vy[i]; } } else if (y[i] < -lim){ y[i] = -2 * lim - y[i]; if (vy[i] < 0){ S.push -= m2 * vy[i]; hits++; hitV -= vy[i]; vy[i] = -vy[i]; } }
+      if (z[i] > lim){ z[i] = 2 * lim - z[i]; if (vz[i] > 0){ S.push += m2 * vz[i]; hits++; hitV += vz[i]; vz[i] = -vz[i]; } } else if (z[i] < -lim){ z[i] = -2 * lim - z[i]; if (vz[i] < 0){ S.push -= m2 * vz[i]; hits++; hitV -= vz[i]; vz[i] = -vz[i]; } }
+      if (big && i === 0 && hits){ S.bigHit = Math.max(S.bigHit, was); hits = 0; hitV = 0; }   // (the heavy ball's own knock on the glass: a thud, not a tick)
     }
+    S.hits += hits; S.hitV += hitV;
     // the touching pairs of the small balls, in a grid of cells a small ball across; the big one (Brownian motion's) against every other
     const cs = 2 * S.r0 + 1e-6, side = Math.ceil(2 * GL_H / cs) + 1, head = S.head && S.head.length === side * side * side ? S.head.fill(-1) : (S.head = new Int32Array(side * side * side).fill(-1)), next = S.next || (S.next = new Int32Array(n));
     const ci = v => Math.min(side - 1, Math.max(0, Math.floor((v + GL_H) / cs)));
@@ -31164,6 +31195,23 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
     if (S){ GLS.delete(key); GLS.set(key, S); } else { const idx = boardIdx(c, r); S = glNew(idx, glLevel(idx)); GLS.set(key, S); if (GLS.size > GL_CAP) GLS.delete(GLS.keys().next().value); }
     return S;
   }
+  // Gas lab heard: the board brought in only (`framed`), what its last steps did
+  const GSND = ARCADE.sounds('gaslab.sound', 'The glass ticking as the balls meet it, a chime rising as the colours mix, the heavy ball\'s thud — made in the browser.');
+  const glHeard = { tick: 0, chime: 0, thud: 0 };
+  function glSound(S, dt){
+    const k = S.hits - S.heardHits, v = k > 0 ? S.hitV / S.hits : 0; S.heardHits = S.hits;
+    if (S.hits > 1e6){ S.hits = S.heardHits = 0; S.hitV = 0; }
+    S.tickAcc = Math.min(3, S.tickAcc + k * GL_TICK);
+    for (let p = 0; S.tickAcc >= 1 && p < 3; p++){ S.tickAcc--; glHeard.tick++;
+      const g = 0.22 * loud(v, 2 * GL_V0), f = 3000 + 1400 * Math.min(1.5, v / GL_V0);
+      knock(g, { f, q: 5, nd: 0.012, tone: f * 0.62, td: 0.05, mix: 0.2, sw: GSND }, Math.random() * Math.max(0.005, dt)); }
+    if (S.kind === 'mix'){ S.chimeT += dt; if (S.chimeT >= GL_CHIME){ S.chimeT = 0; glHeard.chime++;
+      const f = 262 * Math.pow(2, 2 * Math.max(0, Math.min(1, S.mixed)));
+      knock(0.18, { tone: f, td: 1.4, mix: 0.45, sw: GSND }); knock(0.08, { tone: f * 1.5, td: 1.1, mix: 0.4, sw: GSND }, 0.06); } }
+    if (S.bigHit){ glHeard.thud++; const g = loud(S.bigHit, 1.2); S.bigHit = 0;
+      knock(0.7 * g, { f: 220, q: 0.8, nd: 0.08, tone: 95, tone1: 55, td: 0.3, mix: 0.7, sw: GSND }); }
+  }
+  addEventListener('pointerdown', () => { try { if (GSND.on && window.getFieldApp() === gas) ARCADE.audio(); } catch {} }, true);
   // step a board on to now, within the boards' share of the frame (the framed board first)
   function glAdvance(S, framed){
     const now = performance.now(), want = Math.min(GL_CATCH, (now - S.at) / 1000); S.at = now;
@@ -31172,9 +31220,12 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
     if (!framed && glUsed > GL_MS) return;
     const t0 = performance.now(); let left = want; while (left > 1e-9){ const h = Math.min(GL_SUB, left); glStep(S, h); left -= h; }
     glUsed += performance.now() - t0;
-    S.pushT += want; if (S.pushT >= 1){ S.pressure = S.push / S.pushT / (6 * (2 * GL_H) * (2 * GL_H)); S.push = 0; S.pushT = 0; }
+    // (the pressure: the push given the glass over its area through the time, the piston's box shorter along x: 2·(2H)² + 4·(2H)·(W + H))
+    S.pushT += want; S.pushA += want * (2 * (2 * GL_H) * (2 * GL_H) + 4 * (2 * GL_H) * (S.wall + GL_H));
+    if (S.pushT >= 1){ S.pressure = S.push / S.pushA; S.push = 0; S.pushT = 0; S.pushA = 0; }
+    if (framed) glSound(S, want);
     if (S.kind === 'mix'){ S.mixed = glMixed(S); if (S.mixed > GL_MIXED){ if (!S.mixedAt) S.mixedAt = now; } else S.mixedAt = 0; }
-    if ((S.kind === 'gas' && S.t > 60) || (S.kind === 'brown' && S.t > 90) || (S.kind === 'cool' && S.t > GL_COOL_T)){ const T = glNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
+    if ((S.kind === 'gas' && S.t > 60) || (S.kind === 'brown' && S.t > 90) || (S.kind === 'cool' && S.t > GL_COOL_T) || (S.kind === 'piston' && S.t > 2 * GL_PIST_T * GL_PIST_RUNS)){ const T = glNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
     if (S.kind === 'cool'){ S.clumpT = (S.clumpT || 0) + want; if (S.clumpT > 0.5){ S.clumpT = 0; S.clumped = glClumped(S); } }
     if (S.kind === 'mix' && S.mixedAt && now - S.mixedAt > 4000){ const T = glNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
   }
@@ -31187,7 +31238,7 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
   function glItems(S){
     const out = frameItems(EDGE).slice(), n = S.n;
     let e2 = 0; for (let i = S.big; i < n; i++) e2 += S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i];
-    const vrms = S.kind === 'cool' ? GL_V0 / 2 : Math.sqrt(e2 / (n - S.big));   // (the cooling gas against the speed it started at: red at first, blue as it slows)
+    const vrms = S.kind === 'cool' ? GL_V0 / 2 : S.kind === 'piston' ? GL_V0 : Math.sqrt(e2 / (n - S.big));   // (the piston's gas against the speed it started at: it reddens as it is squeezed)   // (the cooling gas against the speed it started at: red at first, blue as it slows)
     const hist = new Float64Array(GL_BINS), vtop = GL_VMAX * vrms;
     for (let i = 0; i < n; i++){
       const v = Math.sqrt(S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i]);
@@ -31196,6 +31247,11 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
       if (S.kind === 'gas'){ const b = Math.floor(v / vtop * GL_BINS); if (b >= 0 && b < GL_BINS) hist[b]++; }
     }
     if (S.trail) for (let k = 0; k < S.trail.length; k += 2){ const P = S.trail[k]; out.push({ kind: 'glDot', ...UV(P[0], P[1], P[2]), scale: 0.1 * K, color: GL_GOLD }); }
+    if (S.kind === 'piston'){   // the plate, and the box's volume as a gold bar on the floor
+      out.push({ kind: 'glPlate', ...UV(S.wall + 0.06, 0, 0), scale: 1, sx: 0.12 * K, sy: 2 * GL_H * K, sz: 2 * GL_H * K, color: GL_GOLD });
+      const f = (S.wall + GL_H) / (2 * GL_H);
+      out.push(floorBar(0.5, 2 * GL_H, 0.12, 0x2a3446));
+      out.push({ kind: 'glBar', ...UV(-GL_H + f * GL_H, -GL_H + 0.08, GL_H + 0.6), scale: 1, sx: Math.max(0.01, f * 2 * GL_H) * K, sy: 0.16 * K, sz: 0.28 * K, color: GL_GOLD }); }
     if (S.kind === 'cool'){ const f = Math.max(0, Math.min(1, glEnergy(S) / S.e0));
       out.push(floorBar(0.5, 2 * GL_H, 0.12, 0x2a3446));
       out.push({ kind: 'glBar', ...UV(-GL_H + f * GL_H, -GL_H + 0.08, GL_H + 0.6), scale: 1, sx: Math.max(0.01, f * 2 * GL_H) * K, sy: 0.16 * K, sz: 0.28 * K, color: GL_GOLD }); }
@@ -31232,15 +31288,18 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
       glBall: T => new T.SphereGeometry(0.5, 12, 9),
       glBar: T => new T.BoxGeometry(1, 1, 1),
       glDot: T => { const g = new T.SphereGeometry(0.5, 8, 6); g.userData.unlit = true; return g; },
+      glPlate: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.opacity = 0.35; return g; },
     },
     cellGrid(){ return { n: 1, colors: [BASE] }; },
     cellItems(c, r){ const S = glOf(c, r); glAdvance(S, !!(GLIVE && GLIVE.c === c && GLIVE.r === r)); return glItems(S); },
-    menu: [{ head: 'Gas lab', items: [{ label: GDL.item.label, title: GDL.item.title, on(){ GDL.item.on(); GLS.clear(); try { fieldItemsChanged(); } catch {} } }] }],
+    menu: [{ head: 'Gas lab', items: [{ label: GDL.item.label, title: GDL.item.title, on(){ GDL.item.on(); GLS.clear(); try { fieldItemsChanged(); } catch {} } }, GSND.item] }],
     cellTitle(c, r){
       const S = glOf(c, r); let e2 = 0; for (let i = 0; i < S.n; i++) e2 += S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i];
       const T = e2 / S.n / 3;   // (the gas and mixing boards: one mass, so the mean of v² over three)
       if (S.kind === 'brown') return 'Gas lab — Brownian motion: one heavy ball among ' + (S.n - 1) + ' · it has wandered ' + S.walked.toFixed(1) + ' along its way, and is '
         + Math.hypot(S.x[0], S.y[0], S.z[0]).toFixed(1) + ' from where it began (the gold trail) · ' + Math.round(S.t) + ' s';
+      if (S.kind === 'piston') return 'Gas lab — a wall that moves: ' + S.n + ' balls, the gold wall ' + (glWallU(S.t) < 0 ? 'squeezing' : 'letting out') + ' · volume '
+        + Math.round(100 * (S.wall + GL_H) / (2 * GL_H)) + '% · temperature ' + T.toFixed(2) + ' (' + (T / S.T0).toFixed(2) + '× the start) · pressure ' + S.pressure.toFixed(3) + ' · ' + Math.round(S.t) + ' s';
       if (S.kind === 'cool') return 'Gas lab — a granular gas cooling: ' + S.n + ' balls, each touch giving back ' + Math.round(100 * S.e) + '% of its speed · energy '
         + Math.round(100 * glEnergy(S) / S.e0) + '% left (gold bar) · ' + Math.round(100 * (S.clumped || 0)) + '% in clumps · ' + Math.round(S.t) + ' s';
       return S.kind === 'gas'
@@ -31258,7 +31317,7 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
       const R = rng(7); for (let i = 0; i < 22; i++){ const x = a + 0.08 * sz + R() * (b - 0.1 * sz), y = a + R() * b, c = i < 11 ? '#e0443a' : '#3a6fe0';
         ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + (i < 11 ? 0 : 0), y, sz * 0.025, 0, 7); ctx.fill(); }
     },
-    _debug: { GLS, glNew, glStep, glMixed, glClumped, glEnergy, GL_KINDS, glOf, glItems, glAdvance, GL_N, GL_R, GL_H, levelOf: (c, r) => glLevel(boardIdx(c, r)), get LIVE(){ return GLIVE; }, set LIVE(v){ GLIVE = v; } },
+    _debug: { GLS, GSND, glHeard, glSound, glWall, GL_PIST_V, GL_PIST_T, glNew, glStep, glMixed, glClumped, glEnergy, GL_KINDS, glOf, glItems, glAdvance, GL_N, GL_R, GL_H, levelOf: (c, r) => glLevel(boardIdx(c, r)), get LIVE(){ return GLIVE; }, set LIVE(v){ GLIVE = v; } },
   };
   return [app, gas];
 })();

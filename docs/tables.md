@@ -1908,3 +1908,22 @@ number (`GL_KINDS`: gas, mixing, Brownian, cooling). The balls now have a size a
   3, 0.25 at level 5 (from 0.02 to 0.08), the energy down to 2–6% in the first 5 s. Modest: clusters in three dimensions want thousands of balls.
   It starts again after 45 s.
 Part 5's gas lab check holds them (the gas and mixing checks moved to boards 4 and 5, which are still a gas and mixing).
+
+**Gas lab: a wall that moves, and Gas lab heard** (30 Nov 2026, "1 2" of what came next again: "A wall that moves (the gas laws)" and
+"Sound for Gas lab"). A fifth experiment; the boards go round five by their number (`GL_KINDS[idx % 5]`).
+- **A wall that moves** (`'piston'`, `glWall`, `glWallU`): the cube's +x wall is a gold plate (`glPlate`) sliding in at a steady speed until the
+  box is 40% of its volume, then out again, 30 s each way (`GL_PIST_T`), starting again after two strokes in and out. A ball meeting it comes
+  back as from a still wall seen from the wall, vx = 2u − vx: the gas warms as it is squeezed and cools as it is let out, the balls coloured
+  by speed against the speed they started at, a gold bar on the floor the volume. The pressure is now the push over the glass's area through
+  the time (`S.pushA`), the piston's box shorter along x. Poisson's law (T·V^(2/3) kept) gives 1.84× at 40% of the box, 1.92× for the room the
+  balls' centres have; measured 2.04–2.16× at 40% and 1.05–1.11× back at the start: the wall warms only the speeds along x and the touches
+  share them out over seconds, so the squeeze is not wholly reversible. A 15 s stroke gave 2.08× and 1.18× back; bigger balls (radius 0.25,
+  0.35) came back to 1.05×, 1.02× but warmed more (2.3×, 2.9×), a dense gas. So 30 s, the wall at 0.16 a second against the balls' 3.
+- **Heard** (`GSND`, Gas lab's own Sound in the menu; zero-g pool's `knock`, whose `audio` now takes the switch to obey): on the board brought
+  in only, the glass ticks as balls meet it (`S.hits`, `S.hitV` counted in `glStep`; GL_TICK of the hits, at most three a frame, as loud and
+  as bright as the mean impact speed), so the patter thickens as the pressure rises and dies as a granular gas cools; mixing boards chime
+  every 2.5 s, the note rising two octaves from 0% to 100% mixed, a fifth above it; the heavy Brownian ball thuds when it meets the glass.
+  `glHeard` counts them.
+Part 5's gas lab check: the kinds `gas,mix,brown,cool,piston`; the gas and mixing checks on boards 10 and 11 (still a gas and mixing); the
+piston at 40% of the volume, warmed between 1.75 and 2.3×, back between 0.95 and 1.2×, every ball before the plate; a tick, a chime and a thud
+heard, and the Sound item in the menu. Run alone it passes (2.16×, 1.11×).
