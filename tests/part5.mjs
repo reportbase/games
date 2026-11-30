@@ -1888,6 +1888,25 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab: Kepler's T²GM/4π²a³ ${gv.kepler.join(', ')}; a double star's ring ${Math.round(100 * gv.binary.share)}% stirred, from within ${gv.binary.edge.toFixed(1)} separations; three bodies back after a period ${gv.three.map(o => o.name + ' ' + o.back).join(', ')}; Burrau's ${gv.pyth.at30} then ${gv.pyth.at60} out (energy to ${gv.pyth.dE}); collapse's virial ratio ${gv.virial}; galaxies ${gv.gal8} pulled out`);
   }
 
+  // (Nov 30: "Add the column and lens ideas to Gravity lab"): the pull summed from each direction's column against Newton's, mass by mass,
+  // for every body, nothing inside the shell; the lens's ring where it should be, the same for a cluster inside it, two images off the line
+  {
+    const gc = await page.evaluate(() => { const D = window.getFieldApp()._debug, m = g => Math.hypot(...g), out = { kinds: D.GV_KINDS.join() };
+      out.col = [1, 2, 3, 4, 5].map(lv => { const S = D.gvNew(5, lv); let worst = 0, inner = 0;
+        for (const t of [0, 2, 4, 5, 6, 8, 10, 12]){ S.t = t; D.gcProbe(S); const a = m(S.gCol), b = m(S.gNew); worst = Math.max(worst, Math.abs(a - b) / Math.max(b, 0.05));
+          if (lv === 2 && Math.hypot(...S.probe) < 1.2) inner = Math.max(inner, a, b); }
+        return { name: S.body.name, worst: +worst.toFixed(3), inner: +inner.toFixed(4) }; });
+      const ring = lv => { const L = D.gvNew(6, lv); L.src = [0, 0]; D.glzTrace(L); const n = D.GLZ_N, st = 2 * D.GLZ_W / (n - 1); let s = 0, c = 0;
+        for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (L.lit[a * n + b]){ s += Math.hypot(-D.GLZ_W + a * st, -D.GLZ_W + b * st); c++; } return { r: +(s / c).toFixed(2), arcs: L.arcs }; };
+      out.ring1 = ring(1); out.ring2 = ring(2);
+      const L = D.gvNew(6, 1); L.src = [1.2, 0.18]; D.glzTrace(L); out.off = L.arcs;
+      return out; });
+    const ok = gc.kinds.endsWith('column,lens') && gc.col.every(c => c.worst < (c.name === 'a rod' ? 0.06 : 0.015)) && gc.col[1].inner < 0.01
+      && Math.abs(gc.ring1.r - 1.3) < 0.06 && gc.ring1.arcs === 1 && Math.abs(gc.ring2.r - gc.ring1.r) < 0.05 && gc.off === 2;
+    if (!ok) failures.push('[gravity column/lens] ' + JSON.stringify(gc));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, the column and the lens: columns against Newton ${gc.col.map(c => c.name + ' ' + c.worst).join(', ')}; inside the shell ${gc.col[1].inner}; the ring at ${gc.ring1.r} (a cluster inside it ${gc.ring2.r}), ${gc.off} images off the line`);
+  }
+
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }

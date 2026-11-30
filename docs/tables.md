@@ -1953,3 +1953,21 @@ board's number (`GV_KINDS[idx % 5]`), the level by its ring setting how many bod
   tipped 57°): none of the stars past twice the disc's radius at first, a third of them after the pass (8 s). Restarts after two passes.
 The boards restart: Kepler 240 s, the double star 90, the triangle 60, Burrau 75, collapse 45, the galaxies 18; the periodic three-body orbits
 run on. Part 5's gravity lab check holds all of the above; run alone it passes.
+
+**Gravity lab: the column and the lens** (30 Nov 2026: "Add the column and lens ideas to Gravity lab", after wander's *Reads and Writes*
+§7, "Gravity on the stage, in one account"). Two more experiments; the boards go round seven (`GV_KINDS[idx % 7]`). Neither steps anything:
+the probe and the source move by the clock and what they show is worked out from that (`gcProbe`, `glzSource`/`glzTrace`), the board brought
+in about 16 times a second, the others 4.
+- **The column** (`GC_BODIES` by level: a ball, a hollow shell, a cube, a rod, two balls, of even density, drawn as a mist; the probe to and
+  fro through it): the pull summed over 3,000 directions even over the sphere (`GC_DIR`), each G·ρ·(4π/N)·(the chord of matter along it)
+  (`gcChord`, `gcColumnPull`), a gold arrow, beside Newton's (`gcNewton`: exactly for the round parts, mass by mass over a grid of 36 a side
+  for a box), a white one. Measured at eight places along the way: within 0.3% for the ball and the two balls, 0.5% the shell, 1% the cube,
+  3.6% the rod (its grid coarse inside a thin thing); inside the shell both 0 to four places, each column met by its equal opposite. A fan of
+  28 directions in the probe's level is drawn out to the cube's edge, gold where it runs through matter.
+- **The lens** (the eye at the top, the lens's plane halfway down, the source on the floor; `GLZ_RE` 1.3): every point of a 90 × 90 grid on
+  the lens's plane traced from the eye to the floor, s = 2ξ − H·α(ξ), and lit in the source's colour where it lands on it (`glzMap`,
+  `glzPaint`); the lit patches counted are the images (8-neighbour; at 4-neighbour with a smaller source the ring broke into 16). By level: a
+  point mass, 40 masses inside the ring, two masses, a point mass before a two-coloured galaxy, 30 masses wider than the ring before it.
+  Measured: the source behind the mass, one ring at radius 1.30 (the cluster inside it the same 1.30); off the line, two images. The title
+  gives the source's offset in ring radii and the arcs seen, and for the point mass Paczyński's brightening.
+Part 5's gravity check gained a second line holding these. Run alone it passes.
