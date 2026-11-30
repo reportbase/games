@@ -1864,3 +1864,10 @@ Tested: part 5's pool section, every check passing. Nothing in `games.html` chan
 - *The velocity bar* came by the finger on a hold; it stands on the right on your shot since Nov 28. The check now presses the bar itself and pulls
   it down: one shot, the bar gone while it runs.
 Tested: part 5's trick shots check, passing.
+
+**Zero-g pool: into the pocket** (30 Nov 2026, "Add an animation to zero-g  balls falling in the pocket"). A ball a corner caught vanished the frame
+after. Now for `SINK_T` (0.45 s of the shot's own time) it slides from where it was caught into the corner point, smoothly in and out, shrinking to
+nothing (faster at the end), and the corner glows gold while it swallows it (`sinking`, called from `itemsOf` while a shot plays, on every board).
+Its place and size are straight blends, no turn worked out. A shot lasts until its last ball is swallowed (`animEnd`), so one that drops as all else
+comes to rest is not cut short; the shot's frames are unchanged, so the rules see the same shot. Checked by a probe: a 9 into corner 6 at 3.37 s drawn
+at its full 0.076 just before, 0.060 at 0.05 s, 0.023 at 0.2 s, gone by 0.4 s with the corner still gold, and nothing at 0.5 s; no page error.

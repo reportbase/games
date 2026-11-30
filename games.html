@@ -30845,7 +30845,7 @@ const ZEROG_APP = (() => {
     }
     if (G.phase === 'run' && g.anim){
       if (framed) soundsTo(g.anim, (now - g.anim.t0) / 1000 * sp);
-      if ((now - g.anim.t0) / 1000 * sp * ZG_HZ >= g.anim.s.frames.length - 1){ finish(g, g.anim.s); G.phase = g.state === 'done' ? 'over' : 'rest'; G.at = now;
+      if ((now - g.anim.t0) / 1000 * sp * ZG_HZ >= animEnd(g.anim.s)){ finish(g, g.anim.s); G.phase = g.state === 'done' ? 'over' : 'rest'; G.at = now;
         if (g.state === 'done') endGame(G, now);
         if (framed && g.state === 'done' && g.stars) SOUND.clear(); }
     }
@@ -30915,6 +30915,21 @@ const ZEROG_APP = (() => {
     FRAME_ITEMS.set(col, out); return out;
   }
   const ball = (x, y, z, r, color, kind) => ({ kind: kind || 'zgBall', ...UV(x, y, z), scale: 2 * r * K, color });
+  /* INTO THE POCKET (Nov 30: "Add an animation to zero-g  balls falling in the pocket"): a ball caught by a corner went from the shot at once,
+     the frame after it came within reach. Now, for SINK_T of the shot's own time, it slides from where it was caught into the corner point,
+     shrinking as it goes (to nothing, faster at the end), and the corner glows gold while it swallows it. Its place and size are a straight
+     blend between the two, no turn worked out. The shot runs until the last one is swallowed (`animEnd`), so a ball that drops as all else
+     comes to rest is not cut short; the shot's frames themselves are unchanged, so the rules see the same shot. */
+  const SINK_T = 0.45;
+  const animEnd = s => Math.max(s.frames.length - 1, ...s.sunk.map(q => (q.t + SINK_T) * ZG_HZ));
+  function sinking(g, s, tNow, out, lit){
+    for (const q of s.sunk){ const e = (tNow - q.t) / SINK_T; if (e < 0 || e >= 1) continue;
+      const i = g.balls.findIndex(b => b.n === q.n); if (i < 0) continue;
+      const p0 = posAt(s, Math.floor(q.t * ZG_HZ))(i); if (!p0) continue;
+      const C = ZG_CORNERS[q.corner], w = e * e * (3 - 2 * e), r = g.balls[i].r * (1 - e) * (1 - e);   // (smooth in and out to the corner; the size goes faster at the end)
+      if (r > 0.01) out.push(ball(p0[0] + (C[0] - p0[0]) * w, p0[1] + (C[1] - p0[1]) * w, p0[2] + (C[2] - p0[2]) * w, r, g.balls[i].col));
+      lit.add(q.corner); }
+  }
   function posAt(s, k){ const f = s.frames[Math.min(s.frames.length - 1, Math.max(0, k))]; return i => isNaN(f[3 * i]) ? null : [f[3 * i], f[3 * i + 1], f[3 * i + 2]]; }
   function itemsOf(g, aimOn, G){
     const out = frameItems(G ? glowColor(glowOf(G)) : EDGE).slice(), pk = pkOf(g);
@@ -30925,9 +30940,10 @@ const ZEROG_APP = (() => {
       if (!g.prev) g.prev = zgSim(g.balls, g.aim, g.power, pk);
       lit = new Set(g.prev.sunk.filter(q => q.n).map(q => q.corner));
     }
-    ZG_CORNERS.forEach((C, i) => out.push(ball(C[0], C[1], C[2], pk * 0.42, lit && lit.has(i) ? 0xf2c14e : HOLE, lit && lit.has(i) ? 'zgLit' : 'zgPock')));
     let P = i => { const b = g.balls[i]; return b.sunk ? null : [b.x, b.y, b.z]; };
-    if (g.anim){ const k = Math.floor((performance.now() - g.anim.t0) / 1000 * (g.anim.sp || 1) * ZG_HZ); P = posAt(g.anim.s, k); }
+    if (g.anim){ const tNow = (performance.now() - g.anim.t0) / 1000 * (g.anim.sp || 1), k = Math.floor(tNow * ZG_HZ); P = posAt(g.anim.s, k);
+      if (!lit) lit = new Set(); sinking(g, g.anim.s, tNow, out, lit); }
+    ZG_CORNERS.forEach((C, i) => out.push(ball(C[0], C[1], C[2], pk * 0.42, lit && lit.has(i) ? 0xf2c14e : HOLE, lit && lit.has(i) ? 'zgLit' : 'zgPock')));
     // (each ball's shadow on the cube's floor, straight below it: in a picture of three dimensions it is how high a ball floats that is lost)
     g.balls.forEach((b, i) => { const p = P(i); if (!p) return; out.push(ball(p[0], p[1], p[2], b.r, b.col));
       out.push({ kind: 'zgShadow', ...UV(p[0], -ZG_H + 0.02, p[2]), scale: 1.8 * b.r * K, color: 0x000000 }); });
