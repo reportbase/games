@@ -31348,7 +31348,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
      Stepped by leapfrog (kick, drift, kick: steady in energy over many orbits), the pull softened over GV_EPS so two bodies passing close do not
      fly apart in one step; the three bodies stepped finer as they come close (a step a small share of the time two of them take to meet).
      The boards' share of time, a frame's GV_MS, the framed board first, as Gas lab's. */
-  const GV_H = ZG_H, GV_KINDS = ['kepler', 'binary', 'three', 'collapse', 'galaxies', 'column', 'lens', 'jeans'], GV_MS = 8, GV_CATCH = 0.1;
+  const GV_H = ZG_H, GV_KINDS = ['kepler', 'binary', 'three', 'collapse', 'galaxies', 'column', 'lens', 'jeans', 'real'], GV_MS = 8, GV_CATCH = 0.1;
   const GVL = ARCADE.difficulty('gravity.level', 'Every board its own sky: more bodies the farther it is from the corner.');
   const gvLevel = idx => BOARD_KIT.levelAt(idx, GVL);
   const GVS = new Map(), GV_CAP = 600; let GVLIVE = null, gvFrame = -1, gvUsed = 0;
@@ -31392,7 +31392,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
   // what a board watches as it goes: its trails, and Kepler's periods
   function gvWatch(S, h){
     if (S.tr){ S.trT += h; if (S.trT >= S.trDT){ S.trT = 0; for (const T of S.tr){ T.p.push([S.x[T.i], S.y[T.i], S.z[T.i]]); if (T.p.length > S.trN) T.p.shift(); } } }
-    if (S.kind === 'kepler') for (const P of S.pl){
+    if (S.kind === 'kepler' || S.kind === 'real') for (const P of S.pl){
       const i = P.i, rx = S.x[i] - S.x[0], ry = S.y[i] - S.y[0], rz = S.z[i] - S.z[0];
       if (P.last){ const [px, py, pz] = P.last, cx = py * rz - pz * ry, cy = pz * rx - px * rz, cz = px * ry - py * rx;
         P.ang += Math.atan2(cx * P.nx + cy * P.ny + cz * P.nz, px * rx + py * ry + pz * rz);
@@ -31474,6 +31474,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     } else if (kind === 'column') S = gcNew(lv, R);
     else if (kind === 'lens') S = glzNew(lv, R);
     else if (kind === 'jeans') S = gjNew(lv, R);
+    else if (kind === 'real') S = grNew(lv, R);
     else {
       const ng = [100, 150, 200, 250, 300][lv - 1], Mc = 10, q = 1.1, Q = 5.0, a = (q + Q) / 2, vQ = Math.sqrt(2 * Mc * (2 / Q - 1 / a));
       S = gvBody(2 + 2 * ng, 2); S.eps = 0.12; S.dt = 1 / 300; S.rate = 1; S.ng = ng;
@@ -31724,6 +31725,74 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
       out.push({ kind: 'gvDot', ...UV(S.x[i], S.y[i], S.z[i]), scale: (0.1 + 0.06 * f) * K, color: f >= 0.5 ? lerp3(0xf2c14e, 0xfff4d0, (f - 0.5) * 2) : lerp3(0x4a7fe0, 0xf2c14e, f * 2) }); }
     return out;
   }
+  /* THE REAL SKY (Nov 30: "This is a very good playground.", then "Real work presets", the real-world presets offered): a ninth experiment,
+     real systems from their published orbits, by the level: 1 the Earth and the Moon, with a geostationary satellite; 2 the inner planets;
+     3 Jupiter's four great moons; 4 the outer planets; 5 TRAPPIST-1's seven planets. Each body is set on its orbit from its elements (the
+     half-long axis a, the eccentricity e, the tilt i, and the turns of its node Ω and nearest point ω where known; Kepler's equation for where
+     along it), with its mass as a share of the middle body's, and then left to Newton: the one number given the clock is the middle body's GM
+     (from the outermost body's period, so that its year takes GR_TARGET seconds here), and every other period comes out of the physics, which the
+     title times once round and sets beside the real one. Distances are true to scale, to fit the cube; the bodies are drawn far larger than
+     they are (a planet to scale would be a speck), and where the phases along the orbits are not today's the title says so. Jupiter's moons are
+     set in their Laplace resonance (Io − 3·Europa + 2·Ganymede = 180°, periods 1 : 2 : 4), which they keep; TRAPPIST-1's in its chain of near
+     whole-number ratios (8:5, 5:3, 3:2, 3:2, 4:3, 3:2). The satellite circles above the equator, tipped 23.4° from the Moon's way about
+     the ecliptic, its period a day. (Elements from the standard tables: NASA's planetary fact sheets, JPL's mean elements; TRAPPIST-1 from
+     Agol et al., 2021.) */
+  const GR_TARGET = 24;
+  // [name, a, e, i°, Ω°, ω°, phase° (mean longitude), mass / the middle body's, real period, drawn radius, colour]
+  const GR_SYS = [
+    { name: 'the Earth and the Moon', unit: 'd', mid: ['the Earth', 0.2, 0x4a8fe0], note: 'distances to scale, sizes not', bodies: [
+      ['the Moon', 384400, 0.0549, 5.145, 0, 0, 40, 0.012300, 27.3217, 0.1, 0xd8d4cc],
+      ['a geostationary satellite', 42164, 0, 23.44, 0, 0, 200, 0, 0.99727, 0.05, 0xf2c14e]] },
+    { name: 'the inner planets', unit: 'y', mid: ['the Sun', 0.24, 0xf2c14e], note: 'distances to scale, sizes not, phases not today\'s', bodies: [
+      ['Mercury', 0.38710, 0.20563, 7.005, 48.33, 29.12, 252, 1.660e-7, 0.24085, 0.07, 0xb8a894],
+      ['Venus', 0.72333, 0.00677, 3.395, 76.68, 54.88, 182, 2.448e-6, 0.61520, 0.1, 0xe8d08a],
+      ['the Earth', 1.00000, 0.01671, 0.000, 0, 102.94, 100, 3.040e-6, 1.00002, 0.1, 0x4a8fe0],
+      ['Mars', 1.52368, 0.09340, 1.850, 49.56, 286.50, 355, 3.227e-7, 1.88085, 0.08, 0xd8603a]] },
+    { name: 'Jupiter\'s four great moons', unit: 'd', mid: ['Jupiter', 0.26, 0xd8b088], note: 'Io, Europa and Ganymede in their 1 : 2 : 4 resonance', bodies: [
+      ['Io', 421700, 0.0041, 0.05, 0, 0, 0, 4.704e-5, 1.76914, 0.07, 0xf2d36b],
+      ['Europa', 671034, 0.0094, 0.47, 0, 0, 0, 2.528e-5, 3.55118, 0.065, 0xe8e2d0],
+      ['Ganymede', 1070412, 0.0013, 0.20, 0, 0, 90, 7.805e-5, 7.15455, 0.09, 0xa89880],
+      ['Callisto', 1882709, 0.0074, 0.19, 0, 0, 230, 5.667e-5, 16.6890, 0.085, 0x7a6e60]] },
+    { name: 'the outer planets', unit: 'y', mid: ['the Sun', 0.22, 0xf2c14e], note: 'distances to scale, sizes not, phases not today\'s', bodies: [
+      ['Jupiter', 5.2029, 0.0489, 1.303, 100.46, 273.87, 34, 9.5479e-4, 11.862, 0.16, 0xd8b088],
+      ['Saturn', 9.5367, 0.0565, 2.485, 113.67, 339.39, 50, 2.8589e-4, 29.457, 0.14, 0xe8d090],
+      ['Uranus', 19.189, 0.0472, 0.773, 74.01, 96.99, 314, 4.3662e-5, 84.011, 0.11, 0x8fd8e0],
+      ['Neptune', 30.070, 0.0087, 1.770, 131.78, 273.19, 304, 5.1514e-5, 164.79, 0.11, 0x5a7fe0]] },
+    { name: 'TRAPPIST-1', unit: 'd', mid: ['TRAPPIST-1', 0.2, 0xff6a3a], note: 'seven planets in a chain of near whole-number periods, distances to scale, sizes not', bodies: [
+      ['b', 0.01154, 0, 0.1, 0, 0, 0, 4.12e-5, 1.51088, 0.07, 0xe8a070], ['c', 0.01580, 0, 0.1, 0, 0, 51, 3.92e-5, 2.42180, 0.07, 0xd8b088],
+      ['d', 0.02227, 0, 0.1, 0, 0, 102, 1.16e-5, 4.04978, 0.055, 0xb8c8d8], ['e', 0.02925, 0, 0.1, 0, 0, 153, 2.07e-5, 6.09963, 0.065, 0x6fb3ff],
+      ['f', 0.03849, 0, 0.1, 0, 0, 205, 3.11e-5, 9.20669, 0.07, 0x7fdc8a], ['g', 0.04683, 0, 0.1, 0, 0, 256, 3.96e-5, 12.35294, 0.07, 0x5fd6d0],
+      ['h', 0.06189, 0, 0.1, 0, 0, 307, 0.98e-5, 18.7672, 0.05, 0xd77ce0]] },
+  ];
+  const grUnit = (v, u) => u === 'y' ? (v < 2 ? (v * 365.25).toFixed(0) + ' days' : v.toFixed(v < 20 ? 2 : 1) + ' years') : (v < 1 ? (v * 24).toFixed(1) + ' hours' : v.toFixed(v < 10 ? 2 : 1) + ' days');
+  function grNew(lv){
+    const Y = GR_SYS[lv - 1], B = Y.bodies, n = 1 + B.length, S = gvBody(n, n), d2r = Math.PI / 180;
+    const far = Math.max(...B.map(b => b[1] * (1 + b[2]))), sc = 3.5 / far, ref = B.reduce((A, b) => b[1] > A[1] ? b : A);   // (the outermost body sets the clock)
+    S.k = ref[8] / GR_TARGET;   // (real time, in the system's unit, a second here)
+    const GM = 4 * Math.PI * Math.PI * Math.pow(ref[1] * sc, 3) / (GR_TARGET * GR_TARGET) / (1 + ref[7]);
+    S.eps = 0; S.rate = 1; S.sys = Y; S.GM = GM; S.m[0] = GM; S.r[0] = Y.mid[1]; S.col[0] = Y.mid[2];
+    S.dt = Math.min(...B.map(b => b[8])) / S.k / 500;
+    S.pl = []; S.tr = []; S.trDT = GR_TARGET / 220; S.trN = 230; S.trT = 0;
+    B.forEach(([name, a0, e, inc, Om, om, lam, mu, P, rad, col], k) => {
+      const i = 1 + k, a = a0 * sc, M = (lam - Om - om) * d2r, mm = GM * (1 + mu);
+      let E = M; for (let t = 0; t < 30; t++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));   // (Kepler's equation, by Newton's method)
+      const nn = Math.sqrt(mm / (a * a * a)), q = 1 - e * Math.cos(E), X = a * (Math.cos(E) - e), Yv = a * Math.sqrt(1 - e * e) * Math.sin(E);
+      const VX = -Math.sin(E) * nn * a / q, VY = Math.sqrt(1 - e * e) * Math.cos(E) * nn * a / q;
+      // (from the orbit's own plane to the ecliptic's: turned by ω, tipped by i about the node's line, turned by Ω; the ecliptic is the cube's level)
+      const rot = (u, v) => { const co = Math.cos(om * d2r), so = Math.sin(om * d2r), ci = Math.cos(inc * d2r), si = Math.sin(inc * d2r), cO = Math.cos(Om * d2r), sO = Math.sin(Om * d2r);
+        const x1 = co * u - so * v, y1 = so * u + co * v, x2 = x1, y2 = ci * y1, z2 = si * y1; return [cO * x2 - sO * y2, sO * x2 + cO * y2, z2]; };
+      const p = rot(X, Yv), v = rot(VX, VY);
+      S.x[i] = p[0]; S.z[i] = -p[1]; S.y[i] = p[2]; S.vx[i] = v[0]; S.vz[i] = -v[1]; S.vy[i] = v[2];
+      S.m[i] = mu * GM; S.r[i] = rad; S.col[i] = col;
+      S.pl.push({ i, name, P, nx: 0, ny: 1, nz: 0, ang: 0, laps: 0, T: 0, t0: 0, last: null }); S.tr.push({ i, p: [] });
+    });
+    // each planet's own orbit's pole, for timing it once round; and the whole moved so it does not drift
+    for (const P of S.pl){ const i = P.i, cx = S.y[i] * S.vz[i] - S.z[i] * S.vy[i], cy = S.z[i] * S.vx[i] - S.x[i] * S.vz[i], cz = S.x[i] * S.vy[i] - S.y[i] * S.vx[i], L = Math.hypot(cx, cy, cz); P.nx = cx / L; P.ny = cy / L; P.nz = cz / L; }
+    let mt = 0, px = 0, py = 0, pz = 0, qx = 0, qy = 0, qz = 0;
+    for (let i = 0; i < n; i++){ mt += S.m[i]; px += S.m[i] * S.vx[i]; py += S.m[i] * S.vy[i]; pz += S.m[i] * S.vz[i]; qx += S.m[i] * S.x[i]; qy += S.m[i] * S.y[i]; qz += S.m[i] * S.z[i]; }
+    for (let i = 0; i < n; i++){ S.vx[i] -= px / mt; S.vy[i] -= py / mt; S.vz[i] -= pz / mt; S.x[i] -= qx / mt; S.y[i] -= qy / mt; S.z[i] -= qz / mt; }
+    return S;
+  }
   const gravity = {
     name: 'Gravity lab',
     realtime: true,
@@ -31751,6 +31820,9 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
       if (S.kind === 'column'){ const m = g => Math.hypot(g[0], g[1], g[2]), inS = S.body.parts.some(P => P.hole && Math.hypot(...S.probe) < P.hole);
         return 'Gravity lab — the column: ' + S.body.name + ' · the pull summed from each direction\'s column (gold) ' + m(S.gCol).toFixed(3) + ', Newton\'s mass by mass (white) ' + m(S.gNew).toFixed(3)
           + (inS ? ' · inside the shell every column has its equal opposite: no pull' : '') + ' · ' + ts; }
+      if (S.kind === 'real'){ const Y = S.sys, got = S.pl.filter(P => P.T > 0);
+        return 'Gravity lab — the real sky: ' + Y.name + ' · 1 s here is ' + grUnit(S.k, Y.unit) + ' · once round, measured (real): '
+          + (got.length ? got.map(P => P.name + ' ' + grUnit(P.T * S.k, Y.unit) + ' (' + grUnit(P.P, Y.unit) + ')').join(', ') : 'timing…') + (Y.note ? ' · ' + Y.note : '') + ' · ' + ts; }
       if (S.kind === 'jeans') return 'Gravity lab — clumping: ' + S.n + ' bodies spread evenly, warm, in a box that wraps round · Jeans length ' + S.lamJ.toFixed(1) + ', half the box: ripples wider than it fall in · '
         + Math.round(100 * (S.clumped || 0)) + '% in clumps (gold) · ' + (gvEnergy(S).K / S.K0).toFixed(2) + '× as warm as at the start (gravity heats what it gathers) · ' + ts;
       if (S.kind === 'lens'){ const u = glzU(S), nm = ['a point mass', 'a cluster of 40 inside the ring (the same ring: only the mass inside counts)', 'two masses', 'a point mass before a galaxy', 'a cluster of 30 wider than the ring before a galaxy'][S.lv - 1];
@@ -31775,7 +31847,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
       const dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, 7); ctx.fill(); };
       dot(0.5, 0.52, 0.08, '#f2c14e'); dot(0.83, 0.42, 0.04, '#6fb3ff'); dot(0.33, 0.6, 0.03, '#e8843a');
     },
-    _debug: { GVS, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
+    _debug: { GVS, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, grNew, GR_SYS, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
   };
   return [app, gas, gravity];
 })();

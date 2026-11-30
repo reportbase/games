@@ -1982,3 +1982,14 @@ warm, energy kept to 10⁻⁴; the same gas three times as warm (Jeans length 1.
 the box, mass 20, 120 to 360 bodies) clumped within 5 s and grew 35 times as warm; and a fixed crowding radius (0.45) undercounted the small
 boards' clumps (each body heavier, fewer to a clump), so the radius now goes with the count. About 125 ms of stepping a second at 300 bodies.
 Part 5's gravity check gained a third line; run alone it passes.
+
+**Gravity lab: the real sky** (30 Nov 2026: "This is a very good playground.", then "Real work presets"). A ninth experiment (`'real'`,
+`grNew`, `GR_SYS`), real systems by the level: the Earth and the Moon with a geostationary satellite; the inner planets; Jupiter's four great
+moons; the outer planets; TRAPPIST-1. Each body set on its orbit from its elements (a, e, i, Ω, ω, the mean longitude; Kepler's equation by
+Newton's method; the ecliptic the cube's level), its mass a share of the middle body's, and left to Newton. The only number given the clock is
+the middle body's GM, from the farthest body's period, so it takes 24 s (`GR_TARGET`); every other period is the physics', timed once round
+(`gvWatch`, as Kepler's) and set beside the real one in the title, with how much real time a second here is. Distances to scale, sizes not;
+the planets' phases are not today's, said in the title. Jupiter's moons set in their Laplace resonance, TRAPPIST-1's planets in their chain.
+Measured over 26 s: every period within 0.15% of the real one but the outer planets (Saturn 0.76% short: Jupiter's pull), energy kept to 10⁻⁶,
+Laplace's angle 179°. The clock was first set from the list's last body, which for the Earth is the satellite: the Moon then took 24 days a
+second and never came round; now it is the farthest. Part 5's gravity check gained a fourth line; run alone with the other three, all pass.

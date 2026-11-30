@@ -1920,6 +1920,20 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, clumping: ${gj.c0} in clumps at the start, ${gj.c30} after 30 s, ${gj.warm}× as warm, energy kept to ${gj.dE}; three times as warm (Jeans length past the box) ${gj.warm30}`);
   }
 
+  // (Nov 30: "Real work presets"): each real system's bodies, given only the outermost one's period, go round in their real periods (to 1%),
+  // their energy kept; Jupiter's moons keep their Laplace resonance (Io − 3·Europa + 2·Ganymede at 180°)
+  {
+    const gr = await page.evaluate(() => { const D = window.getFieldApp()._debug, out = { kind: D.GV_KINDS[8], sys: [] };
+      for (const lv of [1, 2, 3, 4, 5]){ const S = D.gvNew(8, lv); while (S.t < 26) D.gvStep(S, D.gvH(S));
+        const worst = Math.max(...S.pl.map(P => P.T ? Math.abs(P.T * S.k / P.P - 1) : 1));
+        let lap = null; if (lv === 3){ const L = i => Math.atan2(-(S.z[i] - S.z[0]), S.x[i] - S.x[0]) * 180 / Math.PI; lap = ((L(1) - 3 * L(2) + 2 * L(3)) % 360 + 360) % 360; }
+        out.sys.push({ name: S.sys.name, worst: +worst.toFixed(4), dE: Math.abs(D.gvEnergy(S).E / S.E0 - 1), lap }); }
+      return out; });
+    const ok = gr.kind === 'real' && gr.sys.every(y => y.worst < 0.01 && y.dE < 1e-4) && Math.abs(gr.sys[2].lap - 180) < 5;
+    if (!ok) failures.push('[gravity real] ' + JSON.stringify(gr));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, the real sky: periods against the real ones, worst ${gr.sys.map(y => y.name + ' ' + y.worst).join(', ')}; Laplace's angle ${gr.sys[2].lap && gr.sys[2].lap.toFixed(1)}°`);
+  }
+
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }
