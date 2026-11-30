@@ -30554,7 +30554,7 @@ const BLOCKOUT_APP = (() => {
      on the white shot, the ring nudged the aim and set the power); that is gone.
    - THE RULES it plays by: every ball down is one fewer; the white down comes back to its start and costs a shot more; at three times par the
      game is over. Its stars against par, and then the board racks its next game. */
-const ZEROG_APP = (() => {
+const [ZEROG_APP, GASLAB_APP] = (() => {
   const ZG_F = 0.72, ZG_R = 0.42, BASE = 0x0e1420, EDGE = 0x9fb4cc, HOLE = 0x05070a;
   const COLS = [0xf2f0ea, 0xe8c12a, 0x2a5fc8, 0xc8312b, 0x6a2bb0, 0xe07a1f, 0x1f8a3a, 0x7a1f1f, 0x18181c, 0xf0d860, 0x6f9be8, 0xe86a5e, 0xa477d8, 0xf4a860, 0x5cc27a, 0xb04a4a];
   // per level: the pyramid's layers (10 or 20 or 35 balls), the pockets' reach from the corner point, and the steady player's aim (radians)
@@ -31048,7 +31048,171 @@ const ZEROG_APP = (() => {
     _debug: { set ZW_LITE(v){ ZW_LITE = v; }, ZW, ZW_N, zgWorkers, zgWorkerSrc, zgPlanGen, SPEEDS, speedOf, glowOf, glowColor, endGame, BG, LV, PAR_K, heard, SND, zgSim, zgCands, zgFirst, rackOf, newGame, aimAt, finish, planGen, autoGame, itemsOf, parOf, left, bgOf, levelAt, boardIdx,
               ZG_CORNERS, ZG_H, ZG_R, levelOf: (c, r) => lvOf(c, r), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; } },
   };
-  return app;
+  /* ═══ GAS LAB (Nov 30: "Seems to me that this demo could be a playground to visualize many 3d phenomenon", then "New app, start with the gas
+     and mixing"). Zero-g pool's cube made a playground for what many balls in a box do: its frame, glass, framing, balls and shadows, here in its
+     closure, nothing copied. Every board is an experiment, by its number: even boards a gas, odd boards mixing; the level by its ring sets how many
+     balls (60 to 260). The balls are perfectly elastic, with no drag, no pockets and no friction: nothing is lost, so what the box does it does for
+     ever, and only the arrangement changes.
+     - THE GAS: every ball starts at the same speed in a random direction. Each is coloured by its speed against the root-mean-square speed (deep
+       blue slow, white at the mean, red fast), so the cube starts one colour and is soon speckled; a histogram on the cube's floor at the front
+       counts the speeds and the gold dots over it are Maxwell's law for the same energy, f(v) ∝ v²·e^(−v²/a²), which the bars come to fill
+       (the spread of speeds every gas in the world settles into, from collisions alone). The title gives the temperature (the mean kinetic
+       energy a ball, in the box's own units) and the pressure (momentum given the glass, a second, over its area); the energy never changes.
+     - MIXING: the left half red and the right half blue, at one speed. A gold bar on the floor is how mixed they are: the entropy of mixing over
+       the cube cut in 2 × 2 × 2 cells, each cell's share of red and blue counted in bits and weighed by its balls, as a share of the most it can
+       be (all evenly mixed). (4 × 4 × 4 left two balls a cell, and a cell of one ball counts as unmixed: the measure stayed low and jumped about.)
+       It rises to near 100% and does not come back down: nothing in the rules prefers mixed to unmixed, but there are vastly more mixed
+       arrangements (the arrow of time). The mixing boards' balls start slower (GL_MIX_V, 0.35 against the gas's 3; at 0.7 most of it in 10 s), or they mix in 3 s, too fast
+       to watch. Once mixed past GL_MIXED (85%; a small board's measure wavers 0.86 to 0.96 when it is) for 4 s the board starts again separated.
+     Stepped in GL_SUB steps a frame, every ball moved, then the touching pairs found in a grid of cells a ball across and pushed apart along
+     their line of centres (equal masses: the velocities along it exchanged); a ball meeting the glass comes back as it went. The boards' share of
+     time (`GL_MS` a frame, the framed board first) is spent where the boards are; a board that misses frames steps the time it had, up to
+     `GL_CATCH`, so far boards run slower when the page is busy, never wrong. Watched only, as zero-g pool's boards are. */
+  const GL_H = ZG_H, GL_N = [60, 100, 150, 200, 260], GL_R = 0.16, GL_V0 = 3, GL_SUB = 1 / 120, GL_CATCH = 0.1, GL_MS = 8, GL_CELLS = 2, GL_MIX_V = 0.35, GL_MIXED = 0.85, GL_BINS = 14, GL_VMAX = 2.6;
+  const GDL = ARCADE.difficulty('gaslab.level', 'Every board its own box: more balls the farther it is from the corner.');
+  const glLevel = idx => BOARD_KIT.levelAt(idx, GDL);
+  const GLS = new Map(), GL_CAP = 600;
+  let GLIVE = null, glFrame = -1, glUsed = 0;
+  function glNew(idx, lv, run = 0){
+    const kind = idx % 2 === 0 ? 'gas' : 'mix', n = GL_N[lv - 1], R = rng(idx * 104729 + 17 + run * 7919), lim = GL_H - GL_R;
+    const x = new Float64Array(n), y = new Float64Array(n), z = new Float64Array(n), vx = new Float64Array(n), vy = new Float64Array(n), vz = new Float64Array(n), red = new Uint8Array(n);
+    for (let i = 0; i < n; i++){
+      const side = kind === 'mix' ? (i < n / 2 ? -1 : 1) : 0;
+      for (let t = 0; t < 200; t++){
+        const px = side ? side * (0.15 + R() * (lim - 0.15)) : (R() * 2 - 1) * lim, py = (R() * 2 - 1) * lim, pz = (R() * 2 - 1) * lim;
+        let ok = true; for (let j = 0; j < i && ok; j++){ const dx = px - x[j], dy = py - y[j], dz = pz - z[j]; if (dx * dx + dy * dy + dz * dz < 4.4 * GL_R * GL_R) ok = false; }
+        if (ok || t === 199){ x[i] = px; y[i] = py; z[i] = pz; break; } }
+      // (a direction even over the sphere: a point even in the cube kept when inside the ball, made a unit; no turn worked out)
+      let dx, dy, dz, l2; do { dx = R() * 2 - 1; dy = R() * 2 - 1; dz = R() * 2 - 1; l2 = dx * dx + dy * dy + dz * dz; } while (l2 > 1 || l2 < 1e-4);
+      const k = (kind === 'mix' ? GL_MIX_V : GL_V0) / Math.sqrt(l2); vx[i] = dx * k; vy[i] = dy * k; vz[i] = dz * k; red[i] = side < 0 ? 1 : 0;
+    }
+    return { idx, lv, kind, run, n, x, y, z, vx, vy, vz, red, t: 0, at: performance.now(), push: 0, pushT: 0, pressure: 0, mixed: 0, mixedAt: 0 };
+  }
+  function glStep(S, h){
+    const { n, x, y, z, vx, vy, vz } = S, lim = GL_H - GL_R;
+    for (let i = 0; i < n; i++){
+      x[i] += vx[i] * h; y[i] += vy[i] * h; z[i] += vz[i] * h;
+      if (x[i] > lim){ x[i] = 2 * lim - x[i]; if (vx[i] > 0){ S.push += 2 * vx[i]; vx[i] = -vx[i]; } } else if (x[i] < -lim){ x[i] = -2 * lim - x[i]; if (vx[i] < 0){ S.push -= 2 * vx[i]; vx[i] = -vx[i]; } }
+      if (y[i] > lim){ y[i] = 2 * lim - y[i]; if (vy[i] > 0){ S.push += 2 * vy[i]; vy[i] = -vy[i]; } } else if (y[i] < -lim){ y[i] = -2 * lim - y[i]; if (vy[i] < 0){ S.push -= 2 * vy[i]; vy[i] = -vy[i]; } }
+      if (z[i] > lim){ z[i] = 2 * lim - z[i]; if (vz[i] > 0){ S.push += 2 * vz[i]; vz[i] = -vz[i]; } } else if (z[i] < -lim){ z[i] = -2 * lim - z[i]; if (vz[i] < 0){ S.push -= 2 * vz[i]; vz[i] = -vz[i]; } }
+    }
+    // the touching pairs, in a grid of cells a ball across
+    const cs = 2 * GL_R + 1e-6, side = Math.ceil(2 * GL_H / cs) + 1, head = S.head && S.head.length === side * side * side ? S.head.fill(-1) : (S.head = new Int32Array(side * side * side).fill(-1)), next = S.next || (S.next = new Int32Array(n)), cell = S.cell || (S.cell = new Int32Array(n));
+    const ci = v => Math.min(side - 1, Math.max(0, Math.floor((v + GL_H) / cs)));
+    for (let i = 0; i < n; i++){ const c = (ci(x[i]) * side + ci(y[i])) * side + ci(z[i]); cell[i] = c; next[i] = head[c]; head[c] = i; }
+    const rr = 4 * GL_R * GL_R;
+    for (let i = 0; i < n; i++){
+      const cx = ci(x[i]), cy = ci(y[i]), cz = ci(z[i]);
+      for (let a = cx - 1; a <= cx + 1; a++) if (a >= 0 && a < side) for (let b = cy - 1; b <= cy + 1; b++) if (b >= 0 && b < side) for (let e = cz - 1; e <= cz + 1; e++) if (e >= 0 && e < side)
+        for (let j = head[(a * side + b) * side + e]; j >= 0; j = next[j]){ if (j <= i) continue;
+          const dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i], d2 = dx * dx + dy * dy + dz * dz; if (!(d2 < rr) || d2 === 0) continue;
+          const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d, over = (2 * GL_R - d) / 2;
+          x[i] -= nx * over; y[i] -= ny * over; z[i] -= nz * over; x[j] += nx * over; y[j] += ny * over; z[j] += nz * over;
+          const vr = (vx[j] - vx[i]) * nx + (vy[j] - vy[i]) * ny + (vz[j] - vz[i]) * nz; if (!(vr < 0)) continue;
+          vx[i] += vr * nx; vy[i] += vr * ny; vz[i] += vr * nz; vx[j] -= vr * nx; vy[j] -= vr * ny; vz[j] -= vr * nz; }
+    }
+    S.t += h;
+  }
+  // how mixed: the entropy of mixing over GL_CELLS³ cells, a share of the most it can be
+  function glMixed(S){
+    const C = GL_CELLS, k = C / (2 * GL_H), cnt = new Float64Array(C * C * C), rd = new Float64Array(C * C * C), q = v => Math.min(C - 1, Math.max(0, Math.floor((v + GL_H) * k)));
+    for (let i = 0; i < S.n; i++){ const c = (q(S.x[i]) * C + q(S.y[i])) * C + q(S.z[i]); cnt[c]++; rd[c] += S.red[i]; }
+    let H = 0; for (let c = 0; c < cnt.length; c++){ if (!cnt[c]) continue; const p = rd[c] / cnt[c]; if (p > 0 && p < 1) H += cnt[c] * -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p)); }
+    const pAll = 0.5, Hmax = S.n * -(pAll * Math.log2(pAll) + (1 - pAll) * Math.log2(1 - pAll));
+    return H / Hmax;
+  }
+  function glOf(c, r){
+    const key = gkey(c, r); let S = GLS.get(key);
+    if (S){ GLS.delete(key); GLS.set(key, S); } else { const idx = boardIdx(c, r); S = glNew(idx, glLevel(idx)); GLS.set(key, S); if (GLS.size > GL_CAP) GLS.delete(GLS.keys().next().value); }
+    return S;
+  }
+  // step a board on to now, within the boards' share of the frame (the framed board first)
+  function glAdvance(S, framed){
+    const now = performance.now(), want = Math.min(GL_CATCH, (now - S.at) / 1000); S.at = now;
+    const f = (typeof window !== 'undefined' && window.FIELD_WORLD && window.FIELD_WORLD.frameNo) || Math.floor(now / 16);
+    if (f !== glFrame){ glFrame = f; glUsed = 0; }
+    if (!framed && glUsed > GL_MS) return;
+    const t0 = performance.now(); let left = want; while (left > 1e-9){ const h = Math.min(GL_SUB, left); glStep(S, h); left -= h; }
+    glUsed += performance.now() - t0;
+    S.pushT += want; if (S.pushT >= 1){ S.pressure = S.push / S.pushT / (6 * (2 * GL_H) * (2 * GL_H)); S.push = 0; S.pushT = 0; }
+    if (S.kind === 'mix'){ S.mixed = glMixed(S); if (S.mixed > GL_MIXED){ if (!S.mixedAt) S.mixedAt = now; } else S.mixedAt = 0; }
+    if (S.kind === 'gas' && S.t > 60){ const T = glNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
+    if (S.kind === 'mix' && S.mixedAt && now - S.mixedAt > 4000){ const T = glNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
+  }
+  const lerp3 = (a, b, t) => { const A = [(a >> 16) & 255, (a >> 8) & 255, a & 255], B = [(b >> 16) & 255, (b >> 8) & 255, b & 255];
+    return (Math.round(A[0] + (B[0] - A[0]) * t) << 16) | (Math.round(A[1] + (B[1] - A[1]) * t) << 8) | Math.round(A[2] + (B[2] - A[2]) * t); };
+  const GL_SLOW = 0x2a5fe8, GL_MID = 0xf2f0ea, GL_FAST = 0xe83a2a, GL_RED = 0xe0443a, GL_BLUE = 0x3a6fe0, GL_GOLD = 0xf2c14e;
+  const speedCol = (v, vrms) => { const t = Math.min(1, v / (2 * vrms)); return t < 0.5 ? lerp3(GL_SLOW, GL_MID, t * 2) : lerp3(GL_MID, GL_FAST, (t - 0.5) * 2); };
+  // a bar standing on the cube's floor plane outside the glass, at the front: u along the front edge from 0 to 1, height h (in the box's units)
+  const floorBar = (u, w, h, color, kind) => ({ kind: kind || 'glBar', ...UV(-GL_H + u * 2 * GL_H, -GL_H + h / 2, GL_H + 0.6), scale: 1, sx: w * K, sy: Math.max(0.01, h) * K, sz: 0.25 * K, color });
+  function glItems(S){
+    const out = frameItems(EDGE).slice(), n = S.n;
+    let e2 = 0; for (let i = 0; i < n; i++) e2 += S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i];
+    const vrms = Math.sqrt(e2 / n);
+    const hist = new Float64Array(GL_BINS), vtop = GL_VMAX * vrms;
+    for (let i = 0; i < n; i++){
+      const v = Math.sqrt(S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i]);
+      out.push({ kind: 'glBall', ...UV(S.x[i], S.y[i], S.z[i]), scale: 2 * GL_R * K, color: S.kind === 'gas' ? speedCol(v, vrms) : (S.red[i] ? GL_RED : GL_BLUE) });
+      if (S.kind === 'gas'){ const b = Math.floor(v / vtop * GL_BINS); if (b >= 0 && b < GL_BINS) hist[b]++; }
+    }
+    if (S.kind === 'gas'){
+      // the speeds counted, and Maxwell's law for the same energy over them: f(v) = 4π (3/2π vrms²)^(3/2) v² e^(−3v²/2vrms²), as a share a bin
+      // (sized so Maxwell's peak stands at 0.4 of the cube's height, a bar no taller than 0.9 of it: at the start every ball is in one bar)
+      const dv = vtop / GL_BINS, a2 = 2 * vrms * vrms / 3, norm = 4 / Math.sqrt(Math.PI) / Math.pow(a2, 1.5), wantOf = vm => n * norm * vm * vm * Math.exp(-vm * vm / a2) * dv;
+      let peak = 0; for (let b = 0; b < GL_BINS; b++) peak = Math.max(peak, wantOf((b + 0.5) * dv));
+      const scale = 0.4 * 2 * GL_H / Math.max(1, peak);
+      for (let b = 0; b < GL_BINS; b++){
+        const vm = (b + 0.5) * dv, want = wantOf(vm), u = (b + 0.5) / GL_BINS;
+        out.push(floorBar(u, 0.8 * 2 * GL_H / GL_BINS, Math.min(0.9 * 2 * GL_H, hist[b] * scale), speedCol(vm, vrms)));
+        out.push({ kind: 'glDot', ...UV(-GL_H + u * 2 * GL_H, -GL_H + want * scale, GL_H + 0.6), scale: 0.14 * K, color: GL_GOLD });
+      }
+    } else {
+      out.push(floorBar(0.5, 2 * GL_H, 0.12, 0x2a3446));
+      out.push({ kind: 'glBar', ...UV(-GL_H + S.mixed * GL_H, -GL_H + 0.08, GL_H + 0.6), scale: 1, sx: Math.max(0.01, S.mixed * 2 * GL_H) * K, sy: 0.16 * K, sz: 0.28 * K, color: GL_GOLD });
+    }
+    return out;
+  }
+  const gas = {
+    name: 'Gas lab',
+    realtime: true,
+    get frameFit(){ try { const F = fitCube(); if (F) return F.af; } catch {} return 3; },
+    get frameLift(){ try { const F = fitCube(); if (F) return F.rows; } catch {} return 1; },
+    pitchFloor: 3,
+    pitchMax: 89,
+    fitView(F){ F.st.pitch = 40; zoomBoardToFit(); },
+    cellFar: { light: 0x1a2433, dark: BASE },
+    itemMinPx: 3,
+    itemGeometries: {
+      zgBar: T => new T.BoxGeometry(1, 1, 1),
+      zgGlass: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.opacity = 0.05; g.userData.unlit = true; return g; },
+      glBall: T => new T.SphereGeometry(0.5, 12, 9),
+      glBar: T => new T.BoxGeometry(1, 1, 1),
+      glDot: T => { const g = new T.SphereGeometry(0.5, 8, 6); g.userData.unlit = true; return g; },
+    },
+    cellGrid(){ return { n: 1, colors: [BASE] }; },
+    cellItems(c, r){ const S = glOf(c, r); glAdvance(S, !!(GLIVE && GLIVE.c === c && GLIVE.r === r)); return glItems(S); },
+    menu: [{ head: 'Gas lab', items: [{ label: GDL.item.label, title: GDL.item.title, on(){ GDL.item.on(); GLS.clear(); try { fieldItemsChanged(); } catch {} } }] }],
+    cellTitle(c, r){
+      const S = glOf(c, r); let e2 = 0; for (let i = 0; i < S.n; i++) e2 += S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i];
+      const T = e2 / S.n / 3;
+      return S.kind === 'gas'
+        ? 'Gas lab — a gas of ' + S.n + ' balls · the speeds (bars) settling into Maxwell\'s law (gold) · temperature ' + T.toFixed(2) + ' · pressure ' + S.pressure.toFixed(3) + ' · ' + Math.round(S.t) + ' s'
+        : 'Gas lab — mixing ' + S.n + ' balls, red and blue · ' + Math.round(100 * S.mixed) + '% mixed (gold bar) · ' + Math.round(S.t) + ' s';
+    },
+    onReset(c, r){ GLS.delete(gkey(c, r)); GLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
+    onFramed(c, r){ GLIVE = c == null ? null : { c, r }; },
+    onCellTap(c, r, u, v){ const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1); return !off && !!(GLIVE && GLIVE.c === c && GLIVE.r === r); },
+    drawIcon(ctx, sz){
+      ctx.fillStyle = '#0e1420'; ctx.fillRect(0, 0, sz, sz);
+      const a = sz * 0.2, b = sz * 0.62, o = sz * 0.16;
+      ctx.strokeStyle = '#9fb4cc'; ctx.lineWidth = Math.max(1, sz * 0.025);
+      ctx.strokeRect(a, a + o * 0.6, b, b); ctx.strokeRect(a + o, a - o * 0.4, b, b);
+      const R = rng(7); for (let i = 0; i < 22; i++){ const x = a + 0.08 * sz + R() * (b - 0.1 * sz), y = a + R() * b, c = i < 11 ? '#e0443a' : '#3a6fe0';
+        ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + (i < 11 ? 0 : 0), y, sz * 0.025, 0, 7); ctx.fill(); }
+    },
+    _debug: { GLS, glNew, glStep, glMixed, glOf, glItems, glAdvance, GL_N, GL_R, GL_H, levelOf: (c, r) => glLevel(boardIdx(c, r)), get LIVE(){ return GLIVE; }, set LIVE(v){ GLIVE = v; } },
+  };
+  return [app, gas];
 })();
 /* ═══ EDIT KIT (Oct 27: "what other needlessly complicated things could be removed?", then "remove dead code and the shared
    kits"): six games make their own boards in the bottom row (the tilt maze, Sokoban, tower defense, pinball, trick shots and
@@ -66619,7 +66783,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, ZEROG_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, ZEROG_APP, GASLAB_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -66628,7 +66792,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [ZEROG_APP, 'zerogpool'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
