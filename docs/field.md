@@ -810,3 +810,5 @@ Four of smoke part 1's checks had been failing since the Nov 28 changes, on `mai
   the 495 boards of 12–50 px took 23.5 ms a frame of asks before and none now; all the boards' asks 43 ms a frame before the pixel rule, 27 now (two
   frames: rough). `fieldFar.frozen` counts the asks saved, `fieldFar.small()` lists the small boards kept. Part 1's "far boards" check: zoomed out in
   9-ball, 495 of 495 boards under 50 px not asked again in 3 s (checkers' boards meet the far field before they are 50 px across).
+  Neither the freeze nor the pixel rule applies to an app with `afterItems`, which gathers every board asked into one batch: Levels lays all its
+  bodies as one mesh from those asks, and frozen boards fell out of it (part 1's levels check: 265 boards climbed against 1,398).

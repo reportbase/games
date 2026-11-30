@@ -67444,7 +67444,8 @@ function _boardItems(app, ix, iz, bp, framed, cx, cz, bWX, bWZ){
     _itemCache.set(key, { items: L, h: 0, at: _itemFrame, seen: _itemFrame, epoch: _itemEpoch }); return L; }
   // (a small board kept until its pieces could have moved a pixel on the screen: FAR BOARDS, ASKED AS OFTEN AS THEY CAN SHOW IT, Nov 29)
   const tNow = performance.now();
-  if (C && bp < FAR_PX && C.epoch === _itemEpoch && (bp < FREEZE_PX || C.due > tNow) && C.bp && Math.abs(bp - C.bp) < 0.05 * C.bp){ C.seen = _itemFrame; FAR_N.kept++; if (bp < FREEZE_PX) FAR_N.frozen++; return C.items; }
+  // (not for an app that gathers every board asked into one batch, `afterItems`: Levels lays all its bodies as one mesh from those asks, Nov 30)
+  if (C && bp < FAR_PX && !app.afterItems && C.epoch === _itemEpoch && (bp < FREEZE_PX || C.due > tNow) && C.bp && Math.abs(bp - C.bp) < 0.05 * C.bp){ C.seen = _itemFrame; FAR_N.kept++; if (bp < FREEZE_PX) FAR_N.frozen++; return C.items; }
   if (bp < FAR_PX){ const w = FAR_N.why; w[!C ? 'new' : C.epoch !== _itemEpoch ? 'epoch' : !(C.due > tNow) ? 'due' : 'size']++; }
   const L = app.cellItems(ix, iz, bp), h = _itemsHash(L);   // (at its own size, as the selected board is: Oct 12)
   if (!C || C.h !== h) REST.change = performance.now();      // (something on the boards moved: the field does not rest yet)
