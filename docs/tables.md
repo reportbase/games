@@ -1971,3 +1971,14 @@ in about 16 times a second, the others 4.
   Measured: the source behind the mass, one ring at radius 1.30 (the cluster inside it the same 1.30); off the line, two images. The title
   gives the source's offset in ring radii and the arcs seen, and for the point mass Paczyński's brightening.
 Part 5's gravity check gained a second line holding these. Run alone it passes.
+
+**Gravity lab: clumping** (30 Nov 2026: "Is gravity a organizer", then "Add the Jeans clumping experiment"). An eighth experiment
+(`'jeans'`, `gjNew`, `gjClumped`, `gjItems`; the boards go round eight). 100 to 300 equal bodies (`GJ_N`, total mass `GJ_M` 6) spread evenly
+through the cube with a normal spread of speeds, in a box that wraps round (`S.per`: positions wrapped after each drift, each pair pulled by
+the nearest copy in `gvAccel` and `gvEnergy`), so an endless even gas with no middle. The speeds are set so the Jeans length is half the box:
+it breaks into clumps that merge, each body coloured blue to gold by how crowded it is (5 or more others where an even spread would have 0.3 of
+one, `gjNear`), and warms as they bind (negative heat capacity). Measured: 0% in clumps at the start, 30–50% by 10–30 s, 8 to 12 times as
+warm, energy kept to 10⁻⁴; the same gas three times as warm (Jeans length 1.5 boxes) 0% after 30 s. The first try (Jeans length a quarter of
+the box, mass 20, 120 to 360 bodies) clumped within 5 s and grew 35 times as warm; and a fixed crowding radius (0.45) undercounted the small
+boards' clumps (each body heavier, fewer to a clump), so the radius now goes with the count. About 125 ms of stepping a second at 300 bodies.
+Part 5's gravity check gained a third line; run alone it passes.

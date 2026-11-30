@@ -1901,10 +1901,23 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       out.ring1 = ring(1); out.ring2 = ring(2);
       const L = D.gvNew(6, 1); L.src = [1.2, 0.18]; D.glzTrace(L); out.off = L.arcs;
       return out; });
-    const ok = gc.kinds.endsWith('column,lens') && gc.col.every(c => c.worst < (c.name === 'a rod' ? 0.06 : 0.015)) && gc.col[1].inner < 0.01
+    const ok = gc.kinds.includes('column,lens') && gc.col.every(c => c.worst < (c.name === 'a rod' ? 0.06 : 0.015)) && gc.col[1].inner < 0.01
       && Math.abs(gc.ring1.r - 1.3) < 0.06 && gc.ring1.arcs === 1 && Math.abs(gc.ring2.r - gc.ring1.r) < 0.05 && gc.off === 2;
     if (!ok) failures.push('[gravity column/lens] ' + JSON.stringify(gc));
     console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, the column and the lens: columns against Newton ${gc.col.map(c => c.name + ' ' + c.worst).join(', ')}; inside the shell ${gc.col[1].inner}; the ring at ${gc.ring1.r} (a cluster inside it ${gc.ring2.r}), ${gc.off} images off the line`);
+  }
+
+  // (Nov 30: "Add the Jeans clumping experiment"): an even warm gas in a wrapping box breaks into clumps and warms as they bind, its energy
+  // kept; the same gas three times as warm (its Jeans length longer than the box) stays even
+  {
+    const gj = await page.evaluate(() => { const D = window.getFieldApp()._debug, out = { kind: D.GV_KINDS[7] };
+      const S = D.gvNew(7, 3); out.c0 = D.gjClumped(S); while (S.t < 30) D.gvStep(S, D.gvH(S));
+      out.c30 = +D.gjClumped(S).toFixed(2); out.warm = +(D.gvEnergy(S).K / S.K0).toFixed(1); out.dE = +Math.abs(D.gvEnergy(S).E / S.E0 - 1).toFixed(4);
+      const W = D.gvNew(7, 3); for (let i = 0; i < W.n; i++){ W.vx[i] *= 3; W.vy[i] *= 3; W.vz[i] *= 3; } while (W.t < 30) D.gvStep(W, D.gvH(W)); out.warm30 = +D.gjClumped(W).toFixed(2);
+      return out; });
+    const ok = gj.kind === 'jeans' && gj.c0 < 0.05 && gj.c30 > 0.2 && gj.warm > 3 && gj.dE < 0.01 && gj.warm30 < 0.1;
+    if (!ok) failures.push('[gravity jeans] ' + JSON.stringify(gj));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, clumping: ${gj.c0} in clumps at the start, ${gj.c30} after 30 s, ${gj.warm}× as warm, energy kept to ${gj.dE}; three times as warm (Jeans length past the box) ${gj.warm30}`);
   }
 
 } catch (e){
