@@ -30554,7 +30554,7 @@ const BLOCKOUT_APP = (() => {
      on the white shot, the ring nudged the aim and set the power); that is gone.
    - THE RULES it plays by: every ball down is one fewer; the white down comes back to its start and costs a shot more; at three times par the
      game is over. Its stars against par, and then the board racks its next game. */
-const [ZEROG_APP, GASLAB_APP] = (() => {
+const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
   const ZG_F = 0.72, ZG_R = 0.42, BASE = 0x0e1420, EDGE = 0x9fb4cc, HOLE = 0x05070a;
   const COLS = [0xf2f0ea, 0xe8c12a, 0x2a5fc8, 0xc8312b, 0x6a2bb0, 0xe07a1f, 0x1f8a3a, 0x7a1f1f, 0x18181c, 0xf0d860, 0x6f9be8, 0xe86a5e, 0xa477d8, 0xf4a860, 0x5cc27a, 0xb04a4a];
   // per level: the pyramid's layers (10 or 20 or 35 balls), the pockets' reach from the corner point, and the steady player's aim (radians)
@@ -31319,7 +31319,256 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
     },
     _debug: { GLS, GSND, glHeard, glSound, glWall, GL_PIST_V, GL_PIST_T, glNew, glStep, glMixed, glClumped, glEnergy, GL_KINDS, glOf, glItems, glAdvance, GL_N, GL_R, GL_H, levelOf: (c, r) => glLevel(boardIdx(c, r)), get LIVE(){ return GLIVE; }, set LIVE(v){ GLIVE = v; } },
   };
-  return [app, gas];
+  /* ═══ GRAVITY LAB (Nov 30: "Create a new application for gravity"). Gas lab's cube, here in its closure, made a sky: bodies that pull one
+     another by Newton's law, a = G·m·r/|r|³ (G = 1 in the box's own units), and nothing else: no glass to bounce off (the cube's frame is there
+     to give the depth; what leaves it goes on, and is not drawn), no drag, no touches. Every board is an experiment, by its number, five of
+     them; the level by its ring sets how many bodies.
+     - KEPLER: a sun and 2 to 6 planets on orbits a little eccentric and a little tilted, each drawing its way behind it. Each planet's period is
+       timed as it goes once round the sun; the title gives T²·GM/(4π²a³), a the orbit's half-long axis worked out from its energy, which
+       Kepler's third law (1619) says is 1 for every planet whatever its size of orbit. (The planets pull one another a little: they are a
+       hundred-thousandth of the sun; at a thousandth, spaced as they are, they pulled one another a few percent off.) Measured: 1.000 to 1.004.
+     - A DOUBLE STAR: two stars on an eccentric orbit about each other, and a ring of dust (test grains: pulled, pulling nothing) round both.
+       Near the pair the pull swings every orbit and the inner ring is stirred off its circles (the grains turn red), some flung out or
+       swallowed; farther out it stays. The title gives the share stirred and how far out it reaches, in the stars' separation; orbits round a
+       binary hold only past about two to four times it, farther the more eccentric (Holman and Wiegert, 1999). Measured over a minute: at
+       eccentricity 0.1 a fifth to a third of the grains within 1.5 separations stirred, at 0.3 nearly all of them, at 0.5 nearly all within 1.5
+       and half to two-thirds out to 2.
+     - THREE BODIES: three equal masses, which have no general solution (Poincaré, 1890), on the orbits that are known: by the level, Lagrange's
+       triangle turning whole (1772; for equal masses it is unstable, and in a few turns it breaks), the figure eight (Moore 1993, proved by
+       Chenciner and Montgomery 2000), the butterfly and the moth (two of Šuvakov and Dmitrašinović's thirteen, 2013), and at level 5
+       Burrau's Pythagorean problem (1913): masses 3, 4 and 5 at the corners of a 3-4-5 triangle at rest, which dance and at last throw one out.
+       Each body draws its way. The periodic ones are checked when they are made: one period stepped from the start comes back to it.
+     - COLLAPSE: 60 to 250 equal bodies at rest in a ball fall together, pass through the middle, spring back and settle into a cluster, some
+       thrown out. The title gives the virial ratio 2K/|W| (kinetic over potential energy, twice), 0 at the start, which a settled cluster
+       holds near 1 (Clausius's virial theorem, 1870): "violent relaxation" (Lynden-Bell, 1967).
+     - TWO GALAXIES: two discs of stars (test grains about a heavy core each, round on circles) on an orbit that brings them close; the near
+       side of each is pulled out into a tail and a bridge (Toomre and Toomre, 1972, who made them so). The cores have no dust to give their
+       energy to, so they do not merge but pass again; the board starts again after two passes. The title gives the share of each disc's stars
+       pulled out past twice its radius.
+     Stepped by leapfrog (kick, drift, kick: steady in energy over many orbits), the pull softened over GV_EPS so two bodies passing close do not
+     fly apart in one step; the three bodies stepped finer as they come close (a step a small share of the time two of them take to meet).
+     The boards' share of time, a frame's GV_MS, the framed board first, as Gas lab's. */
+  const GV_H = ZG_H, GV_KINDS = ['kepler', 'binary', 'three', 'collapse', 'galaxies'], GV_MS = 8, GV_CATCH = 0.1;
+  const GVL = ARCADE.difficulty('gravity.level', 'Every board its own sky: more bodies the farther it is from the corner.');
+  const gvLevel = idx => BOARD_KIT.levelAt(idx, GVL);
+  const GVS = new Map(), GV_CAP = 600; let GVLIVE = null, gvFrame = -1, gvUsed = 0;
+  const GV_PAL = [0x6fb3ff, 0xe8843a, 0x7fdc8a, 0xd77ce0, 0xf2d36b, 0x5fd6d0, 0xff7a7a];
+  const GV_THREE = ['lagrange', 'eight', 'butterfly', 'moth', 'pythagoras'];
+  // Šuvakov and Dmitrašinović's planar orbits: x1 = (−1, 0), x2 = (1, 0), x3 = (0, 0), v1 = v2 = (p1, p2), v3 = −2(p1, p2), m = G = 1, period T
+  const GV_SD = { eight: [0.34711, 0.53273, 6.3250], butterfly: [0.30689, 0.12551, 6.2356], moth: [0.46444, 0.39606, 14.8939] };
+  function gvBody(n, nm){ return { n, nm, x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n), vx: new Float64Array(n), vy: new Float64Array(n),
+    vz: new Float64Array(n), ax: new Float64Array(n), ay: new Float64Array(n), az: new Float64Array(n), m: new Float64Array(n), col: new Uint32Array(n), r: new Float64Array(n), t: 0 }; }
+  // every body's pull: the massive ones (the first nm) on each other once a pair, and on the grains after them
+  function gvAccel(S){
+    const { n, nm, x, y, z, ax, ay, az, m } = S, e2 = S.eps * S.eps; ax.fill(0); ay.fill(0); az.fill(0); let close = Infinity;
+    for (let i = 0; i < nm; i++) for (let j = i + 1; j < nm; j++){
+      const dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i], d2 = dx * dx + dy * dy + dz * dz, r2 = d2 + e2, k = 1 / (r2 * Math.sqrt(r2));
+      ax[i] += dx * m[j] * k; ay[i] += dy * m[j] * k; az[i] += dz * m[j] * k; ax[j] -= dx * m[i] * k; ay[j] -= dy * m[i] * k; az[j] -= dz * m[i] * k;
+      if (S.fine){ const c = Math.pow(d2, 0.75) / Math.sqrt(m[i] + m[j]); if (c < close) close = c; } }
+    for (let i = nm; i < n; i++) for (let j = 0; j < nm; j++){
+      const dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i], r2 = dx * dx + dy * dy + dz * dz + e2, k = m[j] / (r2 * Math.sqrt(r2));
+      ax[i] += dx * k; ay[i] += dy * k; az[i] += dz * k; }
+    S.close = close;
+  }
+  function gvStep(S, h){
+    const { n, x, y, z, vx, vy, vz, ax, ay, az } = S;
+    for (let i = 0; i < n; i++){ vx[i] += ax[i] * h / 2; vy[i] += ay[i] * h / 2; vz[i] += az[i] * h / 2; x[i] += vx[i] * h; y[i] += vy[i] * h; z[i] += vz[i] * h; }
+    gvAccel(S);
+    for (let i = 0; i < n; i++){ vx[i] += ax[i] * h / 2; vy[i] += ay[i] * h / 2; vz[i] += az[i] * h / 2; }
+    S.t += h; gvWatch(S, h);
+  }
+  // the step: the board's own, finer for the three bodies as two come close (a 40th of the time they take to meet)
+  const gvH = S => S.fine ? Math.max(1e-9, Math.min(S.dt, (S.fineK || 0.025) * S.close)) : S.dt;
+  function gvEnergy(S){   // the massive bodies' kinetic and (softened) potential energy
+    const { nm, x, y, z, vx, vy, vz, m } = S, e2 = S.eps * S.eps; let K = 0, W = 0;
+    for (let i = 0; i < nm; i++){ K += m[i] * (vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]) / 2;
+      for (let j = i + 1; j < nm; j++){ const dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i]; W -= m[i] * m[j] / Math.sqrt(dx * dx + dy * dy + dz * dz + e2); } }
+    return { K, W, E: K + W };
+  }
+  // what a board watches as it goes: its trails, and Kepler's periods
+  function gvWatch(S, h){
+    if (S.tr){ S.trT += h; if (S.trT >= S.trDT){ S.trT = 0; for (const T of S.tr){ T.p.push([S.x[T.i], S.y[T.i], S.z[T.i]]); if (T.p.length > S.trN) T.p.shift(); } } }
+    if (S.kind === 'kepler') for (const P of S.pl){
+      const i = P.i, rx = S.x[i] - S.x[0], ry = S.y[i] - S.y[0], rz = S.z[i] - S.z[0];
+      if (P.last){ const [px, py, pz] = P.last, cx = py * rz - pz * ry, cy = pz * rx - px * rz, cz = px * ry - py * rx;
+        P.ang += Math.atan2(cx * P.nx + cy * P.ny + cz * P.nz, px * rx + py * ry + pz * rz);
+        if (P.ang >= 2 * Math.PI * (P.laps + 1)){ P.laps++; P.T = (S.t - P.t0) / P.laps; } }
+      P.last = [rx, ry, rz]; }
+  }
+  // a body on a circle about a centre of mass M (softened), in the plane square to (nx, ny, nz), at radius r and angle a
+  function gvCircle(S, i, cx, cy, cz, cvx, cvy, cvz, M, r, a, nx, ny, nz, ecc = 0){
+    // two axes in the plane: e1 square to n and to the vertical if it can be, e2 = n × e1
+    let ex = nz, ey = 0, ez = -nx; let L = Math.hypot(ex, ey, ez); if (L < 1e-6){ ex = 1; ey = 0; ez = 0; L = 1; } ex /= L; ez /= L;
+    const fx = ny * ez - nz * ey, fy = nz * ex - nx * ez, fz = nx * ey - ny * ex, c = Math.cos(a), s = Math.sin(a);
+    const v = Math.sqrt(M * r * r / Math.pow(r * r + S.eps * S.eps, 1.5)) * Math.sqrt(1 + ecc);   // (at pericentre a little faster: an ellipse of that eccentricity)
+    S.x[i] = cx + r * (c * ex + s * fx); S.y[i] = cy + r * (c * ey + s * fy); S.z[i] = cz + r * (c * ez + s * fz);
+    S.vx[i] = cvx + v * (-s * ex + c * fx); S.vy[i] = cvy + v * (-s * ey + c * fy); S.vz[i] = cvz + v * (-s * ez + c * fz);
+  }
+  const gvTilt = (R, deg) => { const a = (R() * 2 - 1) * deg * Math.PI / 180, b = R() * 2 * Math.PI; return [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]; };
+  // a periodic three-body orbit's own scale: one period from the start at m = 1, its widest reach and whether it came back (once, cached)
+  const GV_SD_FIT = {};
+  function gvSDfit(name){
+    if (GV_SD_FIT[name]) return GV_SD_FIT[name];
+    const [p1, p2, T] = GV_SD[name], S = gvBody(3, 3); S.eps = 0; S.fine = true; S.dt = 0.002; S.kind = 'fit';
+    [[-1, 0], [1, 0], [0, 0]].forEach(([a, b], i) => { S.x[i] = a; S.z[i] = b; S.m[i] = 1; });
+    [[p1, p2], [p1, p2], [-2 * p1, -2 * p2]].forEach(([a, b], i) => { S.vx[i] = a; S.vz[i] = b; });
+    gvAccel(S); let reach = 0;
+    while (S.t < T - 1e-9){ gvStep(S, Math.min(gvH(S), T - S.t)); for (let i = 0; i < 3; i++) reach = Math.max(reach, Math.abs(S.x[i]), Math.abs(S.z[i])); }
+    let back = 0; [[-1, 0], [1, 0], [0, 0]].forEach(([a, b], i) => { back = Math.max(back, Math.hypot(S.x[i] - a, S.z[i] - b)); });
+    return (GV_SD_FIT[name] = { reach, back, T });
+  }
+  function gvNew(idx, lv, run = 0){
+    const kind = GV_KINDS[idx % GV_KINDS.length], R = rng(idx * 7919 + 101 + run * 104729);
+    let S;
+    if (kind === 'kepler'){
+      const np = lv + 1; S = gvBody(1 + np, 1 + np); S.eps = 0.02; S.dt = 1 / 600; S.rate = 1; S.GM = 40;
+      S.m[0] = S.GM; S.col[0] = 0xf2c14e; S.r[0] = 0.32; S.pl = []; S.tr = []; S.trDT = 0.04; S.trN = 170; S.trT = 0;
+      for (let k = 0; k < np; k++){
+        const i = 1 + k, a = 0.9 * Math.pow(3.6 / 0.9, np === 1 ? 0 : k / (np - 1)), e = 0.02 + 0.08 * R(), n = gvTilt(R, 6);   // (eccentric enough to see, not so as to cross a neighbour's orbit)
+        S.m[i] = S.GM * 1e-5; S.col[i] = GV_PAL[k % GV_PAL.length]; S.r[i] = 0.09 + 0.05 * R();
+        gvCircle(S, i, 0, 0, 0, 0, 0, 0, S.GM, a * (1 - e), R() * 2 * Math.PI, n[0], n[1], n[2], e);
+        S.pl.push({ i, nx: n[0], ny: n[1], nz: n[2], ang: 0, laps: 0, T: 0, t0: 0, last: null }); S.tr.push({ i, p: [] });
+      }
+      // the sun moved so the whole has no drift
+      let px = 0, py = 0, pz = 0; for (let i = 1; i < S.n; i++){ px += S.m[i] * S.vx[i]; py += S.m[i] * S.vy[i]; pz += S.m[i] * S.vz[i]; }
+      S.vx[0] = -px / S.m[0]; S.vy[0] = -py / S.m[0]; S.vz[0] = -pz / S.m[0];
+      for (const P of S.pl){ const i = P.i, rx = S.x[i] - S.x[0], ry = S.y[i] - S.y[0], rz = S.z[i] - S.z[0], vx = S.vx[i] - S.vx[0], vy = S.vy[i] - S.vy[0], vz = S.vz[i] - S.vz[0];
+        const eps = (vx * vx + vy * vy + vz * vz) / 2 - S.GM / Math.hypot(rx, ry, rz); P.a = -S.GM / (2 * eps); }
+    } else if (kind === 'binary'){
+      const ng = [150, 200, 250, 300, 350][lv - 1], ecc = [0.1, 0.2, 0.3, 0.4, 0.5][lv - 1], q = 1, M = 30, ab = 1;
+      S = gvBody(2 + ng, 2); S.eps = 0.06; S.dt = 1 / 400; S.rate = 1; S.ab = ab; S.ecc = ecc;
+      const m1 = M / (1 + q), m2 = M - m1; S.m[0] = m1; S.m[1] = m2; S.col[0] = 0xffd27a; S.col[1] = 0xff8a5a; S.r[0] = 0.22; S.r[1] = 0.17;
+      // at pericentre: separation a(1 − e), speed √(GM(1 + e)/(a(1 − e))), each star about the centre of mass
+      const rp = ab * (1 - ecc), vp = Math.sqrt(M * (1 + ecc) / rp);
+      S.x[0] = -rp * m2 / M; S.x[1] = rp * m1 / M; S.vz[0] = -vp * m2 / M; S.vz[1] = vp * m1 / M;
+      for (let i = 2; i < S.n; i++){ const r = 1.1 + 2.7 * Math.sqrt(R()); gvCircle(S, i, 0, 0, 0, 0, 0, 0, M, r, R() * 2 * Math.PI, 0, 1, 0); S.y[i] += (R() - 0.5) * 0.08; S.col[i] = 0xe8e2d0; S.r[i] = 0.035; }
+      S.r0 = new Float64Array(S.n); for (let i = 2; i < S.n; i++) S.r0[i] = Math.hypot(S.x[i], S.z[i]);
+    } else if (kind === 'three'){
+      const name = GV_THREE[lv - 1]; S = gvBody(3, 3); S.eps = 0; S.fine = true; S.dt = 1 / 400; S.rate = 1; S.name = name;
+      S.tr = [0, 1, 2].map(i => ({ i, p: [] })); S.trDT = 0.03; S.trN = 420; S.trT = 0;
+      if (name === 'lagrange'){
+        const Rr = 2.4, w = 2 * Math.PI / 10, m = w * w * Math.sqrt(3) * Rr * Rr * Rr;
+        for (let i = 0; i < 3; i++){ const a = i * 2 * Math.PI / 3; S.m[i] = m; S.x[i] = Rr * Math.cos(a); S.z[i] = Rr * Math.sin(a); S.vx[i] = -w * Rr * Math.sin(a); S.vz[i] = w * Rr * Math.cos(a); }
+        S.x[0] *= 1 + 1e-4;   // (a nudge of a ten-thousandth: the triangle is unstable for equal masses, and from the nudge it breaks in a few turns)
+        S.period = 10;
+      } else if (name === 'pythagoras'){
+        const s = 0.95, mu = s * s * s * Math.pow(60 / 45, 2);   // (the throw comes at t ≈ 60 in its own units: here at about 45 s)
+        [[1, 3, 3], [-2, -1, 4], [1, -1, 5]].forEach(([a, b, m], i) => { S.x[i] = a * s; S.z[i] = b * s; S.m[i] = m * mu; });
+        S.trN = 220; S.fineK = 0.001;   // (its passes come within a ten-thousandth: stepped finest, it keeps its energy to 10⁻⁵ and throws its body out at t ≈ 60 of its own units, as Szebehely and Peters found, 1967)
+      } else {
+        const F = gvSDfit(name), s = 3 / F.reach, mu = s * s * s * Math.pow(F.T / 10, 2), [p1, p2] = GV_SD[name], k = Math.sqrt(mu / s);   // (period 10 s)
+        [[-1, 0], [1, 0], [0, 0]].forEach(([a, b], i) => { S.x[i] = a * s; S.z[i] = b * s; S.m[i] = mu; });
+        [[p1, p2], [p1, p2], [-2 * p1, -2 * p2]].forEach(([a, b], i) => { S.vx[i] = a * k; S.vz[i] = b * k; });
+        S.period = 10; S.back = F.back;
+      }
+      for (let i = 0; i < 3; i++){ S.col[i] = [0xf2c14e, 0x6fb3ff, 0xff7a7a][i]; S.r[i] = 0.08 * Math.cbrt(S.m[i] / S.m[0]) + 0.1; }
+      S.start = [0, 1, 2].map(i => [S.x[i], S.z[i]]);
+    } else if (kind === 'collapse'){
+      const n = [60, 100, 150, 200, 250][lv - 1], M = 3.3, R0 = 3.2; S = gvBody(n, n); S.eps = 0.18; S.dt = 1 / 240; S.rate = 1;
+      for (let i = 0; i < n; i++){ let x, y, z; do { x = R() * 2 - 1; y = R() * 2 - 1; z = R() * 2 - 1; } while (x * x + y * y + z * z > 1);
+        S.x[i] = x * R0; S.y[i] = y * R0; S.z[i] = z * R0; S.m[i] = M / n; S.r[i] = 0.07; S.col[i] = 0xe8f0ff; }
+    } else {
+      const ng = [100, 150, 200, 250, 300][lv - 1], Mc = 10, q = 1.1, Q = 5.0, a = (q + Q) / 2, vQ = Math.sqrt(2 * Mc * (2 / Q - 1 / a));
+      S = gvBody(2 + 2 * ng, 2); S.eps = 0.12; S.dt = 1 / 300; S.rate = 1; S.ng = ng;
+      S.m[0] = S.m[1] = Mc; S.col[0] = 0xcfe0ff; S.col[1] = 0xffd9a0; S.r[0] = S.r[1] = 0.16;
+      S.x[0] = -Q / 2; S.x[1] = Q / 2; S.vz[0] = -vQ / 2; S.vz[1] = vQ / 2;   // (at apocentre: they fall together, pass at q, swing out and back)
+      const tilt = [[0, 1, 0], [Math.sin(1), Math.cos(1), 0]];   // (the first disc turning with the orbit, the second tipped 57°)
+      for (let g = 0; g < 2; g++) for (let k = 0; k < ng; k++){
+        const i = 2 + g * ng + k, r = 0.35 + 0.95 * Math.sqrt(R());
+        gvCircle(S, i, S.x[g], 0, 0, 0, 0, S.vz[g], Mc, r, R() * 2 * Math.PI, ...tilt[g]);
+        S.col[i] = g ? 0xf2b860 : 0x8fb8ff; S.r[i] = 0.04; }
+      S.disc = 1.3;
+    }
+    Object.assign(S, { idx, lv, kind, run, at: performance.now() }); gvAccel(S); S.E0 = gvEnergy(S).E; S.drift = 0;
+    return S;
+  }
+  // a galaxy's stars pulled out: past twice the disc's radius from their own core
+  function gvPulled(S){
+    let k = 0; for (let g = 0; g < 2; g++) for (let j = 0; j < S.ng; j++){ const i = 2 + g * S.ng + j; if (Math.hypot(S.x[i] - S.x[g], S.y[i] - S.y[g], S.z[i] - S.z[g]) > 2 * S.disc) k++; }
+    return k / (2 * S.ng);
+  }
+  // a double star's ring stirred: a grain more than a quarter off the circle it started on (or flung out, or swallowed); and how far out
+  // from the pair that reaches (the 90th of a hundred stirred grains' starting radii, so one stray does not set it)
+  const gvStirred = (S, i) => { const r = Math.hypot(S.x[i], S.z[i]); return !(Math.abs(r / S.r0[i] - 1) <= 0.25); };
+  function gvStir(S){
+    const out = []; for (let i = 2; i < S.n; i++) if (gvStirred(S, i)) out.push(S.r0[i]); out.sort((a, b) => a - b);
+    return { share: out.length / (S.n - 2), edge: out.length ? out[Math.floor(0.9 * (out.length - 1))] / S.ab : 0 };
+  }
+  function gvOf(c, r){
+    const key = gkey(c, r); let S = GVS.get(key);
+    if (S){ GVS.delete(key); GVS.set(key, S); } else { const idx = boardIdx(c, r); S = gvNew(idx, gvLevel(idx)); GVS.set(key, S); if (GVS.size > GV_CAP) GVS.delete(GVS.keys().next().value); }
+    return S;
+  }
+  const GV_RUN = { kepler: 240, binary: 90, collapse: 45, galaxies: 18 };
+  function gvAdvance(S, framed){
+    const now = performance.now(), want = Math.min(GV_CATCH, (now - S.at) / 1000) * S.rate; S.at = now;
+    const f = (typeof window !== 'undefined' && window.FIELD_WORLD && window.FIELD_WORLD.frameNo) || Math.floor(now / 16);
+    if (f !== gvFrame){ gvFrame = f; gvUsed = 0; }
+    if (!framed && gvUsed > GV_MS) return;
+    const t0 = performance.now(); let left = want, k = 0; while (left > 1e-9 && k++ < 4000){ const h = Math.min(gvH(S), left); gvStep(S, h); left -= h; }
+    gvUsed += performance.now() - t0;
+    const end = S.kind === 'three' ? (S.name === 'pythagoras' ? 75 : S.name === 'lagrange' ? 60 : 0) : GV_RUN[S.kind];
+    if (end && S.t > end){ const T = gvNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
+  }
+  // drawn inside the cube and a little past it; what has gone farther is not
+  const gvIn = (x, y, z) => Math.abs(x) < GV_H * 1.1 && Math.abs(y) < GV_H * 1.1 && Math.abs(z) < GV_H * 1.1;
+  function gvItems(S){
+    const out = frameItems(EDGE).slice();
+    if (S.tr) for (const T of S.tr){ const col = S.col[T.i]; for (let k = 0; k < T.p.length; k += 2){ const P = T.p[k]; if (gvIn(P[0], P[1], P[2])) out.push({ kind: 'gvDot', ...UV(P[0], P[1], P[2]), scale: 0.06 * K, color: col }); } }
+    for (let i = 0; i < S.n; i++){
+      const x = S.x[i], y = S.y[i], z = S.z[i]; if (!gvIn(x, y, z)) continue;
+      const big = i < S.nm && S.kind !== 'collapse';
+      if (S.kind === 'binary' && i >= 2) S.col[i] = gvStirred(S, i) ? 0xff8a5a : 0xe8e2d0;   // (a grain stirred off its circle turns red)
+      out.push({ kind: big ? (S.col[i] === 0xf2c14e || S.kind === 'binary' || S.kind === 'galaxies' ? 'gvStar' : 'gvBall') : 'gvDot', ...UV(x, y, z), scale: 2 * S.r[i] * K, color: S.col[i] });
+      if (big) out.push({ kind: 'zgShadow', ...UV(x, -GV_H + 0.02, z), scale: 1.8 * S.r[i] * K, color: 0x000000 });
+    }
+    return out;
+  }
+  const gravity = {
+    name: 'Gravity lab',
+    realtime: true,
+    get frameFit(){ try { const F = fitCube(); if (F) return F.af; } catch {} return 3; },
+    get frameLift(){ try { const F = fitCube(); if (F) return F.rows; } catch {} return 1; },
+    pitchFloor: 3,
+    pitchMax: 89,
+    fitView(F){ F.st.pitch = 50; zoomBoardToFit(); },
+    cellFar: { light: 0x1a2433, dark: BASE },
+    itemMinPx: 3,
+    itemGeometries: {
+      zgBar: T => new T.BoxGeometry(1, 1, 1),
+      zgGlass: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.opacity = 0.05; g.userData.unlit = true; return g; },
+      zgShadow: T => { const g = new T.CylinderGeometry(0.5, 0.5, 0.01, 18); g.userData.opacity = 0.35; g.userData.unlit = true; return g; },
+      gvBall: T => new T.SphereGeometry(0.5, 16, 12),
+      gvStar: T => { const g = new T.SphereGeometry(0.5, 16, 12); g.userData.unlit = true; return g; },
+      gvDot: T => { const g = new T.SphereGeometry(0.5, 6, 4); g.userData.unlit = true; return g; },
+    },
+    cellGrid(){ return { n: 1, colors: [BASE] }; },
+    cellItems(c, r){ const S = gvOf(c, r); gvAdvance(S, !!(GVLIVE && GVLIVE.c === c && GVLIVE.r === r)); return gvItems(S); },
+    menu: [{ head: 'Gravity lab', items: [{ label: GVL.item.label, title: GVL.item.title, on(){ GVL.item.on(); GVS.clear(); try { fieldItemsChanged(); } catch {} } }] }],
+    cellTitle(c, r){
+      const S = gvOf(c, r), ts = Math.round(S.t) + ' s';
+      if (S.kind === 'kepler'){ const got = S.pl.filter(P => P.T > 0), k = got.map(P => (P.T * P.T * S.GM / (4 * Math.PI * Math.PI * P.a * P.a * P.a)).toFixed(2));
+        return 'Gravity lab — Kepler: a sun and ' + S.pl.length + ' planets · T²·GM/4π²a³ for each once round: ' + (k.length ? k.join(', ') : 'timing…') + ' (Kepler\'s third law: 1 for every orbit) · ' + ts; }
+      if (S.kind === 'binary'){ const St = gvStir(S); return 'Gravity lab — a double star, its orbit ' + S.ecc.toFixed(1) + ' eccentric, and a ring of ' + (S.n - 2) + ' grains round both · '
+        + Math.round(100 * St.share) + '% stirred off their circles (red), from within ' + St.edge.toFixed(1) + '× the stars\' separation: close to the pair no orbit holds · ' + ts; }
+      if (S.kind === 'three'){ const nm = { lagrange: 'Lagrange\'s triangle (for equal masses unstable: it breaks)', eight: 'the figure eight', butterfly: 'the butterfly', moth: 'the moth', pythagoras: 'Burrau\'s Pythagorean problem (masses 3, 4, 5 at rest: one is thrown out)' }[S.name];
+        return 'Gravity lab — three bodies: ' + nm + ' · energy kept to ' + (100 * Math.abs(gvEnergy(S).E / S.E0 - 1)).toFixed(2) + '% · ' + ts; }
+      if (S.kind === 'collapse'){ const E = gvEnergy(S); return 'Gravity lab — collapse: ' + S.n + ' bodies falling together from rest · virial ratio 2K/|W| ' + (2 * E.K / Math.abs(E.W)).toFixed(2) + ' (a settled cluster: about 1) · ' + ts; }
+      return 'Gravity lab — two galaxies passing: ' + S.ng + ' stars each · ' + Math.round(100 * gvPulled(S)) + '% pulled out into tails and a bridge · ' + ts;
+    },
+    onReset(c, r){ GVS.delete(gkey(c, r)); GVLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
+    onFramed(c, r){ GVLIVE = c == null ? null : { c, r }; },
+    onCellTap(c, r, u, v){ const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1); return !off && !!(GVLIVE && GVLIVE.c === c && GVLIVE.r === r); },
+    drawIcon(ctx, sz){
+      ctx.fillStyle = '#0e1420'; ctx.fillRect(0, 0, sz, sz);
+      ctx.strokeStyle = '#6fb3ff'; ctx.lineWidth = Math.max(1, sz * 0.025); ctx.beginPath(); ctx.ellipse(sz * 0.5, sz * 0.52, sz * 0.36, sz * 0.2, -0.35, 0, 7); ctx.stroke();
+      ctx.strokeStyle = '#e8843a'; ctx.beginPath(); ctx.ellipse(sz * 0.5, sz * 0.52, sz * 0.2, sz * 0.11, -0.35, 0, 7); ctx.stroke();
+      const dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, 7); ctx.fill(); };
+      dot(0.5, 0.52, 0.08, '#f2c14e'); dot(0.83, 0.42, 0.04, '#6fb3ff'); dot(0.33, 0.6, 0.03, '#e8843a');
+    },
+    _debug: { GVS, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
+  };
+  return [app, gas, gravity];
 })();
 /* ═══ EDIT KIT (Oct 27: "what other needlessly complicated things could be removed?", then "remove dead code and the shared
    kits"): six games make their own boards in the bottom row (the tilt maze, Sokoban, tower defense, pinball, trick shots and
@@ -66890,7 +67139,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, ZEROG_APP, GASLAB_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -66899,7 +67148,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],

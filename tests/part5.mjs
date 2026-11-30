@@ -1859,6 +1859,35 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} gas lab: a gas and mixing (${gl.kinds}), ${gl.ns} balls by level, the energy kept, every ball inside, ${gl.slow} of the speeds below the rms (Maxwell 0.608), mixing 0 to ${gl.mix60} in a minute; Brownian: walked ${gl.brown.walked}, ${gl.brown.far} from the start; cooling: ${gl.cool.left} of the energy left in 10 s, clumped ${gl.cool.clump0} to ${gl.cool.clump10}`);
   }
 
+  // GRAVITY LAB (Nov 30: "Create a new application for gravity"): five experiments by the board's number; Kepler's third law for every planet,
+  // a double star stirring its ring near the pair and not far out, the periodic three-body orbits back at their start after a period with
+  // their energy kept, Burrau's three throwing one out, a cold collapse settling near virial balance, two galaxies pulling out tails
+  {
+    current = 'gravity';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'gravity')));
+    await drawn(page, 1500);
+    const gv = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, out = {};
+      const run = (S, t) => { while (S.t < t) D.gvStep(S, D.gvH(S)); };
+      out.kinds = [0, 1, 2, 3, 4].map(i => D.gvNew(i, 1).kind).join();
+      const K = D.gvNew(0, 5); run(K, 40); out.kepler = K.pl.map(P => P.T > 0 ? +(P.T * P.T * K.GM / (4 * Math.PI ** 2 * P.a ** 3)).toFixed(3) : 0);
+      const B = D.gvNew(1, 5); run(B, 30); out.binary = D.gvStir(B); out.binaryOut = 0; for (let i = 2; i < B.n; i++) if (B.r0[i] > 3 && Math.abs(Math.hypot(B.x[i], B.z[i]) / B.r0[i] - 1) > 0.25) out.binaryOut++;
+      out.three = [1, 2, 3, 4].map(lv => { const S = D.gvNew(2, lv), st = S.start; run(S, S.period);
+        return { name: S.name, back: +Math.max(...[0, 1, 2].map(i => Math.hypot(S.x[i] - st[i][0], S.z[i] - st[i][1]))).toFixed(3), dE: Math.abs(D.gvEnergy(S).E / S.E0 - 1) }; });
+      const P = D.gvNew(2, 5); run(P, 30); const p30 = Math.max(...[0, 1, 2].map(i => Math.hypot(P.x[i], P.z[i]))); run(P, 60);
+      out.pyth = { at30: +p30.toFixed(1), at60: +Math.max(...[0, 1, 2].map(i => Math.hypot(P.x[i], P.z[i]))).toFixed(1), dE: +Math.abs(D.gvEnergy(P).E / P.E0 - 1).toExponential(1) };
+      const C = D.gvNew(3, 3); run(C, 20); const E = D.gvEnergy(C); out.virial = +(2 * E.K / Math.abs(E.W)).toFixed(2);
+      const G = D.gvNew(4, 3); run(G, 1); out.gal0 = D.gvPulled(G); run(G, 8); out.gal8 = +D.gvPulled(G).toFixed(2);
+      const L = window.FIELD_WORLD.cellAt(window.FIELD_WORLD.target.boardX, window.FIELD_WORLD.target.boardZ); out.title = A.cellTitle(L.c, L.r);
+      out.items = A.cellItems(L.c, L.r).length;
+      return out; });
+    const ok = gv.kinds === 'kepler,binary,three,collapse,galaxies' && gv.kepler.length === 6 && gv.kepler.every(k => Math.abs(k - 1) < 0.02)
+      && gv.binary.share > 0.05 && gv.binary.edge > 1.3 && gv.binary.edge < 3 && gv.binaryOut < 0.05 * 350 && gv.three.every(o => o.back < 0.05 && o.dE < 0.01)
+      && gv.pyth.at30 < 6 && gv.pyth.at60 > 8 && gv.pyth.dE < 1e-3 && gv.virial > 0.8 && gv.virial < 1.4 && gv.gal0 === 0 && gv.gal8 > 0.2
+      && /^Gravity lab — /.test(gv.title) && gv.items > 20;
+    if (!ok) failures.push('[gravity] ' + JSON.stringify(gv));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab: Kepler's T²GM/4π²a³ ${gv.kepler.join(', ')}; a double star's ring ${Math.round(100 * gv.binary.share)}% stirred, from within ${gv.binary.edge.toFixed(1)} separations; three bodies back after a period ${gv.three.map(o => o.name + ' ' + o.back).join(', ')}; Burrau's ${gv.pyth.at30} then ${gv.pyth.at60} out (energy to ${gv.pyth.dE}); collapse's virial ratio ${gv.virial}; galaxies ${gv.gal8} pulled out`);
+  }
+
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }

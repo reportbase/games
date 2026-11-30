@@ -1927,3 +1927,29 @@ Part 5's gas lab check holds them (the gas and mixing checks moved to boards 4 a
 Part 5's gas lab check: the kinds `gas,mix,brown,cool,piston`; the gas and mixing checks on boards 10 and 11 (still a gas and mixing); the
 piston at 40% of the volume, warmed between 1.75 and 2.3×, back between 0.95 and 1.2×, every ball before the plate; a tick, a chime and a thud
 heard, and the Sound item in the menu. Run alone it passes (2.16×, 1.11×).
+
+**Gravity lab, a new app** (30 Nov 2026: "Create a new application for gravity"). `GRAVITY_APP`, id `gravity`, made in zero-g pool's closure
+beside Gas lab (`const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = …`): the cube's frame and floor, `UV`, `fitCube`, framing, shadows, nothing copied.
+Bodies pull one another by Newton's law (G = 1), stepped by leapfrog with the pull softened over `S.eps`; massive bodies first (`nm`), test
+grains after them, pulled and pulling nothing (`gvAccel`). No glass: what leaves the cube goes on and is not drawn. Five experiments by the
+board's number (`GV_KINDS[idx % 5]`), the level by its ring setting how many bodies (`GVL`, Easy/Normal/Hard):
+- **Kepler** (2 to 6 planets): each planet's period timed once round the sun (`gvWatch`, its angle in its own orbit's plane), a from its
+  energy; the title gives T²·GM/(4π²a³), Kepler's third law's 1 for every orbit. Measured 1.000 to 1.004 at level 5 over 40 s. At first the
+  planets were a thousandth of the sun with eccentricities to 0.25: neighbouring orbits crossed and it read 0.95 to 1.02; now a
+  hundred-thousandth, eccentricities 0.02 to 0.1.
+- **A double star** (equal stars, eccentricity 0.1 to 0.5 by level, a ring of 150 to 350 grains from 1.1 to 3.8 separations): grains stirred more
+  than a quarter off their circle turn red (`gvStirred`, `gvStir`); the title gives the share and how far out it reaches. Over a minute: at 0.1 a
+  fifth to a third within 1.5 separations, at 0.5 nearly all within 1.5 and half or more to 2, none past 2.5 (Holman and Wiegert, 1999). The ring
+  is not torn away in a minute, only stirred: clearing takes far longer.
+- **Three bodies**, by level: Lagrange's triangle (equal masses, unstable, nudged 10⁻⁴ so it breaks in a few turns), the figure eight, the
+  butterfly and the moth (Šuvakov and Dmitrašinović's initial conditions, `GV_SD`, each stepped one period from the start when first made,
+  `gvSDfit`, which scales it to the cube and gives its period 10 s; back within 0.003 to 0.025 of where it began), and Burrau's Pythagorean
+  problem (masses 3, 4, 5 at rest). Stepped finer as two come close (a share `fineK` of the time they take to meet, `gvH`); the Pythagorean
+  problem needs 0.001 of it: at 0.025 its energy went 250% off and it threw a body out at the wrong time, at 0.008 and 0.003 at other times,
+  at 0.001 energy kept to 10⁻⁵ and the body thrown out after t ≈ 60 of its units (45 s here), as Szebehely and Peters found (1967). About
+  5 ms of stepping a second of it.
+- **Collapse** (60 to 250 bodies at rest in a ball): the virial ratio 2K/|W| 0, 0.49 at 2 s, 1.62 at the bounce (4 s), then 1.0 to 1.1.
+- **Two galaxies** (two cores of mass 10 starting at apocentre 5 apart, pericentre 1.1, each with a disc of 100 to 300 grains, the second
+  tipped 57°): none of the stars past twice the disc's radius at first, a third of them after the pass (8 s). Restarts after two passes.
+The boards restart: Kepler 240 s, the double star 90, the triangle 60, Burrau 75, collapse 45, the galaxies 18; the periodic three-body orbits
+run on. Part 5's gravity lab check holds all of the above; run alone it passes.
