@@ -30863,7 +30863,7 @@ const ZEROG_APP = (() => {
 
   /* ─── SOUNDS (Nov 29: "Add sounds to zero-g pool") ─── made in the browser, as trick shots' are (a burst of noise through a band, and a
      short tone under it), each as loud as its impact: the cue's tap, ball on ball, a ball off the glass (a thin ring, it is a glass cube), a ball
-     leaving by a corner (a dull knock falling away), and the cube cleared. Heard on the board being played, as its shot is drawn (`soundsTo`, the
+     leaving by a corner (air drawn in as it falls, a thunk as it is swallowed: INTO THE POCKET, HEARD), and the cube cleared. Heard on the board being played, as its shot is drawn (`soundsTo`, the
      shot's own touches between the last frame and this), no more than a few of a kind a frame, so a break into a pyramid is a clatter, not a
      roar. The menu's Sound switches them; `heard` counts them (for the checks). */
   const SND = ARCADE.sounds('zerog.sound', 'The cue\'s tap, ball on ball, the glass, a corner, each as loud as its impact — made in the browser.');
@@ -30872,12 +30872,13 @@ const ZEROG_APP = (() => {
   function audio(){ if (!SND.on) return null; let a = null; try { a = ARCADE.audio(); } catch {} if (!a) return null;
     if (!noise){ noise = a.createBuffer(1, Math.round(a.sampleRate * 0.4), a.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     return a; }
-  function knock(gain, { f, q, nd, tone, tone1, td, mix }, delay = 0){
+  function knock(gain, { f, f1, q, nd, swell, tone, tone1, td, mix }, delay = 0){   // (f1: the band slides to it; swell: the noise rises over that share of nd before it fades)
     const a = audio(); if (!a || !(gain > 0.003)) return;
     const t0 = a.currentTime + 0.005 + delay, out = a.createGain(); out.gain.value = Math.min(1, gain); out.connect(a.destination);
     if (nd){ const src = a.createBufferSource(), bp = a.createBiquadFilter(), ng = a.createGain(); src.buffer = noise;
-      bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-      ng.gain.setValueAtTime(1, t0); ng.gain.exponentialRampToValueAtTime(1e-4, t0 + nd);
+      bp.type = 'bandpass'; bp.frequency.setValueAtTime(f, t0); if (f1) bp.frequency.exponentialRampToValueAtTime(f1, t0 + nd); bp.Q.value = q;
+      if (swell){ ng.gain.setValueAtTime(1e-4, t0); ng.gain.exponentialRampToValueAtTime(1, t0 + swell * nd); } else ng.gain.setValueAtTime(1, t0);
+      ng.gain.exponentialRampToValueAtTime(1e-4, t0 + nd);
       src.connect(bp); bp.connect(ng); ng.connect(out); src.start(t0, Math.random() * 0.2); src.stop(t0 + nd + 0.02); }
     if (tone){ const o = a.createOscillator(), og = a.createGain(), j = 0.97 + 0.06 * Math.random(); o.frequency.setValueAtTime(tone * j, t0);
       if (tone1) o.frequency.exponentialRampToValueAtTime(tone1 * j, t0 + td);
@@ -30888,7 +30889,15 @@ const ZEROG_APP = (() => {
     cue: v => { heard.cue++; knock(0.6 * loud(v, 20), { f: 1400, q: 1.5, nd: 0.03, tone: 520, td: 0.05, mix: 0.25 }); },
     ball: v => { heard.ball++; knock(loud(v, 15), { f: 3600, q: 3, nd: 0.025, tone: 2100, td: 0.06, mix: 0.35 }); },
     wall: v => { heard.wall++; knock(0.45 * loud(v, 15), { f: 5200, q: 6, nd: 0.015, tone: 2900, td: 0.35, mix: 0.3 }); knock(0.12 * loud(v, 15), { tone: 4370, td: 0.25, mix: 0.3 }); },
-    pocket: () => { heard.pocket++; knock(0.5, { f: 220, q: 0.7, nd: 0.1, tone: 320, tone1: 90, td: 0.35, mix: 0.6 }); },
+    /* INTO THE POCKET, HEARD (Nov 30: "Add sounds for the ball falling in the pocket"): it was one dull knock as the corner caught the ball. Now it
+       follows the fall drawn for it (SINK_T of the shot's time, so SINK_T/sp seconds at the board's speed): air drawn in, a band of noise that
+       swells and slides down from 1.1 kHz to 160 Hz with a faint whistle falling under it, then as the ball is swallowed a hollow thunk falling
+       away and two small clicks, the ball settling in the corner. */
+    pocket: (sp = 1) => { heard.pocket++; const d = SINK_T / Math.max(0.25, sp);
+      knock(0.4, { f: 1100, f1: 160, q: 1.4, nd: d, swell: 0.55, tone: 760, tone1: 190, td: d, mix: 0.12 });
+      knock(0.6, { f: 200, q: 0.8, nd: 0.09, tone: 150, tone1: 55, td: 0.3, mix: 0.7 }, d);
+      knock(0.16, { f: 2600, q: 4, nd: 0.02, tone: 1650, td: 0.05, mix: 0.3 }, d + 0.07);
+      knock(0.08, { f: 2900, q: 4, nd: 0.015, tone: 1900, td: 0.04, mix: 0.3 }, d + 0.13); },
     clear: () => { heard.clear++; if (!audio()) return; [523, 659, 784, 1047].forEach((f, i) => knock(0.35, { tone: f, td: 0.4, mix: 0.4 }, i * 0.09)); },
   };
   function soundsTo(an, e){
@@ -30897,7 +30906,7 @@ const ZEROG_APP = (() => {
     let nb = 0, nw = 0;
     for (const c of s.contacts) if (c.t > from && c.t <= e && nb++ < 4) SOUND.ball(c.v || 5);
     for (const w of s.walls) if (w.t > from && w.t <= e && nw++ < 3) SOUND.wall(w.v || 5);
-    for (const p of s.sunk) if (p.t > from && p.t <= e) SOUND.pocket();
+    for (const p of s.sunk) if (p.t > from && p.t <= e) SOUND.pocket(an.sp || 1);
   }
   addEventListener('pointerdown', () => { try { if (SND.on && window.getFieldApp() === app) ARCADE.audio(); } catch {} }, true);
 

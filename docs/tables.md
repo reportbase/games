@@ -1871,3 +1871,9 @@ nothing (faster at the end), and the corner glows gold while it swallows it (`si
 Its place and size are straight blends, no turn worked out. A shot lasts until its last ball is swallowed (`animEnd`), so one that drops as all else
 comes to rest is not cut short; the shot's frames are unchanged, so the rules see the same shot. Checked by a probe: a 9 into corner 6 at 3.37 s drawn
 at its full 0.076 just before, 0.060 at 0.05 s, 0.023 at 0.2 s, gone by 0.4 s with the corner still gold, and nothing at 0.5 s; no page error.
+
+**Zero-g pool: into the pocket, heard** (30 Nov 2026, "Add sounds for the ball falling in the pocket"). The corner's sound was one dull knock as it
+caught the ball. Now it follows the fall drawn for it (`SINK_T` of the shot's time, `SINK_T`/speed seconds): air drawn in (a band of noise that
+swells and slides from 1.1 kHz down to 160 Hz, a faint whistle falling under it), then as the ball is swallowed a hollow thunk falling away and two
+small clicks, the ball settling. `knock` takes two more settings for it (`f1`, the band's slide; `swell`, the noise rising before it fades), the
+other sounds unchanged. Checked: part 5's zero-g check, a board brought in shooting and heard; the sound itself not listened to here.
