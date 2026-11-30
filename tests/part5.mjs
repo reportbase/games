@@ -1830,17 +1830,22 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     await drawn(page, 1500);
     const gl = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, out = {};
       const E = S => { let e = 0; for (let i = 0; i < S.n; i++) e += S.vx[i] ** 2 + S.vy[i] ** 2 + S.vz[i] ** 2; return e; };
-      out.kinds = [D.glNew(0, 1).kind, D.glNew(1, 1).kind].join(); out.ns = [D.glNew(0, 1).n, D.glNew(0, 5).n].join();
-      const G = D.glNew(2, 3), e0 = E(G); for (let k = 0; k < 120 * 20; k++) D.glStep(G, 1 / 120);
+      out.kinds = [0, 1, 2, 3].map(i => D.glNew(i, 1).kind).join(); out.ns = [D.glNew(0, 1).n, D.glNew(0, 5).n].join();
+      const G = D.glNew(4, 3), e0 = E(G); for (let k = 0; k < 120 * 20; k++) D.glStep(G, 1 / 120);
       const vr = Math.sqrt(E(G) / G.n); let slow = 0; for (let i = 0; i < G.n; i++) if (Math.hypot(G.vx[i], G.vy[i], G.vz[i]) < vr) slow++;
       out.energy = Math.abs(E(G) / e0 - 1) < 1e-9; out.slow = +(slow / G.n).toFixed(3);
       out.inside = [...G.x, ...G.y, ...G.z].every(v => Math.abs(v) <= D.GL_H - D.GL_R + 1e-9);
-      const M = D.glNew(3, 3); out.mix0 = D.glMixed(M); while (M.t < 60) D.glStep(M, 1 / 120); out.mix60 = +D.glMixed(M).toFixed(2);
+      const M = D.glNew(5, 3); out.mix0 = D.glMixed(M); while (M.t < 60) D.glStep(M, 1 / 120); out.mix60 = +D.glMixed(M).toFixed(2);
+      // (Nov 30, "1 2": Brownian motion, its energy kept and its way longer than how far it got; a granular gas cooling and clumping)
+      const B = D.glNew(2, 3), b0 = D.glEnergy(B); while (B.t < 40) D.glStep(B, 1 / 120);
+      out.brown = { energy: Math.abs(D.glEnergy(B) / b0 - 1) < 1e-9, walked: +B.walked.toFixed(1), far: +Math.hypot(B.x[0], B.y[0], B.z[0]).toFixed(1), trail: B.trail.length };
+      const C = D.glNew(3, 5), c0 = D.glClumped(C); while (C.t < 10) D.glStep(C, 1 / 120);
+      out.cool = { left: +(D.glEnergy(C) / C.e0).toFixed(3), clump0: +c0.toFixed(2), clump10: +D.glClumped(C).toFixed(2) };
       const L = window.FIELD_WORLD.cellAt(window.FIELD_WORLD.target.boardX, window.FIELD_WORLD.target.boardZ); out.title = A.cellTitle(L.c, L.r);
       return out; });
-    const ok = gl.kinds === 'gas,mix' && gl.ns === '60,260' && gl.energy && gl.inside && Math.abs(gl.slow - 0.608) < 0.08 && gl.mix0 === 0 && gl.mix60 > 0.8 && /^Gas lab — /.test(gl.title);
+    const ok = gl.kinds === 'gas,mix,brown,cool' && gl.brown.energy && gl.brown.walked > gl.brown.far && gl.brown.trail > 100 && gl.cool.left < 0.1 && gl.cool.clump10 > gl.cool.clump0 + 0.05 && gl.ns === '60,260' && gl.energy && gl.inside && Math.abs(gl.slow - 0.608) < 0.08 && gl.mix0 === 0 && gl.mix60 > 0.8 && /^Gas lab — /.test(gl.title);
     if (!ok) failures.push('[gaslab] ' + JSON.stringify(gl));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} gas lab: a gas and mixing (${gl.kinds}), ${gl.ns} balls by level, the energy kept, every ball inside, ${gl.slow} of the speeds below the rms (Maxwell 0.608), mixing 0 to ${gl.mix60} in a minute`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gas lab: a gas and mixing (${gl.kinds}), ${gl.ns} balls by level, the energy kept, every ball inside, ${gl.slow} of the speeds below the rms (Maxwell 0.608), mixing 0 to ${gl.mix60} in a minute; Brownian: walked ${gl.brown.walked}, ${gl.brown.far} from the start; cooling: ${gl.cool.left} of the energy left in 10 s, clumped ${gl.cool.clump0} to ${gl.cool.clump10}`);
   }
 
 } catch (e){
