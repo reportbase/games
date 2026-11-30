@@ -31348,7 +31348,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
      Stepped by leapfrog (kick, drift, kick: steady in energy over many orbits), the pull softened over GV_EPS so two bodies passing close do not
      fly apart in one step; the three bodies stepped finer as they come close (a step a small share of the time two of them take to meet).
      The boards' share of time, a frame's GV_MS, the framed board first, as Gas lab's. */
-  const GV_H = ZG_H, GV_KINDS = ['kepler', 'binary', 'three', 'collapse', 'galaxies', 'column', 'lens', 'jeans', 'real'], GV_MS = 8, GV_CATCH = 0.1;
+  const GV_H = ZG_H, GV_KINDS = ['kepler', 'binary', 'three', 'collapse', 'galaxies', 'column', 'lens', 'jeans', 'real', 'resonance', 'tides', 'sling'], GV_MS = 8, GV_CATCH = 0.1;
   const GVL = ARCADE.difficulty('gravity.level', 'Every board its own sky: more bodies the farther it is from the corner.');
   const gvLevel = idx => BOARD_KIT.levelAt(idx, GVL);
   const GVS = new Map(), GV_CAP = 600; let GVLIVE = null, gvFrame = -1, gvUsed = 0;
@@ -31379,6 +31379,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     for (let i = 0; i < n; i++){ vx[i] += ax[i] * h / 2; vy[i] += ay[i] * h / 2; vz[i] += az[i] * h / 2; }
     if (S.per){ const P = S.per, Hh = P / 2; for (let i = 0; i < n; i++){ x[i] -= P * Math.floor((x[i] + Hh) / P); y[i] -= P * Math.floor((y[i] + Hh) / P); z[i] -= P * Math.floor((z[i] + Hh) / P); } }
     S.t += h; gvWatch(S, h);
+    if (S.kind === 'resonance') rsWatch(S); else if (S.kind === 'sling') slWatch(S);
   }
   // the step: the board's own, finer for the three bodies as two come close (a 40th of the time they take to meet)
   const gvH = S => S.fine ? Math.max(1e-9, Math.min(S.dt, (S.fineK || 0.025) * S.close)) : S.dt;
@@ -31475,6 +31476,9 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     else if (kind === 'lens') S = glzNew(lv, R);
     else if (kind === 'jeans') S = gjNew(lv, R);
     else if (kind === 'real') S = grNew(lv, R);
+    else if (kind === 'resonance') S = rsNew(lv, R);
+    else if (kind === 'tides') S = rcNew(lv, R);
+    else if (kind === 'sling') S = slNew(lv);
     else {
       const ng = [100, 150, 200, 250, 300][lv - 1], Mc = 10, q = 1.1, Q = 5.0, a = (q + Q) / 2, vQ = Math.sqrt(2 * Mc * (2 / Q - 1 / a));
       S = gvBody(2 + 2 * ng, 2); S.eps = 0.12; S.dt = 1 / 300; S.rate = 1; S.ng = ng;
@@ -31507,7 +31511,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     if (S){ GVS.delete(key); GVS.set(key, S); } else { const idx = boardIdx(c, r); S = gvNew(idx, gvLevel(idx)); GVS.set(key, S); if (GVS.size > GV_CAP) GVS.delete(GVS.keys().next().value); }
     return S;
   }
-  const GV_RUN = { kepler: 240, binary: 90, collapse: 45, galaxies: 18, jeans: 60 };
+  const GV_RUN = { kepler: 240, binary: 90, collapse: 45, galaxies: 18, jeans: 60, resonance: 240, tides: 60, sling: 1.6 };   // (the slingshot: SL_BACK in, as long out, and a little to see it go)
   function gvAdvance(S, framed){
     const now = performance.now(), want = Math.min(GV_CATCH, (now - S.at) / 1000) * S.rate; S.at = now;
     const f = (typeof window !== 'undefined' && window.FIELD_WORLD && window.FIELD_WORLD.frameNo) || Math.floor(now / 16);
@@ -31530,10 +31534,11 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     if (S.kind === 'lens') return glzItems(S);
     if (S.kind === 'jeans') return gjItems(S);
     const out = frameItems(EDGE).slice();
+    if (S.kind === 'tides'){ rcTogether(S); rcItems(S, out); }
     if (S.tr) for (const T of S.tr){ const col = S.col[T.i]; for (let k = 0; k < T.p.length; k += 2){ const P = T.p[k]; if (gvIn(P[0], P[1], P[2])) out.push({ kind: 'gvDot', ...UV(P[0], P[1], P[2]), scale: 0.06 * K, color: col }); } }
     for (let i = 0; i < S.n; i++){
       const x = S.x[i], y = S.y[i], z = S.z[i]; if (!gvIn(x, y, z)) continue;
-      const big = i < S.nm && S.kind !== 'collapse';
+      const big = i < S.nm && S.kind !== 'collapse' && S.kind !== 'tides' || (S.kind === 'tides' && i === 0) || (S.kind === 'sling' && i === 2);
       if (S.kind === 'binary' && i >= 2) S.col[i] = gvStirred(S, i) ? 0xff8a5a : 0xe8e2d0;   // (a grain stirred off its circle turns red)
       out.push({ kind: big ? (S.col[i] === 0xf2c14e || S.kind === 'binary' || S.kind === 'galaxies' ? 'gvStar' : 'gvBall') : 'gvDot', ...UV(x, y, z), scale: 2 * S.r[i] * K, color: S.col[i] });
       if (big) out.push({ kind: 'zgShadow', ...UV(x, -GV_H + 0.02, z), scale: 1.8 * S.r[i] * K, color: 0x000000 });
@@ -31766,7 +31771,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
   ];
   const grUnit = (v, u) => u === 'y' ? (v < 2 ? (v * 365.25).toFixed(0) + ' days' : v.toFixed(v < 20 ? 2 : 1) + ' years') : (v < 1 ? (v * 24).toFixed(1) + ' hours' : v.toFixed(v < 10 ? 2 : 1) + ' days');
   function grNew(lv){
-    const Y = GR_SYS[lv - 1], B = Y.bodies, n = 1 + B.length, S = gvBody(n, n), d2r = Math.PI / 180;
+    const Y = GR_SYS[lv - 1], B = Y.bodies, n = 1 + B.length, S = gvBody(n, n);
     const far = Math.max(...B.map(b => b[1] * (1 + b[2]))), sc = 3.5 / far, ref = B.reduce((A, b) => b[1] > A[1] ? b : A);   // (the outermost body sets the clock)
     S.k = ref[8] / GR_TARGET;   // (real time, in the system's unit, a second here)
     const GM = 4 * Math.PI * Math.PI * Math.pow(ref[1] * sc, 3) / (GR_TARGET * GR_TARGET) / (1 + ref[7]);
@@ -31774,24 +31779,152 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     S.dt = Math.min(...B.map(b => b[8])) / S.k / 500;
     S.pl = []; S.tr = []; S.trDT = GR_TARGET / 220; S.trN = 230; S.trT = 0;
     B.forEach(([name, a0, e, inc, Om, om, lam, mu, P, rad, col], k) => {
-      const i = 1 + k, a = a0 * sc, M = (lam - Om - om) * d2r, mm = GM * (1 + mu);
-      let E = M; for (let t = 0; t < 30; t++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));   // (Kepler's equation, by Newton's method)
-      const nn = Math.sqrt(mm / (a * a * a)), q = 1 - e * Math.cos(E), X = a * (Math.cos(E) - e), Yv = a * Math.sqrt(1 - e * e) * Math.sin(E);
-      const VX = -Math.sin(E) * nn * a / q, VY = Math.sqrt(1 - e * e) * Math.cos(E) * nn * a / q;
-      // (from the orbit's own plane to the ecliptic's: turned by ω, tipped by i about the node's line, turned by Ω; the ecliptic is the cube's level)
-      const rot = (u, v) => { const co = Math.cos(om * d2r), so = Math.sin(om * d2r), ci = Math.cos(inc * d2r), si = Math.sin(inc * d2r), cO = Math.cos(Om * d2r), sO = Math.sin(Om * d2r);
-        const x1 = co * u - so * v, y1 = so * u + co * v, x2 = x1, y2 = ci * y1, z2 = si * y1; return [cO * x2 - sO * y2, sO * x2 + cO * y2, z2]; };
-      const p = rot(X, Yv), v = rot(VX, VY);
-      S.x[i] = p[0]; S.z[i] = -p[1]; S.y[i] = p[2]; S.vx[i] = v[0]; S.vz[i] = -v[1]; S.vy[i] = v[2];
+      const i = 1 + k; grPlace(S, i, a0 * sc, e, inc, Om, om, lam, GM * (1 + mu));
       S.m[i] = mu * GM; S.r[i] = rad; S.col[i] = col;
       S.pl.push({ i, name, P, nx: 0, ny: 1, nz: 0, ang: 0, laps: 0, T: 0, t0: 0, last: null }); S.tr.push({ i, p: [] });
     });
     // each planet's own orbit's pole, for timing it once round; and the whole moved so it does not drift
     for (const P of S.pl){ const i = P.i, cx = S.y[i] * S.vz[i] - S.z[i] * S.vy[i], cy = S.z[i] * S.vx[i] - S.x[i] * S.vz[i], cz = S.x[i] * S.vy[i] - S.y[i] * S.vx[i], L = Math.hypot(cx, cy, cz); P.nx = cx / L; P.ny = cy / L; P.nz = cz / L; }
-    let mt = 0, px = 0, py = 0, pz = 0, qx = 0, qy = 0, qz = 0;
+    grCentre(S); return S;
+  }
+  // a body on its orbit about body 0 (at the origin, at rest) from its elements: half-long axis a, eccentricity e, tilt, node Ω, nearest point
+  // ω and mean longitude λ in degrees, mm the two bodies' GM together (Kepler's equation by Newton's method; the ecliptic is the cube's level)
+  function grPlace(S, i, a, e, inc, Om, om, lam, mm){
+    const d2r = Math.PI / 180, M = (lam - Om - om) * d2r;
+    let E = M; for (let t = 0; t < 30; t++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    const nn = Math.sqrt(mm / (a * a * a)), q = 1 - e * Math.cos(E), X = a * (Math.cos(E) - e), Yv = a * Math.sqrt(1 - e * e) * Math.sin(E);
+    const VX = -Math.sin(E) * nn * a / q, VY = Math.sqrt(1 - e * e) * Math.cos(E) * nn * a / q;
+    // (from the orbit's own plane to the ecliptic's: turned by ω, tipped by i about the node's line, turned by Ω)
+    const rot = (u, v) => { const co = Math.cos(om * d2r), so = Math.sin(om * d2r), ci = Math.cos(inc * d2r), si = Math.sin(inc * d2r), cO = Math.cos(Om * d2r), sO = Math.sin(Om * d2r);
+      const x1 = co * u - so * v, y1 = so * u + co * v, x2 = x1, y2 = ci * y1, z2 = si * y1; return [cO * x2 - sO * y2, sO * x2 + cO * y2, z2]; };
+    const p = rot(X, Yv), v = rot(VX, VY);
+    S.x[i] = p[0]; S.z[i] = -p[1]; S.y[i] = p[2]; S.vx[i] = v[0]; S.vz[i] = -v[1]; S.vy[i] = v[2];
+  }
+  // the whole moved so its centre of mass stands still at the middle
+  function grCentre(S){
+    let mt = 0, px = 0, py = 0, pz = 0, qx = 0, qy = 0, qz = 0; const n = S.n;
     for (let i = 0; i < n; i++){ mt += S.m[i]; px += S.m[i] * S.vx[i]; py += S.m[i] * S.vy[i]; pz += S.m[i] * S.vz[i]; qx += S.m[i] * S.x[i]; qy += S.m[i] * S.y[i]; qz += S.m[i] * S.z[i]; }
     for (let i = 0; i < n; i++){ S.vx[i] -= px / mt; S.vy[i] -= py / mt; S.vz[i] -= pz / mt; S.x[i] -= qx / mt; S.y[i] -= qy / mt; S.z[i] -= qz / mt; }
+  }
+  /* (Nov 30: "What's next", then "2 3 4": resonances, tides and a slingshot.) Three more experiments, the boards going round twelve.
+     - RESONANCES (`rsNew`), by the level: 1 Jupiter's Trojans, 50 grains set 60° ahead of Jupiter and 60° behind it (the Lagrange points L4 and
+       L5, where the Sun's pull and Jupiter's leave a body turning with Jupiter at rest in its frame), spread ±20° and a little in distance:
+       they swing about those points (tadpoles) and stay, the title counting how many are still 30° to 100° ahead or behind; 2 a hundred of
+       them with Saturn too; 3 Neptune and Pluto, Pluto's orbit crossing Neptune's (its nearest point 29.7 AU, Neptune's 30.1) yet the two never
+       meet: Pluto goes round twice while Neptune goes round three times, and the lock keeps Pluto's nearest point far from wherever Neptune
+       is (the resonant angle 3λ_Pluto − 2λ_Neptune − ϖ_Pluto at 180°); the title gives their nearest yet, in AU (Cohen and Hubbard, 1965:
+       never under about 17); 4 and 5 bodies on Pluto-like orbits, half set in the lock (blue, the angle 180° ± 30°) and half out of it (red,
+       0° ± 30°, the same orbits otherwise): the title counts how many of each have come within 4 AU of Neptune. The lock protects.
+     - TIDES (`rcNew`): a moon of 150 grains of rubble held by its own pull (a ball of radius GR_RC, its grains moving as its pull holds them,
+       turning once an orbit to face the planet), on a circle about a planet 50 times its mass. Where the planet's pull across the moon's
+       width outdoes the moon's own, its Hill sphere (the reach of its own pull, d·(m/3M)^(1/3)) is too small to hold it and it comes apart:
+       for this moon at `rcLim` (measured, below), drawn dotted. By the level the moon circles at 1.25, 1.1, 1, 0.85 and 0.6 times that: outside it holds; inside it
+       is drawn out into two streams, ahead and behind, and spreads into a ring (Roche, 1849: within his limit no moon held by its own pull
+       survives; Saturn's rings may be one torn apart). The title gives the share still together (within twice its radius of its middle).
+     - A SLINGSHOT (`slNew`): a Sun, a planet on a circle, and a probe flying past the planet. Seen from the planet the pass is a hyperbola
+       and the probe leaves exactly as fast as it came, only turned; seen from the Sun the planet's motion is added before and after, so
+       turned toward the planet's way it leaves faster, away from it slower: speed taken from the planet's orbit (a probe's gain is the planet's
+       loss, a share too small to see). By the level: passing behind the planet (gains), ahead of it (loses), over its pole (turned out of the
+       plane), behind and closer (gains more), behind, closer and slower (turned furthest, gains most). The planet is given 4% of the Sun's mass
+       so the turn is wide enough to see (Jupiter is a thousandth, and real probes pass far closer). The pass is set up at its nearest point
+       and the whole stepped back 1.6 s to start (the steps run back as well as forward); the title gives the probe's speed against the Sun
+       and against the planet as it enters the planet's reach and as it leaves. Played at half speed; starts again every 4 s of its time. */
+  const RS_JUP = [5.2029, 0.0489, 1.303, 100.46, 273.87, 0, 9.5479e-4], RS_SAT = [9.5367, 0.0565, 2.485, 113.67, 339.39, 120, 2.8589e-4];
+  const RS_NEP = [30.070, 0.0087, 1.770, 131.78, 273.19, 0, 5.1514e-5], RS_PLU = [39.482, 0.2488, 17.16, 110.30, 113.83, 0, 6.6e-9];
+  function rsNew(lv, R){
+    const tro = lv <= 2, ng = [50, 100, 0, 40, 80][lv - 1], big = tro ? (lv === 2 ? [RS_JUP, RS_SAT] : [RS_JUP]) : [RS_NEP, RS_PLU];
+    const nm = 1 + big.length, S = gvBody(nm + ng, nm), far = Math.max(...big.map(b => b[0] * (1 + b[1]))) * (tro ? 1.08 : 1), sc = 3.5 / far;
+    const ref = big[tro ? 0 : 1], Pref = tro ? 8 : 24, GM = 4 * Math.PI * Math.PI * Math.pow(ref[0] * sc, 3) / (Pref * Pref);
+    S.eps = 0; S.rate = 1; S.sc = sc; S.GM = GM; S.m[0] = GM; S.r[0] = 0.22; S.col[0] = 0xf2c14e; S.dt = Pref / (tro ? 900 : 2400); S.tro = tro; S.ng = ng;
+    // (Pluto set in its lock: Neptune's mean longitude 0, Pluto's so that 3λP − 2λN − ϖP = 180°, ϖ = Ω + ω)
+    const lamP = (180 + RS_PLU[3] + RS_PLU[4]) / 3;
+    big.forEach((b, k) => { const i = 1 + k; grPlace(S, i, b[0] * sc, b[1], b[2], b[3], b[4], b === RS_PLU ? lamP : b[5], GM * (1 + b[6]));
+      S.m[i] = b[6] * GM; S.r[i] = [0.15, 0.13][k]; S.col[i] = b === RS_JUP ? 0xd8b088 : b === RS_SAT ? 0xe8d090 : b === RS_NEP ? 0x5a7fe0 : 0xc8b8a8; });
+    if (!tro) S.r[2] = 0.07;
+    S.lock = new Uint8Array(S.n); S.met = new Uint8Array(S.n); S.near = Infinity;
+    for (let k = 0; k < ng; k++){ const i = nm + k;
+      if (tro){ const side = k % 2 ? -60 : 60; grPlace(S, i, RS_JUP[0] * sc * (1 + (R() - 0.5) * 0.04), RS_JUP[1] * R(), (R() - 0.5) * 20, R() * 360, R() * 360, side + (R() - 0.5) * 40 + 0, GM);
+        S.col[i] = side > 0 ? 0x7fdc8a : 0x5fd6d0; S.lock[i] = side > 0 ? 1 : 2; }
+      else { const lock = k % 2 === 0, e = 0.18 + 0.12 * R(), varpi = R() * 360, Om = R() * 360, phi = (lock ? 180 : 0) + (R() - 0.5) * 60;
+        const lam = (phi + varpi) / 3 + 120 * Math.floor(R() * 3);   // (3λ − 2·0 − ϖ = φ: one of the three λ that do it)
+        grPlace(S, i, 39.4 * sc, e, R() * 15, Om, varpi - Om, lam, GM); S.col[i] = lock ? 0x6fb3ff : 0xff7a7a; S.lock[i] = lock ? 1 : 2; }
+      S.r[i] = 0.045; }
+    S.tr = big.map((b, k) => ({ i: 1 + k, p: [] })); S.trDT = Pref / 200; S.trN = 210; S.trT = 0;
+    grCentre(S); return S;
+  }
+  // Jupiter's Trojans still in their camps (30° to 100° ahead or behind, about the Sun); the bodies come near Neptune, by group
+  const rsAng = (S, i) => Math.atan2(-(S.z[i] - S.z[0]), S.x[i] - S.x[0]);
+  function rsCount(S){
+    const nm = S.nm; let a = 0, b = 0, ta = 0, tb = 0;
+    for (let i = nm; i < S.n; i++){
+      if (S.tro){ let d = (rsAng(S, i) - rsAng(S, 1)) * 180 / Math.PI; d = ((d + 540) % 360) - 180; if (Math.abs(d) >= 30 && Math.abs(d) <= 100) a++; ta++; }
+      else { if (S.lock[i] === 1){ ta++; if (S.met[i]) a++; } else { tb++; if (S.met[i]) b++; } } }
+    return { a, b, ta, tb };
+  }
+  function rsWatch(S){
+    if (S.tro) return;
+    const N = 1, au = 1 / S.sc, d = Math.hypot(S.x[2] - S.x[N], S.y[2] - S.y[N], S.z[2] - S.z[N]) * au; if (d < S.near) S.near = d;
+    for (let i = S.nm; i < S.n; i++) if (!S.met[i] && Math.hypot(S.x[i] - S.x[N], S.y[i] - S.y[N], S.z[i] - S.z[N]) * au < 4) S.met[i] = 1;
+  }
+  // TIDES: the moon's radius, mass and grains; the planet's mass
+  const GR_RC = 0.2, RC_M = 0.6, RC_P = 30, RC_N = 150;
+  // (where it comes apart: its Hill sphere's radius, d·(m/3M)^(1/3), 2.8 times its own. Measured with 150 grains over 30 s: at 3 and 3.5 times
+  // the distance where the Hill radius is its radius, 73% and 79% still together; at 2.5 and 2, under 3% (each had held 72–77% at 5 s); its
+  // grains swing well past its radius as they move, so it needs that much room. With a moon a fifth of this one's mass it came apart at any
+  // distance the cube holds.)
+  const RC_HOLD = 2.8, rcLim = () => RC_HOLD * GR_RC / Math.cbrt(RC_M / (3 * RC_P));
+  function rcNew(lv, R, dAt){
+    const S = gvBody(1 + RC_N, 1 + RC_N), f = [1.25, 1.1, 1, 0.85, 0.6][lv - 1], d = dAt || f * rcLim(), v = Math.sqrt((RC_P + RC_M) / d), w = v / d;
+    S.eps = 0.04; S.dt = 1 / 600; S.rate = 1; S.f = f; S.d = d; S.m[0] = RC_P; S.r[0] = 0.45; S.col[0] = 0xd8b088;
+    const sig = Math.sqrt(0.2 * RC_M / GR_RC), gauss = () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R());
+    for (let i = 1; i <= RC_N; i++){ let x, y, z; do { x = R() * 2 - 1; y = R() * 2 - 1; z = R() * 2 - 1; } while (x * x + y * y + z * z > 1);
+      x *= GR_RC; y *= GR_RC; z *= GR_RC; S.x[i] = d + x; S.y[i] = y; S.z[i] = z; S.m[i] = RC_M / RC_N; S.r[i] = 0.05; S.col[i] = 0xe8e2d0;
+      // (its own motions, the whole carried round the planet, and turning once an orbit to face it)
+      S.vx[i] = sig * gauss() + w * z; S.vy[i] = sig * gauss(); S.vz[i] = sig * gauss() - v - w * x; }
+    grCentre(S); rcTogether(S, true); return S;
+  }
+  // the moon's middle (the mean of the grains within twice its radius of the last middle, three times over) and the share still that near it
+  function rcTogether(S, fresh){
+    // (its middle first the mean of the grains together last time, wherever the moon has gone since; then the grains near it counted again)
+    if (fresh || !S.inMoon) S.inMoon = new Uint8Array(S.n).fill(1);
+    { let x = 0, y = 0, z = 0, c = 0; for (let i = 1; i < S.n; i++) if (S.inMoon[i]){ x += S.x[i]; y += S.y[i]; z += S.z[i]; c++; } if (c) S.mc = [x / c, y / c, z / c]; }
+    let k = 0;
+    for (let it = 0; it < 3; it++){ let x = 0, y = 0, z = 0; k = 0; const r2 = (2 * GR_RC) ** 2;
+      for (let i = 1; i < S.n; i++){ const dx = S.x[i] - S.mc[0], dy = S.y[i] - S.mc[1], dz = S.z[i] - S.mc[2]; if (dx * dx + dy * dy + dz * dz < r2){ x += S.x[i]; y += S.y[i]; z += S.z[i]; k++; } }
+      if (!k) break; S.mc = [x / k, y / k, z / k]; }
+    const r2 = (2 * GR_RC) ** 2; for (let i = 1; i < S.n; i++){ const dx = S.x[i] - S.mc[0], dy = S.y[i] - S.mc[1], dz = S.z[i] - S.mc[2]; S.inMoon[i] = dx * dx + dy * dy + dz * dz < r2 ? 1 : 0; }
+    return (S.together = k / RC_N);
+  }
+  // A SLINGSHOT: the probe's pass, by the level: which side it passes (behind the planet, ahead, over its pole), how near, how fast
+  const SL_M = 40, SL_MP = 1.6, SL_A = 2.2, SL_BACK = 0.55, SL_REACH = 0.6;
+  const SL_PASS = [{ side: 'behind', rp: 0.2, u: 3 }, { side: 'ahead', rp: 0.2, u: 3 }, { side: 'over', rp: 0.2, u: 3 }, { side: 'behind', rp: 0.12, u: 3 }, { side: 'behind', rp: 0.12, u: 2.2 }];
+  function slNew(lv){
+    const Q = SL_PASS[lv - 1], S = gvBody(3, 2), V = Math.sqrt((SL_M + SL_MP) / SL_A);
+    S.eps = 0; S.dt = 1 / 2000; S.rate = 0.3; S.pass = Q; S.m[0] = SL_M; S.m[1] = SL_MP; S.r[0] = 0.24; S.r[1] = 0.12; S.r[2] = 0.05;
+    S.col[0] = 0xf2c14e; S.col[1] = 0xd8b088; S.col[2] = 0xffffff;
+    S.x[1] = SL_A; S.vz[1] = -V;   // (the planet at its place when the probe is nearest, going round toward −z)
+    // the probe at the hyperbola's nearest point, square to the line to the planet: behind it (+z), ahead (−z) or over it (+y), moving away from the Sun
+    const vp = Math.sqrt(Q.u * Q.u + 2 * SL_MP / Q.rp), D = Q.side === 'behind' ? [0, 0, 1] : Q.side === 'ahead' ? [0, 0, -1] : [0, 1, 0];
+    S.x[2] = SL_A + D[0] * Q.rp; S.y[2] = D[1] * Q.rp; S.z[2] = D[2] * Q.rp; S.vx[2] = vp; S.vz[2] = -V;
+    grCentre(S);
+    gvAccel(S); for (let t = 0; t < SL_BACK - 1e-9; t += S.dt) gvStep(S, -S.dt);   // (stepped back to where it starts)
+    S.t = 0; S.sl = { in: null, out: null, nearest: Infinity }; S.tr = [{ i: 1, p: [] }, { i: 2, p: [] }]; S.trDT = 0.012; S.trN = 300; S.trT = 0;
     return S;
+  }
+  function slWatch(S){
+    const L = S.sl; if (!L) return;
+    const d = Math.hypot(S.x[2] - S.x[1], S.y[2] - S.y[1], S.z[2] - S.z[1]); L.nearest = Math.min(L.nearest, d);
+    // (each speed as if taken at one place, so the climb in the other's pull does not hide it: against the Sun, the speed its energy about
+    // the Sun would give at the planet's distance; against the planet, the speed its energy about the planet would give far from it)
+    const v2 = j => (S.vx[2] - S.vx[j]) ** 2 + (S.vy[2] - S.vy[j]) ** 2 + (S.vz[2] - S.vz[j]) ** 2, rs = Math.hypot(S.x[2] - S.x[0], S.y[2] - S.y[0], S.z[2] - S.z[0]);
+    const rec = () => ({ sun: Math.sqrt(Math.max(0, v2(0) - 2 * SL_M / rs + 2 * SL_M / SL_A)), pl: Math.sqrt(Math.max(0, v2(1) - 2 * SL_MP / d)) });
+    if (!L.in && d < SL_REACH) L.in = rec();
+    else if (L.in && !L.out && d > SL_REACH && L.nearest < SL_REACH / 2) L.out = rec();
+  }
+  // the dotted circle at the moon's limit (tides); the drawing is the common one otherwise, with the tides' grains coloured by being together
+  function rcItems(S, out){
+    const L = rcLim(); for (let k = 0; k < 96; k++){ const a = k * Math.PI / 48; out.push({ kind: 'gvDot', ...UV(S.x[0] + L * Math.cos(a), 0, S.z[0] + L * Math.sin(a)), scale: 0.03 * K, color: 0x8a96a8 }); }   // (grey, so not taken for torn grains)
+    const r2 = (2 * GR_RC) ** 2; for (let i = 1; i < S.n; i++){ const dx = S.x[i] - S.mc[0], dy = S.y[i] - S.mc[1], dz = S.z[i] - S.mc[2]; S.col[i] = dx * dx + dy * dy + dz * dz < r2 ? 0xe8e2d0 : 0xff8a5a; }
   }
   const gravity = {
     name: 'Gravity lab',
@@ -31823,6 +31956,16 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
       if (S.kind === 'real'){ const Y = S.sys, got = S.pl.filter(P => P.T > 0);
         return 'Gravity lab — the real sky: ' + Y.name + ' · 1 s here is ' + grUnit(S.k, Y.unit) + ' · once round, measured (real): '
           + (got.length ? got.map(P => P.name + ' ' + grUnit(P.T * S.k, Y.unit) + ' (' + grUnit(P.P, Y.unit) + ')').join(', ') : 'timing…') + (Y.note ? ' · ' + Y.note : '') + ' · ' + ts; }
+      if (S.kind === 'resonance'){ const C = rsCount(S);
+        if (S.tro) return 'Gravity lab — resonances: Jupiter\'s Trojans, ' + S.ng + ' set 60° ahead of Jupiter (green) and 60° behind it (teal)' + (S.nm > 2 ? ', with Saturn' : '') + ' · '
+          + C.a + ' of ' + C.ta + ' still 30° to 100° ahead or behind, swinging about the Lagrange points · ' + ts;
+        if (!S.ng) return 'Gravity lab — resonances: Neptune and Pluto, their orbits crossing, Pluto twice round to Neptune\'s three · the nearest they have come: ' + S.near.toFixed(1) + ' AU (never under about 17) · ' + ts;
+        return 'Gravity lab — resonances: ' + S.ng + ' bodies on Pluto-like orbits, half in Neptune\'s 3:2 lock (blue), half out of it (red) · come within 4 AU of Neptune: ' + C.a + ' of ' + C.ta + ' locked, ' + C.b + ' of ' + C.tb + ' not · ' + ts; }
+      if (S.kind === 'tides') return 'Gravity lab — tides: a moon of ' + RC_N + ' grains held by its own pull, circling at ' + S.f.toFixed(2) + ' times the distance inside which the planet\'s pull across it outdoes its own (dotted) · '
+        + Math.round(100 * (S.together || 0)) + '% still together' + (S.f < 1 ? ', the rest drawn out into a ring (red)' : '') + ' · ' + ts;
+      if (S.kind === 'sling'){ const L = S.sl, f = o => o ? o.sun.toFixed(2) + ' against the Sun, ' + o.pl.toFixed(2) + ' against the planet' : '…';
+        return 'Gravity lab — a slingshot, the probe passing ' + { behind: 'behind the planet', ahead: 'ahead of the planet', over: 'over the planet\'s pole' }[S.pass.side] + ' · coming in: ' + f(L.in) + ' · going out: ' + f(L.out)
+          + (L.in && L.out ? ' · ' + (L.out.sun > L.in.sun ? 'faster' : 'slower') + ' against the Sun by ' + Math.abs(L.out.sun - L.in.sun).toFixed(2) + ', nearly the same against the planet (the Sun\'s pull across the pass makes the rest)' : '') + ' · ' + ts; }
       if (S.kind === 'jeans') return 'Gravity lab — clumping: ' + S.n + ' bodies spread evenly, warm, in a box that wraps round · Jeans length ' + S.lamJ.toFixed(1) + ', half the box: ripples wider than it fall in · '
         + Math.round(100 * (S.clumped || 0)) + '% in clumps (gold) · ' + (gvEnergy(S).K / S.K0).toFixed(2) + '× as warm as at the start (gravity heats what it gathers) · ' + ts;
       if (S.kind === 'lens'){ const u = glzU(S), nm = ['a point mass', 'a cluster of 40 inside the ring (the same ring: only the mass inside counts)', 'two masses', 'a point mass before a galaxy', 'a cluster of 30 wider than the ring before a galaxy'][S.lv - 1];
@@ -31847,7 +31990,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
       const dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, 7); ctx.fill(); };
       dot(0.5, 0.52, 0.08, '#f2c14e'); dot(0.83, 0.42, 0.04, '#6fb3ff'); dot(0.33, 0.6, 0.03, '#e8843a');
     },
-    _debug: { GVS, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, grNew, GR_SYS, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
+    _debug: { GVS, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, grNew, GR_SYS, rsNew, rsCount, rcNew, rcTogether, rcLim, slNew, SL_PASS, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
   };
   return [app, gas, gravity];
 })();

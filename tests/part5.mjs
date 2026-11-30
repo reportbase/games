@@ -1934,6 +1934,23 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, the real sky: periods against the real ones, worst ${gr.sys.map(y => y.name + ' ' + y.worst).join(', ')}; Laplace's angle ${gr.sys[2].lap && gr.sys[2].lap.toFixed(1)}°`);
   }
 
+  // (Nov 30, "2 3 4": resonances, tides and a slingshot): Jupiter's Trojans stay in their camps; Pluto keeps away from Neptune though their
+  // orbits cross; bodies locked 3:2 keep away and those not locked do not; a rubble moon holds outside its limit and comes apart inside it;
+  // a probe passing behind a planet leaves faster against the Sun, ahead of it slower, against the planet nearly the same
+  {
+    const rs = await page.evaluate(() => { const D = window.getFieldApp()._debug, out = { kinds: D.GV_KINDS.slice(9).join() }; const run = (S, t) => { while (S.t < t) D.gvStep(S, D.gvH(S)); };
+      const Tr = D.gvNew(9, 1); run(Tr, 60); const c = D.rsCount(Tr); out.troj = c.a / c.ta;
+      const Pl = D.gvNew(9, 3); run(Pl, 60); out.pluto = +Pl.near.toFixed(1);
+      const Pn = D.gvNew(9, 4); run(Pn, 60); const p = D.rsCount(Pn); out.lock = [p.a, p.ta, p.b, p.tb];
+      const t1 = D.gvNew(10, 1), t5 = D.gvNew(10, 5); run(t1, 20); run(t5, 20); out.tides = [+D.rcTogether(t1).toFixed(2), +D.rcTogether(t5).toFixed(2)];
+      out.sling = [1, 2].map(lv => { const S = D.gvNew(11, lv); run(S, 1.3); const L = S.sl; return L.in && L.out ? [+(L.out.sun - L.in.sun).toFixed(2), +(Math.abs(L.out.pl / L.in.pl - 1)).toFixed(3)] : null; });
+      return out; });
+    const ok = rs.kinds === 'resonance,tides,sling' && rs.troj > 0.9 && rs.pluto > 15 && rs.lock[0] === 0 && rs.lock[2] >= rs.lock[3] / 3
+      && rs.tides[0] > 0.6 && rs.tides[1] < 0.2 && rs.sling[0] && rs.sling[0][0] > 1 && rs.sling[1] && rs.sling[1][0] < -1 && rs.sling.every(v => v[1] < 0.1);
+    if (!ok) failures.push('[gravity reso/tides/sling] ' + JSON.stringify(rs));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, resonances, tides and a slingshot: Trojans in camp ${rs.troj}; Pluto's nearest to Neptune ${rs.pluto} AU; near Neptune ${rs.lock[0]} of ${rs.lock[1]} locked, ${rs.lock[2]} of ${rs.lock[3]} not; a moon outside its limit ${rs.tides[0]} together, inside ${rs.tides[1]}; a slingshot behind ${rs.sling[0]}, ahead ${rs.sling[1]} (against the Sun, the planet's change)`);
+  }
+
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }
