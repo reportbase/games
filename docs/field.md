@@ -802,3 +802,11 @@ Four of smoke part 1's checks had been failing since the Nov 28 changes, on `mai
   for a row that fits, which Nov 28's ring ("The bottom browser icons should use the same fish eye effect as the ring, with the center icon larger")
   replaced, so it failed on `main` (tiles at 484, 550, 640, 730 in 1280). Now "bottom row a ring": the largest tile at the row's middle, its two
   neighbours as far either side, the tiles shrinking away from it. Tested: part 3, passing.
+- **The smallest boards hold still** (Nov 30: "Seems to me, really small boards don't need to show motion, just a reasonable cached image", then
+  "Freeze the pieces" and "Under 50 px" of the choices put; the other was a real picture, each board drawn once into a texture). A board under
+  `FREEZE_PX` (50 px) across keeps the pieces it was last given and is not asked again, whatever its motion, until its size changes by 5%, the epoch
+  (`fieldItemsChanged`) or another app asks it, or it grows past 50 px and is asked by the pixel rule above. Every piece is still drawn every frame:
+  it is a picture of its game as it last was. A ball on a 40 px board is under a pixel across. Measured headless, 9-ball zoomed all the way out:
+  the 495 boards of 12–50 px took 23.5 ms a frame of asks before and none now; all the boards' asks 43 ms a frame before the pixel rule, 27 now (two
+  frames: rough). `fieldFar.frozen` counts the asks saved, `fieldFar.small()` lists the small boards kept. Part 1's "far boards" check: zoomed out in
+  9-ball, 495 of 495 boards under 50 px not asked again in 3 s (checkers' boards meet the far field before they are 50 px across).

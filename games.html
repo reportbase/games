@@ -67400,10 +67400,17 @@ const _itemAt = { x: 0, z: 0 };
    by size), the epoch (`fieldItemsChanged`) or another app asks it again at once. Every piece is still drawn in full every frame: only how often
    the game is asked for them changes. On Oct 11 boards were asked every 3, 6 or 12 frames by size and drawn at a degraded size, and on Oct 12
    ("restore full drawing functionaility. no special handeling") that went; this asks by what the eye could see move, and degrades nothing.
-   `window.fieldFar` counts boards asked and kept, and why a small one was asked (new, epoch, due, size), for the tests. */
-const FAR_PX = 200, FAR_HOLD = 400, FAR_HOLD_MS = 200, FAR_N = { asked: 0, kept: 0, why: { new: 0, epoch: 0, due: 0, size: 0 } };
+   `window.fieldFar` counts boards asked and kept, and why a small one was asked (new, epoch, due, size), for the tests.
+   THE SMALLEST BOARDS HOLD STILL (Nov 30: "Seems to me, really small boards don't need to show motion, just a reasonable cached image", then
+   "Freeze the pieces" under 50 px): a board under FREEZE_PX across keeps the pieces it was last given and is not asked again at all, its motion
+   or not, until its size changes by 5%, the epoch, another app, or it grows past FREEZE_PX (and is asked by the rule above). It is still drawn,
+   every piece, every frame: a picture of its game as it last was. `fieldFar.frozen` counts the asks it saved; `fieldFar.small()` lists the small
+   boards kept now (their size and the frame they were last asked), for the tests. */
+const FAR_PX = 200, FAR_HOLD = 400, FAR_HOLD_MS = 200, FREEZE_PX = 50, FAR_N = { asked: 0, kept: 0, frozen: 0, why: { new: 0, epoch: 0, due: 0, size: 0 } };
 window.fieldFar = FAR_N;
 FAR_N.wait = (...a) => _farWait(...a);   // (for the tests: the wait the rule gives, in ms)
+FAR_N.small = () => [..._itemCache.entries()].filter(([, C]) => C.bp && C.bp < FREEZE_PX && C.seen === _itemFrame).map(([k, C]) => ({ k, bp: C.bp, at: C.at }));
+FAR_N.FREEZE_PX = FREEZE_PX;
 // (for the tests: each board kept now against a fresh ask, the most its pieces are off, in pixels at its size)
 FAR_N.drift = () => { const app = window.getFieldApp && window.getFieldApp(), out = []; if (!app || app !== _itemApp) return out;
   for (const [key, C] of _itemCache){ if (!(C.due > performance.now()) || !C.items || C.seen !== _itemFrame) continue;
@@ -67437,7 +67444,7 @@ function _boardItems(app, ix, iz, bp, framed, cx, cz, bWX, bWZ){
     _itemCache.set(key, { items: L, h: 0, at: _itemFrame, seen: _itemFrame, epoch: _itemEpoch }); return L; }
   // (a small board kept until its pieces could have moved a pixel on the screen: FAR BOARDS, ASKED AS OFTEN AS THEY CAN SHOW IT, Nov 29)
   const tNow = performance.now();
-  if (C && bp < FAR_PX && C.epoch === _itemEpoch && C.due > tNow && C.bp && Math.abs(bp - C.bp) < 0.05 * C.bp){ C.seen = _itemFrame; FAR_N.kept++; return C.items; }
+  if (C && bp < FAR_PX && C.epoch === _itemEpoch && (bp < FREEZE_PX || C.due > tNow) && C.bp && Math.abs(bp - C.bp) < 0.05 * C.bp){ C.seen = _itemFrame; FAR_N.kept++; if (bp < FREEZE_PX) FAR_N.frozen++; return C.items; }
   if (bp < FAR_PX){ const w = FAR_N.why; w[!C ? 'new' : C.epoch !== _itemEpoch ? 'epoch' : !(C.due > tNow) ? 'due' : 'size']++; }
   const L = app.cellItems(ix, iz, bp), h = _itemsHash(L);   // (at its own size, as the selected board is: Oct 12)
   if (!C || C.h !== h) REST.change = performance.now();      // (something on the boards moved: the field does not rest yet)

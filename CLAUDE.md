@@ -83,6 +83,8 @@ a new game or a change keeps to them.
   if it can be solved. The menu says `Difficulty: Easy | Normal | Hard`.
 - **A board no one plays plays itself** (a recording or its solution, each board at its own
   phase), worked out in the boards' share of time (`BOARD_KIT.budget`), never all at once.
+  A board under 50 px across holds still instead (Nov 30: "really small boards don't need to show motion, just a reasonable cached
+  image"): it keeps the pieces it was last given until its size changes (`FREEZE_PX`, `docs/field.md`).
 - **Only the user moves the view.** No game flies to another board by itself. A single tap
   never selects another board; a double tap brings one in; a tap on the board you are on is
   the game's. A long press does nothing to the bottom row (Nov 22; Minesweeper keeps its flag): the dots open it, its × shuts it.

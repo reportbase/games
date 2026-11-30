@@ -413,9 +413,19 @@ try {
     const rule = await page.evaluate(() => { const w = window.fieldFar.wait, L = (u) => [{ kind: 'p', u, v: 0.5 }], C = (u) => ({ items: L(u), h: 1, t: 1000 });
       return [w(C(0.5), L(0.5), 1, 50, 1100), w(C(0.5), L(0.51), 2, 50, 1100), w(C(0.5), L(0.6), 2, 50, 1100), w(C(0.5), [], 3, 50, 1100), w(C(0.5), L(0.5), 1, 150, 1100)].map(x => +x.toFixed(1)); });
     const okRule = Math.abs(rule[0] - 133.6) < 0.2 && Math.abs(rule[1] - 133.6) < 0.2 && Math.abs(rule[2] - 20) < 0.1 && rule[3] === 0 && Math.abs(rule[4] - 44.5) < 0.2;
-    const okF = okRule && f1.asked > f0.asked && (!dsort.length || med <= 2);
-    if (!okF) failures.push('[far boards] ' + JSON.stringify({ rule, f0, f1, drift: dsort.slice(0, 20) }));
-    console.log(`${okF ? 'ok  ' : 'FAIL'} far boards: the wait ${rule.join(', ')} ms (still, a pixel in 200 ms, ten in 200, a piece gone, still at 150 px); ${kept} small boards kept between asks, ${f1.asked - f0.asked} asked; ${dsort.length} kept boards against a fresh ask, ${med == null ? '-' : med.toFixed(2)} px off (median), ${gone} with a piece come or gone in the hold`);
+    // (Nov 30: "really small boards don't need to show motion, just a reasonable cached image": a board under 50 px holds the pieces it was last
+    //  given, however long, until its size changes or the boards are told they changed; most of those on the screen are not asked again in ~3 s)
+    // (checkers' boards meet the far field before they are 50 px across; 9-ball's, zoomed out, are 12 to 50)
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'nineball'))); await drawn(page, 1500);
+    await page.mouse.move(640, 400); for (let k = 0; k < 20; k++){ await page.mouse.wheel(0, -500); await frame(page, 250); }
+    await drawn(page, 2500);
+    const sm0 = await page.evaluate(() => window.fieldFar.small());
+    for (let k = 0; k < 12; k++) await frame(page, 250);
+    const sm1 = await page.evaluate(() => window.fieldFar.small()), was = new Map(sm0.map(q => [q.k, q.at])), both = sm1.filter(q => was.has(q.k)), still = both.filter(q => q.at === was.get(q.k)).length;
+    const okFreeze = sm0.length > 0 && both.length > 0 && still >= 0.8 * both.length;
+    const okF = okRule && okFreeze && f1.asked > f0.asked && (!dsort.length || med <= 2);
+    if (!okF) failures.push('[far boards] ' + JSON.stringify({ rule, f0, f1, drift: dsort.slice(0, 20), small: [sm0.length, sm1.length, both.length, still] }));
+    console.log(`${okF ? 'ok  ' : 'FAIL'} far boards: the wait ${rule.join(', ')} ms (still, a pixel in 200 ms, ten in 200, a piece gone, still at 150 px); ${kept} small boards kept between asks, ${f1.asked - f0.asked} asked; ${dsort.length} kept boards against a fresh ask, ${med == null ? '-' : med.toFixed(2)} px off (median), ${gone} with a piece come or gone in the hold; under 50 px, ${still} of ${both.length} boards not asked again in 3 s`);
   }
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
