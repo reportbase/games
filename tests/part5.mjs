@@ -1821,6 +1821,28 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} the pool games' boards on the other cores: ${pw.workers} workers, a flight the page's own to the bit (${JSON.stringify(pw.kinds)}), ${n && n.back} of the boards' shots flown there`);
   }
 
+  // GAS LAB (Nov 30: "Seems to me that this demo could be a playground to visualize many 3d phenomenon", then "New app, start with the gas and
+  // mixing"): even boards a gas, odd boards mixing, more balls farther out; a gas keeps its energy and every ball inside the glass, and its speeds
+  // settle into Maxwell's law (the share slower than the rms speed 0.608); mixing starts at 0 and passes 80% within a minute; the title says it
+  {
+    current = 'gaslab';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'gaslab')));
+    await drawn(page, 1500);
+    const gl = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, out = {};
+      const E = S => { let e = 0; for (let i = 0; i < S.n; i++) e += S.vx[i] ** 2 + S.vy[i] ** 2 + S.vz[i] ** 2; return e; };
+      out.kinds = [D.glNew(0, 1).kind, D.glNew(1, 1).kind].join(); out.ns = [D.glNew(0, 1).n, D.glNew(0, 5).n].join();
+      const G = D.glNew(2, 3), e0 = E(G); for (let k = 0; k < 120 * 20; k++) D.glStep(G, 1 / 120);
+      const vr = Math.sqrt(E(G) / G.n); let slow = 0; for (let i = 0; i < G.n; i++) if (Math.hypot(G.vx[i], G.vy[i], G.vz[i]) < vr) slow++;
+      out.energy = Math.abs(E(G) / e0 - 1) < 1e-9; out.slow = +(slow / G.n).toFixed(3);
+      out.inside = [...G.x, ...G.y, ...G.z].every(v => Math.abs(v) <= D.GL_H - D.GL_R + 1e-9);
+      const M = D.glNew(3, 3); out.mix0 = D.glMixed(M); while (M.t < 60) D.glStep(M, 1 / 120); out.mix60 = +D.glMixed(M).toFixed(2);
+      const L = window.FIELD_WORLD.cellAt(window.FIELD_WORLD.target.boardX, window.FIELD_WORLD.target.boardZ); out.title = A.cellTitle(L.c, L.r);
+      return out; });
+    const ok = gl.kinds === 'gas,mix' && gl.ns === '60,260' && gl.energy && gl.inside && Math.abs(gl.slow - 0.608) < 0.08 && gl.mix0 === 0 && gl.mix60 > 0.8 && /^Gas lab — /.test(gl.title);
+    if (!ok) failures.push('[gaslab] ' + JSON.stringify(gl));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gas lab: a gas and mixing (${gl.kinds}), ${gl.ns} balls by level, the energy kept, every ball inside, ${gl.slow} of the speeds below the rms (Maxwell 0.608), mixing 0 to ${gl.mix60} in a minute`);
+  }
+
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }

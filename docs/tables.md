@@ -1877,3 +1877,20 @@ caught the ball. Now it follows the fall drawn for it (`SINK_T` of the shot's ti
 swells and slides from 1.1 kHz down to 160 Hz, a faint whistle falling under it), then as the ball is swallowed a hollow thunk falling away and two
 small clicks, the ball settling. `knock` takes two more settings for it (`f1`, the band's slide; `swell`, the noise rising before it fades), the
 other sounds unchanged. Checked: part 5's zero-g check, a board brought in shooting and heard; the sound itself not listened to here.
+
+**Gas lab, a new app** (30 Nov 2026: "Seems to me that this demo could be a playground to visualize many 3d phenomenon", then "New app, start with
+the gas and mixing"). `GASLAB_APP`, id `gaslab`, made in zero-g pool's closure (`const [ZEROG_APP, GASLAB_APP] = …`), so the cube, the glass,
+the framing (`fitCube`) and the drawing (`frameItems`, `UV`, `K`) are shared, not copied. Even boards a gas, odd boards mixing; the level by ring
+(its own Difficulty, `gaslab.level`) sets 60, 100, 150, 200 or 260 balls. Perfectly elastic balls (`glStep`: every ball moved, the walls turning
+them back, the touching pairs found in a grid of cells a ball across and their velocities along the line of centres exchanged), no drag, no
+pockets: the energy never changes. Watched only, as zero-g pool's boards are, each stepped to now in the boards' share of the frame (`GL_MS`).
+- *The gas*: every ball starts at one speed in a random direction (a point even in a cube kept inside the ball, made a unit: no turn worked out),
+  coloured by its speed against the rms speed (blue slow, white, red fast). A histogram of speeds stands in front of the cube with Maxwell's law
+  for the same energy over it in gold dots; the title gives temperature and pressure (momentum given the glass a second, over its area). It starts
+  again after 60 s.
+- *Mixing*: red in the left half, blue in the right, slower (0.35 against the gas's 3, or they mix in 3 s), and a gold bar for how mixed: the
+  entropy of mixing over 2 × 2 × 2 cells as a share of the most (4 × 4 × 4 left two balls a cell and the measure stayed low and jumped about). It
+  starts again 4 s after passing 85%.
+Measured: 20 s of a 150-ball gas computed in 73 ms; the energy kept to rounding; after 20 s 0.607 of the speeds below the rms speed, Maxwell's 0.608;
+mixing 0 → 0.98 in a minute at level 3. Part 5's "gas lab" check holds those. Next on the list (not built): Brownian motion, a granular gas cooling
+into clumps, gravity, molecules on springs.
