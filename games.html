@@ -31682,15 +31682,17 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
   const glzAmp = u => (u * u + 2) / (u * Math.sqrt(u * u + 4));
   /* CLUMPING (Nov 30: "Is gravity a organizer", then "Add the Jeans clumping experiment"): an eighth experiment. Gravity is what builds structure
      out of smooth matter: in an ordinary gas spread evenly is the likeliest state (Gas lab's mixing never comes back apart), but under gravity
-     an even spread is unstable: a patch a little denser pulls a little harder, gathers more and grows (Jeans, 1902). Here 120 to 360 equal
+     an even spread is unstable: a patch a little denser pulls a little harder, gathers more and grows (Jeans, 1902). Here 100 to 300 equal
      bodies start spread evenly through the cube, each moving at random, warm, in a box that wraps round (what leaves one side comes in at the
      other, each body pulled by the nearest copy of every other: a piece of an endless even gas, with no middle to fall to). Their warmth is set
-     so the Jeans length, λJ = σ·√(π/(Gρ)) (σ the spread of speeds along one axis, ρ the mean density), is a quarter of the box: a ripple
-     narrower than that is pushed back out by the motion, a wider one falls in. So the gas breaks into clumps, which merge into fewer, bigger
-     ones. Each body is coloured by how crowded it is (blue alone, gold with GJ_K or more others where an even spread would have 0.3 of one (`gjNear`): in a clump); the title gives the
+     so the Jeans length, λJ = σ·√(π/(Gρ)) (σ the spread of speeds along one axis, ρ the mean density), is half the box: a ripple narrower
+     than that is pushed back out by the motion, a wider one falls in. So the gas breaks into clumps, which merge into fewer, bigger ones.
+     (At a quarter of the box, with three times the mass, it clumped within 5 s and grew 35 times as warm: too fast to watch. Three times as
+     warm as here, its Jeans length past the box, it stays even: 0% in clumps after 30 s, which the check holds.) Each body is coloured by how crowded it is (blue alone, gold with GJ_K or more others where an even spread would have 0.3 of one (`gjNear`): in a clump); the title gives the
      share in clumps and the kinetic energy against the start. As the clumps bind, the gas grows warmer, not cooler: what falls in speeds up,
      and a bound clump that loses energy contracts and heats (a gravitating system's heat capacity is negative, Lynden-Bell and Wood, 1968).
-     That is how gravity orders matter without breaking the second law: the order is paid for by heat it makes (and, in the real world,
+     Measured (energy kept to 10⁻⁴): from 0 to 30–50% in clumps by 10–30 s and 8 to 12 times as warm. That is how gravity orders matter
+     without breaking the second law: the order is paid for by heat it makes (and, in the real world,
      radiates away). The box's wrapping is the standard toy (the nearest copy only, not the endless sum of all of them), right for clumps much
      smaller than the box. Starts again after 60 s. */
   const GJ_N = [100, 150, 200, 250, 300], GJ_M = 6, GJ_K = 5;
@@ -31749,7 +31751,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
       if (S.kind === 'column'){ const m = g => Math.hypot(g[0], g[1], g[2]), inS = S.body.parts.some(P => P.hole && Math.hypot(...S.probe) < P.hole);
         return 'Gravity lab — the column: ' + S.body.name + ' · the pull summed from each direction\'s column (gold) ' + m(S.gCol).toFixed(3) + ', Newton\'s mass by mass (white) ' + m(S.gNew).toFixed(3)
           + (inS ? ' · inside the shell every column has its equal opposite: no pull' : '') + ' · ' + ts; }
-      if (S.kind === 'jeans') return 'Gravity lab — clumping: ' + S.n + ' bodies spread evenly, warm, in a box that wraps round · Jeans length ' + S.lamJ.toFixed(1) + ', a quarter of the box: waves wider than it fall in · '
+      if (S.kind === 'jeans') return 'Gravity lab — clumping: ' + S.n + ' bodies spread evenly, warm, in a box that wraps round · Jeans length ' + S.lamJ.toFixed(1) + ', half the box: ripples wider than it fall in · '
         + Math.round(100 * (S.clumped || 0)) + '% in clumps (gold) · ' + (gvEnergy(S).K / S.K0).toFixed(2) + '× as warm as at the start (gravity heats what it gathers) · ' + ts;
       if (S.kind === 'lens'){ const u = glzU(S), nm = ['a point mass', 'a cluster of 40 inside the ring (the same ring: only the mass inside counts)', 'two masses', 'a point mass before a galaxy', 'a cluster of 30 wider than the ring before a galaxy'][S.lv - 1];
         return 'Gravity lab — the lens: ' + nm + ' · Einstein ring ' + GLZ_RE.toFixed(1) + ' (dotted) · the source ' + u.toFixed(2) + ' ring radii off the line · ' + (S.arcs || 0) + (S.arcs === 1 ? ' image' : ' images')
