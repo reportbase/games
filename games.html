@@ -31073,45 +31073,83 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
   const glLevel = idx => BOARD_KIT.levelAt(idx, GDL);
   const GLS = new Map(), GL_CAP = 600;
   let GLIVE = null, glFrame = -1, glUsed = 0;
+  /* (Nov 30, "1 2" of what came next: Brownian motion and a granular gas cooling.) The boards go round four experiments by their number: a gas,
+     mixing, Brownian motion and a cooling granular gas. The balls now have a size and a mass each (`rad`, `mass`, the mass as the volume) and the
+     touches can lose energy (`S.e`, the share of the closing speed given back; 1 for the first three):
+     - BROWNIAN MOTION: one ball GL_BIG times the others' radius (GL_BIG³ times their mass) at rest in the middle of a gas. Struck from every side
+       by balls it cannot see one at a time, it wanders: a random walk, slow and heavy, its way drawn behind it as a gold trail (`S.trail`, a point
+       every GL_TRAIL_DT, the last GL_TRAIL_N). The title gives the way it has walked against how far it is from where it began, the second growing
+       only as the square root of the time (Einstein, 1905).
+     - A GRANULAR GAS COOLING: every touch between balls gives back only GL_COOL_E of the closing speed, so the gas loses energy at every
+       collision. Coloured by speed against the speed it started at (red at the start, blue as it slows), it cools; and where it is a little denser
+       the balls meet more often, lose more, slow and gather more: it clumps by itself (the clustering instability of a granular gas; Goldhirsch and
+       Zanetti, 1993). A touch slower than GL_STICK is given back whole, as such simulations do, so the balls never meet without end in a cluster
+       ("inelastic collapse"). The title gives the energy left, a share of the start, and how clumped: the share of balls with three or more
+       others within GL_NEAR of their surface. It starts again after GL_COOL_T (45 s).
+       Clumping wants a dense gas: at the gas's own size and count (radius 0.16, 60 to 260 balls, 1 or 2% of the box filled) and at radius 0.2
+       or 0.4 with every touch giving back 0.6 to 0.9, the share in clumps stayed under 0.1 the whole minute: the balls cooled evenly. With 500 of
+       radius 0.35, each touch giving back half (GL_COOL_N, GL_COOL_R, GL_COOL_E), it grows, 0.05 to 0.33 over 45 s, while the energy is gone to
+       2% in the first 5 s: the clumps gather slowly in the cold gas that is left. */
+  const GL_BIG = 5, GL_TRAIL_DT = 0.1, GL_TRAIL_N = 400, GL_COOL_E = 0.5, GL_STICK = 0.05, GL_NEAR = 0.12, GL_COOL_R = 0.35, GL_COOL_N = [300, 350, 400, 450, 500], GL_COOL_T = 45;
+  const GL_KINDS = ['gas', 'mix', 'brown', 'cool'];
   function glNew(idx, lv, run = 0){
-    const kind = idx % 2 === 0 ? 'gas' : 'mix', n = GL_N[lv - 1], R = rng(idx * 104729 + 17 + run * 7919), lim = GL_H - GL_R;
-    const x = new Float64Array(n), y = new Float64Array(n), z = new Float64Array(n), vx = new Float64Array(n), vy = new Float64Array(n), vz = new Float64Array(n), red = new Uint8Array(n);
+    const kind = GL_KINDS[idx % 4], big = kind === 'brown' ? 1 : 0, r0 = kind === 'cool' ? GL_COOL_R : GL_R, n = (kind === 'cool' ? GL_COOL_N : GL_N)[lv - 1] + big, R = rng(idx * 104729 + 17 + run * 7919);
+    const x = new Float64Array(n), y = new Float64Array(n), z = new Float64Array(n), vx = new Float64Array(n), vy = new Float64Array(n), vz = new Float64Array(n);
+    const red = new Uint8Array(n), rad = new Float64Array(n).fill(r0), mass = new Float64Array(n).fill(1);
+    if (big){ rad[0] = GL_BIG * r0; mass[0] = GL_BIG * GL_BIG * GL_BIG; }
     for (let i = 0; i < n; i++){
-      const side = kind === 'mix' ? (i < n / 2 ? -1 : 1) : 0;
+      if (big && i === 0) continue;   // (the big ball at rest in the middle)
+      const side = kind === 'mix' ? (i < n / 2 ? -1 : 1) : 0, lim = GL_H - rad[i];
       for (let t = 0; t < 200; t++){
         const px = side ? side * (0.15 + R() * (lim - 0.15)) : (R() * 2 - 1) * lim, py = (R() * 2 - 1) * lim, pz = (R() * 2 - 1) * lim;
-        let ok = true; for (let j = 0; j < i && ok; j++){ const dx = px - x[j], dy = py - y[j], dz = pz - z[j]; if (dx * dx + dy * dy + dz * dz < 4.4 * GL_R * GL_R) ok = false; }
+        let ok = true; for (let j = 0; j < i && ok; j++){ const dx = px - x[j], dy = py - y[j], dz = pz - z[j], rr = (rad[i] + rad[j]) * 1.05; if (dx * dx + dy * dy + dz * dz < rr * rr) ok = false; }
         if (ok || t === 199){ x[i] = px; y[i] = py; z[i] = pz; break; } }
       // (a direction even over the sphere: a point even in the cube kept when inside the ball, made a unit; no turn worked out)
       let dx, dy, dz, l2; do { dx = R() * 2 - 1; dy = R() * 2 - 1; dz = R() * 2 - 1; l2 = dx * dx + dy * dy + dz * dz; } while (l2 > 1 || l2 < 1e-4);
       const k = (kind === 'mix' ? GL_MIX_V : GL_V0) / Math.sqrt(l2); vx[i] = dx * k; vy[i] = dy * k; vz[i] = dz * k; red[i] = side < 0 ? 1 : 0;
     }
-    return { idx, lv, kind, run, n, x, y, z, vx, vy, vz, red, t: 0, at: performance.now(), push: 0, pushT: 0, pressure: 0, mixed: 0, mixedAt: 0 };
+    const S = { idx, lv, kind, run, n, big, r0, x, y, z, vx, vy, vz, red, rad, mass, e: kind === 'cool' ? GL_COOL_E : 1, t: 0, at: performance.now(),
+      push: 0, pushT: 0, pressure: 0, mixed: 0, mixedAt: 0, trail: big ? [[0, 0, 0]] : null, trailT: 0, walked: 0 };
+    S.e0 = glEnergy(S); return S;
+  }
+  const glEnergy = S => { let e = 0; for (let i = 0; i < S.n; i++) e += S.mass[i] * (S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i]); return e / 2; };
+  // one pair: pushed apart along their line by their masses, and the closing speed along it given back S.e of (whole when slower than GL_STICK)
+  function glMeet(S, i, j){
+    const { x, y, z, vx, vy, vz, rad, mass } = S, dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i], d2 = dx * dx + dy * dy + dz * dz, rr = rad[i] + rad[j];
+    if (!(d2 < rr * rr) || d2 === 0) return;
+    const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d, wi = 1 / mass[i], wj = 1 / mass[j], w = wi + wj, over = (rr - d) / w;
+    x[i] -= nx * over * wi; y[i] -= ny * over * wi; z[i] -= nz * over * wi; x[j] += nx * over * wj; y[j] += ny * over * wj; z[j] += nz * over * wj;
+    const vr = (vx[j] - vx[i]) * nx + (vy[j] - vy[i]) * ny + (vz[j] - vz[i]) * nz; if (!(vr < 0)) return;
+    const e = -vr < GL_STICK ? 1 : S.e, J = -(1 + e) * vr / w;
+    vx[i] -= J * wi * nx; vy[i] -= J * wi * ny; vz[i] -= J * wi * nz; vx[j] += J * wj * nx; vy[j] += J * wj * ny; vz[j] += J * wj * nz;
   }
   function glStep(S, h){
-    const { n, x, y, z, vx, vy, vz } = S, lim = GL_H - GL_R;
+    const { n, x, y, z, vx, vy, vz, rad, mass, big } = S;
     for (let i = 0; i < n; i++){
       x[i] += vx[i] * h; y[i] += vy[i] * h; z[i] += vz[i] * h;
-      if (x[i] > lim){ x[i] = 2 * lim - x[i]; if (vx[i] > 0){ S.push += 2 * vx[i]; vx[i] = -vx[i]; } } else if (x[i] < -lim){ x[i] = -2 * lim - x[i]; if (vx[i] < 0){ S.push -= 2 * vx[i]; vx[i] = -vx[i]; } }
-      if (y[i] > lim){ y[i] = 2 * lim - y[i]; if (vy[i] > 0){ S.push += 2 * vy[i]; vy[i] = -vy[i]; } } else if (y[i] < -lim){ y[i] = -2 * lim - y[i]; if (vy[i] < 0){ S.push -= 2 * vy[i]; vy[i] = -vy[i]; } }
-      if (z[i] > lim){ z[i] = 2 * lim - z[i]; if (vz[i] > 0){ S.push += 2 * vz[i]; vz[i] = -vz[i]; } } else if (z[i] < -lim){ z[i] = -2 * lim - z[i]; if (vz[i] < 0){ S.push -= 2 * vz[i]; vz[i] = -vz[i]; } }
+      const lim = GL_H - rad[i], m2 = 2 * mass[i];
+      if (x[i] > lim){ x[i] = 2 * lim - x[i]; if (vx[i] > 0){ S.push += m2 * vx[i]; vx[i] = -vx[i]; } } else if (x[i] < -lim){ x[i] = -2 * lim - x[i]; if (vx[i] < 0){ S.push -= m2 * vx[i]; vx[i] = -vx[i]; } }
+      if (y[i] > lim){ y[i] = 2 * lim - y[i]; if (vy[i] > 0){ S.push += m2 * vy[i]; vy[i] = -vy[i]; } } else if (y[i] < -lim){ y[i] = -2 * lim - y[i]; if (vy[i] < 0){ S.push -= m2 * vy[i]; vy[i] = -vy[i]; } }
+      if (z[i] > lim){ z[i] = 2 * lim - z[i]; if (vz[i] > 0){ S.push += m2 * vz[i]; vz[i] = -vz[i]; } } else if (z[i] < -lim){ z[i] = -2 * lim - z[i]; if (vz[i] < 0){ S.push -= m2 * vz[i]; vz[i] = -vz[i]; } }
     }
-    // the touching pairs, in a grid of cells a ball across
-    const cs = 2 * GL_R + 1e-6, side = Math.ceil(2 * GL_H / cs) + 1, head = S.head && S.head.length === side * side * side ? S.head.fill(-1) : (S.head = new Int32Array(side * side * side).fill(-1)), next = S.next || (S.next = new Int32Array(n)), cell = S.cell || (S.cell = new Int32Array(n));
+    // the touching pairs of the small balls, in a grid of cells a small ball across; the big one (Brownian motion's) against every other
+    const cs = 2 * S.r0 + 1e-6, side = Math.ceil(2 * GL_H / cs) + 1, head = S.head && S.head.length === side * side * side ? S.head.fill(-1) : (S.head = new Int32Array(side * side * side).fill(-1)), next = S.next || (S.next = new Int32Array(n));
     const ci = v => Math.min(side - 1, Math.max(0, Math.floor((v + GL_H) / cs)));
-    for (let i = 0; i < n; i++){ const c = (ci(x[i]) * side + ci(y[i])) * side + ci(z[i]); cell[i] = c; next[i] = head[c]; head[c] = i; }
-    const rr = 4 * GL_R * GL_R;
-    for (let i = 0; i < n; i++){
+    for (let i = big; i < n; i++){ const c = (ci(x[i]) * side + ci(y[i])) * side + ci(z[i]); next[i] = head[c]; head[c] = i; }
+    for (let i = big; i < n; i++){
       const cx = ci(x[i]), cy = ci(y[i]), cz = ci(z[i]);
-      for (let a = cx - 1; a <= cx + 1; a++) if (a >= 0 && a < side) for (let b = cy - 1; b <= cy + 1; b++) if (b >= 0 && b < side) for (let e = cz - 1; e <= cz + 1; e++) if (e >= 0 && e < side)
-        for (let j = head[(a * side + b) * side + e]; j >= 0; j = next[j]){ if (j <= i) continue;
-          const dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i], d2 = dx * dx + dy * dy + dz * dz; if (!(d2 < rr) || d2 === 0) continue;
-          const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d, over = (2 * GL_R - d) / 2;
-          x[i] -= nx * over; y[i] -= ny * over; z[i] -= nz * over; x[j] += nx * over; y[j] += ny * over; z[j] += nz * over;
-          const vr = (vx[j] - vx[i]) * nx + (vy[j] - vy[i]) * ny + (vz[j] - vz[i]) * nz; if (!(vr < 0)) continue;
-          vx[i] += vr * nx; vy[i] += vr * ny; vz[i] += vr * nz; vx[j] -= vr * nx; vy[j] -= vr * ny; vz[j] -= vr * nz; }
+      for (let a = cx - 1; a <= cx + 1; a++) if (a >= 0 && a < side) for (let b = cy - 1; b <= cy + 1; b++) if (b >= 0 && b < side) for (let c = cz - 1; c <= cz + 1; c++) if (c >= 0 && c < side)
+        for (let j = head[(a * side + b) * side + c]; j >= 0; j = next[j]) if (j > i) glMeet(S, i, j);
     }
+    if (big) for (let j = 1; j < n; j++) glMeet(S, 0, j);
     S.t += h;
+    if (big){ S.trailT += h; if (S.trailT >= GL_TRAIL_DT){ S.trailT = 0; const L = S.trail[S.trail.length - 1]; S.walked += Math.hypot(x[0] - L[0], y[0] - L[1], z[0] - L[2]); S.trail.push([x[0], y[0], z[0]]); if (S.trail.length > GL_TRAIL_N) S.trail.shift(); } }
+  }
+  // how clumped: the share of balls with three or more others within GL_NEAR of their surface
+  function glClumped(S){
+    const { n, x, y, z, rad } = S; let k = 0;
+    for (let i = 0; i < n; i++){ let c = 0; for (let j = 0; j < n && c < 3; j++){ if (j === i) continue; const dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i], g = rad[i] + rad[j] + GL_NEAR; if (dx * dx + dy * dy + dz * dz < g * g) c++; } if (c >= 3) k++; }
+    return k / n;
   }
   // how mixed: the entropy of mixing over GL_CELLS³ cells, a share of the most it can be
   function glMixed(S){
@@ -31136,25 +31174,31 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
     glUsed += performance.now() - t0;
     S.pushT += want; if (S.pushT >= 1){ S.pressure = S.push / S.pushT / (6 * (2 * GL_H) * (2 * GL_H)); S.push = 0; S.pushT = 0; }
     if (S.kind === 'mix'){ S.mixed = glMixed(S); if (S.mixed > GL_MIXED){ if (!S.mixedAt) S.mixedAt = now; } else S.mixedAt = 0; }
-    if (S.kind === 'gas' && S.t > 60){ const T = glNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
+    if ((S.kind === 'gas' && S.t > 60) || (S.kind === 'brown' && S.t > 90) || (S.kind === 'cool' && S.t > GL_COOL_T)){ const T = glNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
+    if (S.kind === 'cool'){ S.clumpT = (S.clumpT || 0) + want; if (S.clumpT > 0.5){ S.clumpT = 0; S.clumped = glClumped(S); } }
     if (S.kind === 'mix' && S.mixedAt && now - S.mixedAt > 4000){ const T = glNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
   }
   const lerp3 = (a, b, t) => { const A = [(a >> 16) & 255, (a >> 8) & 255, a & 255], B = [(b >> 16) & 255, (b >> 8) & 255, b & 255];
     return (Math.round(A[0] + (B[0] - A[0]) * t) << 16) | (Math.round(A[1] + (B[1] - A[1]) * t) << 8) | Math.round(A[2] + (B[2] - A[2]) * t); };
-  const GL_SLOW = 0x2a5fe8, GL_MID = 0xf2f0ea, GL_FAST = 0xe83a2a, GL_RED = 0xe0443a, GL_BLUE = 0x3a6fe0, GL_GOLD = 0xf2c14e;
+  const GL_IVORY = 0xe8dcc0, GL_SLOW = 0x2a5fe8, GL_MID = 0xf2f0ea, GL_FAST = 0xe83a2a, GL_RED = 0xe0443a, GL_BLUE = 0x3a6fe0, GL_GOLD = 0xf2c14e;
   const speedCol = (v, vrms) => { const t = Math.min(1, v / (2 * vrms)); return t < 0.5 ? lerp3(GL_SLOW, GL_MID, t * 2) : lerp3(GL_MID, GL_FAST, (t - 0.5) * 2); };
   // a bar standing on the cube's floor plane outside the glass, at the front: u along the front edge from 0 to 1, height h (in the box's units)
   const floorBar = (u, w, h, color, kind) => ({ kind: kind || 'glBar', ...UV(-GL_H + u * 2 * GL_H, -GL_H + h / 2, GL_H + 0.6), scale: 1, sx: w * K, sy: Math.max(0.01, h) * K, sz: 0.25 * K, color });
   function glItems(S){
     const out = frameItems(EDGE).slice(), n = S.n;
-    let e2 = 0; for (let i = 0; i < n; i++) e2 += S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i];
-    const vrms = Math.sqrt(e2 / n);
+    let e2 = 0; for (let i = S.big; i < n; i++) e2 += S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i];
+    const vrms = S.kind === 'cool' ? GL_V0 / 2 : Math.sqrt(e2 / (n - S.big));   // (the cooling gas against the speed it started at: red at first, blue as it slows)
     const hist = new Float64Array(GL_BINS), vtop = GL_VMAX * vrms;
     for (let i = 0; i < n; i++){
       const v = Math.sqrt(S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i]);
-      out.push({ kind: 'glBall', ...UV(S.x[i], S.y[i], S.z[i]), scale: 2 * GL_R * K, color: S.kind === 'gas' ? speedCol(v, vrms) : (S.red[i] ? GL_RED : GL_BLUE) });
+      const col = S.kind === 'mix' ? (S.red[i] ? GL_RED : GL_BLUE) : S.big && i === 0 ? GL_IVORY : speedCol(v, vrms);
+      out.push({ kind: 'glBall', ...UV(S.x[i], S.y[i], S.z[i]), scale: 2 * S.rad[i] * K, color: col });
       if (S.kind === 'gas'){ const b = Math.floor(v / vtop * GL_BINS); if (b >= 0 && b < GL_BINS) hist[b]++; }
     }
+    if (S.trail) for (let k = 0; k < S.trail.length; k += 2){ const P = S.trail[k]; out.push({ kind: 'glDot', ...UV(P[0], P[1], P[2]), scale: 0.1 * K, color: GL_GOLD }); }
+    if (S.kind === 'cool'){ const f = Math.max(0, Math.min(1, glEnergy(S) / S.e0));
+      out.push(floorBar(0.5, 2 * GL_H, 0.12, 0x2a3446));
+      out.push({ kind: 'glBar', ...UV(-GL_H + f * GL_H, -GL_H + 0.08, GL_H + 0.6), scale: 1, sx: Math.max(0.01, f * 2 * GL_H) * K, sy: 0.16 * K, sz: 0.28 * K, color: GL_GOLD }); }
     if (S.kind === 'gas'){
       // the speeds counted, and Maxwell's law for the same energy over them: f(v) = 4π (3/2π vrms²)^(3/2) v² e^(−3v²/2vrms²), as a share a bin
       // (sized so Maxwell's peak stands at 0.4 of the cube's height, a bar no taller than 0.9 of it: at the start every ball is in one bar)
@@ -31166,7 +31210,7 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
         out.push(floorBar(u, 0.8 * 2 * GL_H / GL_BINS, Math.min(0.9 * 2 * GL_H, hist[b] * scale), speedCol(vm, vrms)));
         out.push({ kind: 'glDot', ...UV(-GL_H + u * 2 * GL_H, -GL_H + want * scale, GL_H + 0.6), scale: 0.14 * K, color: GL_GOLD });
       }
-    } else {
+    } else if (S.kind === 'mix'){
       out.push(floorBar(0.5, 2 * GL_H, 0.12, 0x2a3446));
       out.push({ kind: 'glBar', ...UV(-GL_H + S.mixed * GL_H, -GL_H + 0.08, GL_H + 0.6), scale: 1, sx: Math.max(0.01, S.mixed * 2 * GL_H) * K, sy: 0.16 * K, sz: 0.28 * K, color: GL_GOLD });
     }
@@ -31194,7 +31238,11 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
     menu: [{ head: 'Gas lab', items: [{ label: GDL.item.label, title: GDL.item.title, on(){ GDL.item.on(); GLS.clear(); try { fieldItemsChanged(); } catch {} } }] }],
     cellTitle(c, r){
       const S = glOf(c, r); let e2 = 0; for (let i = 0; i < S.n; i++) e2 += S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i];
-      const T = e2 / S.n / 3;
+      const T = e2 / S.n / 3;   // (the gas and mixing boards: one mass, so the mean of v² over three)
+      if (S.kind === 'brown') return 'Gas lab — Brownian motion: one heavy ball among ' + (S.n - 1) + ' · it has wandered ' + S.walked.toFixed(1) + ' along its way, and is '
+        + Math.hypot(S.x[0], S.y[0], S.z[0]).toFixed(1) + ' from where it began (the gold trail) · ' + Math.round(S.t) + ' s';
+      if (S.kind === 'cool') return 'Gas lab — a granular gas cooling: ' + S.n + ' balls, each touch giving back ' + Math.round(100 * S.e) + '% of its speed · energy '
+        + Math.round(100 * glEnergy(S) / S.e0) + '% left (gold bar) · ' + Math.round(100 * (S.clumped || 0)) + '% in clumps · ' + Math.round(S.t) + ' s';
       return S.kind === 'gas'
         ? 'Gas lab — a gas of ' + S.n + ' balls · the speeds (bars) settling into Maxwell\'s law (gold) · temperature ' + T.toFixed(2) + ' · pressure ' + S.pressure.toFixed(3) + ' · ' + Math.round(S.t) + ' s'
         : 'Gas lab — mixing ' + S.n + ' balls, red and blue · ' + Math.round(100 * S.mixed) + '% mixed (gold bar) · ' + Math.round(S.t) + ' s';
@@ -31210,7 +31258,7 @@ const [ZEROG_APP, GASLAB_APP] = (() => {
       const R = rng(7); for (let i = 0; i < 22; i++){ const x = a + 0.08 * sz + R() * (b - 0.1 * sz), y = a + R() * b, c = i < 11 ? '#e0443a' : '#3a6fe0';
         ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + (i < 11 ? 0 : 0), y, sz * 0.025, 0, 7); ctx.fill(); }
     },
-    _debug: { GLS, glNew, glStep, glMixed, glOf, glItems, glAdvance, GL_N, GL_R, GL_H, levelOf: (c, r) => glLevel(boardIdx(c, r)), get LIVE(){ return GLIVE; }, set LIVE(v){ GLIVE = v; } },
+    _debug: { GLS, glNew, glStep, glMixed, glClumped, glEnergy, GL_KINDS, glOf, glItems, glAdvance, GL_N, GL_R, GL_H, levelOf: (c, r) => glLevel(boardIdx(c, r)), get LIVE(){ return GLIVE; }, set LIVE(v){ GLIVE = v; } },
   };
   return [app, gas];
 })();

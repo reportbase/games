@@ -1894,3 +1894,17 @@ pockets: the energy never changes. Watched only, as zero-g pool's boards are, ea
 Measured: 20 s of a 150-ball gas computed in 73 ms; the energy kept to rounding; after 20 s 0.607 of the speeds below the rms speed, Maxwell's 0.608;
 mixing 0 → 0.98 in a minute at level 3. Part 5's "gas lab" check holds those. Next on the list (not built): Brownian motion, a granular gas cooling
 into clumps, gravity, molecules on springs.
+
+**Gas lab: Brownian motion and a granular gas cooling** (30 Nov 2026, "1 2" of what came next). The boards go round four experiments by their
+number (`GL_KINDS`: gas, mixing, Brownian, cooling). The balls now have a size and a mass each (`rad`, `mass`) and a touch can lose energy (`S.e`);
+`glMeet` pushes a pair apart by their masses and gives back `S.e` of the closing speed.
+- *Brownian motion*: one ball five times the others' radius (125 times their mass) at rest in a gas, its way a gold trail (`S.trail`). Measured at
+  level 3: it walked 0.8 and was 0.46 from its start at 10 s, 5.9 and 4.5 at 40 s, 11.5 and 4.6 at 80 s (the glass stops it), its speed about 0.19
+  against the gas's 3, the energy kept to rounding.
+- *Cooling*: each touch between balls gives back half its closing speed (`GL_COOL_E`), a touch slower than 0.05 whole ("inelastic collapse"
+  avoided), coloured against the speed it started at, a gold bar for the energy left. Clumping needs a dense gas: at radius 0.16 to 0.4 and the gas's
+  counts, giving back 0.6 to 0.9, the share of balls in clumps (three others within 0.12 of their surface, `glClumped`) stayed under 0.1 for a
+  minute: they cooled evenly. With 300 to 500 balls of radius 0.35 (`GL_COOL_N`, `GL_COOL_R`) it grows: at 45 s 0.05 at level 1, 0.15 at level
+  3, 0.25 at level 5 (from 0.02 to 0.08), the energy down to 2–6% in the first 5 s. Modest: clusters in three dimensions want thousands of balls.
+  It starts again after 45 s.
+Part 5's gas lab check holds them (the gas and mixing checks moved to boards 4 and 5, which are still a gas and mixing).
