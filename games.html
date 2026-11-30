@@ -31348,7 +31348,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
      Stepped by leapfrog (kick, drift, kick: steady in energy over many orbits), the pull softened over GV_EPS so two bodies passing close do not
      fly apart in one step; the three bodies stepped finer as they come close (a step a small share of the time two of them take to meet).
      The boards' share of time, a frame's GV_MS, the framed board first, as Gas lab's. */
-  const GV_H = ZG_H, GV_KINDS = ['kepler', 'binary', 'three', 'collapse', 'galaxies', 'column', 'lens'], GV_MS = 8, GV_CATCH = 0.1;
+  const GV_H = ZG_H, GV_KINDS = ['kepler', 'binary', 'three', 'collapse', 'galaxies', 'column', 'lens', 'jeans'], GV_MS = 8, GV_CATCH = 0.1;
   const GVL = ARCADE.difficulty('gravity.level', 'Every board its own sky: more bodies the farther it is from the corner.');
   const gvLevel = idx => BOARD_KIT.levelAt(idx, GVL);
   const GVS = new Map(), GV_CAP = 600; let GVLIVE = null, gvFrame = -1, gvUsed = 0;
@@ -31360,9 +31360,11 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     vz: new Float64Array(n), ax: new Float64Array(n), ay: new Float64Array(n), az: new Float64Array(n), m: new Float64Array(n), col: new Uint32Array(n), r: new Float64Array(n), t: 0 }; }
   // every body's pull: the massive ones (the first nm) on each other once a pair, and on the grains after them
   function gvAccel(S){
-    const { n, nm, x, y, z, ax, ay, az, m } = S, e2 = S.eps * S.eps; ax.fill(0); ay.fill(0); az.fill(0); let close = Infinity;
+    const { n, nm, x, y, z, ax, ay, az, m } = S, e2 = S.eps * S.eps, P = S.per || 0; ax.fill(0); ay.fill(0); az.fill(0); let close = Infinity;
     for (let i = 0; i < nm; i++) for (let j = i + 1; j < nm; j++){
-      const dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i], d2 = dx * dx + dy * dy + dz * dz, r2 = d2 + e2, k = 1 / (r2 * Math.sqrt(r2));
+      let dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i];
+      if (P){ dx -= P * Math.round(dx / P); dy -= P * Math.round(dy / P); dz -= P * Math.round(dz / P); }   // (the clumping box wraps round: the nearest of each body's copies)
+      const d2 = dx * dx + dy * dy + dz * dz, r2 = d2 + e2, k = 1 / (r2 * Math.sqrt(r2));
       ax[i] += dx * m[j] * k; ay[i] += dy * m[j] * k; az[i] += dz * m[j] * k; ax[j] -= dx * m[i] * k; ay[j] -= dy * m[i] * k; az[j] -= dz * m[i] * k;
       if (S.fine){ const c = Math.pow(d2, 0.75) / Math.sqrt(m[i] + m[j]); if (c < close) close = c; } }
     for (let i = nm; i < n; i++) for (let j = 0; j < nm; j++){
@@ -31375,6 +31377,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     for (let i = 0; i < n; i++){ vx[i] += ax[i] * h / 2; vy[i] += ay[i] * h / 2; vz[i] += az[i] * h / 2; x[i] += vx[i] * h; y[i] += vy[i] * h; z[i] += vz[i] * h; }
     gvAccel(S);
     for (let i = 0; i < n; i++){ vx[i] += ax[i] * h / 2; vy[i] += ay[i] * h / 2; vz[i] += az[i] * h / 2; }
+    if (S.per){ const P = S.per, Hh = P / 2; for (let i = 0; i < n; i++){ x[i] -= P * Math.floor((x[i] + Hh) / P); y[i] -= P * Math.floor((y[i] + Hh) / P); z[i] -= P * Math.floor((z[i] + Hh) / P); } }
     S.t += h; gvWatch(S, h);
   }
   // the step: the board's own, finer for the three bodies as two come close (a 40th of the time they take to meet)
@@ -31382,7 +31385,8 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
   function gvEnergy(S){   // the massive bodies' kinetic and (softened) potential energy
     const { nm, x, y, z, vx, vy, vz, m } = S, e2 = S.eps * S.eps; let K = 0, W = 0;
     for (let i = 0; i < nm; i++){ K += m[i] * (vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]) / 2;
-      for (let j = i + 1; j < nm; j++){ const dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i]; W -= m[i] * m[j] / Math.sqrt(dx * dx + dy * dy + dz * dz + e2); } }
+      for (let j = i + 1; j < nm; j++){ let dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i];
+        if (S.per){ const P = S.per; dx -= P * Math.round(dx / P); dy -= P * Math.round(dy / P); dz -= P * Math.round(dz / P); } W -= m[i] * m[j] / Math.sqrt(dx * dx + dy * dy + dz * dz + e2); } }
     return { K, W, E: K + W };
   }
   // what a board watches as it goes: its trails, and Kepler's periods
@@ -31469,6 +31473,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
         S.x[i] = x * R0; S.y[i] = y * R0; S.z[i] = z * R0; S.m[i] = M / n; S.r[i] = 0.07; S.col[i] = 0xe8f0ff; }
     } else if (kind === 'column') S = gcNew(lv, R);
     else if (kind === 'lens') S = glzNew(lv, R);
+    else if (kind === 'jeans') S = gjNew(lv, R);
     else {
       const ng = [100, 150, 200, 250, 300][lv - 1], Mc = 10, q = 1.1, Q = 5.0, a = (q + Q) / 2, vQ = Math.sqrt(2 * Mc * (2 / Q - 1 / a));
       S = gvBody(2 + 2 * ng, 2); S.eps = 0.12; S.dt = 1 / 300; S.rate = 1; S.ng = ng;
@@ -31501,7 +31506,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     if (S){ GVS.delete(key); GVS.set(key, S); } else { const idx = boardIdx(c, r); S = gvNew(idx, gvLevel(idx)); GVS.set(key, S); if (GVS.size > GV_CAP) GVS.delete(GVS.keys().next().value); }
     return S;
   }
-  const GV_RUN = { kepler: 240, binary: 90, collapse: 45, galaxies: 18 };
+  const GV_RUN = { kepler: 240, binary: 90, collapse: 45, galaxies: 18, jeans: 60 };
   function gvAdvance(S, framed){
     const now = performance.now(), want = Math.min(GV_CATCH, (now - S.at) / 1000) * S.rate; S.at = now;
     const f = (typeof window !== 'undefined' && window.FIELD_WORLD && window.FIELD_WORLD.frameNo) || Math.floor(now / 16);
@@ -31522,6 +31527,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
   function gvItems(S){
     if (S.kind === 'column') return gcItems(S);
     if (S.kind === 'lens') return glzItems(S);
+    if (S.kind === 'jeans') return gjItems(S);
     const out = frameItems(EDGE).slice();
     if (S.tr) for (const T of S.tr){ const col = S.col[T.i]; for (let k = 0; k < T.p.length; k += 2){ const P = T.p[k]; if (gvIn(P[0], P[1], P[2])) out.push({ kind: 'gvDot', ...UV(P[0], P[1], P[2]), scale: 0.06 * K, color: col }); } }
     for (let i = 0; i < S.n; i++){
@@ -31674,6 +31680,48 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
   // a point source's brightening at u Einstein radii off the line (Paczyński), and the source's offset in those units
   const glzU = S => Math.hypot(S.src[0], S.src[1]) / 2 / GLZ_RE;
   const glzAmp = u => (u * u + 2) / (u * Math.sqrt(u * u + 4));
+  /* CLUMPING (Nov 30: "Is gravity a organizer", then "Add the Jeans clumping experiment"): an eighth experiment. Gravity is what builds structure
+     out of smooth matter: in an ordinary gas spread evenly is the likeliest state (Gas lab's mixing never comes back apart), but under gravity
+     an even spread is unstable: a patch a little denser pulls a little harder, gathers more and grows (Jeans, 1902). Here 120 to 360 equal
+     bodies start spread evenly through the cube, each moving at random, warm, in a box that wraps round (what leaves one side comes in at the
+     other, each body pulled by the nearest copy of every other: a piece of an endless even gas, with no middle to fall to). Their warmth is set
+     so the Jeans length, λJ = σ·√(π/(Gρ)) (σ the spread of speeds along one axis, ρ the mean density), is a quarter of the box: a ripple
+     narrower than that is pushed back out by the motion, a wider one falls in. So the gas breaks into clumps, which merge into fewer, bigger
+     ones. Each body is coloured by how crowded it is (blue alone, gold with GJ_K or more others where an even spread would have 0.3 of one (`gjNear`): in a clump); the title gives the
+     share in clumps and the kinetic energy against the start. As the clumps bind, the gas grows warmer, not cooler: what falls in speeds up,
+     and a bound clump that loses energy contracts and heats (a gravitating system's heat capacity is negative, Lynden-Bell and Wood, 1968).
+     That is how gravity orders matter without breaking the second law: the order is paid for by heat it makes (and, in the real world,
+     radiates away). The box's wrapping is the standard toy (the nearest copy only, not the endless sum of all of them), right for clumps much
+     smaller than the box. Starts again after 60 s. */
+  const GJ_N = [100, 150, 200, 250, 300], GJ_M = 6, GJ_K = 5;
+  // (near: the radius in which an even spread would put 0.3 of another body, so GJ_K or more there is seventeen times the mean density)
+  const gjNear = n => Math.cbrt(0.3 * Math.pow(2 * GV_H, 3) * 3 / (4 * Math.PI * n));
+  function gjNew(lv, R){
+    const n = GJ_N[lv - 1], S = gvBody(n, n), L = 2 * GV_H, rho = GJ_M / (L * L * L), lam = L / 2, sig = lam / Math.sqrt(Math.PI / rho);
+    S.eps = 0.12; S.dt = 1 / 80; S.rate = 1; S.per = L; S.lamJ = lam;
+    // (a normal spread of speeds, σ along each axis, from Box and Muller; the whole given no drift)
+    const gauss = () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R());
+    let px = 0, py = 0, pz = 0;
+    for (let i = 0; i < n; i++){ S.x[i] = (R() * 2 - 1) * GV_H; S.y[i] = (R() * 2 - 1) * GV_H; S.z[i] = (R() * 2 - 1) * GV_H; S.m[i] = GJ_M / n; S.r[i] = 0.07;
+      S.vx[i] = sig * gauss(); S.vy[i] = sig * gauss(); S.vz[i] = sig * gauss(); px += S.vx[i]; py += S.vy[i]; pz += S.vz[i]; }
+    for (let i = 0; i < n; i++){ S.vx[i] -= px / n; S.vy[i] -= py / n; S.vz[i] -= pz / n; }
+    S.K0 = 0; for (let i = 0; i < n; i++) S.K0 += S.m[i] * (S.vx[i] ** 2 + S.vy[i] ** 2 + S.vz[i] ** 2) / 2;
+    S.crowd = new Uint16Array(n); return S;
+  }
+  // how crowded each body is (others within GJ_NEAR, the box wrapping), and the share in clumps
+  function gjClumped(S){
+    const { n, x, y, z } = S, P = S.per, c = S.crowd; c.fill(0); const g2 = gjNear(n) ** 2;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++){ let dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i];
+      dx -= P * Math.round(dx / P); dy -= P * Math.round(dy / P); dz -= P * Math.round(dz / P); if (dx * dx + dy * dy + dz * dz < g2){ c[i]++; c[j]++; } }
+    let k = 0; for (let i = 0; i < n; i++) if (c[i] >= GJ_K) k++; return (S.clumped = k / n);
+  }
+  function gjItems(S){
+    const now = performance.now(); if (!(S.crowdAt > now - 250)){ S.crowdAt = now; gjClumped(S); }   // (counted four times a second)
+    const out = frameItems(EDGE).slice();
+    for (let i = 0; i < S.n; i++){ const f = Math.min(1, S.crowd[i] / (2 * GJ_K));
+      out.push({ kind: 'gvDot', ...UV(S.x[i], S.y[i], S.z[i]), scale: (0.1 + 0.06 * f) * K, color: f >= 0.5 ? lerp3(0xf2c14e, 0xfff4d0, (f - 0.5) * 2) : lerp3(0x4a7fe0, 0xf2c14e, f * 2) }); }
+    return out;
+  }
   const gravity = {
     name: 'Gravity lab',
     realtime: true,
@@ -31701,6 +31749,8 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
       if (S.kind === 'column'){ const m = g => Math.hypot(g[0], g[1], g[2]), inS = S.body.parts.some(P => P.hole && Math.hypot(...S.probe) < P.hole);
         return 'Gravity lab — the column: ' + S.body.name + ' · the pull summed from each direction\'s column (gold) ' + m(S.gCol).toFixed(3) + ', Newton\'s mass by mass (white) ' + m(S.gNew).toFixed(3)
           + (inS ? ' · inside the shell every column has its equal opposite: no pull' : '') + ' · ' + ts; }
+      if (S.kind === 'jeans') return 'Gravity lab — clumping: ' + S.n + ' bodies spread evenly, warm, in a box that wraps round · Jeans length ' + S.lamJ.toFixed(1) + ', a quarter of the box: waves wider than it fall in · '
+        + Math.round(100 * (S.clumped || 0)) + '% in clumps (gold) · ' + (gvEnergy(S).K / S.K0).toFixed(2) + '× as warm as at the start (gravity heats what it gathers) · ' + ts;
       if (S.kind === 'lens'){ const u = glzU(S), nm = ['a point mass', 'a cluster of 40 inside the ring (the same ring: only the mass inside counts)', 'two masses', 'a point mass before a galaxy', 'a cluster of 30 wider than the ring before a galaxy'][S.lv - 1];
         return 'Gravity lab — the lens: ' + nm + ' · Einstein ring ' + GLZ_RE.toFixed(1) + ' (dotted) · the source ' + u.toFixed(2) + ' ring radii off the line · ' + (S.arcs || 0) + (S.arcs === 1 ? ' image' : ' images')
           + (S.lv === 1 ? ' · brightened ' + glzAmp(u).toFixed(2) + '×' : '') + ' · ' + ts; }
@@ -31723,7 +31773,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
       const dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, 7); ctx.fill(); };
       dot(0.5, 0.52, 0.08, '#f2c14e'); dot(0.83, 0.42, 0.04, '#6fb3ff'); dot(0.33, 0.6, 0.03, '#e8843a');
     },
-    _debug: { GVS, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
+    _debug: { GVS, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
   };
   return [app, gas, gravity];
 })();
