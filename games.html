@@ -31360,10 +31360,12 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
        Chenciner and Montgomery 2000), the butterfly and the moth (two of Šuvakov and Dmitrašinović's thirteen, 2013), and at level 5
        Burrau's Pythagorean problem (1913): masses 3, 4 and 5 at the corners of a 3-4-5 triangle at rest, which dance and at last throw one out.
        Each body draws its way. The periodic ones are checked when they are made: one period stepped from the start comes back to it.
-     - COLLAPSE: 60 to 250 equal bodies at rest in a ball fall together, pass through the middle, spring back and settle into a cluster, some
+     - COLLAPSE: 200 to 1,000 equal bodies (60 to 250 until Dec 1's tree, THE TREE below) at rest in a ball fall together, pass through the middle, spring back and settle into a cluster, some
        thrown out. The title gives the virial ratio 2K/|W| (kinetic over potential energy, twice), 0 at the start, which a settled cluster
-       holds near 1 (Clausius's virial theorem, 1870): "violent relaxation" (Lynden-Bell, 1967).
-     - TWO GALAXIES: two discs of stars (test grains about a heavy core each, round on circles) on an orbit that brings them close; the near
+       holds near 1 (Clausius's virial theorem, 1870): "violent relaxation" (Lynden-Bell, 1967). Measured since the tree (Dec 1): 0.47 at 2 s,
+       1.43 to 1.61 at the bounce, then 1.0 for 200 bodies and 1.16 to 1.23 for 500 to 1,000 (the same, 1.15 to 1.21, with every pair summed: the
+       softening's, not the tree's), the energy kept to 1.6%.
+     - TWO GALAXIES: two discs of stars (test grains about a heavy core each, 300 to 1,500 a disc since Dec 1, round on circles) on an orbit that brings them close; the near
        side of each is pulled out into a tail and a bridge (Toomre and Toomre, 1972, who made them so). The cores have no dust to give their
        energy to, so they do not merge but pass again; the board starts again after two passes. The title gives the share of each disc's stars
        pulled out past twice its radius.
@@ -31388,7 +31390,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
      one a leaf, each cube's mass and centre of mass added up once, and each body pulled by a whole cube as by one body at its centre of mass
      wherever the cube's width is under GV_THETA of its distance, opening it otherwise; about n·log n pulls. A leaf at GV_DEPTH holds every body
      still left in it (bodies at one place). On a box that wraps round (clumping), every cube is pulled from its nearest copy, as each body was. */
-  const GV_TREE = 300, GV_THETA = 0.6, GV_DEPTH = 32;
+  const GV_TREE = 300, GV_THETA = 0.75, GV_DEPTH = 32;
   function gvTreeAccel(S){
     const { n, nm, x, y, z, ax, ay, az, m } = S, e2 = S.eps * S.eps, P = S.per || 0, cap = 8 * nm + 64;
     let T = S.T; if (!T || T.cap < cap) T = S.T = { cap, ch: new Int32Array(cap * 8), head: new Int32Array(cap), next: new Int32Array(nm), mass: new Float64Array(cap),
@@ -31605,7 +31607,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       for (let i = 0; i < 3; i++){ S.col[i] = [0xf2c14e, 0x6fb3ff, 0xff7a7a][i]; S.r[i] = 0.08 * Math.cbrt(S.m[i] / S.m[0]) + 0.1; }
       S.start = [0, 1, 2].map(i => [S.x[i], S.z[i]]);
     } else if (kind === 'collapse'){
-      const n = [200, 350, 500, 750, 1000][lv - 1], M = 3.3, R0 = 3.2; S = gvBody(n, n); S.eps = 0.15; S.dt = 1 / 120; S.rate = 1;
+      const n = [200, 350, 500, 750, 1000][lv - 1], M = 3.3, R0 = 3.2; S = gvBody(n, n); S.eps = 0.15; S.dt = 1 / 80; S.rate = 1;
       for (let i = 0; i < n; i++){ let x, y, z; do { x = R() * 2 - 1; y = R() * 2 - 1; z = R() * 2 - 1; } while (x * x + y * y + z * z > 1);
         S.x[i] = x * R0; S.y[i] = y * R0; S.z[i] = z * R0; S.m[i] = M / n; S.r[i] = 0.07; S.col[i] = 0xe8f0ff; }
     } else if (kind === 'column') S = gcNew(lv, R);
@@ -31825,7 +31827,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
   /* CLUMPING (Nov 30: "Is gravity a organizer", then "Add the Jeans clumping experiment"): an eighth experiment. Gravity is what builds structure
      out of smooth matter: in an ordinary gas spread evenly is the likeliest state (Gas lab's mixing never comes back apart), but under gravity
      an even spread is unstable: a patch a little denser pulls a little harder, gathers more and grows (Jeans, 1902). Here 100 to 300 equal
-     bodies start spread evenly through the cube, each moving at random, warm, in a box that wraps round (what leaves one side comes in at the
+     bodies (400 to 2,000 since Dec 1's mesh, THE MESH) start spread evenly through the cube, each moving at random, warm, in a box that wraps round (what leaves one side comes in at the
      other, each body pulled by the nearest copy of every other: a piece of an endless even gas, with no middle to fall to). Their warmth is set
      so the Jeans length, λJ = σ·√(π/(Gρ)) (σ the spread of speeds along one axis, ρ the mean density), is half the box: a ripple narrower
      than that is pushed back out by the motion, a wider one falls in. So the gas breaks into clumps, which merge into fewer, bigger ones.
@@ -31836,7 +31838,9 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
      Measured (energy kept to 10⁻⁴): from 0 to 30–50% in clumps by 10–30 s and 8 to 12 times as warm. That is how gravity orders matter
      without breaking the second law: the order is paid for by heat it makes (and, in the real world,
      radiates away). The box's wrapping is the standard toy (the nearest copy only, not the endless sum of all of them), right for clumps much
-     smaller than the box. Starts again after 60 s. */
+     smaller than the box. Starts again after 60 s. Since Dec 1 its pull is the mesh's (THE MESH, every copy of the box, not the nearest alone),
+     stepped 40 times a second: from 0 to 29–39% in clumps by 20–30 s and 7 to 9 times as warm, at 400, 1,000 and 2,000 bodies alike, the warm
+     gas still even; the energy drifts 6–14% over 30 s as clumps shrink to a cell (the mesh's own weakness, its pulls smoothed over a cell). */
   const GJ_N = [400, 700, 1000, 1500, 2000], GJ_M = 6, GJ_K = 5;
   // (near: the radius in which an even spread would put 0.3 of another body, so GJ_K or more there is seventeen times the mean density)
   const gjNear = n => Math.cbrt(0.3 * Math.pow(2 * GV_H, 3) * 3 / (4 * Math.PI * n));
