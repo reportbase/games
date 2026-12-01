@@ -32132,12 +32132,12 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       S = chBody(n); S.shape = shape; S.wall = chShape(shape); S.drag = 3; S.dt = 1 / 300; S.eps = 0.02;
       for (let i = 0; i < n; i++){ S.q[i] = 4 / Math.sqrt(n); S.x[i] = (R() * 2 - 1) * 0.6; S.y[i] = (R() * 2 - 1) * 0.6; S.z[i] = (R() * 2 - 1) * 0.6; }
     } else if (kind === 'rutherford'){
-      const v = [4, 3.5, 3, 2.6, 2.2][lv - 1], qQ = 2; S = chBody(1 + 60); S.mutual = false; S.dt = 1 / 1500; S.v0 = v; S.qQ = qQ; S.bmax = 0.8;
+      const v = [4, 3.5, 3, 2.6, 2.2][lv - 1], qQ = 2; S = chBody(1 + 160); S.mutual = false; S.dt = 1 / 1500; S.v0 = v; S.qQ = qQ; S.bmax = 0.8;
       S.d = 2 * qQ / (v * v); S.fixed[0] = 1; S.q[0] = qQ; S.hist = new Float64Array(9); S.fired = 0; S.out = 0; S.back = 0; S.R = R; S.next = 0;
       for (let i = 1; i < S.n; i++){ S.q[i] = 1; S.gone[i] = 1; }
       S.watch = chRuthWatch;
     } else {
-      const n = [16, 24, 32, 40, 48][lv - 1]; S = chBody(n); S.mutual = false; S.dt = 1 / 400; S.Bf = chDipole(417); S.RE = 0.6;
+      const n = [16, 24, 32, 40, 48][lv - 1]; S = chBody(n); S.mutual = false; S.dt = 1 / 400; S.Bf = chDipole(-417); S.RE = 0.6;   // (the moment pointing south, as the Earth's does: the field at the equator points north)
       for (let i = 0; i < n; i++){ S.q[i] = i % 2 ? -1 : 1; const a = R() * 2 * Math.PI, r0 = 2.3 + 0.5 * R(); S.x[i] = r0 * Math.cos(a); S.z[i] = r0 * Math.sin(a);
         // (moving every way about the field, at 50° to 90° from it: speed 4, the field's own direction at the equator straight down)
         const al = (50 + 40 * R()) * Math.PI / 180, ph = R() * 2 * Math.PI, e1 = [-Math.sin(a), 0, Math.cos(a)], e2 = [Math.cos(a), 0, Math.sin(a)], v = 4;
@@ -32177,24 +32177,30 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     return out;
   }
   // A MAGNETIC FIELD's watch: each charge's turning timed once round (the angle of its motion across the field), the drift's start
+  // a charge's guiding centre's z in the uniform field B0 along y: r + (m/qB²)(v × B), the middle of the circle it is going round
+  // (the drift measured between these: measured between the charges themselves, the circling's own swing put 0.27 and 0.33 for 0.30)
+  const chGc = (S, i) => S.z[i] + S.m[i] / (S.q[i] * S.B0 * S.B0) * (S.vx[i] * S.B0);
   function chMagWatch(S){
     for (let i = 0; i < S.n; i++){ const C = S.cyc[i]; if (S.gone[i]) continue; const a = [S.vx[i], S.vz[i]];
       if (C.last){ const d = Math.atan2(C.last[0] * a[1] - C.last[1] * a[0], C.last[0] * a[0] + C.last[1] * a[1]); C.ang += d; if (Math.abs(C.ang) >= 2 * Math.PI * (C.laps + 1)){ C.laps++; C.T = S.t / C.laps; } }
       C.last = a;
       if (S.lv >= 4 && Math.abs(S.y[i]) > 3.6) S.gone[i] = 1; }   // (out of the bottle's end: lost)
-    if (S.lv === 3 && !S.drift0 && S.t > 0) S.drift0 = Array.from(S.z);
+    if (S.lv === 3 && !S.drift0 && S.t > 0) S.drift0 = S.cyc.map((C, i) => chGc(S, i));
   }
   function chRuthWatch(S, h){
     // fire: one every 1/20 s, from the left, at a distance off the line even over a disc of bmax
-    S.next -= h; if (S.next <= 0){ S.next = 0.05; for (let i = 1; i < S.n; i++) if (S.gone[i]){ const R = S.R, b = S.bmax * Math.sqrt(R()), a = R() * 2 * Math.PI;
-        S.x[i] = -3.8; S.y[i] = b * Math.cos(a); S.z[i] = b * Math.sin(a); S.vx[i] = S.v0; S.vy[i] = S.vz[i] = 0; S.gone[i] = 0; S.fired++; break; } }
-    for (let i = 1; i < S.n; i++){ if (S.gone[i]) continue; if (Math.hypot(S.x[i], S.y[i], S.z[i]) > 3.9){ const th = Math.acos(Math.max(-1, Math.min(1, S.vx[i] / Math.hypot(S.vx[i], S.vy[i], S.vz[i]))));
+    S.next -= h; if (S.next <= 0){ S.next = 0.1; for (let i = 1; i < S.n; i++) if (S.gone[i]){ const R = S.R, b = S.bmax * Math.sqrt(R()), a = R() * 2 * Math.PI;
+        S.x[i] = -CH_FAR; S.y[i] = b * Math.cos(a); S.z[i] = b * Math.sin(a); S.vx[i] = S.v0; S.vy[i] = S.vz[i] = 0; S.gone[i] = 0; S.fired++; break; } }
+    for (let i = 1; i < S.n; i++){ if (S.gone[i]) continue; if (Math.hypot(S.x[i], S.y[i], S.z[i]) > CH_FAR + 0.1){ const th = Math.acos(Math.max(-1, Math.min(1, S.vx[i] / Math.hypot(S.vx[i], S.vy[i], S.vz[i]))));
         S.hist[Math.min(8, Math.floor(th / (Math.PI / 9)))]++; S.out++; if (th > Math.PI / 2) S.back++; S.gone[i] = 1; } }
   }
   // Rutherford's share past θ for this beam: (b(θ)/bmax)², b(θ) = (d/2)·cot(θ/2), all of it below the angle bmax gives
+  // (fired from CH_FAR off the cube and counted there, the nucleus's push at that distance a twentieth of the slowest beam's energy or less: fired
+  // from the cube's side, 3.8 off, the slowest beam's share thrown back read 21.6% against Rutherford's 26.7%, the push not yet small there)
+  const CH_FAR = 16;
   const chRuthPast = (S, th) => Math.min(1, Math.pow(S.d / 2 / Math.tan(th / 2) / S.bmax, 2));
   function chBeltWatch(S){
-    for (let i = 0; i < S.n; i++){ if (S.gone[i]) continue; const A = S.az0[i], a = Math.atan2(S.z[i], S.x[i]); let d = a - A.last; d = ((d + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; A.sum += d; A.last = a; }
+    for (let i = 0; i < S.n; i++){ if (S.gone[i]) continue; const A = S.az0[i], a = Math.atan2(S.z[i], S.x[i]); let d = a - A.last; d = ((d + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; A.sum -= d; A.last = a; }   // (east the way the Earth turns, a positive turn about +y: −atan2(z, x))
   }
   // the crystal's order: each ion's count of others within 1.3 cores, opposite and like; and the energy a pair
   function chOrder(S){
@@ -32209,7 +32215,9 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       const on = sh.R ? r > sh.R - 0.05 : Math.max(Math.abs(x) - sh.h[0], Math.abs(y) - sh.h[1], Math.abs(z) - sh.h[2]) > -0.05; if (on) at++;
       const k = S.q[i] / (r * r * r || 1e-9); ex -= x * k; ey -= y * k; ez -= z * k;
       for (let j = i + 1; j < n; j++) U += S.q[i] * S.q[j] / Math.hypot(x - S.x[j], y - S.y[j], z - S.z[j]); }
-    const Q = S.q[0] * n, scale = Q / (sh.R ? sh.R * sh.R : Math.max(...sh.h) ** 2);
+    // (against the field just outside it, at 1.15 of its reach along x, from the same charges)
+    let ox = 0, oy = 0, oz = 0; const X = 1.15 * (sh.R || sh.h[0]); for (let i = 0; i < n; i++){ const dx = X - S.x[i], dy = -S.y[i], dz = -S.z[i], r = Math.hypot(dx, dy, dz), k = S.q[i] / (r * r * r); ox += dx * k; oy += dy * k; oz += dz * k; }
+    const scale = Math.hypot(ox, oy, oz);
     // (the energy as if every charge were 1 on a sphere of radius 1: Thomson's numbers)
     const thomson = sh.R ? U / (S.q[0] * S.q[0]) * sh.R : null;
     // (the cube: the share within 0.5 of a corner, against that share of its surface; the rod: within 0.5 of an end)
@@ -32283,7 +32291,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
         + S.toCharge + ' of ' + S.nLines + ' ending on a charge, the rest going out; small charges riding them · ' + ts;
       if (S.kind === 'magnet'){ const T = S.cyc.filter((C, i) => C.T > 0 && !S.gone[i]), want = 2 * Math.PI / S.B0;
         if (S.lv <= 2) return 'Charge lab — a magnetic field' + (S.lv === 2 ? ', charges moving along it too (helices)' : '') + ': + turning one way, − the other · once round ' + (T.length ? (T.reduce((a, C) => a + C.T, 0) / T.length).toFixed(3) : '…') + ' s (2πm/qB: ' + want.toFixed(3) + ') · ' + ts;
-        if (S.lv === 3){ const d = S.drift0 && S.t > 1 ? [0, 1].map(s => { let a = 0, c = 0; for (let i = s; i < S.n; i += 2){ a += S.z[i] - S.drift0[i]; c++; } return a / c / S.t; }) : null;
+        if (S.lv === 3){ const d = S.drift0 && S.t > 1 ? [0, 1].map(s => { let a = 0, c = 0; for (let i = s; i < S.n; i += 2){ a += chGc(S, i) - S.drift0[i]; c++; } return a / c / S.t; }) : null;
           return 'Charge lab — crossed fields: E across B · + and − drifting the same way at ' + (d ? d.map(v => v.toFixed(2)).join(' and ') : '…') + ' (E/B: ' + (S.E0[0] / S.B0).toFixed(2) + ') · ' + ts; }
         const held = S.cyc.filter((C, i) => !S.gone[i]).length; return 'Charge lab — a magnetic bottle, the field ' + (S.Bmax / S.B0).toFixed(1) + '× as strong at its ends · ' + held + ' of ' + S.n + ' held ('
           + Math.round(100 * held / S.n) + '%; outside the loss cone, √(1 − B0/Bmax): ' + Math.round(100 * Math.sqrt(1 - S.B0 / S.Bmax)) + '%) · ' + ts; }
@@ -32293,7 +32301,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
           + (C.corner != null ? ' · ' + Math.round(100 * C.corner) + '% at its ' + (S.lv === 4 ? 'ends' : 'corners') + ', which are ' + Math.round(100 * C.cornerArea) + '% of its surface' : '') + ' · ' + ts; }
       if (S.kind === 'rutherford') return 'Charge lab — Rutherford\'s foil: ' + S.out + ' alpha particles past a nucleus · ' + (S.out ? (100 * S.back / S.out).toFixed(1) : '…') + '% thrown back past 90° (Rutherford: '
         + (100 * chRuthPast(S, Math.PI / 2)).toFixed(1) + '%) · bars counted, gold his law · ' + ts;
-      let w = 0, e = 0, wn = 0, en = 0; for (let i = 0; i < S.n; i++){ if (S.gone[i]) continue; const s = S.az0[i].sum; if (S.q[i] > 0){ if (s < 0) w++; else e++; } else { if (s < 0) wn++; else en++; } }
+      let w = 0, e = 0, wn = 0, en = 0; for (let i = 0; i < S.n; i++){ if (S.gone[i]) continue; const s = S.az0[i].sum; if (S.q[i] > 0){ if (s < 0) w++; else e++; } else { if (s < 0) wn++; else en++; } }   // (east positive)
       return 'Charge lab — Earth\'s belts: charges bouncing pole to pole along the field and drifting round the Earth · + drifting west ' + w + ', east ' + e + ' · − west ' + wn + ', east ' + en + ' · ' + ts;
     },
     onReset(c, r){ CHS.delete(gkey(c, r)); CHLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
