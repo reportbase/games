@@ -931,10 +931,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const g = D.fresh(f.c, f.r); D.GAMES.set(f.c + '_' + f.r, g); D.LIVE = { c: f.c, r: f.r };
       const i = g.P.givens.findIndex(x => !x), d = g.P.sol[i], seen = [];
       const [cu, cv2] = D.centreOf(g.P, i), [du, dv] = D.digitAt(g.P, d);
-      await tap(cu, cv2, 200);
-      for (let k = 0; k < 4; k++){ await tap(du, dv, 200); seen.push(g.v[i]); }
+      await tap(cu, cv2, 550);
+      for (let k = 0; k < 4; k++){ await tap(du, dv, 550); seen.push(g.v[i]); }
       const f2 = W.cellAt(W.target.boardX, W.target.boardZ);
-      return { seen, d, still: !!f2 && f2.c === f.c && f2.r === f.r, noDbl: window.getFieldApp().noDoubleTap() };
+      return { seen, d, still: !!f2 && f2.c === f.c && f2.r === f.r, noDbl: !window.fieldFocus.on };
     });
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
     const ok3 = quick.seen.join() === [quick.d, 0, quick.d, 0].join() && quick.still && quick.noDbl;
@@ -1274,7 +1274,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       await tap(au, av, 200); seen.push(g.b[e]);
       await tap(bu, bv, 200); seen.push(g.b[e]);
       const f2 = W.cellAt(W.target.boardX, W.target.boardZ);
-      return { seen, still: !!f2 && f2.c === f.c && f2.r === f.r, noDbl: window.getFieldApp().noDoubleTap() };
+      return { seen, still: !!f2 && f2.c === f.c && f2.r === f.r, noDbl: !window.fieldFocus.on };
     });
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
     const ok3 = quick.seen.join() === '0,1,2,0' && quick.still && quick.noDbl;

@@ -1309,8 +1309,9 @@ try {
     const ok2 = real && real.moves === 3 && real.got.every(g => g.changed === g.want);
     if (!ok2) failures.push('[lightsout] real clicks: ' + JSON.stringify({ fc, real }));
     console.log(`${ok2 ? 'ok  ' : 'FAIL'} lightsout: three real clicks flip the cross about each square clicked, corner and edge too`);
-    // five quick real touches on one square are five presses, each a flip (Simon's lesson: a quick second tap on one spot
-    // was read as a double-tap and never reached the game)
+    // five real touches on one square are five presses, each a flip (Simon's lesson; since Dec 1, "every game should do handle double click the
+    // same by going to full screen", Lights Out no longer keeps the double click, so the touches come at a player's own pace, past a double's
+    // 400 ms, and none opens the full screen)
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
     const quick = await page.evaluate(async () => {
       const A = window.getFieldApp(), D = A._debug, W = window.FIELD_WORLD, f = W.cellAt(W.target.boardX, W.target.boardZ);
@@ -1322,12 +1323,12 @@ try {
       const tap = async (u, v, after) => { const p = S(u, v); ptr('pointerdown', p); const t = mk(p); fire('touchstart', t); ptr('pointerup', p); fire('touchend', t); await wait(after); };
       const g = D.fresh(f.c, f.r); D.GAMES.set(f.c + '_' + f.r, g); D.LIVE = { c: f.c, r: f.r };
       const n = g.n, i = 1 * n + 1, start = g.S.start, seen = [];
-      for (let k = 0; k < 5; k++){ await tap((1 + 0.5) / n, (1 + 0.5) / n, 200); seen.push(g.L.some((v, j) => v !== start[j]) ? 1 : 0); }
+      for (let k = 0; k < 5; k++){ await tap((1 + 0.5) / n, (1 + 0.5) / n, 550); seen.push(g.L.some((v, j) => v !== start[j]) ? 1 : 0); }
       const cross = D.crossOf(n, i), odd = Array.from(g.L).every((v, j) => v === (cross.includes(j) ? 1 - start[j] : start[j]));
-      return { moves: g.moves, seen: seen.join(''), odd, noDbl: A.noDoubleTap() };
+      return { moves: g.moves, seen: seen.join(''), odd, noDbl: !window.fieldFocus.on };
     });
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
-    const ok3 = quick.moves === 5 && quick.seen === '10101' && quick.odd;
+    const ok3 = quick.moves === 5 && quick.seen === '10101' && quick.odd && quick.noDbl;
     if (!ok3) failures.push('[lightsout] quick taps on one square: ' + JSON.stringify(quick));
     console.log(`${ok3 ? 'ok  ' : 'FAIL'} lightsout: five quick real touches on one square are five presses (${quick.moves}), flipping it each time (${quick.seen})`);
     // a board no one plays presses its own way out, one square at a time
@@ -2167,9 +2168,9 @@ try {
       D.MODE = 'fill';
       const g = D.fresh(f.c, f.r); D.GAMES.set(f.c + '_' + f.r, g); D.LIVE = { c: f.c, r: f.r };
       const i = g.P.n + 1, [u, v] = D.centreOf(g.P, i), seen = [];
-      for (let k = 0; k < 4; k++){ await tap(u, v, 200); seen.push(g.cells[i]); }
+      for (let k = 0; k < 4; k++){ await tap(u, v, 550); seen.push(g.cells[i]); }
       const f2 = W.cellAt(W.target.boardX, W.target.boardZ);
-      return { seen, still: !!f2 && f2.c === f.c && f2.r === f.r, noDbl: window.getFieldApp().noDoubleTap() };
+      return { seen, still: !!f2 && f2.c === f.c && f2.r === f.r, noDbl: !window.fieldFocus.on };
     });
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
     const ok3 = quick.seen.join() === '1,0,1,0' && quick.still && quick.noDbl;

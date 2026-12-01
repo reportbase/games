@@ -544,7 +544,8 @@ try {
       r.back = await fd();
       out[id] = r;
     }
-    if (!Object.values(out).every(r => r.at && r.kept && !r.moved && r.back)) failures.push(`[${current}] ${JSON.stringify(out)}`);
+    // (Dec 1: Lights Out no longer keeps the double click, "every game should do handle double click the same"; Pong and pinball still take every press)
+    if (!Object.entries(out).every(([id, r]) => r.at && (id === 'lightsout' ? !r.kept : r.kept) && !r.moved && r.back)) failures.push(`[${current}] ${JSON.stringify(out)}`);
     console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} double tap off default (Lights Out, Pong and pinball, a game under way and the view zoomed by the real wheel: a real double tap put the board back where the 0 key does)`);
   }
   {
