@@ -882,8 +882,7 @@ while the ring turned, or in a title a finger never sees.
 stood (n/2)/(H + n/2) of the way out and chips went out at 0.15 of their size. The horizon is moved out past the ends until the far side lands on
 them, the focus's neighbours still a pitch apart (E(H + m)/(m(H + 1)) = pitch, m = n/2), and a chip is drawn down to 0.06 of its size (`RING_GONE`;
 the row's own measure, a square root, 0.22 where it was 0.3). A ring of too few chips to reach (the block builder's five) stands as it did.
-*The button.* The dots in the upper left open and shut the row. An app with no row but chips in the toolbar (the block builder, Air raid; Sudoku and
-Hashi, for their full-screen chip) had only the menu's Rings to put them away; the same dots, there, put the toolbar away and bring it back
+*The button.* The dots in the upper left open and shut the row. An app with no row but chips in the toolbar (the block builder, Air raid) had only the menu's Rings to put them away; the same dots, there, put the toolbar away and bring it back
 (`body.bar-off`, `barHasChips`, `#bbHandle.bar`; gold while it shows, as they are while the row is open). With a row the dots are the row's, as before.
 Probed in the block builder and chess at 1100 and 390 wide: the dots at (16, 16) toggled the toolbar; a chip pointed at said "Set red blocks"; the
 row open had no plate, its tiles ran from edge to edge, the King's tile was the king alone and said "King". Part 1's dots check now allows the
