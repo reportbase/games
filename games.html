@@ -32529,7 +32529,8 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       const f = (window.FIELD_WORLD && window.FIELD_WORLD.frameNo) || Math.floor(performance.now() / 16);
       for (const X of W.ws){ if (f === X.frame || X.pending || !X.want.size) continue; X.frame = f; X.pending = true; X.w.postMessage({ lab: W.lab, boards: [...X.want.values()] }); X.want.clear(); }
     }
-    const workerOf = key => W.ws[Math.abs(key) % W.ws.length];
+    // (a board's key is "c_r", a string: the worker is chosen by its column and row, so neighbours go to different workers)
+    const workerOf = key => { const [c, r] = String(key).split('_').map(Number); return W.ws[(((c * 7 + r * 3) % W.ws.length) + W.ws.length) % W.ws.length] || W.ws[0]; };
     function ask(lab, c, r, title){
       const L = LAB[lab], key = gkey(c, r), idx = boardIdx(c, r), live = L.live();
       if (W.lab !== lab){ W.lab = lab; W.items.clear(); W.titles.clear(); W.ear.clear(); for (const X of W.ws){ X.want.clear(); X.pending = false; } }
