@@ -31069,6 +31069,20 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
      time (`GL_MS` a frame, the framed board first) is spent where the boards are; a board that misses frames steps the time it had, up to
      `GL_CATCH`, so far boards run slower when the page is busy, never wrong. Watched only, as zero-g pool's boards are. */
   const GL_H = ZG_H, GL_N = [60, 100, 150, 200, 260], GL_R = 0.16, GL_V0 = 3, GL_SUB = 1 / 120, GL_CATCH = 0.1, GL_MS = 8, GL_CELLS = 2, GL_MIX_V = 0.35, GL_MIXED = 0.85, GL_BINS = 14, GL_VMAX = 2.6;
+  /* WHICH EXPERIMENT (Dec 1: "What's next", then "1 2", the second "a way to pick an experiment"): with five experiments in Gas lab and
+     twelve in Gravity lab, each board's by its number, finding one meant flying about the field for it. The menu's "Experiment" goes round
+     all of them and back to "all" a press at a time: on one, every board shows that experiment (each at its own level and seed, so the boards
+     still differ: the real sky's five systems, the three bodies' five orbits); on "all", each board its own by its number, as before. It changes
+     what the boards show, never where the view is (only the user moves the view). Remembered, as the Difficulty is. Shared by both labs. */
+  function labPick(key, kinds, names, clear){
+    let v = 'all'; try { const x = localStorage.getItem(key); if (x && kinds.includes(x)) v = x; } catch {}
+    const P = { get: () => v, set(x){ v = x === 'all' || kinds.includes(x) ? x : 'all'; try { localStorage.setItem(key, v); } catch {} clear(); },
+      kindOf: idx => v === 'all' ? kinds[idx % kinds.length] : v };
+    P.item = { label: () => 'Experiment: ' + (v === 'all' ? 'all, by the board' : names[v]),
+      title: 'Show one experiment on every board, or each board its own (' + kinds.map(k => names[k]).join(', ') + ').',
+      on(){ const order = ['all', ...kinds]; P.set(order[(order.indexOf(v) + 1) % order.length]); } };
+    return P;
+  }
   const GDL = ARCADE.difficulty('gaslab.level', 'Every board its own box: more balls the farther it is from the corner.');
   const glLevel = idx => BOARD_KIT.levelAt(idx, GDL);
   const GLS = new Map(), GL_CAP = 600;
@@ -31112,11 +31126,13 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
        colours mix; the heavy Brownian ball thuds when it reaches the glass. `glHeard` counts them (for the checks). */
   const GL_KINDS = ['gas', 'mix', 'brown', 'cool', 'piston'], GL_PIST_V = 0.4, GL_PIST_T = 30, GL_PIST_RUNS = 2, GL_TICK = 0.12, GL_CHIME = 2.5;
   const GL_PIST_U = (1 - GL_PIST_V) * 2 * GL_H / GL_PIST_T;
+  const GPICK = labPick('gaslab.experiment', GL_KINDS, { gas: 'a gas', mix: 'mixing', brown: 'Brownian motion', cool: 'a granular gas cooling', piston: 'a wall that moves' },
+    () => { GLS.clear(); try { fieldItemsChanged(); } catch {} });
   // the piston's place at time t: from the glass at GL_H in to the 40% mark and back, at a steady speed (and its velocity)
   const glWall = t => { const k = (t / GL_PIST_T) % 2, f = k < 1 ? k : 2 - k; return GL_H - f * (1 - GL_PIST_V) * 2 * GL_H; };
   const glWallU = t => ((t / GL_PIST_T) % 2) < 1 ? -GL_PIST_U : GL_PIST_U;
   function glNew(idx, lv, run = 0){
-    const kind = GL_KINDS[idx % GL_KINDS.length], big = kind === 'brown' ? 1 : 0, r0 = kind === 'cool' ? GL_COOL_R : GL_R, n = (kind === 'cool' ? GL_COOL_N : GL_N)[lv - 1] + big, R = rng(idx * 104729 + 17 + run * 7919);
+    const kind = GPICK.kindOf(idx), big = kind === 'brown' ? 1 : 0, r0 = kind === 'cool' ? GL_COOL_R : GL_R, n = (kind === 'cool' ? GL_COOL_N : GL_N)[lv - 1] + big, R = rng(idx * 104729 + 17 + run * 7919);
     const x = new Float64Array(n), y = new Float64Array(n), z = new Float64Array(n), vx = new Float64Array(n), vy = new Float64Array(n), vz = new Float64Array(n);
     const red = new Uint8Array(n), rad = new Float64Array(n).fill(r0), mass = new Float64Array(n).fill(1);
     if (big){ rad[0] = GL_BIG * r0; mass[0] = GL_BIG * GL_BIG * GL_BIG; }
@@ -31292,7 +31308,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     },
     cellGrid(){ return { n: 1, colors: [BASE] }; },
     cellItems(c, r){ const S = glOf(c, r); glAdvance(S, !!(GLIVE && GLIVE.c === c && GLIVE.r === r)); return glItems(S); },
-    menu: [{ head: 'Gas lab', items: [{ label: GDL.item.label, title: GDL.item.title, on(){ GDL.item.on(); GLS.clear(); try { fieldItemsChanged(); } catch {} } }, GSND.item] }],
+    menu: [{ head: 'Gas lab', items: [{ label: GDL.item.label, title: GDL.item.title, on(){ GDL.item.on(); GLS.clear(); try { fieldItemsChanged(); } catch {} } }, GPICK.item, GSND.item] }],
     cellTitle(c, r){
       const S = glOf(c, r); let e2 = 0; for (let i = 0; i < S.n; i++) e2 += S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i];
       const T = e2 / S.n / 3;   // (the gas and mixing boards: one mass, so the mean of v² over three)
@@ -31317,7 +31333,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
       const R = rng(7); for (let i = 0; i < 22; i++){ const x = a + 0.08 * sz + R() * (b - 0.1 * sz), y = a + R() * b, c = i < 11 ? '#e0443a' : '#3a6fe0';
         ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + (i < 11 ? 0 : 0), y, sz * 0.025, 0, 7); ctx.fill(); }
     },
-    _debug: { GLS, GSND, glHeard, glSound, glWall, GL_PIST_V, GL_PIST_T, glNew, glStep, glMixed, glClumped, glEnergy, GL_KINDS, glOf, glItems, glAdvance, GL_N, GL_R, GL_H, levelOf: (c, r) => glLevel(boardIdx(c, r)), get LIVE(){ return GLIVE; }, set LIVE(v){ GLIVE = v; } },
+    _debug: { GLS, GPICK, GSND, glHeard, glSound, glWall, GL_PIST_V, GL_PIST_T, glNew, glStep, glMixed, glClumped, glEnergy, GL_KINDS, glOf, glItems, glAdvance, GL_N, GL_R, GL_H, levelOf: (c, r) => glLevel(boardIdx(c, r)), get LIVE(){ return GLIVE; }, set LIVE(v){ GLIVE = v; } },
   };
   /* ═══ GRAVITY LAB (Nov 30: "Create a new application for gravity"). Gas lab's cube, here in its closure, made a sky: bodies that pull one
      another by Newton's law, a = G·m·r/|r|³ (G = 1 in the box's own units), and nothing else: no glass to bounce off (the cube's frame is there
@@ -31351,6 +31367,8 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
   const GV_H = ZG_H, GV_KINDS = ['kepler', 'binary', 'three', 'collapse', 'galaxies', 'column', 'lens', 'jeans', 'real', 'resonance', 'tides', 'sling'], GV_MS = 8, GV_CATCH = 0.1;
   const GVL = ARCADE.difficulty('gravity.level', 'Every board its own sky: more bodies the farther it is from the corner.');
   const gvLevel = idx => BOARD_KIT.levelAt(idx, GVL);
+  const GVPICK = labPick('gravity.experiment', GV_KINDS, { kepler: 'Kepler', binary: 'a double star', three: 'three bodies', collapse: 'collapse', galaxies: 'two galaxies',
+    column: 'the column', lens: 'the lens', jeans: 'clumping', real: 'the real sky', resonance: 'resonances', tides: 'tides', sling: 'a slingshot' }, () => { GVS.clear(); try { fieldItemsChanged(); } catch {} });
   const GVS = new Map(), GV_CAP = 600; let GVLIVE = null, gvFrame = -1, gvUsed = 0;
   const GV_PAL = [0x6fb3ff, 0xe8843a, 0x7fdc8a, 0xd77ce0, 0xf2d36b, 0x5fd6d0, 0xff7a7a];
   const GV_THREE = ['lagrange', 'eight', 'butterfly', 'moth', 'pythagoras'];
@@ -31423,7 +31441,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     return (GV_SD_FIT[name] = { reach, back, T });
   }
   function gvNew(idx, lv, run = 0){
-    const kind = GV_KINDS[idx % GV_KINDS.length], R = rng(idx * 7919 + 101 + run * 104729);
+    const kind = GVPICK.kindOf(idx), R = rng(idx * 7919 + 101 + run * 104729);
     let S;
     if (kind === 'kepler'){
       const np = lv + 1; S = gvBody(1 + np, 1 + np); S.eps = 0.02; S.dt = 1 / 600; S.rate = 1; S.GM = 40;
@@ -31947,7 +31965,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     },
     cellGrid(){ return { n: 1, colors: [BASE] }; },
     cellItems(c, r){ const S = gvOf(c, r); gvAdvance(S, !!(GVLIVE && GVLIVE.c === c && GVLIVE.r === r)); return gvItems(S); },
-    menu: [{ head: 'Gravity lab', items: [{ label: GVL.item.label, title: GVL.item.title, on(){ GVL.item.on(); GVS.clear(); try { fieldItemsChanged(); } catch {} } }] }],
+    menu: [{ head: 'Gravity lab', items: [{ label: GVL.item.label, title: GVL.item.title, on(){ GVL.item.on(); GVS.clear(); try { fieldItemsChanged(); } catch {} } }, GVPICK.item] }],
     cellTitle(c, r){
       const S = gvOf(c, r), ts = Math.round(S.t) + ' s';
       if (S.kind === 'column'){ const m = g => Math.hypot(g[0], g[1], g[2]), inS = S.body.parts.some(P => P.hole && Math.hypot(...S.probe) < P.hole);
@@ -31990,7 +32008,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
       const dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, 7); ctx.fill(); };
       dot(0.5, 0.52, 0.08, '#f2c14e'); dot(0.83, 0.42, 0.04, '#6fb3ff'); dot(0.33, 0.6, 0.03, '#e8843a');
     },
-    _debug: { GVS, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, grNew, GR_SYS, rsNew, rsCount, rcNew, rcTogether, rcLim, slNew, SL_PASS, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
+    _debug: { GVS, GVPICK, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, grNew, GR_SYS, rsNew, rsCount, rcNew, rcTogether, rcLim, slNew, SL_PASS, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
   };
   return [app, gas, gravity];
 })();

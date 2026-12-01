@@ -1951,6 +1951,23 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, resonances, tides and a slingshot: Trojans in camp ${rs.troj}; Pluto's nearest to Neptune ${rs.pluto} AU; near Neptune ${rs.lock[0]} of ${rs.lock[1]} locked, ${rs.lock[2]} of ${rs.lock[3]} not; a moon outside its limit ${rs.tides[0]} together, inside ${rs.tides[1]}; a slingshot behind ${rs.sling[0]}, ahead ${rs.sling[1]} (against the Sun, the planet's change)`);
   }
 
+  // (Dec 1: "1 2", the second a way to pick an experiment): the menu's Experiment, pressed, puts one experiment on every board on the
+  // screen and back to "all" each board its own; in Gas lab the same
+  {
+    const pk = await page.evaluate(async () => { const out = {}, kindsOn = (A, of) => { const W = window.FIELD_WORLD, L = W.cellAt(W.target.boardX, W.target.boardZ), ks = new Set();
+        for (let dc = -2; dc <= 2; dc++) for (let dr = -2; dr <= 2; dr++) ks.add(of(L.c + dc, L.r + dr).kind); return [...ks].sort().join(); };
+      for (const [id, of, PK] of [['gravity', D => D.gvOf, 'GVPICK'], ['gaslab', D => D.glOf, 'GPICK']]){
+        const A = window.FIELD_APPS.find(a => a.id === id); window.setFieldApp(A); await new Promise(r => setTimeout(r, 400));
+        const D = A._debug, item = A.menu[0].items.find(it => /Experiment/.test(typeof it.label === 'function' ? it.label() : it.label));
+        const r = { before: kindsOn(A, of(D)) }; item.on(); item.on(); r.label = item.label(); r.one = kindsOn(A, of(D));
+        D[PK].set('all'); r.after = kindsOn(A, of(D)); out[id] = r; }
+      return out; });
+    const ok = pk.gravity.one.split(',').length === 1 && pk.gravity.before.split(',').length > 3 && pk.gravity.after === pk.gravity.before && /^Experiment: a double star$/.test(pk.gravity.label)
+      && pk.gaslab.one === 'mix' && pk.gaslab.after === pk.gaslab.before && /mixing/.test(pk.gaslab.label);
+    if (!ok) failures.push('[lab experiment] ' + JSON.stringify(pk));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} labs' Experiment: Gravity lab "${pk.gravity.label}", the boards near ${pk.gravity.one} (all: ${pk.gravity.before}); Gas lab ${pk.gaslab.one} (all: ${pk.gaslab.before})`);
+  }
+
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }

@@ -2012,3 +2012,10 @@ twelve. `grPlace` (a body on its orbit from its elements) and `grCentre` (the wh
   climbs the Sun's pull as it passes and read plainly the climb hid the gain (behind the planet, 6.24 in and 6.05 out). Measured: behind
   4.30 → 6.95 against the Sun, ahead 6.78 → 4.56, against the planet within 6% (the Sun's pull across the pass). Played at 0.3 speed.
 Part 5's gravity check gained a fifth line; run alone with the other four, all pass.
+
+**Gas lab and Gravity lab: which experiment** (1 Dec 2026: "What's next", then "1 2", the second "a way to pick an experiment"). The menu's
+"Experiment" in each lab (`labPick`, shared by both: `GPICK`, `GVPICK`) goes round its experiments and back to "all, by the board" a press at a
+time; on one, every board shows that experiment, each at its own level and seed (`kindOf(idx)` in `glNew` and `gvNew`), so the boards still
+differ; on "all", each board its own by its number, as before. It changes what the boards show, never the view. Remembered in localStorage
+(`gaslab.experiment`, `gravity.experiment`). Part 5's check presses it twice in Gravity lab (a double star on all 25 boards about the one in
+view, against twelve experiments on "all") and in Gas lab (mixing), and back to "all"; run alone it passes.
