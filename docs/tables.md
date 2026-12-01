@@ -2109,3 +2109,8 @@ out; cooled only back to its starting stir, the light disc clumped); without it 
 is what star-only discs do (Sellwood, 2011), hence the restart. Its cost: 200 to 600 ms of work a simulated second (1,000 to 2,000 stars at
 80 steps a second). Part 5 checks the start smooth, the heavy disc's two arms and bar and the light disc's many arms and no bar at 6 s on
 three boards, and the title.
+
+### A lab's board alone, full screen (1 Dec 2026)
+"Double click a labs board to show it alone wth full screen." The three labs set `soloOnDouble`, the field's ONE BOARD, ALONE, FULL SCREEN
+(`docs/field.md`): a double click shows the board by itself over the whole page, turned by a drag, nearer by the wheel or two fingers, shut by a
+double click, Escape or ×. Its pieces are asked at the screen's size, so a thousand-body board shows every body (A PIXEL'S WORTH does not apply).
