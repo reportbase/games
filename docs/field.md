@@ -812,3 +812,14 @@ Four of smoke part 1's checks had been failing since the Nov 28 changes, on `mai
   9-ball, 495 of 495 boards under 50 px not asked again in 3 s (checkers' boards meet the far field before they are 50 px across).
   Neither the freeze nor the pixel rule applies to an app with `afterItems`, which gathers every board asked into one batch: Levels lays all its
   bodies as one mesh from those asks, and frozen boards fell out of it (part 1's levels check: 265 boards climbed against 1,398).
+
+- **One board, alone, full screen** (1 Dec 2026: "Double click a labs board to show it alone wth full screen."; ONE BOARD, ALONE, FULL SCREEN,
+  `soloOpen`, `soloClose`, `window.fieldSolo`). An app with `soloOnDouble` (Gas lab, Gravity lab, Charge lab) has a double click open the board
+  by itself over the whole page: on the board you are on (before `onDoubleTap`, the margin excepted), or on a board a quick pair of clicks
+  brought in (the bring-in path, `_isDbl`). It is its own view (a second WebGL renderer in `#soloView`), drawn each frame from the board's
+  `cellItems` at the screen's size (so a lab's far-board merging never applies) with the app's `itemGeometries`, placed as `_emitInto` places
+  them, the title over it a few times a second; the browser's full screen is asked for too (refused quietly where it is not allowed). It
+  keeps playing as the framed board, which it is on the field behind. A drag turns the view about the board, the wheel or two fingers bring it
+  nearer or farther; a double click, Escape (or leaving the browser's full screen) or its × (the menu button's ring) shuts it. While it is
+  open the field is not built or drawn under it (the frame loop skips as when resting) and its movement keys go nowhere. Part 5 checks each lab
+  with real double clicks: opened over the whole page with its pieces and title, turned by a drag, shut by a double click.
