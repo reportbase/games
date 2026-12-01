@@ -2093,3 +2093,19 @@ one mass falling as 1/r² near it (1.014, 0.986, 0.934 at 1, 1.5 and 2: the box'
   change the drift: it is the split's, not the step's. The cost is about three times the mesh's: 23 ms a step for 2,000 clumped bodies
   (five transforms 9 ms, the near pairs most of the rest), 550 to 1,000 ms of work a simulated second at 400 to 2,000 bodies, carried by the
   workers.
+
+### A spiral galaxy (1 Dec 2026)
+"What's next", then "1": "A spiral galaxy. With a tree, one disc of 2,000 stars that pull on each other can grow spiral arms and a central
+bar by itself." Gravity lab's thirteenth experiment (`spiral`, A SPIRAL GALAXY, `spNew`, `spArms`, `spItems`): 1,000 to 2,000 stars by the
+level in one disc, e^(−r/Rd), all pulling on each other through the tree, in a fixed logarithmic halo (`S.halo`, `gvHalo`, its potential in
+`gvEnergy`), each star on its circle at the speed its measured pull asks (less the asymmetric drift) and stirred as Toomre's Q of 1 asks. The
+level sets the disc's share of the pull at 2.2 Rd, 25% to 75%; every disc is scaled to turn once in 6 s at that radius and starts again after
+four turns (24 s). Drawn: the stars bright where they crowd above their ring's mean on a smoothed polar grid (the arms), the bulge gold.
+What it does, measured on three boards each: smooth at the start (the pattern above the counting noise 0.02–0.05); by 6 s the heavy disc
+(75%) 2-fold at 0.24–0.51 with a bar of 0.29–0.51, and the light disc (25%) strongest at 5 or 6 fold with no bar; the middle discs two or
+three trailing arms by the second turn. Tried and taken out: Q 1.3 (arms barely above the noise), and a cooling to keep the arms coming
+(Sellwood and Carlberg's gas, eased toward circles over two turns: cooled to circles the heavy disc fell into clumps and flung its stars
+out; cooled only back to its starting stir, the light disc clumped); without it the arms heat the disc and fade in three or four turns, which
+is what star-only discs do (Sellwood, 2011), hence the restart. Its cost: 200 to 600 ms of work a simulated second (1,000 to 2,000 stars at
+80 steps a second). Part 5 checks the start smooth, the heavy disc's two arms and bar and the light disc's many arms and no bar at 6 s on
+three boards, and the title.

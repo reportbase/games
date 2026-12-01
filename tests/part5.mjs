@@ -1938,7 +1938,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
   // orbits cross; bodies locked 3:2 keep away and those not locked do not; a rubble moon holds outside its limit and comes apart inside it;
   // a probe passing behind a planet leaves faster against the Sun, ahead of it slower, against the planet nearly the same
   {
-    const rs = await page.evaluate(() => { const D = window.getFieldApp()._debug, out = { kinds: D.GV_KINDS.slice(9).join() }; const run = (S, t) => { while (S.t < t) D.gvStep(S, D.gvH(S)); };
+    const rs = await page.evaluate(() => { const D = window.getFieldApp()._debug, out = { kinds: D.GV_KINDS.slice(9, 12).join() }; const run = (S, t) => { while (S.t < t) D.gvStep(S, D.gvH(S)); };
       const Tr = D.gvNew(9, 1); run(Tr, 60); const c = D.rsCount(Tr); out.troj = c.a / c.ta;
       const Pl = D.gvNew(9, 3); run(Pl, 60); out.pluto = +Pl.near.toFixed(1);
       const Pn = D.gvNew(9, 4); run(Pn, 60); const p = D.rsCount(Pn); out.lock = [p.a, p.ta, p.b, p.tb];
@@ -2038,6 +2038,22 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const ok = bh.n === 750 && bh.tree < 0.03 && bh.mesh.slice(0, 3).every(v => Math.abs(v - 1) < 0.07) && bh.mesh.every(v => Math.abs(v - 1) < 0.1)   /* (under a cell, 0.25, as well as past it; the wrapping box's copies pull back more the farther out) */ && bh.pool >= 1 && bh.thin.at60 < 0.8 * bh.thin.all && bh.thin.at300 === bh.thin.all && Math.abs(bh.thin.area - 1) < 1e-6 && bh.thin.cap > 48000;
     if (!ok) failures.push('[gravity tree/mesh] ' + JSON.stringify(bh));
     console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, more bodies: the tree's pulls against every pair's for ${bh.n} bodies, ${bh.tree} apart; the wrapping box's pull (tree and mesh) of one mass against Newton's at 0.15, 0.4, 1, 1.5 and 2: ${bh.mesh}; ${bh.pool} lab worker(s); a far board's ${bh.thin.all} pieces ${bh.thin.at60} at 60 px (area kept ${bh.thin.area}), ${bh.thin.at300} at 300`);
+  }
+
+  // (Dec 1, "1": a spiral galaxy): a disc of stars pulling on each other in a fixed halo, smooth at the start; by its first turn the heaviest
+  // (75% of the pull its own) throws a bar and two arms, the lightest (25%) many thin ones and no bar; its title counts them
+  {
+    current = 'gravity';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'gravity')));
+    const sp = await page.evaluate(() => { const D = window.getFieldApp()._debug, out = { kind: D.GV_KINDS.includes('spiral'), runs: [] };
+      for (const idx of [1, 2, 3]) for (const lv of [1, 5]){ const S = D.gvNew(idx, lv, 0, 'spiral'), a0 = D.spArms(S).amp; while (S.t < 6) D.gvStep(S, D.gvH(S)); const A = D.spArms(S);
+        out.runs.push({ idx, lv, n: S.n, a0: +a0.toFixed(2), m: A.m, amp: +A.amp.toFixed(2), bar: +A.bar.toFixed(2) }); if (idx === 1 && lv === 5) out.title = D.gvTitle(S); }
+      return out; });
+    const H = sp.runs.filter(r => r.lv === 5), L = sp.runs.filter(r => r.lv === 1);
+    const ok = sp.kind && sp.runs.every(r => r.a0 < 0.08) && H.every(r => r.m === 2 && r.amp > 0.2 && r.bar > 0.2) && L.every(r => r.bar < 0.1) && L.filter(r => r.m >= 4).length >= 2
+      && /^Gravity lab — a spiral galaxy: a disc of 2000 stars/.test(sp.title || '');
+    if (!ok) failures.push('[gravity spiral] ' + JSON.stringify(sp));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, a spiral galaxy: smooth at the start (${sp.runs.map(r => r.a0).join(',')}); by 6 s the heavy disc ${H.map(r => r.m + '-fold ' + r.amp + ', bar ' + r.bar).join('; ')}; the light disc ${L.map(r => r.m + '-fold ' + r.amp + ', bar ' + r.bar).join('; ')}; "${(sp.title || '').slice(0, 120)}"`);
   }
 
 } catch (e){
