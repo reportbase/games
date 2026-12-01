@@ -26,7 +26,7 @@ try {
     const active = await page.evaluate(() => { const a = window.getFieldApp(); return a && (a.id || a.name); });
     if (active !== id) failures.push(`[${id}] switching did not take: the active app is ${active}`);
     // the three dots are on every game that has a row (Oct 9: "always show the triple dots on bottom"), and only there (Nov 7: "if an applicaiton does not have a bottom browser, remove the bottom button.")
-    const dots = await page.evaluate(() => { const h = document.getElementById('bbHandle'), r = h && h.getBoundingClientRect(), a = window.getFieldApp(), has = !!(a.nativePieces || a._record || a.statTiles || a.statsFirst || a.quickActs || (a._list && a._list.length)), shown = !!(h && h.style.display !== 'none'); return has ? shown : !shown; });   // (the app's own say: an open row hides the dots by the sheet, in place of the file's name)
+    const dots = await page.evaluate(() => { const h = document.getElementById('bbHandle'), r = h && h.getBoundingClientRect(), a = window.getFieldApp(), has = !!(a.nativePieces || a._record || a.statTiles || a.statsFirst || a.quickActs || (a._list && a._list.length)), shown = !!(h && h.style.display !== 'none'), bar = [...document.getElementById('gameBar').children].some(c => c.classList.contains('chip') && !c.hidden); return has ? shown : (bar ? true : !shown); });   // (Dec 1: with no row the dots are the toolbar's, where it has chips)   // (the app's own say: an open row hides the dots by the sheet, in place of the file's name)
     if (!dots) failures.push(`[${id}] the three dots are showing where there is no row, or missing where there is one`);
     console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} ${id}`);
   }
@@ -344,7 +344,7 @@ try {
     await page.mouse.click(pb.x, pb.y); await drawn(page, 400);
     await page.evaluate(() => window.__settle());
     const w3 = await where();                                      // (brought in)
-    const D = r.dots, ok = r.none && r.rows === r.apps && !/^Home/.test(r.first) && !D.tetris && !D.sudoku && !D.hashi && D.chess && D.minigolf && D.pinball && D.gallery
+    const D = r.dots, ok = r.none && r.rows === r.apps && !/^Home/.test(r.first) && !D.tetris && D.sudoku && D.hashi /* (Dec 1: no row, but a chip in the toolbar, so the dots are the toolbar's) */ && D.chess && D.minigolf && D.pinball && D.gallery
       && r.named && r.reopened
       && w1.pick && w1.pick.join() === [w0.f[0] + 1, w0.f[1]].join() && w1.f.join() === w0.f.join() && w1.cam === w0.cam
       && w2.pick && w2.pick.join() === [w0.f[0] - 1, w0.f[1]].join() && w2.f.join() === w0.f.join() && w2.cam === w0.cam
