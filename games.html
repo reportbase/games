@@ -32017,8 +32017,12 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
      (the menu's Experiment shows one on every board), the level by its ring setting how many charges or which case:
      - A CRYSTAL: + and − ions (64 to 216), each with a hard core (a short-range push, 1/r⁹ in the energy, so two ions touch at GC_D and do not
        fall into each other), hot and cooling by a slow drag, in the glass. Opposites gather and likes keep apart, and they lock into rock salt's
-       lattice, each ion with six of the other sign about it (in the bulk). The title gives the ions' mean count of opposite neighbours, of like
-       ones (none in an ordered crystal) and the energy a pair against rock salt's Madelung constant (1.7476 ×, for an endless crystal).
+       lattice, each ion with six of the other sign about it in its middle. The title gives the ions' mean count of opposite neighbours (within
+       1.45 cores) and of like ones, against a perfect block of rock salt of as many ions (`chBlockN`: fewer at its faces, 4.5 for 4×4×4).
+       Measured over 150 s: like neighbours fall to 0 (opposites touch, likes never do), opposite ones climb to 2.8 to 3.7 against a perfect
+       block's 4.5 to 5: the ions set in pieces of rock salt and ladders, stuck, as salt cooled fast does; cooling more slowly (the drag 0.1
+       for 0.25) did not change it. The lattice's spacing is not the core's: pulled in by the crystal's own charges (Madelung's 1.7476), it
+       is 1.17 cores, so neighbours are counted out to 1.45.
      - FIELD LINES: charges fixed in place (a dipole, two alike, +2 and −1, a square of four, five at random), the field's lines drawn from each
        positive charge, 14 for each unit of charge (Faraday's picture: their number the charge, Gauss's law), ending on the negatives or going
        out; small test charges set free, slowed so they move along the field, ride the lines. The title counts the lines that end on a charge.
@@ -32203,6 +32207,9 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     for (let i = 0; i < S.n; i++){ if (S.gone[i]) continue; const A = S.az0[i], a = Math.atan2(S.z[i], S.x[i]); let d = a - A.last; d = ((d + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; A.sum -= d; A.last = a; }   // (east the way the Earth turns, a positive turn about +y: −atan2(z, x))
   }
   // the crystal's order: each ion's count of others within 1.3 cores, opposite and like; and the energy a pair
+  // a perfect block of rock salt of this many ions (4×4×4, 4×4×6, 4×4×8, 4×5×8, 6×6×6): each ion's count of neighbours, fewer at its faces
+  const CH_BLOCK = { 64: [4, 4, 4], 96: [4, 4, 6], 128: [4, 4, 8], 160: [4, 5, 8], 216: [6, 6, 6] };
+  const chBlockN = n => { const [a, b, c] = CH_BLOCK[n]; return 2 * ((a - 1) * b * c + a * (b - 1) * c + a * b * (c - 1)) / n; };
   function chOrder(S){
     let op = 0, li = 0, U = 0; const n = S.n, c2 = (S.cut || 1.45 * GC_D) ** 2;
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++){ const dx = S.x[i] - S.x[j], dy = S.y[i] - S.y[j], dz = S.z[i] - S.z[j], r2 = dx * dx + dy * dy + dz * dz, r = Math.sqrt(r2);
@@ -32285,8 +32292,8 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     menu: [{ head: 'Charge lab', items: [{ label: CHL.item.label, title: CHL.item.title, on(){ CHL.item.on(); CHS.clear(); try { fieldItemsChanged(); } catch {} } }, CHPICK.item] }],
     cellTitle(c, r){
       const S = chOf(c, r), ts = Math.round(S.t) + ' s';
-      if (S.kind === 'crystal'){ const O = chOrder(S); return 'Charge lab — a crystal: ' + S.n + ' ions, + and −, cooling · about each ion ' + O.op.toFixed(1) + ' of the other sign and ' + O.li.toFixed(1) + ' alike (rock salt: 6 and 0 in its middle) · energy a pair '
-        + (O.U * GC_D).toFixed(2) + ' (rock salt without end: −1.75 × 8/9 = −1.55) · ' + ts; }
+      if (S.kind === 'crystal'){ const O = chOrder(S); return 'Charge lab — a crystal: ' + S.n + ' ions, + and −, cooling · about each ion ' + O.op.toFixed(1) + ' of the other sign and ' + O.li.toFixed(1) + ' alike (a perfect block of rock salt this size: '
+        + chBlockN(S.n).toFixed(1) + ' and 0; cooled this fast it sets in pieces) · ' + ts; }
       if (S.kind === 'lines') return 'Charge lab — field lines: ' + ['a dipole', 'two alike', '+2 and −1', 'a square of four', 'five at random'][S.lv - 1] + ' · 14 lines for each unit of charge (Gauss\'s law), '
         + S.toCharge + ' of ' + S.nLines + ' ending on a charge, the rest going out; small charges riding them · ' + ts;
       if (S.kind === 'magnet'){ const T = S.cyc.filter((C, i) => C.T > 0 && !S.gone[i]), want = 2 * Math.PI / S.B0;
