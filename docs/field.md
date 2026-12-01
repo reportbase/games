@@ -899,3 +899,13 @@ dots where there is no row but a chip.
   of the tool ring while the row is open (`data-quick`, a press to `onQuickAct`, a dim one nothing); `#bbQuick` is not shown. The checks that
   pressed them (parts 3, 4, 5) find them in the ring; part 6 checks the open row (clear, its tiles' height, a press between tiles reaching the
   field's canvas, one on a tile the row, chess's four quick buttons in the ring).
+
+### Dec 1: a press between the tool ring's chips is the field's
+
+"the mouse events are not being passed to the main canvas if not interacting with the buttons", said of draw, then "do the
+same for 3d and games". The board row already let a press between its tiles through (the row takes none, a tile its own).
+The tool ring (`#gameBar`) did not: since Nov 28 it is always a ring, and `makeRing`'s `layout()` set the band to take the
+pointer whenever it had chips, so the 60px band across the foot swallowed every touch between them. That line is gone; the
+band keeps the `pointer-events: none` of its style, a chip has `auto`, and a drag begun on a chip still turns the ring.
+Probed in Air raid on a 1280 window: the canvas is what is under the band at a tenth and nine tenths of the width, a chip
+under its own middle. No smoke part run.
