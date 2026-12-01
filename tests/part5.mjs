@@ -2098,31 +2098,27 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${id}, a double click on the board you are on shows it full screen: ${on.on ? 'on' : 'off'}, the menu ${on.menu}; taps reaching the game ${taps}; ${id === 'tetris' ? 'Escape' : 'a double click'} back: ${off.on ? 'still on' : 'off'}`);
   }
 
-  // (Dec 1, "1 3": a full screen chip where the double click is the game's): Sudoku in play keeps its double clicks, so the ring carries the field's
-  // ⛶; a real press shows the board full screen (the chip pressed), a real tap on the board is still Sudoku's, and the chip again brings it back;
-  // checkers, whose double click is the field's, has no such chip
+  // (Dec 1: "remove the full screen icons from all games. every game should do handle double click the same by going to full screen."): Sudoku with
+  // a puzzle under way no longer keeps the double click, so a real double click shows the board full screen, and no game's ring has a ⛶; Simon,
+  // whose pads are pressed twice running in its timed sequence, keeps it (a very good reason)
   {
     current = 'sudoku';
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'sudoku')));
     await drawn(page, 2500); await page.evaluate(() => window.__settle());
     let p = await page.evaluate(() => window.__aim(9, 4, 4)); await page.mouse.click(p.x, p.y); await drawn(page, 1200);
-    const chip = () => page.evaluate(() => { const b = [...document.querySelectorAll('#gameBar > .tchip')].find(x => x.dataset.field === 'focus'); if (!b) return null; const r = b.getBoundingClientRect();
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2, on: b.getAttribute('aria-pressed') === 'true', seen: r.width > 0 }; });
-    let c = null; for (let k = 0; k < 12 && !(c && c.seen); k++){ c = await chip(); if (!(c && c.seen)) await drawn(page, 400); }
-    const out = { live: await page.evaluate(() => !!window.getFieldApp().noDoubleTap()), chip: !!(c && c.seen) };
-    if (c && c.seen){ await page.mouse.click(c.x, c.y); await drawn(page, 2000); out.on = await page.evaluate(() => window.fieldFocus.on); out.pressed = (await chip() || {}).on;
-      await page.evaluate(() => { const A = window.getFieldApp(); window.__taps = 0; window.__tapOrig = A.onCellTap; A.onCellTap = function(...a){ window.__taps++; return window.__tapOrig.apply(this, a); }; });
-      p = await page.evaluate(() => window.__aim(9, 5, 5)); await page.mouse.click(p.x, p.y); await drawn(page, 800);
-      out.taps = await page.evaluate(() => { window.getFieldApp().onCellTap = window.__tapOrig; return window.__taps; });
-      const c2 = await chip(); if (c2) await page.mouse.click(c2.x, c2.y); await drawn(page, 1500); out.off = await page.evaluate(() => !window.fieldFocus.on); }
-    current = 'checkers';
-    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'checkers'))); await drawn(page, 2000);
-    out.checkers = !(await chip());
-    const ok = out.live && out.chip && out.on && out.pressed && out.taps >= 1 && out.off && out.checkers;
-    if (!ok) failures.push('[full screen chip] ' + JSON.stringify(out));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} the full screen chip: Sudoku in play carries it (${out.chip}), a real press shows the board full screen (${out.on}, pressed ${out.pressed}), a tap still Sudoku's (${out.taps}), pressed again back (${out.off}); checkers without it (${out.checkers})`);
+    const out = { live: await page.evaluate(() => !!(window.getFieldApp().running && window.getFieldApp().running())), keeps: await page.evaluate(() => !!(window.getFieldApp().noDoubleTap && window.getFieldApp().noDoubleTap())) };
+    await page.evaluate(() => window.__settle());
+    p = await page.evaluate(() => window.__aim(9, 2, 2)); await page.mouse.dblclick(p.x, p.y); await drawn(page, 2000);
+    out.full = await page.evaluate(() => window.fieldFocus.on);
+    out.chip = await page.evaluate(() => [...document.querySelectorAll('#gameBar > .tchip')].some(b => b.textContent === '⛶'));
+    await page.keyboard.press('Escape'); await drawn(page, 1200); out.back = await page.evaluate(() => !window.fieldFocus.on);
+    current = 'simon';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'simon'))); await drawn(page, 1500);
+    out.simonKeeps = await page.evaluate(() => typeof window.getFieldApp().noDoubleTap === 'function');
+    const ok = !out.keeps && out.full && !out.chip && out.back && out.simonKeeps;
+    if (!ok) failures.push('[double click full screen] ' + JSON.stringify(out));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} Sudoku with a puzzle under way: a real double click shows it full screen (${out.full}), no ⛶ chip (${!out.chip}), Escape back (${out.back}); Simon keeps its double clicks (${out.simonKeeps})`);
   }
-
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }

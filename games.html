@@ -14036,17 +14036,9 @@ function toolBarTick(a){
   if (L && L.length){ _toolBarLast = { app: a, L }; }
   else if (_toolBarLast && _toolBarLast.app === a) L = _toolBarLast.L.map(q => ({ ...q, on: false, dim: true, idle: true }));
   else _toolBarLast = null;
-  /* A FULL SCREEN CHIP, WHERE THE DOUBLE CLICK IS THE GAME'S (Dec 1, "What's next", then "1 3": "A full-screen button … for games that keep the
-     double click for themselves"). A game that takes the double click for its own play (`noDoubleTap()` saying so now, as Sudoku, Simon,
-     Lights Out and Whack-a-mole do while a board is in play, or an editor while it is open; or `onDoubleTap`) cannot reach THE BOARD YOU ARE ON, FULL SCREEN by it, so the field puts one
-     chip of its own at the end of the game's ring: ⛶, pressed (draw's gold) while the board is full screen; a press goes in or comes back. It is
-     the field's, not the game's (`field`), so the game's own chips keep their numbers. The labs, with their own view, and the games whose double
-     click is the field's have none. */
-  let _dblGame = false; try { _dblGame = !!(a && (a.onDoubleTap || (a.noDoubleTap && a.noDoubleTap()))); } catch {}
-  // (shown while the double click is the game's now, and while the board is full screen, so there is always a way back)
-  if (a && f && !a.soloOnDouble && (_dblGame || FOCUS.on)){
-    L = (L || []).concat([{ glyph: '⛶', title: FOCUS.on ? 'Leave full screen' : 'This board full screen', on: FOCUS.on, field: 'focus' }]); }
-  const sig = L && L.length ? L.map(q => q.glyph + '|' + (q.title || '') + (q.on ? '+' : '') + (q.dim ? '-' : '') + (q.idle ? '~' : '') + (q.field || '')).join(',') : '';
+  /* (A FULL SCREEN CHIP for games that kept the double click, Dec 1, went the same day: "remove the full screen icons from all games. every game
+     should do handle double click the same by going to full screen." The games that kept it for no very good reason gave it up instead.) */
+  const sig = L && L.length ? L.map(q => q.glyph + '|' + (q.title || '') + (q.on ? '+' : '') + (q.dim ? '-' : '') + (q.idle ? '~' : '')).join(',') : '';
   if (sig === _toolBarSig) return;
   _toolBarSig = sig;
   const ring = document.getElementById('gameBar'); if (!ring) return;
@@ -14057,13 +14049,12 @@ function toolBarTick(a){
     L.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'panel chip tchip'; b.dataset.i = i;
       b.addEventListener('click', e => { e.stopPropagation();
         if (b.dataset.idle === '1') return;   // (a button kept while its game gives none: nothing to do)
-        if (b.dataset.field === 'focus'){ if (FOCUS.on) focusClose(); else focusOpen(); _toolBarSig = null; try { toolBarTick(window.getFieldApp && window.getFieldApp()); } catch {} try { restWake(); } catch {} return; }
         try { const a2 = window.getFieldApp && window.getFieldApp(), f2 = bbFramedCell(); if (a2 && a2.onToolTap && f2) a2.onToolTap(f2.c, f2.r, +b.dataset.i); }
         catch (err){ _reportError('tool bar', err); }
         _toolBarSig = null; try { toolBarTick(window.getFieldApp && window.getFieldApp()); } catch {} try { restWake(); } catch {} });
       ring.appendChild(b); old.push(b); }); }
   L.forEach((q, i) => { const b = old[i]; b.textContent = q.glyph; b.title = q.title || ''; b.setAttribute('aria-label', b.title);
-    b.setAttribute('aria-pressed', q.on ? 'true' : 'false'); b.classList.toggle('dim', !!q.dim); b.dataset.idle = q.idle ? '1' : ''; b.dataset.field = q.field || ''; });
+    b.setAttribute('aria-pressed', q.on ? 'true' : 'false'); b.classList.toggle('dim', !!q.dim); b.dataset.idle = q.idle ? '1' : ''; });
   try { window.__gameRing && window.__gameRing.layout(); } catch {}
 }
 let _bbQuickSig = null;
@@ -34053,7 +34044,7 @@ const SOMA_APP = (() => {
     onReset(c, r){ if (DEMO && DEMO.c === c && DEMO.r === r) DEMO = null; if (GAL.on && GAL.c === c && GAL.r === r) GAL.on = false; GAMES.set(gkey(c, r), fresh(c, r)); LIVE = { c, r }; touched(); return true; },
     onSelect(c, r){ return true; },
     onFramed(c, r){ LIVE = c == null ? null : { c, r }; if (c != null){ const g = gameAt(c, r); countSoon(g.F); } },
-    noDoubleTap(){ return ED.on || GAL.on ? 'always' : !!liveGame(); },
+    noDoubleTap(){ return ED.on || GAL.on ? 'always' : false; },   // (its editor and gallery keep it; its play no longer does (Dec 1: "every game should do handle double click the same by going to full screen. if there is a good reason a game needs to take control of double click,it needs to be a very good reason.": played at its own pace, a second tap a moment later is a tap, so the double click is the field's, the board full screen))
     // two fingers twisted turn the piece in hand about the upright, a quarter turn each TWIST_STEP degrees (the field's twist)
     // (a twist begun on the piece in hand, or its shadow in the figure, turns the piece; any other turns the view, as in every other
     //  game: Oct 24, "two finger rotate does not work for some applications, such as soma.", when every twist took the piece)
@@ -34916,7 +34907,7 @@ const GEMS_APP = (() => {
     onReset(c, r){ restart(c, r); return true; },
     onSelect(c, r){ return true; },
     onFramed(c, r){ LIVE = (c == null) ? null : { key: gkey(c, r), c, r }; },
-    noDoubleTap(){ const g = liveGame(); return !!(g && g.state === 'play'); },
+    // (no noDoubleTap any more (Dec 1: "every game should do handle double click the same by going to full screen. if there is a good reason a game needs to take control of double click,it needs to be a very good reason.": played at its own pace, a second tap a moment later is a tap, so the double click is the field's, the board full screen))
     statTiles(c, r){ return tilesOf(c, r); },
     onStatTap(c, r, i){
       if (i === 0){ restart(c, r); return true; }
@@ -53978,7 +53969,7 @@ const LIGHTS_APP = (() => {
     /* (Oct 15, Simon's lesson: "the simon buttons are very hard to push".) Two quick presses on one square are an ordinary
        thing here (pressed by mistake, pressed back), and the field read the second as a double-tap, which reframes the view
        and never reaches the game. While the framed board is not yet out, every tap is a press. */
-    noDoubleTap(){ const g = liveGame(); return !!g && !g.done; },
+    // (no noDoubleTap any more (Dec 1: "every game should do handle double click the same by going to full screen. if there is a good reason a game needs to take control of double click,it needs to be a very good reason.": played at its own pace, a second tap a moment later is a tap, so the double click is the field's, the board full screen))
     onCellTap(c, r, u, v){
       LIVE = { c, r };
       const g = gameAt(c, r);
@@ -54150,7 +54141,7 @@ const BLOCKS_APP = (() => {
     onReset(c, r){ GAMES.set(gkey(c, r), fresh(c, r)); LIVE = { c, r }; return true; },
     onSelect(c, r){ return true; },
     onFramed(c, r){ LIVE = c == null ? null : { c, r }; },
-    noDoubleTap(){ const g = liveGame(); return !!g && !g.done; },
+    // (no noDoubleTap any more (Dec 1: "every game should do handle double click the same by going to full screen. if there is a good reason a game needs to take control of double click,it needs to be a very good reason.": played at its own pace, a second tap a moment later is a tap, so the double click is the field's, the board full screen))
     onCellTap(c, r, u, v){
       LIVE = { c, r };
       const g = gameAt(c, r);
@@ -54901,7 +54892,7 @@ const NONOGRAM_APP = (() => {
     /* (Oct 15, Simon: "the simon buttons are very hard to push".) Two quick taps on one square, filling and clearing it, or
        filling two squares side by side, read as a double-tap, which reframes the view and never reaches the game. While a
        puzzle is on the framed board every tap is a tap. */
-    noDoubleTap(){ const g = liveGame(); return !!g && g.state !== 'solved'; },
+    // (no noDoubleTap any more (Dec 1: "every game should do handle double click the same by going to full screen. if there is a good reason a game needs to take control of double click,it needs to be a very good reason.": played at its own pace, a second tap a moment later is a tap, so the double click is the field's, the board full screen))
     onCellTap(c, r, u, v){
       // (the tap the field still calls at the end of a short drag: the drag has done what it meant, as in golf's editor)
       if (DRAG && DRAG.moved){ DRAG = null; return true; }
@@ -55546,7 +55537,7 @@ const SUDOKU_APP = (() => {
     /* (Oct 15, Simon: "the simon buttons are very hard to push".) A digit tapped twice in a row (put in, taken out) or two squares
        tapped quickly read as a double-tap, which reframes the view and never reaches the game. While a puzzle is on the framed board
        every tap is a tap. */
-    noDoubleTap(){ const g = liveGame(); return !!g && g.state !== 'solved'; },
+    // (no noDoubleTap any more (Dec 1: "every game should do handle double click the same by going to full screen. if there is a good reason a game needs to take control of double click,it needs to be a very good reason.": played at its own pace, a second tap a moment later is a tap, so the double click is the field's, the board full screen))
     onCellTap(c, r, u, v){
       const live = !!LIVE && LIVE.c === c && LIVE.r === r;
       LIVE = { c, r };
@@ -56194,7 +56185,7 @@ const HASHI_APP = (() => {
     onFramed(c, r){ LIVE = c == null ? null : { c, r }; },
     /* (Oct 15, Simon: "the simon buttons are very hard to push".) Two quick taps on an island and the next, or on one pair twice, read as
        a double-tap, which reframes the view and never reaches the game. While a puzzle is on the framed board every tap is a tap. */
-    noDoubleTap(){ const g = liveGame(); return !!g && g.state !== 'solved'; },
+    // (no noDoubleTap any more (Dec 1: "every game should do handle double click the same by going to full screen. if there is a good reason a game needs to take control of double click,it needs to be a very good reason.": played at its own pace, a second tap a moment later is a tap, so the double click is the field's, the board full screen))
     onCellTap(c, r, u, v){
       // (the tap the field still calls at the end of a short drag: the drag has done what it meant, as in Nonograms)
       if (DRAG && DRAG.moved){ DRAG = null; return true; }
@@ -56704,7 +56695,7 @@ const FLASH_APP = (() => {
       LIVE = c == null ? null : { c, r };
     },
     // (two quick taps on the framed card are a turn and a grade, never the field's double tap)
-    noDoubleTap(){ return !!LIVE; },
+    // (no noDoubleTap any more (Dec 1: "every game should do handle double click the same by going to full screen. if there is a good reason a game needs to take control of double click,it needs to be a very good reason.": played at its own pace, a second tap a moment later is a tap, so the double click is the field's, the board full screen))
     onCellTap(c, r, u, v){
       const was = LIVE && LIVE.c === c && LIVE.r === r;
       LIVE = { c, r };
@@ -57836,7 +57827,7 @@ const TANKS_APP = (() => {
       LIVE = c == null ? null : { c, r };
       if (LIVE && !TOLD){ TOLD = true; say('Your tank is on the left. Tap or drag on the board to aim: the dots show where the shell goes. Tap your tank (or Enter) to fire. The buttons on the right choose a shell and drive. Arrows aim, A and D drive, 1–6 choose a shell.', 6000); }
     },
-    noDoubleTap(){ const g = liveGame(); return !!g && g.state !== 'over'; },
+    // (no noDoubleTap any more (Dec 1: "every game should do handle double click the same by going to full screen. if there is a good reason a game needs to take control of double click,it needs to be a very good reason.": played at its own pace, a second tap a moment later is a tap, so the double click is the field's, the board full screen))
     onCellTap(c, r, u, v){
       if (performance.now() - ateAt < 400) return true;        // (the tap the field still calls after a short drag)
       LIVE = { c, r };
