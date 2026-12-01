@@ -823,3 +823,18 @@ Four of smoke part 1's checks had been failing since the Nov 28 changes, on `mai
   nearer or farther; a double click, Escape (or leaving the browser's full screen) or its × (the menu button's ring) shuts it. While it is
   open the field is not built or drawn under it (the frame loop skips as when resting) and its movement keys go nowhere. Part 5 checks each lab
   with real double clicks: opened over the whole page with its pieces and title, turned by a drag, shut by a double click.
+
+- **The board you are on, full screen** (1 Dec 2026: "Could we add double click to full screen to the games to?", and of three ways put,
+  "Playable focus"; THE BOARD YOU ARE ON, FULL SCREEN, `FOCUS`, `focusOpen`, `focusClose`, `focusTick`, `window.fieldFocus`). A double click on
+  the board you are on (the field's own double: `noDoubleTap` and `onDoubleTap` apps keep theirs, and the labs' `soloOnDouble` comes first)
+  frames it as before (forward, square, locked) and shows it full screen and alone: the browser's full screen, the board centred
+  (`liftRows` 0) at `FOCUS_FIT`, the menu's button, the bottom row's handle, the rings, the compass and the side strips hidden (`body.focus`),
+  no other board built (`buildInstances` skips every cell but the framed one) and the far field's fabric not shown. A clear sheet
+  (`#focusCover`) with the board's shape cut out (its corners at the foot and a piece's height above, projected each frame, their hull) takes
+  the taps that land off the board, so no unseen board is selected; on the board, taps, drags and keys go to the game as ever, and the play
+  pad and tool bar stay. A double click on the board, Escape, or leaving the browser's full screen goes back and frames the board as usual.
+  It took the double click on a framed, square, locked board, which let the lock go (Oct 31); the menu's Board lock does that. First tried
+  with a dark sheet over the other boards: drawn, they showed through the hole behind the far edge (where the back row's pieces stand and the
+  hole must rise), so they are not drawn instead. Part 5 checks checkers, mini golf and Tetris by real clicks (in full screen, the menu hidden,
+  the fabric off, a tap on the board reaching the game, back by a double click or Escape); part 7's board lock check leaves the full screen
+  after each locking double.
