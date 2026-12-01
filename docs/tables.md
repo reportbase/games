@@ -2073,4 +2073,4 @@ the collapse bounces with the virial ratio 1.43 to 1.61 and settles at 1.0 (200)
 pair summed, so the softening's and not the tree's; its energy kept to 1.6%. Clumping goes from even to 29–39% clumped by 30 s at 400, 1,000 and
 2,000, its warm control still even; its energy drifts 6–14% over 30 s as clumps reach a cell's size (the mesh's known weakness), so part 5's bound
 on it went from 1% to 20%. Part 5 also checks the tree's pulls against every pair's for the 750-body collapse (under 3% apart), the mesh's pull of
-one mass falling as 1/r² near it, and that the pool has its workers.
+one mass falling as 1/r² near it (1.014, 0.986, 0.934 at 1, 1.5 and 2: the box's copies pull back the farther out), and that the pool has its workers. A first run found the pool choosing its worker from a board's key as a number, when the key is "c_r": it now goes by column and row.
