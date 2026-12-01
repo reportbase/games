@@ -2074,3 +2074,22 @@ pair summed, so the softening's and not the tree's; its energy kept to 1.6%. Clu
 2,000, its warm control still even; its energy drifts 6–14% over 30 s as clumps reach a cell's size (the mesh's known weakness), so part 5's bound
 on it went from 1% to 20%. Part 5 also checks the tree's pulls against every pair's for the 750-body collapse (under 3% apart), the mesh's pull of
 one mass falling as 1/r² near it (1.014, 0.986, 0.934 at 1, 1.5 and 2: the box's copies pull back the farther out), and that the pool has its workers. A first run found the pool choosing its worker from a board's key as a number, when the key is "c_r": it now goes by column and row.
+
+### A pixel's worth on a far board, and the near pull summed (TreePM) (1 Dec 2026)
+"What's next", then "1 2": far boards drawn more cheaply, and the clumping box's pull made right below a grid cell.
+- **Far boards.** Measured zoomed out over Gravity lab, the small dots (`gvDot`) reached the field's 48,000 a kind by the middle distance
+  (67,000 asked for at zoom 600, 118,000 at 900), and every board past them stood with no dots at all. Two changes: a board under 200 px
+  across (not the one brought in) has its bodies of one kind and colour that fall in one 2-pixel square drawn as one, at the first one's
+  place, as large as their areas added (`labThin`, A PIXEL'S WORTH ON A SMALL BOARD, in the labs, so the workers do it); and Gravity lab
+  gives its small dots room for 240,000 (`itemCaps`). At zoom 900 the dots asked for came to 66,000 drawn of 114,000 merged from, under the new
+  room. Every pixel with a body still has one; above 200 px every body is its own piece. The frame and glass are untouched. (CLAUDE.md's
+  "every board on the screen has all its pieces at any size" is kept in this sense: bodies a board's pixel cannot tell apart are one piece.)
+- **TreePM.** On the mesh alone (THE MESH) a clump that shrank to a cell lost its pull finer than a cell. The pull is now split by a Gaussian
+  one cell wide: the mesh carries the far part (each wave times e^(−k²rs²), the cloud in cell's blur divided back out, the slope taken from the
+  waves), and pairs nearer than 4.5 rs are summed exactly with erfc(r/2rs) + (r/rs√π)e^(−r²/4rs²), found through cells as wide as that reach,
+  the two factors from a table. One mass's pull against Newton's at 0.15 to 1.2 (under a cell and past it) within 5% (1.25 cells: 3%, but
+  the energy drifted twice as much); the energy over 30 s 4% of the start's (was 6–14%), half a percent of the warmed gas's motion (the gas
+  starts with next to no energy of position, so part 5 now reads it both ways: under 10% and under 1%). Halving or quartering the step did not
+  change the drift: it is the split's, not the step's. The cost is about three times the mesh's: 23 ms a step for 2,000 clumped bodies
+  (five transforms 9 ms, the near pairs most of the rest), 550 to 1,000 ms of work a simulated second at 400 to 2,000 bodies, carried by the
+  workers.
