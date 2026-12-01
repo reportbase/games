@@ -2019,3 +2019,26 @@ time; on one, every board shows that experiment, each at its own level and seed 
 differ; on "all", each board its own by its number, as before. It changes what the boards show, never the view. Remembered in localStorage
 (`gaslab.experiment`, `gravity.experiment`). Part 5's check presses it twice in Gravity lab (a double star on all 25 boards about the one in
 view, against twelve experiments on "all") and in Gas lab (mixing), and back to "all"; run alone it passes.
+
+**Charge lab, a third lab** (1 Dec 2026: "What's next", then "A third lab"). `CHARGE_APP`, id `charge`, in zero-g pool's closure beside Gas lab
+and Gravity lab (`const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = …`), its Experiment picker the labs' `labPick`. Charges by Coulomb's
+law (k = 1) and the Lorentz force, stepped by Boris's method (`chStep`: half the electric kick, the magnetic turn as an exact rotation, the
+other half), finer where the field turns a charge fast (`chH`: a tenth of a radian a step). Six experiments:
+- **A crystal** (64 to 216 ions with hard cores, 1/r⁹ in the energy, cooling by a drag, in the glass): like neighbours fall to 0, opposite ones
+  climb to 2.8 to 3.7 over 150 s against a perfect block of rock salt of as many ions, 4.5 to 5 (`chBlockN`): it sets in pieces of rock salt,
+  stuck, as salt cooled fast does; a drag of 0.1 for 0.25 did not change it. Neighbours counted to 1.45 cores (the lattice's spacing is 1.17
+  cores, pulled in by the Madelung sum). The title first compared with rock salt's bulk (6) and Madelung's −1.55 a pair, unfair to a cluster.
+- **Field lines** (`chLines`): 14 a unit of charge from each positive charge, stepped along the field to a negative one or out of the cube;
+  test charges, heavily slowed, ride them. The dipole's: 13 of 18 end on a charge (the rest leave the cube to come round outside it); two like
+  charges' none.
+- **A magnetic field**: the cyclotron period 1.048 against 2πm/qB = 1.047; E × B drift 0.2999 for + and − against E/B = 0.30, measured
+  between guiding centres (`chGc`: between the charges themselves the circling's own swing read 0.27 and 0.33); a magnetic bottle
+  (`chBottle`, div-free, 4.1× at its ends) holding 0.90 and 0.95 of 120 and 60 against the loss cone's 0.868, within one to two standard errors.
+- **A conductor** (`chShape`: a charge reaching the surface stays on it): every charge at the surface, the field at the middle 0.002 of the
+  field just outside; twelve on a sphere reach Thomson's least, 49.1653 against 49.165 (with a drag of 3 they had crept only to 49.38 in
+  60 s; now 0.5); a cube's corners hold 8–11% of the charge on 6% of its surface, a rod's ends 30% on 18%.
+- **Rutherford's foil**: fired from 16 off and counted there (from the cube's side, 3.8 off, the slowest beam's share past 90° read 21.6%
+  against 26.7%, the nucleus's push not yet small): 2.7% against 2.4%, 7.4–7.7% against 7.7%, 24.3% against 26.7%, within the counts' scatter.
+- **Earth's belts** (the dipole with its moment south, as the Earth's): every + charge drifts west and every − east (12 and 12, 16 and 16); the
+  dipole was first the wrong way round, which swaps them.
+Part 5's check holds all of these.

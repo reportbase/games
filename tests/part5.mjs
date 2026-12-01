@@ -1968,6 +1968,35 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} labs' Experiment: Gravity lab "${pk.gravity.label}", the boards near ${pk.gravity.one} (all: ${pk.gravity.before}); Gas lab ${pk.gaslab.one} (all: ${pk.gaslab.before})`);
   }
 
+  // CHARGE LAB (Dec 1: "A third lab"): ions setting with opposites touching and likes apart; field lines from + to −, none between likes;
+  // the cyclotron period; the E × B drift alike for + and −; a magnetic bottle holding its loss cone's share; a conductor's charges at its
+  // surface, the field nothing inside, twelve on a sphere at Thomson's least; a cube's crowding its corners; Rutherford's share thrown back;
+  // the Earth's belts drifting + west and − east
+  {
+    current = 'charge';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'charge')));
+    await drawn(page, 1500);
+    const ch = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, out = { kinds: D.CH_KINDS.join() }; const run = (S, t) => { let k = 0; while (S.t < t && k++ < 3e6) D.chStep(S, D.chH(S)); };
+      const Cr = D.chNew(0, 1); run(Cr, 40); const O = D.chOrder(Cr); out.crystal = [+O.op.toFixed(2), +O.li.toFixed(2)];
+      out.lines = [D.chNew(1, 1).toCharge, D.chNew(1, 2).toCharge];
+      const M1 = D.chNew(2, 1); run(M1, 6); const Ts = M1.cyc.filter(c => c.T).map(c => c.T); out.cyc = +(Ts.reduce((a, b) => a + b, 0) / Ts.length / (2 * Math.PI / M1.B0)).toFixed(4);
+      const M3 = D.chNew(2, 3); run(M3, 10.5); out.drift = [0, 1].map(s => { let a = 0, c = 0; for (let i = s; i < M3.n; i += 2){ a += M3.z[i] + M3.m[i] / (M3.q[i] * M3.B0) * M3.vx[i] - M3.drift0[i]; c++; } return +(a / c / M3.t / (M3.E0[0] / M3.B0)).toFixed(3); });
+      const Bt = D.chNew(2, 5); run(Bt, 25); out.bottle = [+(Bt.cyc.filter((c, i) => !Bt.gone[i]).length / Bt.n).toFixed(3), +Math.sqrt(1 - Bt.B0 / Bt.Bmax).toFixed(3)];
+      const C1 = D.chNew(3, 1); run(C1, 60); const K1 = D.chConductor(C1); out.thomson = +K1.thomson.toFixed(3); out.surface = K1.at; out.inside = +K1.inside.toFixed(4);
+      const C3 = D.chNew(3, 3); run(C3, 30); const K3 = D.chConductor(C3); out.corner = [+K3.corner.toFixed(2), +K3.cornerArea.toFixed(2)];
+      const Ru = D.chNew(4, 3); run(Ru, 60); out.ruth = [+(Ru.back / Ru.out).toFixed(3), +D.chRuthPast(Ru, Math.PI / 2).toFixed(3), Ru.out];
+      const Be = D.chNew(5, 1); run(Be, 20); let pw = 0, ne = 0, np = 0, nn = 0; for (let i = 0; i < Be.n; i++){ if (Be.gone[i]) continue; if (Be.q[i] > 0){ np++; if (Be.az0[i].sum < 0) pw++; } else { nn++; if (Be.az0[i].sum > 0) ne++; } }
+      out.belts = [pw, np, ne, nn];
+      const W = window.FIELD_WORLD, L = W.cellAt(W.target.boardX, W.target.boardZ); out.title = A.cellTitle(L.c, L.r); out.items = A.cellItems(L.c, L.r).length;
+      return out; });
+    const ok = ch.kinds === 'crystal,lines,magnet,conductor,rutherford,belts' && ch.crystal[0] > 2 && ch.crystal[1] < 0.2 && ch.lines[0] >= 12 && ch.lines[1] === 0
+      && Math.abs(ch.cyc - 1) < 0.01 && ch.drift.every(v => Math.abs(v - 1) < 0.02) && Math.abs(ch.bottle[0] - ch.bottle[1]) < 0.08
+      && Math.abs(ch.thomson - 49.165) < 0.05 && ch.surface === 1 && ch.inside < 0.02 && ch.corner[0] > ch.corner[1] && Math.abs(ch.ruth[0] - ch.ruth[1]) < 0.04
+      && ch.belts[0] === ch.belts[1] && ch.belts[2] === ch.belts[3] && /^Charge lab — /.test(ch.title) && ch.items > 20;
+    if (!ok) failures.push('[charge] ' + JSON.stringify(ch));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} charge lab: a crystal ${ch.crystal[0]} opposite and ${ch.crystal[1]} like neighbours; lines charge to charge ${ch.lines}; the cyclotron period ${ch.cyc} of 2πm/qB; E × B ${ch.drift} of E/B; a bottle holding ${ch.bottle[0]} (loss cone ${ch.bottle[1]}); twelve on a sphere ${ch.thomson} (Thomson 49.165), field inside ${ch.inside}; a cube's corners ${ch.corner[0]} of the charge on ${ch.corner[1]} of the surface; Rutherford ${ch.ruth[0]} past 90° (his ${ch.ruth[1]}, ${ch.ruth[2]} counted); belts + west ${ch.belts[0]}/${ch.belts[1]}, − east ${ch.belts[2]}/${ch.belts[3]}`);
+  }
+
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }
