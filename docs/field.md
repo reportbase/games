@@ -854,6 +854,19 @@ Four of smoke part 1's checks had been failing since the Nov 28 changes, on `mai
   Also measured the same day (part 4 failing under load after the full screen's change, passing alone): blockout's and Soma's frames over 20 s,
   today's page against the one before the day's changes, two rounds each: blockout 2.4 against 3.0–3.6 s a frame in the software renderer,
   Soma 73–75 against 119–147 ms. No frame is slower; the failures under load were the load's.
+- **The double click is full screen in every game** (1 Dec 2026, the same evening: "remove the full screen icons from all games. every game
+  should do handle double click the same by going to full screen. if there is a good reason a game needs to take control of double click,it
+  needs to be a very good reason."). The ⛶ chip is gone. Of the 22 games that kept the double click (`noDoubleTap`), the nine played at their
+  own pace gave it up, since a second tap a moment later is still a tap there: Lights Out, Sudoku, Nonograms, Hashi, Bejeweled, the block
+  builder, the flash cards, the tanks, and Soma's play. Those keeping it, each for a very good reason: real-time play where two quick taps on one
+  spot are two moves (Blockout's spins, Simon's pad pressed twice running in its timed sequence, Whack-a-mole's whacks, pinball's flippers,
+  Pong's, air hockey's and squash's paddles, Board War's two shots, marble run's tiles turned as the marble rolls); trick shots, whose view stands
+  behind the white and is never the board's own place; the game lab; and the editors (Soma's editor and gallery, the tiles', the tilt maze's,
+  pinball's). Part 5's check: Sudoku with a puzzle under way, a real double click full screen and no ⛶ anywhere, Escape back; Simon keeps its.
+  The checks that tapped those games quickly on one square (Lights Out's five presses, Nonograms', Sudoku's and Hashi's four) now tap at a
+  player's pace, past a double's 400 ms, and check the board did not go full screen; Sudoku's and Hashi's also wait past the check before's last
+  click, which landed on the same square 160 ms earlier and made a true double. Part 7's "double tap off default" now has Lights Out giving the
+  double click up. Each touch tap reaches the field once (checked: no tap is read twice by its pointer and touch events).
 
 **The foot, as draw's and 3d's are now** (Dec 1: "do the same for games", after draw's "Show button in upper left to show hide", "Only show text on
 the icons tooltip popup", "Remove the background from the footer", "The footer should use the full width, it is being clipped", and 3d's "also the
