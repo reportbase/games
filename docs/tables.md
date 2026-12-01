@@ -2042,3 +2042,17 @@ other half), finer where the field turns a charge fast (`chH`: a tenth of a radi
 - **Earth's belts** (the dipole with its moment south, as the Earth's): every + charge drifts west and every − east (12 and 12, 16 and 16); the
   dipole was first the wrong way round, which swaps them.
 Part 5's check holds all of these.
+
+**The labs on their own core** (1 Dec 2026: "What's next", then "2", workers for the labs' physics). Gas lab's, Gravity lab's and Charge lab's
+boards are stepped in a worker (LABS ON THEIR OWN CORE, `LABW`, `labWorkerSrc`), as zero-g pool's shots are planned in its: one worker for
+all three, made from the page's own text, the zero-g engine, the cube's drawing (`// >>> LAB DRAWING`) and the labs between their marks
+(`// >>> LABS:` … `// <<< end of LABS`), after stand-ins for what the worker does not have (a level and a kind are sent, no sound, no menu).
+Nothing outside those marks may be used inside them except in a function the worker never calls. To that end: `glNew`/`gvNew`/`chNew` take the
+kind (a restart keeps it), each lab's title is a function of its state (`glTitle`, `gvTitle`, `chTitle`), and `glAdvance` returns the time it
+stepped and no longer plays the sounds itself. Once a frame the page sends the boards it asked for; the worker steps them (the board brought in
+first, then those served longest ago, within 14 ms: all a field's boards made at once held the first answer back for seconds, a cooling gas's
+500 balls each) and sends back each board's pieces packed nine numbers a piece in a Float32Array, handed over, with its title when asked, and
+for Gas lab's board brought in what it heard, which the page plays (`W.ear`). A worker that fails puts the labs back on the page as before.
+Measured with the probe's default view (the page's time in the labs' `cellItems` a frame, the worker's then the page's own): Gas lab 0.27 against
+47.6 ms, Gravity lab 0.05 against 58.9, Charge lab 0.12 against 13.2, and Charge lab drew 46 frames in 6 s against 30. Part 5 checks that each lab
+is answered by the worker, its pieces and title arrive, and Gas lab's board brought in is heard.

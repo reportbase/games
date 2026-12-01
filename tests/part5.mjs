@@ -1997,6 +1997,26 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} charge lab: a crystal ${ch.crystal[0]} opposite and ${ch.crystal[1]} like neighbours; lines charge to charge ${ch.lines}; the cyclotron period ${ch.cyc} of 2πm/qB; E × B ${ch.drift} of E/B; a bottle holding ${ch.bottle[0]} (loss cone ${ch.bottle[1]}); twelve on a sphere ${ch.thomson} (Thomson 49.165), field inside ${ch.inside}; a cube's corners ${ch.corner[0]} of the charge on ${ch.corner[1]} of the surface; Rutherford ${ch.ruth[0]} past 90° (his ${ch.ruth[1]}, ${ch.ruth[2]} counted); belts + west ${ch.belts[0]}/${ch.belts[1]}, − east ${ch.belts[2]}/${ch.belts[3]}`);
   }
 
+  // (Dec 1, "2": the labs on their own core): each lab's boards are stepped in the worker, the page given their pieces and titles; Gas lab's
+  // board brought in is heard from what the worker reports
+  {
+    const lw = {};
+    for (const id of ['gaslab', 'gravity', 'charge']){
+      current = id;
+      await page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id);
+      await drawn(page, 2500);
+      await page.evaluate(() => { const A = window.getFieldApp(), F = window.FIELD_WORLD, L = F.cellAt(F.target.boardX, F.target.boardZ); A._debug.LIVE = { c: L.c, r: L.r }; A.cellTitle(L.c, L.r); window.__h0 = A._debug.glHeard ? A._debug.glHeard.tick : 0; });   // (the board in view brought in, as a tap would: only it is heard)
+      // (waited on what the worker sends, not on seconds: the software renderer's frames can take a second, and Gas lab is heard only from the
+      // second answer on, the first setting where its hits start)
+      for (let k = 0; k < 10; k++){ await drawn(page, 1500); if (await page.evaluate(() => { const D = window.getFieldApp()._debug; return D.LABW.W.replies > 3 && (!D.glHeard || D.glHeard.tick > window.__h0); })) break; }
+      lw[id] = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, W = D.LABW.W, F = window.FIELD_WORLD, L = F.cellAt(F.target.boardX, F.target.boardZ);
+        return { mode: D.LABW.mode, replies: W.replies, boards: W.items.size, items: A.cellItems(L.c, L.r).length, title: A.cellTitle(L.c, L.r).slice(0, 60), heard: D.glHeard ? D.glHeard.tick - window.__h0 : null }; });
+    }
+    const ok = Object.values(lw).every(o => o.mode === 'worker' && o.replies > 0 && o.boards > 0 && o.items > 14 && !/…$/.test(o.title)) && lw.gaslab.heard > 0;
+    if (!ok) failures.push('[lab workers] ' + JSON.stringify(lw));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} the labs on their own core: ${Object.entries(lw).map(([k, o]) => k + ' ' + o.mode + ', ' + o.replies + ' answers, ' + o.boards + ' boards, ' + o.items + ' pieces').join('; ')}; Gas lab heard ${lw.gaslab.heard} ticks`);
+  }
+
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }
