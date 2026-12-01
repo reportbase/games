@@ -991,6 +991,31 @@ try {
       console.log(`${bd.length ? 'FAIL' : 'ok  '} tilt ring grab: dragged 80 px across, the tilt went from ${n0.pitch.toFixed(1)}° to ${n1.pitch.toFixed(1)}°`);
     }
   }
+  // (Dec 1: "the footer … should be transparent. also remove the small icons on top of the footer. the height of the footer should be sized to fit
+  // the buttons. pass the events of the footer to the main canvas if the user is not interacting with the buttons."): the open row has no tint or
+  // blur, is its tiles' height, takes no press between its tiles (the field's canvas is under them) and does on a tile; the chess editor's quick
+  // buttons are chips in the tool ring, not icons on the row
+  {
+    current = 'open row';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'chess')));
+    await drawn(page, 2500); await page.evaluate(() => window.__settle());
+    await page.evaluate(() => { window.tvf.fn.toggleBoardBrowser(true); window.tvf.fn.syncBrowserVisibility(); }); await drawn(page, 1500);
+    const r = await page.evaluate(() => { const B = document.getElementById('boardBrowser'), b = B.getBoundingClientRect(), cs = getComputedStyle(B), tiles = [...B.querySelectorAll('.bb-tile')].filter(t => t.getBoundingClientRect().width > 0);
+      const tb = tiles.map(t => t.getBoundingClientRect()), top = Math.min(...tb.map(q => q.top)), bot = Math.max(...tb.map(q => q.bottom));
+      // (a point in the row with no tile on it: just above the tiles' middle, between the two leftmost)
+      let gap = null; for (let x = 4; x < innerWidth && !gap; x += 6){ const y = (top + bot) / 2, el = document.elementFromPoint(x, b.top + 4); if (el && el.tagName === 'CANVAS') gap = [x, b.top + 4]; }
+      const t0 = tb.sort((p, q) => q.width - p.width)[0], onTile = document.elementFromPoint(t0.left + t0.width / 2, t0.top + t0.height / 2);
+      return { bg: cs.backgroundColor, blur: cs.backdropFilter, h: Math.round(b.height), tiles: Math.round(bot - top), gap: !!gap, tile: !!(onTile && onTile.closest && onTile.closest('.bb-tile')), quickBar: !!(document.getElementById('bbQuick') && document.getElementById('bbQuick').offsetWidth) }; });
+    // the chess position editor's quick buttons in the ring
+    const q = await page.evaluate(async () => { const A = window.getFieldApp(); let L = A.quickActs ? A.quickActs() : null; if (!(L && L.length) && window.tvf.fn.chessEditStart) window.tvf.fn.chessEditStart();
+      await new Promise(ok => setTimeout(ok, 800)); L = A.quickActs ? A.quickActs() : null; const chips = [...document.querySelectorAll('#gameBar > .tchip')].filter(b => b.dataset.quick);
+      return { offered: L ? L.length : 0, chips: chips.length }; });
+    const ok = r.bg === 'rgba(0, 0, 0, 0)' && (!r.blur || r.blur === 'none') && r.h <= r.tiles + 12 && r.gap && r.tile && !r.quickBar && (q.offered === 0 || q.chips === q.offered);
+    if (!ok) failures.push('[open row] ' + JSON.stringify({ r, q }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} the open row: clear (${r.bg}), ${r.h} px for tiles ${r.tiles} px, a press between tiles reaches the field (${r.gap}), one on a tile the row (${r.tile}); quick buttons in the ring ${q.chips} of ${q.offered}`);
+    await page.evaluate(() => { window.tvf.fn.toggleBoardBrowser(false); window.tvf.fn.syncBrowserVisibility(); });
+  }
+
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }
