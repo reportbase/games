@@ -2005,8 +2005,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       current = id;
       await page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id);
       await drawn(page, 2500);
-      await page.evaluate(() => { const A = window.getFieldApp(), F = window.FIELD_WORLD, L = F.cellAt(F.target.boardX, F.target.boardZ); A.cellTitle(L.c, L.r); window.__h0 = A._debug.glHeard ? A._debug.glHeard.tick : 0; });
-      await drawn(page, 2500);
+      await page.evaluate(() => { const A = window.getFieldApp(), F = window.FIELD_WORLD, L = F.cellAt(F.target.boardX, F.target.boardZ); A._debug.LIVE = { c: L.c, r: L.r }; A.cellTitle(L.c, L.r); window.__h0 = A._debug.glHeard ? A._debug.glHeard.tick : 0; });   // (the board in view brought in, as a tap would: only it is heard)
+      // (waited on what the worker sends, not on seconds: the software renderer's frames can take a second, and Gas lab is heard only from the
+      // second answer on, the first setting where its hits start)
+      for (let k = 0; k < 10; k++){ await drawn(page, 1500); if (await page.evaluate(() => { const D = window.getFieldApp()._debug; return D.LABW.W.replies > 3 && (!D.glHeard || D.glHeard.tick > window.__h0); })) break; }
       lw[id] = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, W = D.LABW.W, F = window.FIELD_WORLD, L = F.cellAt(F.target.boardX, F.target.boardZ);
         return { mode: D.LABW.mode, replies: W.replies, boards: W.items.size, items: A.cellItems(L.c, L.r).length, title: A.cellTitle(L.c, L.r).slice(0, 60), heard: D.glHeard ? D.glHeard.tick - window.__h0 : null }; });
     }
