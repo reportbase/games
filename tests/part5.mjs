@@ -1938,7 +1938,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
   // orbits cross; bodies locked 3:2 keep away and those not locked do not; a rubble moon holds outside its limit and comes apart inside it;
   // a probe passing behind a planet leaves faster against the Sun, ahead of it slower, against the planet nearly the same
   {
-    const rs = await page.evaluate(() => { const D = window.getFieldApp()._debug, out = { kinds: D.GV_KINDS.slice(9).join() }; const run = (S, t) => { while (S.t < t) D.gvStep(S, D.gvH(S)); };
+    const rs = await page.evaluate(() => { const D = window.getFieldApp()._debug, out = { kinds: D.GV_KINDS.slice(9, 12).join() }; const run = (S, t) => { while (S.t < t) D.gvStep(S, D.gvH(S)); };
       const Tr = D.gvNew(9, 1); run(Tr, 60); const c = D.rsCount(Tr); out.troj = c.a / c.ta;
       const Pl = D.gvNew(9, 3); run(Pl, 60); out.pluto = +Pl.near.toFixed(1);
       const Pn = D.gvNew(9, 4); run(Pn, 60); const p = D.rsCount(Pn); out.lock = [p.a, p.ta, p.b, p.tb];
