@@ -188,6 +188,9 @@
      transparent when it's not expanded"): no tint, no blur, no rule along the
      top — the field runs to the bottom of the screen, and only the chips and
      the dots sit on it. Opening the drawer brings the glass back. */
+  /* OPEN, IT HAS NO PLATE EITHER (Dec 1: "do the same for games", after draw's "Remove the background from the footer" and 3d's "the footer
+     background should be transparent"): no tint, no blur, no rule; the tiles are chips with their own fill and stand on the field. */
+  #boardBrowser, body #boardBrowser { background: transparent; border-top-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
   body.bb-collapsed #boardBrowser {
     background: transparent; border-top-color: transparent;
     -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -1271,6 +1274,8 @@
   /* (Nov 28: "When pinching or tap panning, hide the bottom toolbar.": the games toolbar's ring steps aside while two fingers pinch or a press
      pans the view, `body.view-moving`, and comes back when the hand lets go) */
   body.view-moving #gameBar, body.view-moving #ringName { visibility: hidden; }
+  body.bar-off #gameBar, body.bar-off #ringName { display: none !important; }   /* (THE DOTS ARE THE TOOLBAR'S TOO, Dec 1) */
+  body:not(.bar-off) #bbHandle.bar svg circle { fill: rgba(232, 200, 106, .75); } body:not(.bar-off) #bbHandle.bar::before { border-color: rgba(232, 200, 106, .75); }
   body.rings-off #yawZone, body.rings-off #tiltZone, body.rings-off #gameBar, body.rings-off #ringName { display: none !important; }
   /* (Nov 28: "The font size of the rotate and tllt rings should match the readout on the bottom": the marks the size of #footStats's values, 1.375rem,
      and a mark's room in the ring, `yawRingGeo`'s item, 60px from 50 so they do not crowd) */
@@ -13498,10 +13503,16 @@ function bbHasRow(){
   if (!a) return true;
   return !!(a.nativePieces || a._record || a.statTiles || a.statsFirst || a.quickActs || (a._list && a._list.length));
 }
+function barHasChips(){ const g = document.getElementById('gameBar'); return !!g && [...g.children].some(c => c.classList.contains('chip') && !c.hidden); }
 function syncBrowserDots(){
   const h = document.getElementById('bbHandle');
   if (!h) return;
-  const want = bbHasRow() || document.body.classList.contains('game-running') ? '' : 'none';   // (the × to stop a game shows whatever the row: Nov 28)
+  /* THE DOTS ARE THE TOOLBAR'S TOO (Dec 1: "do the same for games", after draw's "Show button in upper left to show hide", of the bottom
+     toolbar). An app with a row has the dots to open and shut it. An app with no row but with chips in the games toolbar (the block builder's
+     colours, Air raid's weapons) had no way to put them away but the menu's Rings; the same dots, in the same corner, put its toolbar away and
+     bring it back (`body.bar-off`, gold while it shows, as they are while the row is open). */
+  const want = bbHasRow() || document.body.classList.contains('game-running') || barHasChips() ? '' : 'none';   // (the × to stop a game shows whatever the row: Nov 28)
+  h.classList.toggle('bar', !bbHasRow() && barHasChips());
   if (h.style.display !== want) h.style.display = want;
 }
 function syncBrowserButton(){
@@ -13620,14 +13631,17 @@ function layoutBoardBrowser(){
      size a step either side. Supersedes the VCP placement (one size, a tangent's spread) and Oct 8's even row for a row that fits. */
   const _sc = {};
   { const fC = ((-bbAngle * n / Math.PI) % n + n) % n, pitch = BB_ITEM_W * BB_RING_PITCH;
-    const half = Math.max(pitch, halfWidth - pitch / 2), H = Math.max(1, half / pitch - 1), X = d => { const t = d / H; return t / (1 + Math.abs(t)) * half; };   // (RING_LINE.x, written here: the ring is declared further down)
+    let half = Math.max(pitch, halfWidth - pitch / 2), H = Math.max(1, half / pitch - 1);
+    // (THE RING USES THE WHOLE BAR, Dec 1, as the games toolbar's does: the horizon moved out until the tile farthest round stands at the row's end)
+    { const m = n / 2, E = halfWidth - 6 - 0.2 * BB_ITEM_W; if (E > pitch * 1.05 && pitch * m > E * 1.02){ H = Math.max(0.25, m * (E - pitch) / (pitch * m - E)); half = E * (H + m) / m; } }
+    const X = d => { const t = d / H; return t / (1 + Math.abs(t)) * half; };   // (RING_LINE.x, written here: the ring is declared further down)
     const near = Math.round(fC), reach = Math.min(Math.floor((n - 1) / 2) + 1, 400);
     for (let j = -reach; j <= reach; j++){
       const idx = (((near + j) % n) + n) % n; if (idx in best) continue;
       let d = idx - fC; d -= Math.round(d / n) * n;
       // (a tile is far wider than a ring's chip, so it shrinks as the square root of its room: the ring's own rate left three tiles a side, the outer ones specks)
       const x = X(d), room = Math.min(X(d + 1) - x, x - X(d - 1)), shrink = Math.min(1, Math.sqrt(Math.max(0, room / pitch)));
-      if (shrink < 0.3) continue;
+      if (shrink < 0.22) continue;   // (it was 0.3: the row stopped short of its ends, Dec 1)
       best[idx] = x; _sc[idx] = shrink * (1 + (BB_RING_MAG - 1) * Math.max(0, 1 - Math.abs(d)));
     }
   }
@@ -13927,14 +13941,16 @@ function bbPaintStat(ico, s, S){
      tile with no label puts its glyph and name in the middle, with no empty line above them.) */
   c.fillStyle = s.bg || '#1c1d21'; c.beginPath(); c.roundRect ? c.roundRect(0, 0, w, h, 6) : c.rect(0, 0, w, h); c.fill();
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  const lab = !!s.label;
+  const lab = !!s.label && !s.glyph;
   if (lab){ c.fillStyle = '#c9ccd2'; c.font = '600 ' + Math.round(h * 0.13) + 'px ' + F; c.fillText(String(s.label), w / 2, h * 0.16, w - 8); }
   const col = s.color || '#ffffff';
   if (s.glyph){
-    c.fillStyle = col; c.font = Math.round(h * 0.34) + 'px ' + F;
-    c.fillText(s.glyph, w / 2, h * (lab ? 0.45 : 0.38));
-    c.fillStyle = '#ffffff'; c.font = '700 ' + Math.round(h * 0.2) + 'px ' + F;
-    c.fillText(String(s.value), w / 2, h * (lab ? 0.78 : 0.74), w - 8);
+    /* NO WORD ON AN ICON'S TILE (Dec 1: "do the same for games", after draw's "Text is still being shown on the icons in two different ways.
+       Only show text on the icons tooltip popup."). A tile with a glyph carried its name under it, and a label over it: the glyph alone now,
+       in the middle and larger, and the words in the popup over the tile while it is pointed at or held (THE ROW'S TILES AND THE BAR'S CHIPS
+       SAY THEIR NAMES). A tile with no glyph is its number or its word, and keeps it. */
+    c.fillStyle = col; c.font = Math.round(h * 0.46) + 'px ' + F;
+    c.fillText(s.glyph, w / 2, h * 0.52);
   } else {
     c.fillStyle = col; c.font = '700 ' + Math.round(h * (String(s.value).length > 5 ? 0.22 : 0.32)) + 'px ' + F;
     c.fillText(String(s.value), w / 2, h * 0.5, w - 8);
@@ -14775,9 +14791,11 @@ function bbAttachTile(tile){
   h.addEventListener('click', e => {
     e.stopPropagation();
     { const a = runApp(); if (a){ try { a.stopGame(); } catch {} try { window.fieldWake && window.fieldWake(); } catch {} return; } }
+    if (!bbHasRow() && barHasChips()){ const off = document.body.classList.toggle('bar-off'); h.title = off ? 'Show the bottom toolbar' : 'Hide the bottom toolbar'; try { window.fieldWake && window.fieldWake(); } catch {} return; }   // (THE DOTS ARE THE TOOLBAR'S TOO)
     toggleBoardBrowser();
     syncBrowserVisibility();
   });
+  setInterval(() => { try { syncBrowserDots(); } catch {} }, 400);   // (the toolbar's chips come and go with the framed board)
 })();
 (function bbMountStrip(){
   const strip = document.getElementById('boardBrowser');
@@ -70602,6 +70620,7 @@ document.getElementById('bApp')?.addEventListener('click', e => { e.stopPropagat
    the pitch. The demo: wander's ring.html; written up in wander's Reads and Writes §6 and essay 16 §10. */
 const RING_LINE = { x: s => s / (1 + (s < 0 ? -s : s)), s: x => x / (1 - (x < 0 ? -x : x)) };
 const RING_THROW_MS = 140, RING_FRICTION = 0.88, RING_V_MAX = 1.2, RING_V_MIN = 0.004, WHEEL_SPIN_GAIN = 0.3;
+const RING_GONE = 0.06;   // a chip is drawn down to this share of its size (it was 0.15, and the ring stopped a third short of each end: Dec 1)
 function makeRing(strip){
   if (!strip) return null;
   const GAP = 16, RING_GAP_MIN = 4;
@@ -70628,13 +70647,20 @@ function makeRing(strip){
     btns.forEach(b => { b.style.marginLeft = ''; });
     strip.style.pointerEvents = 'auto';
     wrapF(n);
-    const mid = W / 2, half = Math.max(ITEM, W / 2 - chipW / 2), H = Math.max(1, half / ITEM - 1);   // the focus's neighbours a pitch apart: half/(H + 1) = ITEM
+    const mid = W / 2; let half = Math.max(ITEM, W / 2 - chipW / 2), H = Math.max(1, half / ITEM - 1);   // the focus's neighbours a pitch apart: half/(H + 1) = ITEM
+    /* THE RING USES THE WHOLE BAR (Dec 1: "do the same for games", after draw's "The footer should use the full width, it is being clipped" and
+       3d's the same day). With the horizon at the bar's ends a ring of n chips never got there: the chip farthest round stood (n/2)/(H + n/2)
+       of the way out and the chips went out at 0.15 of their size before that, so a third of the bar stood empty at each end. The same line
+       from the same vantage, the horizon moved out past the ends until the far side of the ring lands on them: E is where the farthest chip
+       stands, and H is solved so it does with the focus's neighbours still a pitch apart (E(H + m)/(m(H + 1)) = ITEM, m = n/2). A bar too
+       narrow for that, or too few chips to reach, keeps the old reading. */
+    { const m = n / 2, E = W / 2 - 6 - 0.2 * chipW; if (E > ITEM * 1.05 && ITEM * m > E * 1.02){ H = Math.max(0.25, m * (E - ITEM) / (ITEM * m - E)); half = E * (H + m) / m; } }
     geo = { mid, half, H, n };
     const X = d => RING_LINE.x(d / H) * half;
     btns.forEach((b, k) => {
       let d = k - f; d -= Math.round(d / n) * n;               // the nearer way round: a count mod n
       const x = X(d), room = Math.min(X(d + 1) - x, x - X(d - 1)), sc = Math.min(1, room / (chipW + 4));
-      if (sc < 0.15){ b.style.display = 'none'; b.style.scale = ''; return; }
+      if (sc < RING_GONE){ b.style.display = 'none'; b.style.scale = ''; return; }
       b.style.display = ''; b.style.left = (mid + x) + 'px'; b.style.scale = sc < 0.999 ? String(sc) : '';
       b.style.zIndex = String(40 + Math.round(sc * 60));
     });
@@ -70734,6 +70760,27 @@ function makeRing(strip){
     get said(){ return tip && tipFor && tip.classList.contains('on') ? tip.textContent : null; }, get shown(){ return items().filter(b => b.style.display !== 'none').length; } };
 }
 window.__gameRing = makeRing(document.getElementById('gameBar'));
+/* THE ROW'S TILES AND THE BAR'S CHIPS SAY THEIR NAMES (Dec 1: "do the same for games", after draw's "Only show text on the icons tooltip
+   popup"). A chip of the games toolbar is an icon and said its name only while the ring turned (THE RING SAYS WHAT IS AT ITS FOCUS) or in a
+   title a finger never sees; an icon's tile in the row has no word on it now. So each says its name in the one label over it, the ring's
+   own (#ringName), while the mouse is on it or a finger is held on it, and for a moment after the finger lifts, so a tap shows it. */
+(function namesOnAsk(){
+  let T = 0, tip = null;
+  const el = () => tip || (tip = document.getElementById('ringName')) || (() => { tip = document.createElement('div'); tip.id = 'ringName'; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip); return tip; })();
+  const nameOf = t => { if (t.classList.contains('bb-tile')){ const k = bbKeys[+t.dataset.idx] || ''; if (!k.startsWith('stat_')) return ''; const s = (_bbStatNow || [])[+k.slice(5)]; if (!s || !s.glyph) return '';
+      return [s.label, s.value].filter(x => x != null && String(x).trim()).join(': '); }
+    return t.title || t.getAttribute('aria-label') || ''; };
+  const say = t => { const said = nameOf(t); clearTimeout(T); const e = el(); if (!said){ e.classList.remove('on'); return; }
+    e.textContent = said; const r = t.getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight;
+    e.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; e.style.top = Math.max(4, r.top - h - 8) + 'px'; e.classList.add('on'); };
+  const hush = after => { clearTimeout(T); if (!tip) return; if (after) T = setTimeout(() => tip.classList.remove('on'), after); else tip.classList.remove('on'); };
+  const at = e => e.target && e.target.closest && e.target.closest('#gameBar > .chip, #boardBrowser .bb-tile');
+  document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const t = at(e); if (t) say(t); });
+  document.addEventListener('pointerout', e => { if (e.pointerType !== 'mouse') return; const t = at(e); if (t && !(e.relatedTarget && t.contains(e.relatedTarget))) hush(); });
+  document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; const t = at(e); if (t) say(t); }, true);
+  window.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') hush(1200); });
+  window.__tileName = () => tip && tip.classList.contains('on') ? tip.textContent : '';
+})();
 
 /* ═══ Image viewer wiring ═════════════════════════════════════════════════
    Loader UI for the gallery (menu button, file input, whole-window drop) and

@@ -26,7 +26,7 @@ try {
     const active = await page.evaluate(() => { const a = window.getFieldApp(); return a && (a.id || a.name); });
     if (active !== id) failures.push(`[${id}] switching did not take: the active app is ${active}`);
     // the three dots are on every game that has a row (Oct 9: "always show the triple dots on bottom"), and only there (Nov 7: "if an applicaiton does not have a bottom browser, remove the bottom button.")
-    const dots = await page.evaluate(() => { const h = document.getElementById('bbHandle'), r = h && h.getBoundingClientRect(), a = window.getFieldApp(), has = !!(a.nativePieces || a._record || a.statTiles || a.statsFirst || a.quickActs || (a._list && a._list.length)), shown = !!(h && h.style.display !== 'none'); return has ? shown : !shown; });   // (the app's own say: an open row hides the dots by the sheet, in place of the file's name)
+    const dots = await page.evaluate(() => { const h = document.getElementById('bbHandle'), r = h && h.getBoundingClientRect(), a = window.getFieldApp(), has = !!(a.nativePieces || a._record || a.statTiles || a.statsFirst || a.quickActs || (a._list && a._list.length)), shown = !!(h && h.style.display !== 'none'), bar = [...document.getElementById('gameBar').children].some(c => c.classList.contains('chip') && !c.hidden); return has ? shown : (bar ? true : !shown); });   // (Dec 1: with no row the dots are the toolbar's, where it has chips)   // (the app's own say: an open row hides the dots by the sheet, in place of the file's name)
     if (!dots) failures.push(`[${id}] the three dots are showing where there is no row, or missing where there is one`);
     console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} ${id}`);
   }
