@@ -31053,6 +31053,26 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
   // >>> LABS: Gas lab, Gravity lab and Charge lab, from here to its end mark, are also the labs' worker's text (`labWorkerSrc`, LABS ON
   // THEIR OWN CORE below): nothing outside them may be used here when the worker runs it but the zero-g engine, the cube's drawing and the
   // stand-ins the worker gives (a level, a seed, no sound, no menu); anything else only inside a function the worker never calls.
+  /* A PIXEL'S WORTH ON A SMALL BOARD (Dec 1, "What's next", then "1 2": "Far boards: … draw its stars as one point cloud or as fewer, heavier
+     dots"). Since the tree (THE TREE, a thousand bodies falling together, two thousand clumping) a far board holds more bodies than it has pixels,
+     and the field keeps 48,000 pieces of a kind: zoomed half way out over Gravity lab every small dot in view was 48,000 by the middle distance and
+     the boards past them stood empty of dots. A board under LAB_THIN_PX across (not the one brought in) now has the pieces of one kind and colour
+     that fall in one square of LAB_THIN_CELL pixels drawn as one, at the first one's place and as large as their areas added (so a clump reads as
+     heavier, not as one body), the frame and glass untouched. What is seen is kept: every pixel with a body in it still has one. Above the size
+     every body is its own piece, as before. */
+  const LAB_THIN_PX = 200, LAB_THIN_CELL = 2, LAB_THIN_KINDS = new Set(['glBall', 'glDot', 'gvBall', 'gvStar', 'gvDot', 'gvMist']);
+  function labThin(L, bp){
+    if (!(bp > 0) || bp >= LAB_THIN_PX || !L || L.length < 64) return L;
+    const g = LAB_THIN_CELL / bp, out = [], at = new Map();
+    for (const it of L){
+      if (!LAB_THIN_KINDS.has(it.kind) || it.sx != null){ out.push(it); continue; }
+      const k = it.kind + '|' + it.color + '|' + Math.floor(it.u / g) + '|' + Math.floor(it.v / g) + '|' + Math.floor((it.lift || 0) / g);
+      const j = at.get(k);
+      if (j == null){ at.set(k, out.length); out.push(it); continue; }
+      const o = out[j]; out[j] = { ...o, scale: Math.sqrt(o.scale * o.scale + it.scale * it.scale) };
+    }
+    return out;
+  }
   /* ═══ GAS LAB (Nov 30: "Seems to me that this demo could be a playground to visualize many 3d phenomenon", then "New app, start with the gas
      and mixing"). Zero-g pool's cube made a playground for what many balls in a box do: its frame, glass, framing, balls and shadows, here in its
      closure, nothing copied. Every board is an experiment, by its number: even boards a gas, odd boards mixing; the level by its ring sets how many
@@ -31325,7 +31345,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       glPlate: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.opacity = 0.35; return g; },
     },
     cellGrid(){ return { n: 1, colors: [BASE] }; },
-    cellItems(c, r){ return LABW.items('gas', c, r); },
+    cellItems(c, r, bp){ return LABW.items('gas', c, r, bp); },
     menu: [{ head: 'Gas lab', items: [{ label: GDL.item.label, title: GDL.item.title, on(){ GDL.item.on(); GLS.clear(); try { fieldItemsChanged(); } catch {} } }, GPICK.item, GSND.item] }],
     cellTitle(c, r){ return LABW.title('gas', c, r); },
     onReset(c, r){ GLS.delete(gkey(c, r)); LABW.reset('gas', gkey(c, r)); GLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
@@ -32118,7 +32138,9 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       gvMist: T => { const g = new T.SphereGeometry(0.5, 8, 6); g.userData.opacity = 0.3; g.userData.unlit = true; return g; },
     },
     cellGrid(){ return { n: 1, colors: [BASE] }; },
-    cellItems(c, r){ return LABW.items('gravity', c, r); },
+    cellItems(c, r, bp){ return LABW.items('gravity', c, r, bp); },
+    // (more room for the small dots than the field's 48,000 a kind: a field of boards of a thousand bodies each, A PIXEL'S WORTH, Dec 1)
+    itemCaps: kind => kind === 'gvDot' ? 240000 : 0,
     menu: [{ head: 'Gravity lab', items: [{ label: GVL.item.label, title: GVL.item.title, on(){ GVL.item.on(); GVS.clear(); try { fieldItemsChanged(); } catch {} } }, GVPICK.item] }],
     cellTitle(c, r){ return LABW.title('gravity', c, r); },
     onReset(c, r){ GVS.delete(gkey(c, r)); LABW.reset('gravity', gkey(c, r)); GVLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
@@ -32131,7 +32153,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       const dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, 7); ctx.fill(); };
       dot(0.5, 0.52, 0.08, '#f2c14e'); dot(0.83, 0.42, 0.04, '#6fb3ff'); dot(0.33, 0.6, 0.03, '#e8843a');
     },
-    _debug: { get LABW(){ return LABW; }, GVS, GVPICK, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, grNew, GR_SYS, rsNew, rsCount, rcNew, rcTogether, rcLim, slNew, SL_PASS, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
+    _debug: { get LABW(){ return LABW; }, labThin, GVS, GVPICK, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, grNew, GR_SYS, rsNew, rsCount, rcNew, rcTogether, rcLim, slNew, SL_PASS, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
   };
   /* ═══ CHARGE LAB (Dec 1: "What's next", then "A third lab"): electricity and magnetism in the same cube, here in its closure as Gas lab and
      Gravity lab are. Charges push and pull by Coulomb's law (k = 1: a = q·E/m, E = Σ qj·r/|r|³) and are turned by a magnetic field (the
@@ -32432,7 +32454,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       gvDot: T => { const g = new T.SphereGeometry(0.5, 6, 4); g.userData.unlit = true; return g; },
     },
     cellGrid(){ return { n: 1, colors: [BASE] }; },
-    cellItems(c, r){ return LABW.items('charge', c, r); },
+    cellItems(c, r, bp){ return LABW.items('charge', c, r, bp); },
     menu: [{ head: 'Charge lab', items: [{ label: CHL.item.label, title: CHL.item.title, on(){ CHL.item.on(); CHS.clear(); try { fieldItemsChanged(); } catch {} } }, CHPICK.item] }],
     cellTitle(c, r){ return LABW.title('charge', c, r); },
     onReset(c, r){ CHS.delete(gkey(c, r)); LABW.reset('charge', gkey(c, r)); CHLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
@@ -32487,7 +32509,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
         d.boards.sort((a, b) => (b.framed - a.framed) || ((SERVED.get(a.key) || 0) - (SERVED.get(b.key) || 0)));
         for (const b of d.boards){ if (!b.framed && performance.now() - t0 > LAB_BUDGET) break; SERVED.set(b.key, performance.now()); let S = L.M.get(b.key);
           if (!S || S.kind !== b.kind || S.lv !== b.lv){ S = L.New(b.idx, b.lv, b.kind); } L.M.delete(b.key); L.M.set(b.key, S);
-          L.adv(S, b.framed); const f = pack(L.items(S)); bufs.push(f.buffer);
+          L.adv(S, b.framed); const f = pack(b.framed ? L.items(S) : labThin(L.items(S), b.bp)); bufs.push(f.buffer);
           const o = { key: b.key, f }; if (b.title) o.title = L.title(S);
           if (b.framed && d.lab === 'gas'){ o.snd = { kind: S.kind, hits: S.hits, hitV: S.hitV, bigHit: S.bigHit, mixed: S.mixed }; S.bigHit = 0; }
           out.push(o); }
@@ -32531,18 +32553,18 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     }
     // (a board's key is "c_r", a string: the worker is chosen by its column and row, so neighbours go to different workers)
     const workerOf = key => { const [c, r] = String(key).split('_').map(Number); return W.ws[(((c * 7 + r * 3) % W.ws.length) + W.ws.length) % W.ws.length] || W.ws[0]; };
-    function ask(lab, c, r, title){
+    function ask(lab, c, r, title, bp){
       const L = LAB[lab], key = gkey(c, r), idx = boardIdx(c, r), live = L.live();
       if (W.lab !== lab){ W.lab = lab; W.items.clear(); W.titles.clear(); W.ear.clear(); for (const X of W.ws){ X.want.clear(); X.pending = false; } }
       const X = workerOf(key), was = X.want.get(key), framed = !!(live && live.c === c && live.r === r);
-      X.want.set(key, { key, idx, lv: L.level(idx), kind: L.pick.kindOf(idx), framed, title: title || (was && was.title) || framed });
+      X.want.set(key, { key, idx, lv: L.level(idx), kind: L.pick.kindOf(idx), framed, title: title || (was && was.title) || framed, bp: bp || (was && was.bp) || 0 });
       flush(); return key;
     }
-    function items(lab, c, r){
+    function items(lab, c, r, bp){
       const L = LAB[lab];
       if (!start()){ const S = L.of(c, r), live = L.live(), framed = !!(live && live.c === c && live.r === r), want = L.adv(S, framed);
-        if (framed && lab === 'gas' && want) glSound(S, want); return L.items(S); }
-      const key = ask(lab, c, r, false); return W.items.get(key) || frameItems(EDGE);
+        if (framed && lab === 'gas' && want) glSound(S, want); return framed ? L.items(S) : labThin(L.items(S), bp); }
+      const key = ask(lab, c, r, false, bp); return W.items.get(key) || frameItems(EDGE);
     }
     function title(lab, c, r){
       const L = LAB[lab]; if (!start()) return L.title(L.of(c, r));
