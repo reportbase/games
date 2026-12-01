@@ -2056,3 +2056,21 @@ for Gas lab's board brought in what it heard, which the page plays (`W.ear`). A 
 Measured with the probe's default view (the page's time in the labs' `cellItems` a frame, the worker's then the page's own): Gas lab 0.27 against
 47.6 ms, Gravity lab 0.05 against 58.9, Charge lab 0.12 against 13.2, and Charge lab drew 46 frames in 6 s against 30. Part 5 checks that each lab
 is answered by the worker, its pieces and title arrive, and Gas lab's board brought in is heard.
+
+### More bodies: a tree, a mesh and a pool of workers (1 Dec 2026)
+"5", from the list of what next: "More bodies. With the physics off the page, a tree method (Barnes–Hut) could take the collapse, clumping and
+galaxy boards from hundreds of bodies to thousands." Gravity lab's pull is now worked out three ways (`gvAccel`): every pair summed under 300
+bodies (and when `S.fine` asks for it); Barnes and Hut's tree (1986) at 300 or more (`gvTreeAccel`: an octree, a cube taken whole by its centre of
+mass when its width is under 0.75 of its distance, a leaf of up to a few bodies summed exactly); and, for clumping's box that wraps round, a mesh
+(`gvPMAccel`, the particle–mesh method of Hockney and Eastwood: masses shared onto a 32³ grid, the pull solved by a fast Fourier transform with the
+mean taken out, Jeans's swindle, and read back from the grid). The tree was tried first in the wrapping box and gave no gain: nearly every cube there
+straddles the nearest-copy boundary and has to be opened. The labs' worker is a pool now (`LABW`, up to four, one fewer than the cores), boards
+shared among them by number.
+The counts: collapse 200, 350, 500, 750, 1,000 by level (was 60 to 250), stepped 80 times a second; galaxies 300 to 1,500 stars a disc; clumping
+400 to 2,000 (was 100 to 300), 40 steps a second. Measured in node, in milliseconds of work per simulated second: collapse 10, 101, 185, 298 at 200,
+500, 750, 1,000; clumping 160 to 183 at every count (the mesh's cost is the grid's); galaxies 19 at 1,500 a disc. What the boards show is kept:
+the collapse bounces with the virial ratio 1.43 to 1.61 and settles at 1.0 (200) and 1.16 to 1.23 (500 to 1,000), the same, 1.15 to 1.21, with every
+pair summed, so the softening's and not the tree's; its energy kept to 1.6%. Clumping goes from even to 29–39% clumped by 30 s at 400, 1,000 and
+2,000, its warm control still even; its energy drifts 6–14% over 30 s as clumps reach a cell's size (the mesh's known weakness), so part 5's bound
+on it went from 1% to 20%. Part 5 also checks the tree's pulls against every pair's for the 750-body collapse (under 3% apart), the mesh's pull of
+one mass falling as 1/r² near it (1.014, 0.986, 0.934 at 1, 1.5 and 2: the box's copies pull back the farther out), and that the pool has its workers. A first run found the pool choosing its worker from a board's key as a number, when the key is "c_r": it now goes by column and row.
