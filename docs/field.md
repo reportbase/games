@@ -838,3 +838,8 @@ Four of smoke part 1's checks had been failing since the Nov 28 changes, on `mai
   hole must rise), so they are not drawn instead. Part 5 checks checkers, mini golf and Tetris by real clicks (in full screen, the menu hidden,
   the fabric off, a tap on the board reaching the game, back by a double click or Escape); part 7's board lock check leaves the full screen
   after each locking double.
+  Then (1 Dec 2026, the full smoke test): a double click on a board moved off its place (zoomed, panned) still puts it back first, as it did
+  (`framedAsDefault`, Oct 28; part 7's "double tap off default" caught it going full screen instead, and the full screen it left on then failed
+  the board lock check); the next double click, on the board square and in place, shows it full screen. The board lock check is as it was.
+  The same run's failures in part 4 (blockout's drag, Lights Out's clicks, Soma's tilt, a different one each run) came with other parts
+  running beside it; part 4 alone passed all 49.
