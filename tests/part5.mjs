@@ -2065,13 +2065,13 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const p = await page.evaluate(() => window.__aim(1, 0, 0));
     await page.mouse.dblclick(p.x, p.y); await drawn(page, 1500);
     const on = await page.evaluate(() => { const s = window.fieldSolo.state, el = document.getElementById('soloView'), r = el && el.getBoundingClientRect();
-      return s && { pieces: s.kinds.reduce((a, [, n]) => a + n, 0), title: s.title.slice(0, 40), full: !!r && r.width >= innerWidth - 1 && r.height >= innerHeight - 1 }; });
+      return s && { pieces: s.kinds.reduce((a, [, n]) => a + n, 0), box: s.kinds.some(([k, n]) => k === 'zgBar' && n > 0), title: s.title.slice(0, 40), full: !!r && r.width >= innerWidth - 1 && r.height >= innerHeight - 1 }; });
     await page.mouse.move(400, 300); await page.mouse.down(); await page.mouse.move(520, 340, { steps: 5 }); await page.mouse.up(); await drawn(page, 400);
     await page.mouse.dblclick(600, 420); await drawn(page, 800);
     const off = await page.evaluate(() => !window.fieldSolo.state && !document.getElementById('soloView'));
-    const ok = p.ok && on && on.pieces > 10 && on.full && /lab — /.test(on.title) && off;
+    const ok = p.ok && on && on.pieces > 10 && on.full && /lab — /.test(on.title) && off && on.box === (id === 'gaslab');   // (Gas lab keeps its box alone, the others not: Dec 1)
     if (!ok) failures.push('[lab alone] ' + id + ' ' + JSON.stringify({ p, on, off }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${id}, a double click shows the board alone, full screen: ${on ? on.pieces + ' pieces, "' + on.title + '…"' : 'not opened'}; shut by a double click ${off}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${id}, a double click shows the board alone, full screen: ${on ? on.pieces + ' pieces' + (on.box ? ', in its box' : ', no box') + ', "' + on.title + '…"' : 'not opened'}; shut by a double click ${off}`);
   }
 
 } catch (e){
