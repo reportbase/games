@@ -863,3 +863,7 @@ Four of smoke part 1's checks had been failing since the Nov 28 changes, on `mai
   Pong's, air hockey's and squash's paddles, Board War's two shots, marble run's tiles turned as the marble rolls); trick shots, whose view stands
   behind the white and is never the board's own place; the game lab; and the editors (Soma's editor and gallery, the tiles', the tilt maze's,
   pinball's). Part 5's check: Sudoku with a puzzle under way, a real double click full screen and no ⛶ anywhere, Escape back; Simon keeps its.
+  The checks that tapped those games quickly on one square (Lights Out's five presses, Nonograms', Sudoku's and Hashi's four) now tap at a
+  player's pace, past a double's 400 ms, and check the board did not go full screen; Sudoku's and Hashi's also wait past the check before's last
+  click, which landed on the same square 160 ms earlier and made a true double. Part 7's "double tap off default" now has Lights Out giving the
+  double click up. Each touch tap reaches the field once (checked: no tap is read twice by its pointer and touch events).
