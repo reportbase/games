@@ -401,8 +401,8 @@ try {
     const est = () => page.evaluate(() => { const E = window.getFieldApp()._debug.ed(); return { on: E.on, balls: E.balls.map(b => b.slice()), target: E.target, found: E.found && { par: E.found.par, w: E.found.window }, checking: E.checking }; });
     try {
       await page.evaluate(() => { if (!window.tvf.bottomRow.visible){ window.tvf.fn.toggleBoardBrowser(true); window.tvf.fn.syncBrowserVisibility(); } }); await drawn(page, 700);   // (✎ is in the row's band: the row opened by hand, Oct 28)
-      await page.waitForSelector('#bbQuick button[title^="Make"]', { state: 'visible', timeout: 15000 });
-      await page.click('#bbQuick button[title^="Make"]'); await drawn(page, 800);
+      await page.waitForSelector('#gameBar > .tchip[data-quick]:not([data-quick=""])[title^="Make"]', { state: 'visible', timeout: 15000 });
+      await page.click('#gameBar > .tchip[data-quick]:not([data-quick=""])[title^="Make"]'); await drawn(page, 800);
       out.opened = (await est()).on;
       const tile = i => page.evaluate(i => window.getFieldApp()._debug.edTile(i), i);
       await tile(11);                                            // Clear: the white alone

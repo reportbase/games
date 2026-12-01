@@ -382,8 +382,8 @@ try {
         out.built = { ramps: E.M.T.ramps.filter(x => x.kind === 'ramp').length, saucer: !!E.M.T.saucer, bumpers: E.M.T.bumpers.length };
         out.check = +D.edCheck(false).life.toFixed(1);
         return out; }, laid);
-      await page.waitForFunction(() => !!document.querySelector('#bbQuick button[title^="Done"]'), null, { timeout: 5000 }).catch(() => {});
-      await page.click('#bbQuick button[title^="Done"]').catch(() => {}); await drawn(page, 700);
+      await page.waitForFunction(() => !!document.querySelector('#gameBar > .tchip[data-quick]:not([data-quick=""])[title^="Done"]'), null, { timeout: 5000 }).catch(() => {});
+      await page.click('#gameBar > .tchip[data-quick]:not([data-quick=""])[title^="Done"]').catch(() => {}); await drawn(page, 700);
     }
     const pe3 = await page.evaluate(pe1 => { const D = window.getFieldApp()._debug, E = D.ed(), k = pe1.c + '_' + pe1.r, out = {};
       out.closed = !E.on; out.kept = D.MINE.has(k);
@@ -982,7 +982,7 @@ try {
     await drawn(page, 3000); await page.evaluate(() => window.__settle && window.__settle());   // (and the camera at rest after the flight, 12 Nov 2026)
     const fc = await page.evaluate(() => { const W = window.FIELD_WORLD, T = W.target, f = W.cellAt(T.boardX, T.boardZ); return f ? [f.c, f.r] : null; });
     const real = {};
-    const btn = re => page.evaluate(src => { const b = [...document.querySelectorAll('#bbQuick *')].find(e => new RegExp(src).test(e.title || '')); if (!b) return null; const R = b.getBoundingClientRect(); return [R.x + R.width / 2, R.y + R.height / 2]; }, re);
+    const btn = re => page.evaluate(src => { const b = [...document.querySelectorAll('#gameBar > .tchip[data-quick]:not([data-quick=""])')].find(e => new RegExp(src).test(e.title || '')); if (!b) return null; const R = b.getBoundingClientRect(); return [R.x + R.width / 2, R.y + R.height / 2]; }, re);
     const cellPt = (x, y, z) => page.evaluate(([x, y, z]) => { const D = window.getFieldApp()._debug, W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), B = D.ED.B, SQ = 0.14;
       const u = 0.5 - B[0] * SQ / 2 + (x + 0.5) * SQ, v = 0.5 - B[1] * SQ / 2 + (y + 0.5) * SQ;
       const p = new W.THREE.Vector3(T.boardX + (0.5 - u) * bW, 0.02 + (z + 0.5) * SQ * bW, T.boardZ + (0.5 - v) * bW).project(W.camera);

@@ -191,6 +191,19 @@
   /* OPEN, IT HAS NO PLATE EITHER (Dec 1: "do the same for games", after draw's "Remove the background from the footer" and 3d's "the footer
      background should be transparent"): no tint, no blur, no rule; the tiles are chips with their own fill and stand on the field. */
   #boardBrowser, body #boardBrowser { background: transparent; border-top-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* THE OPEN ROW IS CLEAR AND THE HEIGHT OF ITS TILES (Dec 1: "I can still see the footer background.  it should be transparent.   also remove the
+     small icons on top of the footer.   the height of the footer should be sized to fit the buttons.  pass the events of the footer to the main
+     canvas if the user is not interacting with the buttons."): open too, no tint, no blur and no rule along its top; the band that stood over the
+     tiles (--bb-peek, which held the dots, the lock, the × and the quick buttons, all gone from it) is cut off, so the row is its tiles' height,
+     --bb-full − --bb-peek, the tiles where they were on the screen (THE BAND above is still what the other overlays reckon by, so nothing else
+     moves); the loaded file's name sits just over it; and a press that lands between the tiles goes through to the field, while one on a tile is
+     the row's (a drag begun on a tile still turns it: its events come up to the row). The quick buttons are chips in the tool ring now. */
+  #boardBrowser { height: calc(var(--bb-full) - var(--bb-peek)); transform: translateY(calc(var(--bb-full) - var(--bb-h)));
+                  background: transparent !important; border-top-color: transparent; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+                  pointer-events: none; overflow-x: clip; overflow-y: visible; }
+  #boardBrowser .bb-tile, #boardBrowser button { pointer-events: auto; }
+  #bbName { top: auto !important; bottom: 100%; height: 24px !important; }
+  #bbQuick { display: none !important; }
   body.bb-collapsed #boardBrowser {
     background: transparent; border-top-color: transparent;
     -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -340,7 +353,7 @@
      follows it; all three move together or the fisheye gaps. */
   #boardBrowser .bb-tile {
     position: absolute; left: 0;
-    top: calc(var(--bb-peek) + (var(--bb-full) - var(--bb-peek) - var(--bb-bottom)) / 2);
+    top: calc((var(--bb-full) - var(--bb-peek) - var(--bb-bottom)) / 2);   /* (the band over the tiles cut off, Dec 1: THE OPEN ROW IS CLEAR) */
     width: 86px; height: 86px; margin: -43px 0 0 -43px;     /* bbTileFor overwrites both from bbIcoSize() — this is only the square case */
     background: none; border: 0; padding: 0; box-sizing: border-box;
     cursor: pointer; display: block;
@@ -880,7 +893,7 @@
   #gameBar { position: fixed; left: 0; right: 0; bottom: 16px; height: 60px; overflow: hidden;
              pointer-events: none;   /* until it has chips to show — see makeRing's layout() */ z-index: 91; touch-action: none;
              transition: bottom .24s cubic-bezier(.2, .7, .3, 1); }
-  body.has-browser #gameBar { bottom: calc(var(--bb-h) - var(--bb-peek) + 6px); }
+  body.has-browser #gameBar { bottom: calc(var(--bb-h) - var(--bb-peek) + 14px); }   /* (+14, Dec 1: clear of the open row's largest tile, the quick buttons in it now) */
   #gameBar > .chip { position: absolute; top: 50%; bottom: auto; left: 0; margin: -20px 0 0 -20px; pointer-events: auto; }
   #gameBar.grabbing, #gameBar.grabbing * { cursor: grabbing; }
   /* THE RING SAYS WHAT IS AT ITS FOCUS (Nov 27): the label over the chip the ring is turned to, while it turns (makeRing). */
@@ -14052,9 +14065,14 @@ function toolBarTick(a){
   if (L && L.length){ _toolBarLast = { app: a, L }; }
   else if (_toolBarLast && _toolBarLast.app === a) L = _toolBarLast.L.map(q => ({ ...q, on: false, dim: true, idle: true }));
   else _toolBarLast = null;
+  /* THE QUICK BUTTONS ARE CHIPS IN THE RING (Dec 1: "remove the small icons on top of the footer"): what an app offered in the row's top band
+     (`quickActs`: the chess position editor's erase, clear …, the editors' check, cancel and done) are chips at the end of the tool ring while the
+     row is open, as they were shown then; a press reaches `onQuickAct` as before, a dim one does nothing (it was a disabled button). */
+  try { const open = !document.body.classList.contains('bb-collapsed'), Q = open && a && a.quickActs ? a.quickActs(f && f.c, f && f.r) : null;
+    if (Q && Q.length) L = (L || []).concat(Q.map(q => ({ glyph: q.glyph, title: q.title, dim: !!q.dim, quick: q.key }))); } catch (e){ _reportError('quick buttons', e); }
   /* (A FULL SCREEN CHIP for games that kept the double click, Dec 1, went the same day: "remove the full screen icons from all games. every game
      should do handle double click the same by going to full screen." The games that kept it for no very good reason gave it up instead.) */
-  const sig = L && L.length ? L.map(q => q.glyph + '|' + (q.title || '') + (q.on ? '+' : '') + (q.dim ? '-' : '') + (q.idle ? '~' : '')).join(',') : '';
+  const sig = L && L.length ? L.map(q => q.glyph + '|' + (q.title || '') + (q.on ? '+' : '') + (q.dim ? '-' : '') + (q.idle ? '~' : '') + (q.quick ? '#' + q.quick : '')).join(',') : '';
   if (sig === _toolBarSig) return;
   _toolBarSig = sig;
   const ring = document.getElementById('gameBar'); if (!ring) return;
@@ -14065,12 +14083,14 @@ function toolBarTick(a){
     L.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'panel chip tchip'; b.dataset.i = i;
       b.addEventListener('click', e => { e.stopPropagation();
         if (b.dataset.idle === '1') return;   // (a button kept while its game gives none: nothing to do)
+        if (b.dataset.quick){ if (b.classList.contains('dim')) return; try { const a2 = window.getFieldApp && window.getFieldApp(), f2 = bbFramedCell(); if (a2 && a2.onQuickAct) a2.onQuickAct(f2 && f2.c, f2 && f2.r, b.dataset.quick); } catch (err){ _reportError('quick button', err); }
+          _bbStatT = 0; _toolBarSig = null; try { bbStatTick(); } catch {} try { toolBarTick(window.getFieldApp && window.getFieldApp()); } catch {} try { restWake(); } catch {} return; }
         try { const a2 = window.getFieldApp && window.getFieldApp(), f2 = bbFramedCell(); if (a2 && a2.onToolTap && f2) a2.onToolTap(f2.c, f2.r, +b.dataset.i); }
         catch (err){ _reportError('tool bar', err); }
         _toolBarSig = null; try { toolBarTick(window.getFieldApp && window.getFieldApp()); } catch {} try { restWake(); } catch {} });
       ring.appendChild(b); old.push(b); }); }
   L.forEach((q, i) => { const b = old[i]; b.textContent = q.glyph; b.title = q.title || ''; b.setAttribute('aria-label', b.title);
-    b.setAttribute('aria-pressed', q.on ? 'true' : 'false'); b.classList.toggle('dim', !!q.dim); b.dataset.idle = q.idle ? '1' : ''; });
+    b.setAttribute('aria-pressed', q.on ? 'true' : 'false'); b.classList.toggle('dim', !!q.dim); b.dataset.idle = q.idle ? '1' : ''; b.dataset.quick = q.quick || ''; });
   try { window.__gameRing && window.__gameRing.layout(); } catch {}
 }
 let _bbQuickSig = null;
@@ -14105,7 +14125,7 @@ function bbQuickTick(a){
 /* THE ROW AND ITS QUICK BUTTONS NOW, not on the next frame (Oct 10): they follow the app a fifth of a second apart, from
    the frame loop, and a view standing still draws no frames, so a button greyed out a moment ago (Undo, with nothing yet
    to undo) stayed grey. An app calls this when what its row shows has just changed. */
-function bbRefreshNow(){ _bbStatT = 0; _bbQuickSig = null; try { bbStatTick(); } catch {} try { syncBrowserVisibility(); } catch {} try { restWake(); } catch {} }
+function bbRefreshNow(){ _bbStatT = 0; _bbQuickSig = null; _toolBarSig = null; try { bbStatTick(); } catch {} try { syncBrowserVisibility(); } catch {} try { restWake(); } catch {} }
 /* THE LOADED FILE'S NAME over the open row (Nov 1), kept from the frame loop's tick as well as the rebuild: the pictures of a file arrive after the
    row was built, and a rebuild that came before them left the name empty. Shown while the gallery holds prints. */
 function bbNameTick(a){

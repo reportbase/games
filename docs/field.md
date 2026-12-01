@@ -887,3 +887,15 @@ the row's own measure, a square root, 0.22 where it was 0.3). A ring of too few 
 Probed in the block builder and chess at 1100 and 390 wide: the dots at (16, 16) toggled the toolbar; a chip pointed at said "Set red blocks"; the
 row open had no plate, its tiles ran from edge to edge, the King's tile was the king alone and said "King". Part 1's dots check now allows the
 dots where there is no row but a chip.
+- **The open row is clear, the height of its tiles, and lets presses through** (1 Dec 2026: "I can still see the footer background.  it should
+  be transparent.   also remove the small icons on top of the footer.   the height of the footer should be sized to fit the buttons.  pass the
+  events of the footer to the main canvas if the user is not interacting with the buttons."; THE OPEN ROW IS CLEAR AND THE HEIGHT OF ITS TILES).
+  Open, the row has no tint, blur or top rule, as it had none shut. The band over the tiles (--bb-peek, 56 px, which once held the dots, the
+  lock, the × and the quick buttons) is cut off: the row is `--bb-full − --bb-peek` tall (108 px, its tiles 112 with the fisheye's largest),
+  the tiles where they were on the screen, and the overlays that reckon by `--bb-h − --bb-peek` unmoved (the tool ring rides 8 px higher, clear
+  of the largest tile). The loaded file's name sits just above it (`overflow-y: visible`). The row takes no press itself (`pointer-events:
+  none`): one between its tiles reaches the field, one on a tile is the row's, and a drag begun on a tile still turns the row. The quick
+  buttons (`quickActs`: the chess position editor's ✕ ✓ 🧽 ⌫, the hole editor's six, the editors' check, cancel and done) are chips at the end
+  of the tool ring while the row is open (`data-quick`, a press to `onQuickAct`, a dim one nothing); `#bbQuick` is not shown. The checks that
+  pressed them (parts 3, 4, 5) find them in the ring; part 6 checks the open row (clear, its tiles' height, a press between tiles reaching the
+  field's canvas, one on a tile the row, chess's four quick buttons in the ring).
