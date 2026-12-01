@@ -6362,6 +6362,7 @@ const FOCUS_FIT = 1.0;
 let _focusCover = null;
 function focusOpen(){
   if (FOCUS.on || !target.shown) return;
+  try { if (Math.abs(_offFwd()) > 1) target.yaw = fwdYaw(); } catch {}   // (forward, as the double click turns it first: the chip has no double)
   FOCUS.on = true; FOCUS.fs = false; document.body.classList.add('focus');
   if (window.__fieldFabric) window.__fieldFabric.visible = false;   // (and the far field's picture of the boards past the tiles: none either)
   if (!_focusCover){ _focusCover = document.createElement('div'); _focusCover.id = 'focusCover';
@@ -14035,7 +14036,17 @@ function toolBarTick(a){
   if (L && L.length){ _toolBarLast = { app: a, L }; }
   else if (_toolBarLast && _toolBarLast.app === a) L = _toolBarLast.L.map(q => ({ ...q, on: false, dim: true, idle: true }));
   else _toolBarLast = null;
-  const sig = L && L.length ? L.map(q => q.glyph + '|' + (q.title || '') + (q.on ? '+' : '') + (q.dim ? '-' : '') + (q.idle ? '~' : '')).join(',') : '';
+  /* A FULL SCREEN CHIP, WHERE THE DOUBLE CLICK IS THE GAME'S (Dec 1, "What's next", then "1 3": "A full-screen button … for games that keep the
+     double click for themselves"). A game that takes the double click for its own play (`noDoubleTap()` saying so now, as Sudoku, Simon,
+     Lights Out and Whack-a-mole do while a board is in play, or an editor while it is open; or `onDoubleTap`) cannot reach THE BOARD YOU ARE ON, FULL SCREEN by it, so the field puts one
+     chip of its own at the end of the game's ring: ⛶, pressed (draw's gold) while the board is full screen; a press goes in or comes back. It is
+     the field's, not the game's (`field`), so the game's own chips keep their numbers. The labs, with their own view, and the games whose double
+     click is the field's have none. */
+  let _dblGame = false; try { _dblGame = !!(a && (a.onDoubleTap || (a.noDoubleTap && a.noDoubleTap()))); } catch {}
+  // (shown while the double click is the game's now, and while the board is full screen, so there is always a way back)
+  if (a && f && !a.soloOnDouble && (_dblGame || FOCUS.on)){
+    L = (L || []).concat([{ glyph: '⛶', title: FOCUS.on ? 'Leave full screen' : 'This board full screen', on: FOCUS.on, field: 'focus' }]); }
+  const sig = L && L.length ? L.map(q => q.glyph + '|' + (q.title || '') + (q.on ? '+' : '') + (q.dim ? '-' : '') + (q.idle ? '~' : '') + (q.field || '')).join(',') : '';
   if (sig === _toolBarSig) return;
   _toolBarSig = sig;
   const ring = document.getElementById('gameBar'); if (!ring) return;
@@ -14046,12 +14057,13 @@ function toolBarTick(a){
     L.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'panel chip tchip'; b.dataset.i = i;
       b.addEventListener('click', e => { e.stopPropagation();
         if (b.dataset.idle === '1') return;   // (a button kept while its game gives none: nothing to do)
+        if (b.dataset.field === 'focus'){ if (FOCUS.on) focusClose(); else focusOpen(); _toolBarSig = null; try { toolBarTick(window.getFieldApp && window.getFieldApp()); } catch {} try { restWake(); } catch {} return; }
         try { const a2 = window.getFieldApp && window.getFieldApp(), f2 = bbFramedCell(); if (a2 && a2.onToolTap && f2) a2.onToolTap(f2.c, f2.r, +b.dataset.i); }
         catch (err){ _reportError('tool bar', err); }
         _toolBarSig = null; try { toolBarTick(window.getFieldApp && window.getFieldApp()); } catch {} try { restWake(); } catch {} });
       ring.appendChild(b); old.push(b); }); }
   L.forEach((q, i) => { const b = old[i]; b.textContent = q.glyph; b.title = q.title || ''; b.setAttribute('aria-label', b.title);
-    b.setAttribute('aria-pressed', q.on ? 'true' : 'false'); b.classList.toggle('dim', !!q.dim); b.dataset.idle = q.idle ? '1' : ''; });
+    b.setAttribute('aria-pressed', q.on ? 'true' : 'false'); b.classList.toggle('dim', !!q.dim); b.dataset.idle = q.idle ? '1' : ''; b.dataset.field = q.field || ''; });
   try { window.__gameRing && window.__gameRing.layout(); } catch {}
 }
 let _bbQuickSig = null;

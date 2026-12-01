@@ -843,3 +843,14 @@ Four of smoke part 1's checks had been failing since the Nov 28 changes, on `mai
   the board lock check); the next double click, on the board square and in place, shows it full screen. The board lock check is as it was.
   The same run's failures in part 4 (blockout's drag, Lights Out's clicks, Soma's tilt, a different one each run) came with other parts
   running beside it; part 4 alone passed all 49.
+- **A full screen chip where the double click is the game's** (1 Dec 2026, "1 3": "A full-screen button … for games that keep the double click
+  for themselves"; A FULL SCREEN CHIP, in `toolBarTick`). While a game takes the double click for its own play (`noDoubleTap()` saying so now:
+  Sudoku, Simon, Lights Out, Whack-a-mole with a board in play, an editor open; or an `onDoubleTap`, which none has today), the field adds one
+  chip of its own at the end of the game's ring, ⛶, which shows the board you are on full screen (THE BOARD YOU ARE ON, FULL SCREEN, turned
+  forward first, as the double does) and is pressed (draw's gold) while it is; a press again comes back. It stays up while full screen is on,
+  whatever the game, so there is always a way back; the labs (their own view) and games whose double click is the field's have none. The chip
+  is marked `field`, so the game's own chips keep their numbers for `onToolTap`. Part 5 checks it in Sudoku by real clicks (in, pressed, a tap
+  still Sudoku's, back) and that checkers has none.
+  Also measured the same day (part 4 failing under load after the full screen's change, passing alone): blockout's and Soma's frames over 20 s,
+  today's page against the one before the day's changes, two rounds each: blockout 2.4 against 3.0–3.6 s a frame in the software renderer,
+  Soma 73–75 against 119–147 ms. No frame is slower; the failures under load were the load's.
