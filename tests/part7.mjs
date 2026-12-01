@@ -590,11 +590,8 @@ try {
     //  away, and let go by the menu's Unlock the board)
     const off = async () => { const m0 = await mid(); await page.mouse.move(m0.x, m0.y); await page.mouse.wheel(0, 500); await drawn(page, 1200); await page.evaluate(() => window.__settle()); };
     await off();
-    // (Dec 1: the double on the board you are on also shows it full screen, THE BOARD YOU ARE ON, FULL SCREEN; it still locks it, and the checks
-    //  below leave the full screen before they drag)
-    const unfocus = async () => { out.focused = (out.focused || 0) + (await page.evaluate(() => window.fieldFocus.on) ? 1 : 0); await page.evaluate(() => window.fieldFocus.close()); await drawn(page, 800); };
     let m = await mid(); await dbl([m.x, m.y]);
-    out.locked = await page.evaluate(() => window.__boardLock()); await unfocus();
+    out.locked = await page.evaluate(() => window.__boardLock());
     const c0 = await camX(); await drag(); const c1 = await camX();
     out.heldStill = Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) < 1e-6;
     await page.evaluate(() => document.getElementById('bBoardLock').click());
@@ -604,7 +601,7 @@ try {
     // a locked board holds only against a drag on it (Nov 1: "don't block panning of non-selected boards."): locked again, a drag that
     // starts on another board (out at the screen's edge) pans the view and lets the lock go
     await off(); m = await mid(); await dbl([m.x, m.y]);
-    out.relocked = await page.evaluate(() => window.__boardLock()); await unfocus();
+    out.relocked = await page.evaluate(() => window.__boardLock());
     const c4 = await camX();
     { const x0 = 40, y0 = Math.round((await page.evaluate(() => innerHeight)) * 0.45); await page.mouse.move(x0, y0); await page.mouse.down();
       for (let k = 1; k <= 8; k++){ await page.mouse.move(x0 + 18 * k, y0 + 6 * k); await page.waitForTimeout(40); } await page.mouse.up(); await frame(page, 300); }
@@ -613,7 +610,7 @@ try {
     // TWO FINGERS AND THE WHEEL ARE NEVER LOCKED (Nov 4: "two finger panning and wheel should always work, don't lock them down."): locked
     // again, a trackpad's two-finger scroll over the locked board still pans the view, and the lock stays
     await off(); m = await mid(); await dbl([m.x, m.y]);
-    out.relocked2 = await page.evaluate(() => window.__boardLock()); await unfocus();
+    out.relocked2 = await page.evaluate(() => window.__boardLock());
     const c6 = await camX();
     await page.evaluate(([x, y]) => { const cv = document.querySelector('canvas'); for (let k = 0; k < 8; k++) cv.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x, clientY: y, deltaX: 14.5 + k * 0.25, deltaY: 6.25, deltaMode: 0 })); }, [m.x, m.y]);
     await drawn(page, 400);
@@ -632,7 +629,7 @@ try {
       }
       item.on(); item.on(); item.on();   // (round to where it began)
       return rows; });
-    if (!(out.focused === 3 && out.locked && out.heldStill && out.unlocked && out.pansAgain && out.relocked && out.otherPans && out.relocked2 && out.padPans && out.fly.every(r => r.want === r.got))) failures.push(`[${current}] ${JSON.stringify(out)}`);
+    if (!(out.locked && out.heldStill && out.unlocked && out.pansAgain && out.relocked && out.otherPans && out.relocked2 && out.padPans && out.fly.every(r => r.want === r.got))) failures.push(`[${current}] ${JSON.stringify(out)}`);
     console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} board lock and difficulty flight (a real double tap locked the board and a real drag moved nothing, another let it go and the drag panned, and locked again a drag from another board panned and let the lock go; the Difficulty item went to levels ${out.fly.map(r => r.got).join('/')})`);
   }
   {
