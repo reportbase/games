@@ -6362,6 +6362,7 @@ const FOCUS_FIT = 1.0;
 let _focusCover = null;
 function focusOpen(){
   if (FOCUS.on || !target.shown) return;
+  try { const a = window.getFieldApp && window.getFieldApp(); console.error('FOCUSDBG open', a && (a.id || a.name)); } catch {}
   FOCUS.on = true; FOCUS.fs = false; document.body.classList.add('focus');
   if (window.__fieldFabric) window.__fieldFabric.visible = false;   // (and the far field's picture of the boards past the tiles: none either)
   if (!_focusCover){ _focusCover = document.createElement('div'); _focusCover.id = 'focusCover';
