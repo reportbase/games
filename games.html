@@ -30554,7 +30554,7 @@ const BLOCKOUT_APP = (() => {
      on the white shot, the ring nudged the aim and set the power); that is gone.
    - THE RULES it plays by: every ball down is one fewer; the white down comes back to its start and costs a shot more; at three times par the
      game is over. Its stars against par, and then the board racks its next game. */
-const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
+const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
   const ZG_F = 0.72, ZG_R = 0.42, BASE = 0x0e1420, EDGE = 0x9fb4cc, HOLE = 0x05070a;
   const COLS = [0xf2f0ea, 0xe8c12a, 0x2a5fc8, 0xc8312b, 0x6a2bb0, 0xe07a1f, 0x1f8a3a, 0x7a1f1f, 0x18181c, 0xf0d860, 0x6f9be8, 0xe86a5e, 0xa477d8, 0xf4a860, 0x5cc27a, 0xb04a4a];
   // per level: the pyramid's layers (10 or 20 or 35 balls), the pockets' reach from the corner point, and the steady player's aim (radians)
@@ -32010,7 +32010,320 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP] = (() => {
     },
     _debug: { GVS, GVPICK, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, grNew, GR_SYS, rsNew, rsCount, rcNew, rcTogether, rcLim, slNew, SL_PASS, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
   };
-  return [app, gas, gravity];
+  /* ═══ CHARGE LAB (Dec 1: "What's next", then "A third lab"): electricity and magnetism in the same cube, here in its closure as Gas lab and
+     Gravity lab are. Charges push and pull by Coulomb's law (k = 1: a = q·E/m, E = Σ qj·r/|r|³) and are turned by a magnetic field (the
+     Lorentz force q·v × B), stepped by Boris's method (half the electric kick, the magnetic turn as an exact rotation, the other half; it keeps
+     a charge's speed in a magnetic field exactly, as the field does), finer where the field is strong. Six experiments by the board's number
+     (the menu's Experiment shows one on every board), the level by its ring setting how many charges or which case:
+     - A CRYSTAL: + and − ions (64 to 216), each with a hard core (a short-range push, 1/r⁹ in the energy, so two ions touch at GC_D and do not
+       fall into each other), hot and cooling by a slow drag, in the glass. Opposites gather and likes keep apart, and they lock into rock salt's
+       lattice, each ion with six of the other sign about it in its middle. The title gives the ions' mean count of opposite neighbours (within
+       1.45 cores) and of like ones, against a perfect block of rock salt of as many ions (`chBlockN`: fewer at its faces, 4.5 for 4×4×4).
+       Measured over 150 s: like neighbours fall to 0 (opposites touch, likes never do), opposite ones climb to 2.8 to 3.7 against a perfect
+       block's 4.5 to 5: the ions set in pieces of rock salt and ladders, stuck, as salt cooled fast does; cooling more slowly (the drag 0.1
+       for 0.25) did not change it. The lattice's spacing is not the core's: pulled in by the crystal's own charges (Madelung's 1.7476), it
+       is 1.17 cores, so neighbours are counted out to 1.45.
+     - FIELD LINES: charges fixed in place (a dipole, two alike, +2 and −1, a square of four, five at random), the field's lines drawn from each
+       positive charge, 14 for each unit of charge (Faraday's picture: their number the charge, Gauss's law), ending on the negatives or going
+       out; small test charges set free, slowed so they move along the field, ride the lines. The title counts the lines that end on a charge.
+     - A MAGNETIC FIELD (uniform along y, B0): 1 charges circling, + one way and − the other, in the cyclotron period 2πm/(|q|B), timed; 2 moving
+       along the field too, helices; 3 an electric field across it too: + and − both drift the same way at E/B along E × B, the drift timed;
+       4 a magnetic bottle, the field stronger at both ends: charges spiral to an end and are turned back, unless they were moving too nearly
+       along the field (the loss cone: of an even spread of directions, √(1 − B0/Bmax) are held), the share held counted against that; 5 the
+       bottle with more charges.
+     - A CONDUCTOR: like charges free to move inside a shape and slowed: pushing each other apart, they go to its surface and none stay inside
+       (the field inside a conductor is nothing: Faraday's cage). 1 twelve on a sphere, which settle at an icosahedron's corners (the Thomson
+       problem: least energy 49.165 for twelve on a unit sphere, Thomson 1904); 2 thirty-two on a sphere (412.261); 3 a cube, where they crowd
+       its corners and edges (charge gathers where a conductor is sharpest: a lightning rod's point); 4 a rod, crowding its ends; 5 two hundred
+       on a sphere. The title gives the share at the surface, the field at the middle against the field just outside, and the energy.
+     - RUTHERFORD'S FOIL (1911): a beam of alpha particles fired from the left at a heavy nucleus, each at its own distance off the line (even
+       over a disc); most pass nearly straight, a few are thrown far back. The angles they leave at are counted (bars on the floor, gold dots
+       Rutherford's law for the same beam, the count past θ (b(θ)/bmax)², b(θ) = (d/2)·cot(θ/2), d the closest a head-on alpha comes); the
+       title gives the share past 90° against his. Faster by the level's lower number.
+     - EARTH'S BELTS: the Earth's dipole field, + and − charges set circling the equator a few Earth radii out, moving every way about the
+       field: each spirals along a line of the field, is turned back near the poles where the field grows (a bottle again) and bounces from
+       north to south and back, while the field's weakening outward makes it drift round the Earth, + one way (west) and − the other (east):
+       the Van Allen belts (1958) and their ring current. A charge that dips to the Earth's surface is lost. The title counts which way each
+       sign has drifted. (Electrons given an ion's mass here so both can be seen; the drift's direction does not depend on it.) */
+  const CH_KINDS = ['crystal', 'lines', 'magnet', 'conductor', 'rutherford', 'belts'], CH_MS = 8, CH_CATCH = 0.1, GC_D = 0.5, GC_B = Math.pow(GC_D, 8) / 9;
+  const CHL = ARCADE.difficulty('charge.level', 'Every board its own case: more charges the farther it is from the corner.');
+  const chLevel = idx => BOARD_KIT.levelAt(idx, CHL);
+  const CHS = new Map(), CH_CAP = 400; let CHLIVE = null, chFrame = -1, chUsed = 0;
+  const CHPICK = labPick('charge.experiment', CH_KINDS, { crystal: 'a crystal', lines: 'field lines', magnet: 'a magnetic field', conductor: 'a conductor', rutherford: 'Rutherford\'s foil', belts: 'Earth\'s belts' },
+    () => { CHS.clear(); try { fieldItemsChanged(); } catch {} });
+  const CH_POS = 0xff6a5a, CH_NEG = 0x5a8fff;
+  function chBody(n){ return { n, x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n), vx: new Float64Array(n), vy: new Float64Array(n), vz: new Float64Array(n),
+    ex: new Float64Array(n), ey: new Float64Array(n), ez: new Float64Array(n), q: new Float64Array(n), m: new Float64Array(n).fill(1), fixed: new Uint8Array(n), gone: new Uint8Array(n),
+    t: 0, dt: 1 / 300, eps: 0, drag: 0, mutual: true, core: false, E0: null, Bf: null, wall: null }; }
+  // the electric field at every free charge (as a = q·E/m: each pair once when all pull all, else only from the fixed ones), the cores' push in it
+  function chField(S){
+    const { n, x, y, z, ex, ey, ez, q, fixed, gone } = S, e2 = S.eps * S.eps; ex.fill(0); ey.fill(0); ez.fill(0);
+    if (S.mutual){ for (let i = 0; i < n; i++){ if (gone[i]) continue; for (let j = i + 1; j < n; j++){ if (gone[j]) continue;
+        const dx = x[i] - x[j], dy = y[i] - y[j], dz = z[i] - z[j], r2 = dx * dx + dy * dy + dz * dz + e2, r = Math.sqrt(r2), k = 1 / (r2 * r);
+        // (the field at i from j, and at j from i; the core's push, 9B/r¹⁰ along the line, folded in as a field on each so a = q·E/m carries it)
+        let ci = q[j] * k, cj = q[i] * k; if (S.core){ const c = 9 * GC_B / (r2 * r2 * r2 * r2 * r2 * r); ci += c / q[i]; cj += c / q[j]; }
+        ex[i] += dx * ci; ey[i] += dy * ci; ez[i] += dz * ci; ex[j] -= dx * cj; ey[j] -= dy * cj; ez[j] -= dz * cj; } } }
+    else for (let i = 0; i < n; i++){ if (fixed[i] || gone[i]) continue; for (let j = 0; j < n; j++){ if (!fixed[j]) continue;
+        const dx = x[i] - x[j], dy = y[i] - y[j], dz = z[i] - z[j], r2 = dx * dx + dy * dy + dz * dz + e2, k = q[j] / (r2 * Math.sqrt(r2)); ex[i] += dx * k; ey[i] += dy * k; ez[i] += dz * k; } }
+    if (S.E0) for (let i = 0; i < n; i++){ ex[i] += S.E0[0]; ey[i] += S.E0[1]; ez[i] += S.E0[2]; }
+  }
+  // a dipole's field, the Earth's: M(3(ŷ·r̂)r̂ − ŷ)/r³; a magnetic bottle's: B0 along y growing as 1 + (y/L)², its sides closing in
+  const chDipole = M => (x, y, z) => { const r2 = x * x + y * y + z * z, r = Math.sqrt(r2), k = M / (r2 * r), my = y / r; return [k * 3 * my * x / r, k * (3 * my * my - 1), k * 3 * my * z / r]; };
+  const chBottle = (B0, L) => (x, y, z) => [-B0 * x * y / (L * L), B0 * (1 + y * y / (L * L)), -B0 * z * y / (L * L)];
+  // one step: Boris's (E half, turn by B exactly, E half), the drag, the walls
+  function chStep(S, h){
+    chField(S);
+    const { n, x, y, z, vx, vy, vz, ex, ey, ez, q, m, fixed, gone } = S, dg = S.drag ? Math.exp(-S.drag * h) : 1;
+    for (let i = 0; i < n; i++){
+      if (fixed[i] || gone[i]) continue;
+      const k = q[i] / m[i] * h / 2; let ux = vx[i] + k * ex[i], uy = vy[i] + k * ey[i], uz = vz[i] + k * ez[i];
+      if (S.Bf){ const B = S.Bf(x[i], y[i], z[i]), tx = k * B[0], ty = k * B[1], tz = k * B[2], t2 = tx * tx + ty * ty + tz * tz, s = 2 / (1 + t2);
+        const px = ux + (uy * tz - uz * ty), py = uy + (uz * tx - ux * tz), pz = uz + (ux * ty - uy * tx);
+        ux += s * (py * tz - pz * ty); uy += s * (pz * tx - px * tz); uz += s * (px * ty - py * tx); }
+      vx[i] = (ux + k * ex[i]) * dg; vy[i] = (uy + k * ey[i]) * dg; vz[i] = (uz + k * ez[i]) * dg;
+      x[i] += vx[i] * h; y[i] += vy[i] * h; z[i] += vz[i] * h;
+      if (S.wall) S.wall(S, i);
+    }
+    S.t += h; if (S.watch) S.watch(S, h);
+    if (S.tr){ S.trT += h; if (S.trT >= S.trDT){ S.trT = 0; for (const T of S.tr){ if (S.gone[T.i]) continue; T.p.push([x[T.i], y[T.i], z[T.i]]); if (T.p.length > S.trN) T.p.shift(); } } }
+  }
+  // the step: the board's own, finer where a charge's turning in the field is fast (a tenth of a radian a step)
+  function chH(S){
+    if (!S.Bf) return S.dt; let w = 0;
+    for (let i = 0; i < S.n; i++){ if (S.fixed[i] || S.gone[i]) continue; const B = S.Bf(S.x[i], S.y[i], S.z[i]), o = Math.abs(S.q[i] / S.m[i]) * Math.hypot(B[0], B[1], B[2]); if (o > w) w = o; }
+    return Math.max(2e-5, Math.min(S.dt, 0.1 / Math.max(w, 1e-9)));
+  }
+  // the glass: a charge meeting it comes back as it went
+  const chGlass = (S, i) => { const L = GV_H - 0.12;
+    for (const [p, v] of [['x', 'vx'], ['y', 'vy'], ['z', 'vz']]){ if (S[p][i] > L){ S[p][i] = 2 * L - S[p][i]; S[v][i] = -Math.abs(S[v][i]); } else if (S[p][i] < -L){ S[p][i] = -2 * L - S[p][i]; S[v][i] = Math.abs(S[v][i]); } } };
+  // a conductor's surface: a charge reaching it stays on it, its motion out through it taken away
+  const chShape = shape => (S, i) => {
+    let x = S.x[i], y = S.y[i], z = S.z[i], px, py, pz;
+    if (shape.R){ const r = Math.hypot(x, y, z); if (r <= shape.R) return; px = x * shape.R / r; py = y * shape.R / r; pz = z * shape.R / r; }
+    else { const h = shape.h; if (Math.abs(x) <= h[0] && Math.abs(y) <= h[1] && Math.abs(z) <= h[2]) return; px = Math.max(-h[0], Math.min(h[0], x)); py = Math.max(-h[1], Math.min(h[1], y)); pz = Math.max(-h[2], Math.min(h[2], z)); }
+    let nx = x - px, ny = y - py, nz = z - pz; const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L;
+    S.x[i] = px; S.y[i] = py; S.z[i] = pz; const vn = S.vx[i] * nx + S.vy[i] * ny + S.vz[i] * nz; if (vn > 0){ S.vx[i] -= vn * nx; S.vy[i] -= vn * ny; S.vz[i] -= vn * nz; } };
+  const chGauss = R => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R());
+  function chNew(idx, lv, run = 0){
+    const kind = CHPICK.kindOf(idx), R = rng(idx * 6007 + 31 + run * 7919); let S;
+    if (kind === 'crystal'){
+      const n = [64, 96, 128, 160, 216][lv - 1]; S = chBody(n); S.core = true; S.drag = 0.25; S.dt = 1 / 240; S.wall = chGlass;
+      for (let i = 0; i < n; i++){ S.q[i] = i % 2 ? -1 : 1; S.x[i] = (R() * 2 - 1) * 2.6; S.y[i] = (R() * 2 - 1) * 2.6; S.z[i] = (R() * 2 - 1) * 2.6;
+        S.vx[i] = chGauss(R) * 0.8; S.vy[i] = chGauss(R) * 0.8; S.vz[i] = chGauss(R) * 0.8; }
+      // (no two placed within a core of each other: moved apart before the first step)
+      for (let it = 0; it < 40; it++) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++){ const dx = S.x[i] - S.x[j], dy = S.y[i] - S.y[j], dz = S.z[i] - S.z[j], d = Math.hypot(dx, dy, dz);
+        if (d < GC_D){ const f = (GC_D - d) / 2 / (d || 1); S.x[i] += dx * f; S.y[i] += dy * f; S.z[i] += dz * f; S.x[j] -= dx * f; S.y[j] -= dy * f; S.z[j] -= dz * f; } }
+    } else if (kind === 'lines'){
+      const sets = [[[-1.2, 0, 0, 1], [1.2, 0, 0, -1]], [[-1.2, 0, 0, 1], [1.2, 0, 0, 1]], [[-1, 0, 0, 2], [1.2, 0, 0, -1]], [[-1, 0, -1, 1], [1, 0, -1, -1], [1, 0, 1, 1], [-1, 0, 1, -1]], null];
+      let C = sets[lv - 1]; if (!C){ C = []; for (let k = 0; k < 5; k++) C.push([(R() * 2 - 1) * 2, (R() * 2 - 1) * 1.2, (R() * 2 - 1) * 2, k % 2 ? -1 : 1 + (R() < 0.5 ? 1 : 0)]); }
+      const nt = 24; S = chBody(C.length + nt); S.mutual = false; S.drag = 4; S.dt = 1 / 300; S.eps = 0.05; S.wall = chGlass; S.nf = C.length;
+      C.forEach(([x, y, z, q], i) => { S.x[i] = x; S.y[i] = y; S.z[i] = z; S.q[i] = q; S.fixed[i] = 1; });
+      for (let k = 0; k < nt; k++){ const i = C.length + k; S.q[i] = 0.02; S.m[i] = 0.02; chTestAt(S, i, R); }
+      S.lines = chLines(S); S.R = R;
+    } else if (kind === 'magnet'){
+      const B0 = 6, bottle = lv >= 4, n = [4, 6, 4, 60, 120][lv - 1]; S = chBody(n); S.mutual = false; S.dt = 1 / 400; S.B0 = B0; S.lv = lv;
+      S.Bf = bottle ? chBottle(B0, 2) : () => [0, B0, 0]; if (lv === 3) S.E0 = [1.8, 0, 0];
+      for (let i = 0; i < n; i++){ S.q[i] = i % 2 ? -1 : 1;
+        if (!bottle){ const v = 1.6 + 0.4 * (i >> 1), a = R() * 2 * Math.PI; S.x[i] = (i % 2 ? 1.2 : -1.2) + (lv === 3 ? 0 : 0); S.z[i] = lv === 3 ? -2.6 : (i >> 1) * 1.4 - 0.7; S.y[i] = lv === 2 ? -2.5 : 0;
+          S.vx[i] = v * Math.cos(a); S.vz[i] = v * Math.sin(a); S.vy[i] = lv === 2 ? 0.5 + 0.3 * (i >> 1) : 0; }
+        else { let dx, dy, dz, l2; do { dx = R() * 2 - 1; dy = R() * 2 - 1; dz = R() * 2 - 1; l2 = dx * dx + dy * dy + dz * dz; } while (l2 > 1 || l2 < 1e-4);
+          const k = 1.5 / Math.sqrt(l2); S.vx[i] = dx * k; S.vy[i] = dy * k; S.vz[i] = dz * k; S.x[i] = (R() - 0.5) * 0.4; S.z[i] = (R() - 0.5) * 0.4; } }
+      S.Bmax = bottle ? B0 * (1 + 3.5 * 3.5 / 4) : B0; S.cyc = []; S.drift0 = null;
+      S.tr = []; for (let i = 0; i < Math.min(n, bottle ? 8 : n); i++) S.tr.push({ i, p: [] }); S.trDT = 0.02; S.trN = bottle ? 160 : 260; S.trT = 0;
+      S.watch = chMagWatch; for (let i = 0; i < n; i++) S.cyc.push({ ang: 0, laps: 0, T: 0, last: null });
+    } else if (kind === 'conductor'){
+      const shape = [{ R: 2.6 }, { R: 2.6 }, { h: [2, 2, 2] }, { h: [3.4, 0.3, 0.3] }, { R: 2.6 }][lv - 1], n = [12, 32, 100, 100, 200][lv - 1];
+      S = chBody(n); S.shape = shape; S.wall = chShape(shape); S.drag = 0.5; S.dt = 1 / 300; S.eps = 0.02;
+      for (let i = 0; i < n; i++){ S.q[i] = 4 / Math.sqrt(n); S.x[i] = (R() * 2 - 1) * 0.6; S.y[i] = (R() * 2 - 1) * 0.6; S.z[i] = (R() * 2 - 1) * 0.6; }
+    } else if (kind === 'rutherford'){
+      const v = [4, 3.5, 3, 2.6, 2.2][lv - 1], qQ = 2; S = chBody(1 + 160); S.mutual = false; S.dt = 1 / 1500; S.v0 = v; S.qQ = qQ; S.bmax = 0.8;
+      S.d = 2 * qQ / (v * v); S.fixed[0] = 1; S.q[0] = qQ; S.hist = new Float64Array(9); S.fired = 0; S.out = 0; S.back = 0; S.R = R; S.next = 0;
+      for (let i = 1; i < S.n; i++){ S.q[i] = 1; S.gone[i] = 1; }
+      S.watch = chRuthWatch;
+    } else {
+      const n = [16, 24, 32, 40, 48][lv - 1]; S = chBody(n); S.mutual = false; S.dt = 1 / 400; S.Bf = chDipole(-417); S.RE = 0.6;   // (the moment pointing south, as the Earth's does: the field at the equator points north)
+      for (let i = 0; i < n; i++){ S.q[i] = i % 2 ? -1 : 1; const a = R() * 2 * Math.PI, r0 = 2.3 + 0.5 * R(); S.x[i] = r0 * Math.cos(a); S.z[i] = r0 * Math.sin(a);
+        // (moving every way about the field, at 50° to 90° from it: speed 4, the field's own direction at the equator straight down)
+        const al = (50 + 40 * R()) * Math.PI / 180, ph = R() * 2 * Math.PI, e1 = [-Math.sin(a), 0, Math.cos(a)], e2 = [Math.cos(a), 0, Math.sin(a)], v = 4;
+        S.vy[i] = v * Math.cos(al) * (R() < 0.5 ? 1 : -1); S.vx[i] = v * Math.sin(al) * (Math.cos(ph) * e1[0] + Math.sin(ph) * e2[0]); S.vz[i] = v * Math.sin(al) * (Math.cos(ph) * e1[2] + Math.sin(ph) * e2[2]); }
+      S.az0 = []; for (let i = 0; i < n; i++) S.az0.push({ last: Math.atan2(S.z[i], S.x[i]), sum: 0 });
+      S.tr = []; for (let i = 0; i < Math.min(n, 12); i++) S.tr.push({ i, p: [] }); S.trDT = 0.03; S.trN = 140; S.trT = 0;
+      S.watch = chBeltWatch; S.wall = (S2, i) => { if (Math.hypot(S2.x[i], S2.y[i], S2.z[i]) < S2.RE) S2.gone[i] = 1; };
+      S.lines = chDipoleLines();
+    }
+    Object.assign(S, { idx, lv, kind, run, at: performance.now() }); return S;
+  }
+  // FIELD LINES: a test charge set where it starts its ride (near a positive charge, a little off it)
+  function chTestAt(S, i, R){ const pos = []; for (let j = 0; j < S.nf; j++) if (S.q[j] > 0) pos.push(j); const j = pos[Math.floor(R() * pos.length)];
+    let dx, dy, dz, l2; do { dx = R() * 2 - 1; dy = R() * 2 - 1; dz = R() * 2 - 1; l2 = dx * dx + dy * dy + dz * dz; } while (l2 > 1 || l2 < 1e-4);
+    const k = 0.25 / Math.sqrt(l2); S.x[i] = S.x[j] + dx * k; S.y[i] = S.y[j] + dy * k; S.z[i] = S.z[j] + dz * k; S.vx[i] = S.vy[i] = S.vz[i] = 0; S.gone[i] = 0; }
+  // the lines: from each positive charge 14 a unit of its charge, even over the sphere, stepped along the field until they reach a negative
+  // charge or leave the cube; from the negatives what the positives did not bring them, stepped against the field
+  function chLines(S){
+    const F = (x, y, z) => { let ex = 0, ey = 0, ez = 0; for (let j = 0; j < S.nf; j++){ const dx = x - S.x[j], dy = y - S.y[j], dz = z - S.z[j], r2 = dx * dx + dy * dy + dz * dz, k = S.q[j] / (r2 * Math.sqrt(r2)); ex += dx * k; ey += dy * k; ez += dz * k; } return [ex, ey, ez]; };
+    const out = [], ended = new Float64Array(S.nf); let toCharge = 0, total = 0;
+    const trace = (j, sgn, n) => { const g = Math.PI * (3 - Math.sqrt(5));
+      for (let k = 0; k < n; k++){ const yy = 1 - 2 * (k + 0.5) / n, rr = Math.sqrt(1 - yy * yy), a = k * g + j; let x = S.x[j] + 0.15 * rr * Math.cos(a), y = S.y[j] + 0.15 * yy, z = S.z[j] + 0.15 * rr * Math.sin(a);
+        const pts = []; let end = -1; total++;
+        for (let s = 0; s < 600; s++){ const e = F(x, y, z), L = Math.hypot(...e) || 1; x += sgn * 0.05 * e[0] / L; y += sgn * 0.05 * e[1] / L; z += sgn * 0.05 * e[2] / L;
+          if (Math.abs(x) > GV_H || Math.abs(y) > GV_H || Math.abs(z) > GV_H) break; if (s % 2 === 0) pts.push([x, y, z]);
+          for (let c = 0; c < S.nf; c++) if (c !== j && Math.sign(S.q[c]) === -sgn && Math.hypot(x - S.x[c], y - S.y[c], z - S.z[c]) < 0.12){ end = c; break; } if (end >= 0) break; }
+        if (end >= 0){ toCharge++; ended[end]++; } out.push({ pts, sgn }); } };
+    for (let j = 0; j < S.nf; j++) if (S.q[j] > 0) trace(j, 1, Math.round(14 * S.q[j]));
+    for (let j = 0; j < S.nf; j++) if (S.q[j] < 0){ const miss = Math.round(14 * -S.q[j]) - ended[j]; if (miss > 0) trace(j, -1, miss); }
+    S.toCharge = toCharge; S.nLines = total; return out;
+  }
+  // the Earth's field, a few of its lines in two planes, for the drawing
+  function chDipoleLines(){
+    const out = []; for (const ph of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) for (const L of [1.6, 2.6, 3.6]){
+      const pts = []; for (let k = 0; k <= 60; k++){ const la = -Math.PI / 2 + Math.PI * k / 60, r = L * Math.cos(la) ** 2; if (r < 0.6) continue; pts.push([r * Math.cos(la) * Math.cos(ph), r * Math.sin(la), r * Math.cos(la) * Math.sin(ph)]); }
+      out.push({ pts, sgn: 0 }); }
+    return out;
+  }
+  // A MAGNETIC FIELD's watch: each charge's turning timed once round (the angle of its motion across the field), the drift's start
+  // a charge's guiding centre's z in the uniform field B0 along y: r + (m/qB²)(v × B), the middle of the circle it is going round
+  // (the drift measured between these: measured between the charges themselves, the circling's own swing put 0.27 and 0.33 for 0.30)
+  const chGc = (S, i) => S.z[i] + S.m[i] / (S.q[i] * S.B0 * S.B0) * (S.vx[i] * S.B0);
+  function chMagWatch(S){
+    for (let i = 0; i < S.n; i++){ const C = S.cyc[i]; if (S.gone[i]) continue; const a = [S.vx[i], S.vz[i]];
+      if (C.last){ const d = Math.atan2(C.last[0] * a[1] - C.last[1] * a[0], C.last[0] * a[0] + C.last[1] * a[1]); C.ang += d; if (Math.abs(C.ang) >= 2 * Math.PI * (C.laps + 1)){ C.laps++; C.T = S.t / C.laps; } }
+      C.last = a;
+      if (S.lv >= 4 && Math.abs(S.y[i]) > 3.6) S.gone[i] = 1; }   // (out of the bottle's end: lost)
+    if (S.lv === 3 && !S.drift0 && S.t > 0) S.drift0 = S.cyc.map((C, i) => chGc(S, i));
+  }
+  function chRuthWatch(S, h){
+    // fire: one every 1/20 s, from the left, at a distance off the line even over a disc of bmax
+    S.next -= h; if (S.next <= 0){ S.next = 0.1; for (let i = 1; i < S.n; i++) if (S.gone[i]){ const R = S.R, b = S.bmax * Math.sqrt(R()), a = R() * 2 * Math.PI;
+        S.x[i] = -CH_FAR; S.y[i] = b * Math.cos(a); S.z[i] = b * Math.sin(a); S.vx[i] = S.v0; S.vy[i] = S.vz[i] = 0; S.gone[i] = 0; S.fired++; break; } }
+    for (let i = 1; i < S.n; i++){ if (S.gone[i]) continue; if (Math.hypot(S.x[i], S.y[i], S.z[i]) > CH_FAR + 0.1){ const th = Math.acos(Math.max(-1, Math.min(1, S.vx[i] / Math.hypot(S.vx[i], S.vy[i], S.vz[i]))));
+        S.hist[Math.min(8, Math.floor(th / (Math.PI / 9)))]++; S.out++; if (th > Math.PI / 2) S.back++; S.gone[i] = 1; } }
+  }
+  // Rutherford's share past θ for this beam: (b(θ)/bmax)², b(θ) = (d/2)·cot(θ/2), all of it below the angle bmax gives
+  // (fired from CH_FAR off the cube and counted there, the nucleus's push at that distance a twentieth of the slowest beam's energy or less: fired
+  // from the cube's side, 3.8 off, the slowest beam's share thrown back read 21.6% against Rutherford's 26.7%, the push not yet small there)
+  const CH_FAR = 16;
+  const chRuthPast = (S, th) => Math.min(1, Math.pow(S.d / 2 / Math.tan(th / 2) / S.bmax, 2));
+  function chBeltWatch(S){
+    for (let i = 0; i < S.n; i++){ if (S.gone[i]) continue; const A = S.az0[i], a = Math.atan2(S.z[i], S.x[i]); let d = a - A.last; d = ((d + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; A.sum -= d; A.last = a; }   // (east the way the Earth turns, a positive turn about +y: −atan2(z, x))
+  }
+  // the crystal's order: each ion's count of others within 1.3 cores, opposite and like; and the energy a pair
+  // a perfect block of rock salt of this many ions (4×4×4, 4×4×6, 4×4×8, 4×5×8, 6×6×6): each ion's count of neighbours, fewer at its faces
+  const CH_BLOCK = { 64: [4, 4, 4], 96: [4, 4, 6], 128: [4, 4, 8], 160: [4, 5, 8], 216: [6, 6, 6] };
+  const chBlockN = n => { const [a, b, c] = CH_BLOCK[n]; return 2 * ((a - 1) * b * c + a * (b - 1) * c + a * b * (c - 1)) / n; };
+  function chOrder(S){
+    let op = 0, li = 0, U = 0; const n = S.n, c2 = (S.cut || 1.45 * GC_D) ** 2;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++){ const dx = S.x[i] - S.x[j], dy = S.y[i] - S.y[j], dz = S.z[i] - S.z[j], r2 = dx * dx + dy * dy + dz * dz, r = Math.sqrt(r2);
+      U += S.q[i] * S.q[j] / r + GC_B / Math.pow(r2, 4.5); if (r2 < c2){ if (S.q[i] * S.q[j] < 0) op += 2; else li += 2; } }
+    return { op: op / n, li: li / n, U: U / (n / 2) };
+  }
+  function chConductor(S){
+    let at = 0, ex = 0, ey = 0, ez = 0, U = 0; const sh = S.shape, n = S.n;
+    for (let i = 0; i < n; i++){ const x = S.x[i], y = S.y[i], z = S.z[i], r = Math.hypot(x, y, z);
+      const on = sh.R ? r > sh.R - 0.05 : Math.max(Math.abs(x) - sh.h[0], Math.abs(y) - sh.h[1], Math.abs(z) - sh.h[2]) > -0.05; if (on) at++;
+      const k = S.q[i] / (r * r * r || 1e-9); ex -= x * k; ey -= y * k; ez -= z * k;
+      for (let j = i + 1; j < n; j++) U += S.q[i] * S.q[j] / Math.hypot(x - S.x[j], y - S.y[j], z - S.z[j]); }
+    // (against the field just outside it, at 1.15 of its reach along x, from the same charges)
+    let ox = 0, oy = 0, oz = 0; const X = 1.15 * (sh.R || sh.h[0]); for (let i = 0; i < n; i++){ const dx = X - S.x[i], dy = -S.y[i], dz = -S.z[i], r = Math.hypot(dx, dy, dz), k = S.q[i] / (r * r * r); ox += dx * k; oy += dy * k; oz += dz * k; }
+    const scale = Math.hypot(ox, oy, oz);
+    // (the energy as if every charge were 1 on a sphere of radius 1: Thomson's numbers)
+    const thomson = sh.R ? U / (S.q[0] * S.q[0]) * sh.R : null;
+    // (the cube: the share within 0.5 of a corner, against that share of its surface; the rod: within 0.5 of an end)
+    let corner = null, cornerArea = null;
+    if (!sh.R){ const h = sh.h; let k = 0; for (let i = 0; i < n; i++){ const ax = Math.abs(S.x[i]), ay = Math.abs(S.y[i]), az = Math.abs(S.z[i]);
+        if (h[1] < 1 ? ax > h[0] - 0.5 : (ax > h[0] - 0.5) + (ay > h[1] - 0.5) + (az > h[2] - 0.5) >= 3) k++; } corner = k / n;
+      cornerArea = h[1] < 1 ? (2 * (4 * 0.5 * 2 * h[1] + 4 * h[1] * h[2])) / (8 * h[0] * h[1] + 8 * h[0] * h[2] + 8 * h[1] * h[2]) : 8 * 3 * 0.25 / (6 * 4 * h[0] * h[0]); }
+    return { at: at / n, inside: Math.hypot(ex, ey, ez) / scale, thomson, corner, cornerArea };
+  }
+  function chOf(c, r){
+    const key = gkey(c, r); let S = CHS.get(key);
+    if (S){ CHS.delete(key); CHS.set(key, S); } else { const idx = boardIdx(c, r); S = chNew(idx, chLevel(idx)); CHS.set(key, S); if (CHS.size > CH_CAP) CHS.delete(CHS.keys().next().value); }
+    return S;
+  }
+  const CH_RUN = { crystal: 70, lines: 0, magnet: 30, conductor: 40, rutherford: 0, belts: 120 };
+  function chAdvance(S, framed){
+    const now = performance.now(), want = Math.min(CH_CATCH, (now - S.at) / 1000); S.at = now;
+    const f = (typeof window !== 'undefined' && window.FIELD_WORLD && window.FIELD_WORLD.frameNo) || Math.floor(now / 16);
+    if (f !== chFrame){ chFrame = f; chUsed = 0; }
+    if (!framed && chUsed > CH_MS) return;
+    const t0 = performance.now(); let left = want, k = 0; while (left > 1e-9 && k++ < 3000){ const h = Math.min(chH(S), left); chStep(S, h); left -= h; }
+    chUsed += performance.now() - t0;
+    if (S.kind === 'lines'){ for (let i = S.nf; i < S.n; i++){ let near = false; for (let j = 0; j < S.nf; j++) if (S.q[j] < 0 && Math.hypot(S.x[i] - S.x[j], S.y[i] - S.y[j], S.z[i] - S.z[j]) < 0.15) near = true;
+        if (near || Math.abs(S.x[i]) > GV_H - 0.2 || Math.abs(S.z[i]) > GV_H - 0.2 || Math.abs(S.y[i]) > GV_H - 0.2 || S.t - (S.born ? S.born[i] || 0 : 0) > 12){ chTestAt(S, i, S.R); (S.born || (S.born = []))[i] = S.t; } } }
+    const end = S.kind === 'magnet' ? [20, 9, 14, 30, 30][S.lv - 1] : CH_RUN[S.kind]; if (end && S.t > end){ const T = chNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
+  }
+  function chItems(S){
+    const out = frameItems(EDGE).slice(), dot = (x, y, z, s, col) => { if (gvIn(x, y, z)) out.push({ kind: 'gvDot', ...UV(x, y, z), scale: s * K, color: col }); };
+    if (S.lines) for (const L of S.lines) for (let k = 0; k < L.pts.length; k += 2){ const P = L.pts[k]; dot(P[0], P[1], P[2], 0.035, L.sgn ? 0xd8c690 : 0x6f8fb8); }
+    if (S.tr) for (const T of S.tr){ const col = S.q[T.i] > 0 ? 0xd88a7a : 0x7a9ad8; for (let k = 0; k < T.p.length; k += 2){ const P = T.p[k]; dot(P[0], P[1], P[2], 0.04, col); } }
+    if (S.kind === 'conductor'){ const sh = S.shape; if (sh.R){ for (let k = 0; k < 72; k++){ const a = k * Math.PI / 36; dot(sh.R * Math.cos(a), 0, sh.R * Math.sin(a), 0.03, 0x8a96a8); dot(sh.R * Math.cos(a), sh.R * Math.sin(a), 0, 0.03, 0x8a96a8); } }
+      else { const h = sh.h; for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (let k = 0; k <= 20; k++){ const t = -1 + k / 10; dot(t * h[0], sy * h[1], sx * h[2], 0.03, 0x8a96a8); dot(sx * h[0], t * h[1], sy * h[2], 0.03, 0x8a96a8); dot(sx * h[0], sy * h[1], t * h[2], 0.03, 0x8a96a8); } } }
+    if (S.kind === 'belts') out.push({ kind: 'gvBall', ...UV(0, 0, 0), scale: 2 * S.RE * K, color: 0x3a7fd0 });
+    if (S.kind === 'rutherford'){
+      const tot = Math.max(1, S.out); let peak = 1; const want = []; for (let b = 0; b < 9; b++){ const a = b * Math.PI / 9, c = (b + 1) * Math.PI / 9; want.push(chRuthPast(S, a) - chRuthPast(S, c)); }
+      for (let b = 0; b < 9; b++) peak = Math.max(peak, S.hist[b] / tot, want[b]);
+      for (let b = 0; b < 9; b++){ const u = (b + 0.5) / 9, hh = 0.85 * 2 * GV_H * Math.sqrt(S.hist[b] / tot / peak), hw = 0.85 * 2 * GV_H * Math.sqrt(want[b] / peak);   // (on a square-root scale, so the few thrown back can be seen)
+        out.push(floorBar(u, 0.7 * 2 * GV_H / 9, hh, 0xff8a5a)); out.push({ kind: 'gvDot', ...UV(-GV_H + u * 2 * GV_H, -GV_H + hw, GV_H + 0.6), scale: 0.14 * K, color: GL_GOLD }); } }
+    for (let i = 0; i < S.n; i++){ if (S.gone[i]) continue; const x = S.x[i], y = S.y[i], z = S.z[i]; if (!gvIn(x, y, z)) continue;
+      const col = S.q[i] > 0 ? CH_POS : CH_NEG;
+      if (S.fixed[i]) out.push({ kind: 'gvStar', ...UV(x, y, z), scale: (0.18 + 0.06 * Math.abs(S.q[i])) * K, color: S.kind === 'rutherford' ? GL_GOLD : col });
+      else out.push({ kind: S.kind === 'crystal' ? 'gvBall' : 'gvDot', ...UV(x, y, z), scale: (S.kind === 'crystal' ? GC_D * 0.8 : S.kind === 'lines' ? 0.09 : S.kind === 'conductor' ? 0.16 : 0.1) * K, color: col }); }
+    return out;
+  }
+  const charge = {
+    name: 'Charge lab',
+    realtime: true,
+    get frameFit(){ try { const F = fitCube(); if (F) return F.af; } catch {} return 3; },
+    get frameLift(){ try { const F = fitCube(); if (F) return F.rows; } catch {} return 1; },
+    pitchFloor: 3,
+    pitchMax: 89,
+    fitView(F){ F.st.pitch = 50; zoomBoardToFit(); },
+    cellFar: { light: 0x1a2433, dark: BASE },
+    itemMinPx: 3,
+    itemGeometries: {
+      zgBar: T => new T.BoxGeometry(1, 1, 1),
+      zgGlass: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.opacity = 0.05; g.userData.unlit = true; return g; },
+      glBar: T => new T.BoxGeometry(1, 1, 1),
+      gvBall: T => new T.SphereGeometry(0.5, 16, 12),
+      gvStar: T => { const g = new T.SphereGeometry(0.5, 16, 12); g.userData.unlit = true; return g; },
+      gvDot: T => { const g = new T.SphereGeometry(0.5, 6, 4); g.userData.unlit = true; return g; },
+    },
+    cellGrid(){ return { n: 1, colors: [BASE] }; },
+    cellItems(c, r){ const S = chOf(c, r); chAdvance(S, !!(CHLIVE && CHLIVE.c === c && CHLIVE.r === r)); return chItems(S); },
+    menu: [{ head: 'Charge lab', items: [{ label: CHL.item.label, title: CHL.item.title, on(){ CHL.item.on(); CHS.clear(); try { fieldItemsChanged(); } catch {} } }, CHPICK.item] }],
+    cellTitle(c, r){
+      const S = chOf(c, r), ts = Math.round(S.t) + ' s';
+      if (S.kind === 'crystal'){ const O = chOrder(S); return 'Charge lab — a crystal: ' + S.n + ' ions, + and −, cooling · about each ion ' + O.op.toFixed(1) + ' of the other sign and ' + O.li.toFixed(1) + ' alike (a perfect block of rock salt this size: '
+        + chBlockN(S.n).toFixed(1) + ' and 0; cooled this fast it sets in pieces) · ' + ts; }
+      if (S.kind === 'lines') return 'Charge lab — field lines: ' + ['a dipole', 'two alike', '+2 and −1', 'a square of four', 'five at random'][S.lv - 1] + ' · 14 lines for each unit of charge (Gauss\'s law), '
+        + S.toCharge + ' of ' + S.nLines + ' ending on a charge, the rest going out; small charges riding them · ' + ts;
+      if (S.kind === 'magnet'){ const T = S.cyc.filter((C, i) => C.T > 0 && !S.gone[i]), want = 2 * Math.PI / S.B0;
+        if (S.lv <= 2) return 'Charge lab — a magnetic field' + (S.lv === 2 ? ', charges moving along it too (helices)' : '') + ': + turning one way, − the other · once round ' + (T.length ? (T.reduce((a, C) => a + C.T, 0) / T.length).toFixed(3) : '…') + ' s (2πm/qB: ' + want.toFixed(3) + ') · ' + ts;
+        if (S.lv === 3){ const d = S.drift0 && S.t > 1 ? [0, 1].map(s => { let a = 0, c = 0; for (let i = s; i < S.n; i += 2){ a += chGc(S, i) - S.drift0[i]; c++; } return a / c / S.t; }) : null;
+          return 'Charge lab — crossed fields: E across B · + and − drifting the same way at ' + (d ? d.map(v => v.toFixed(2)).join(' and ') : '…') + ' (E/B: ' + (S.E0[0] / S.B0).toFixed(2) + ') · ' + ts; }
+        const held = S.cyc.filter((C, i) => !S.gone[i]).length; return 'Charge lab — a magnetic bottle, the field ' + (S.Bmax / S.B0).toFixed(1) + '× as strong at its ends · ' + held + ' of ' + S.n + ' held ('
+          + Math.round(100 * held / S.n) + '%; outside the loss cone, √(1 − B0/Bmax): ' + Math.round(100 * Math.sqrt(1 - S.B0 / S.Bmax)) + '%) · ' + ts; }
+      if (S.kind === 'conductor'){ const C = chConductor(S), nm = ['twelve on a sphere', 'thirty-two on a sphere', 'a cube', 'a rod', 'two hundred on a sphere'][S.lv - 1];
+        return 'Charge lab — a conductor, ' + nm + ' · ' + Math.round(100 * C.at) + '% at the surface · the field at the middle ' + C.inside.toFixed(3) + ' of the field outside'
+          + (C.thomson != null && S.n <= 32 ? ' · energy ' + C.thomson.toFixed(3) + ' (Thomson\'s least: ' + (S.n === 12 ? '49.165' : '412.261') + ')' : '')
+          + (C.corner != null ? ' · ' + Math.round(100 * C.corner) + '% at its ' + (S.lv === 4 ? 'ends' : 'corners') + ', which are ' + Math.round(100 * C.cornerArea) + '% of its surface' : '') + ' · ' + ts; }
+      if (S.kind === 'rutherford') return 'Charge lab — Rutherford\'s foil: ' + S.out + ' alpha particles past a nucleus · ' + (S.out ? (100 * S.back / S.out).toFixed(1) : '…') + '% thrown back past 90° (Rutherford: '
+        + (100 * chRuthPast(S, Math.PI / 2)).toFixed(1) + '%) · bars counted, gold his law · ' + ts;
+      let w = 0, e = 0, wn = 0, en = 0; for (let i = 0; i < S.n; i++){ if (S.gone[i]) continue; const s = S.az0[i].sum; if (S.q[i] > 0){ if (s < 0) w++; else e++; } else { if (s < 0) wn++; else en++; } }   // (east positive)
+      return 'Charge lab — Earth\'s belts: charges bouncing pole to pole along the field and drifting round the Earth · + drifting west ' + w + ', east ' + e + ' · − west ' + wn + ', east ' + en + ' · ' + ts;
+    },
+    onReset(c, r){ CHS.delete(gkey(c, r)); CHLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
+    onFramed(c, r){ CHLIVE = c == null ? null : { c, r }; },
+    onCellTap(c, r, u, v){ const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1); return !off && !!(CHLIVE && CHLIVE.c === c && CHLIVE.r === r); },
+    drawIcon(ctx, sz){
+      ctx.fillStyle = '#0e1420'; ctx.fillRect(0, 0, sz, sz);
+      ctx.strokeStyle = '#d8c690'; ctx.lineWidth = Math.max(1, sz * 0.02);
+      for (const k of [-0.22, -0.11, 0.11, 0.22]){ ctx.beginPath(); ctx.moveTo(sz * 0.3, sz * 0.5); ctx.bezierCurveTo(sz * 0.4, sz * (0.5 + k * 2), sz * 0.6, sz * (0.5 + k * 2), sz * 0.7, sz * 0.5); ctx.stroke(); }
+      const dot = (x, y, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, sz * 0.08, 0, 7); ctx.fill(); };
+      dot(0.3, 0.5, '#ff6a5a'); dot(0.7, 0.5, '#5a8fff');
+    },
+    _debug: { CHS, CHPICK, chNew, chStep, chH, chField, chOrder, chConductor, chRuthPast, chOf, chItems, chAdvance, CH_KINDS, levelOf: (c, r) => chLevel(boardIdx(c, r)), get LIVE(){ return CHLIVE; }, set LIVE(v){ CHLIVE = v; } },
+  };
+  return [app, gas, gravity, charge];
 })();
 /* ═══ EDIT KIT (Oct 27: "what other needlessly complicated things could be removed?", then "remove dead code and the shared
    kits"): six games make their own boards in the bottom row (the tilt maze, Sokoban, tower defense, pinball, trick shots and
@@ -67581,7 +67894,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -67590,7 +67903,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
