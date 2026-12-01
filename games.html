@@ -30911,6 +30911,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
   addEventListener('pointerdown', () => { try { if (SND.on && window.getFieldApp() === app) ARCADE.audio(); } catch {} }, true);
 
   /* ─── DRAWING ─── */
+  // >>> LAB DRAWING: the cube's drawing the labs' worker takes too (`labWorkerSrc`), from here to its end mark
   const K = ZG_F / (2 * ZG_H);
   const UV = (x, y, z) => ({ u: 0.5 + x * K, v: 0.5 + z * K, lift: (y + ZG_H) * K + 0.012 });
   const bar = (x, y, z, sx, sy, sz, color, kind) => ({ kind: kind || 'zgBar', ...UV(x, y, z), scale: 1, sx: sx * K, sy: sy * K, sz: sz * K, color });
@@ -30923,6 +30924,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     out.push({ kind: 'zgGlass', ...UV(0, 0, 0), scale: 1, sx: Lh * K, sy: Lh * K, sz: Lh * K, color: 0x9fd0ff });   // (the glass, faintly)
     FRAME_ITEMS.set(col, out); return out;
   }
+  // <<< end of LAB DRAWING
   const ball = (x, y, z, r, color, kind) => ({ kind: kind || 'zgBall', ...UV(x, y, z), scale: 2 * r * K, color });
   /* INTO THE POCKET (Nov 30: "Add an animation to zero-g  balls falling in the pocket"): a ball caught by a corner went from the shot at once,
      the frame after it came within reach. Now, for SINK_T of the shot's own time, it slides from where it was caught into the corner point,
@@ -31048,6 +31050,9 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     _debug: { set ZW_LITE(v){ ZW_LITE = v; }, ZW, ZW_N, zgWorkers, zgWorkerSrc, zgPlanGen, SPEEDS, speedOf, glowOf, glowColor, endGame, BG, LV, PAR_K, heard, SND, zgSim, zgCands, zgFirst, rackOf, newGame, aimAt, finish, planGen, autoGame, itemsOf, parOf, left, bgOf, levelAt, boardIdx,
               ZG_CORNERS, ZG_H, ZG_R, levelOf: (c, r) => lvOf(c, r), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; } },
   };
+  // >>> LABS: Gas lab, Gravity lab and Charge lab, from here to its end mark, are also the labs' worker's text (`labWorkerSrc`, LABS ON
+  // THEIR OWN CORE below): nothing outside them may be used here when the worker runs it but the zero-g engine, the cube's drawing and the
+  // stand-ins the worker gives (a level, a seed, no sound, no menu); anything else only inside a function the worker never calls.
   /* ═══ GAS LAB (Nov 30: "Seems to me that this demo could be a playground to visualize many 3d phenomenon", then "New app, start with the gas
      and mixing"). Zero-g pool's cube made a playground for what many balls in a box do: its frame, glass, framing, balls and shadows, here in its
      closure, nothing copied. Every board is an experiment, by its number: even boards a gas, odd boards mixing; the level by its ring sets how many
@@ -31131,8 +31136,8 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
   // the piston's place at time t: from the glass at GL_H in to the 40% mark and back, at a steady speed (and its velocity)
   const glWall = t => { const k = (t / GL_PIST_T) % 2, f = k < 1 ? k : 2 - k; return GL_H - f * (1 - GL_PIST_V) * 2 * GL_H; };
   const glWallU = t => ((t / GL_PIST_T) % 2) < 1 ? -GL_PIST_U : GL_PIST_U;
-  function glNew(idx, lv, run = 0){
-    const kind = GPICK.kindOf(idx), big = kind === 'brown' ? 1 : 0, r0 = kind === 'cool' ? GL_COOL_R : GL_R, n = (kind === 'cool' ? GL_COOL_N : GL_N)[lv - 1] + big, R = rng(idx * 104729 + 17 + run * 7919);
+  function glNew(idx, lv, run = 0, kindIs){
+    const kind = kindIs || GPICK.kindOf(idx), big = kind === 'brown' ? 1 : 0, r0 = kind === 'cool' ? GL_COOL_R : GL_R, n = (kind === 'cool' ? GL_COOL_N : GL_N)[lv - 1] + big, R = rng(idx * 104729 + 17 + run * 7919);
     const x = new Float64Array(n), y = new Float64Array(n), z = new Float64Array(n), vx = new Float64Array(n), vy = new Float64Array(n), vz = new Float64Array(n);
     const red = new Uint8Array(n), rad = new Float64Array(n).fill(r0), mass = new Float64Array(n).fill(1);
     if (big){ rad[0] = GL_BIG * r0; mass[0] = GL_BIG * GL_BIG * GL_BIG; }
@@ -31233,17 +31238,17 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     const now = performance.now(), want = Math.min(GL_CATCH, (now - S.at) / 1000); S.at = now;
     const f = (typeof window !== 'undefined' && window.FIELD_WORLD && window.FIELD_WORLD.frameNo) || Math.floor(now / 16);
     if (f !== glFrame){ glFrame = f; glUsed = 0; }
-    if (!framed && glUsed > GL_MS) return;
+    if (!framed && glUsed > GL_MS) return 0;
     const t0 = performance.now(); let left = want; while (left > 1e-9){ const h = Math.min(GL_SUB, left); glStep(S, h); left -= h; }
     glUsed += performance.now() - t0;
     // (the pressure: the push given the glass over its area through the time, the piston's box shorter along x: 2·(2H)² + 4·(2H)·(W + H))
     S.pushT += want; S.pushA += want * (2 * (2 * GL_H) * (2 * GL_H) + 4 * (2 * GL_H) * (S.wall + GL_H));
     if (S.pushT >= 1){ S.pressure = S.push / S.pushA; S.push = 0; S.pushT = 0; S.pushA = 0; }
-    if (framed) glSound(S, want);
     if (S.kind === 'mix'){ S.mixed = glMixed(S); if (S.mixed > GL_MIXED){ if (!S.mixedAt) S.mixedAt = now; } else S.mixedAt = 0; }
-    if ((S.kind === 'gas' && S.t > 60) || (S.kind === 'brown' && S.t > 90) || (S.kind === 'cool' && S.t > GL_COOL_T) || (S.kind === 'piston' && S.t > 2 * GL_PIST_T * GL_PIST_RUNS)){ const T = glNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
+    if ((S.kind === 'gas' && S.t > 60) || (S.kind === 'brown' && S.t > 90) || (S.kind === 'cool' && S.t > GL_COOL_T) || (S.kind === 'piston' && S.t > 2 * GL_PIST_T * GL_PIST_RUNS)){ const T = glNew(S.idx, S.lv, S.run + 1, S.kind); Object.assign(S, T); }
     if (S.kind === 'cool'){ S.clumpT = (S.clumpT || 0) + want; if (S.clumpT > 0.5){ S.clumpT = 0; S.clumped = glClumped(S); } }
-    if (S.kind === 'mix' && S.mixedAt && now - S.mixedAt > 4000){ const T = glNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
+    if (S.kind === 'mix' && S.mixedAt && now - S.mixedAt > 4000){ const T = glNew(S.idx, S.lv, S.run + 1, S.kind); Object.assign(S, T); }
+    return want;   // (the time stepped: the board brought in is heard for it, LABS ON THEIR OWN CORE)
   }
   const lerp3 = (a, b, t) => { const A = [(a >> 16) & 255, (a >> 8) & 255, a & 255], B = [(b >> 16) & 255, (b >> 8) & 255, b & 255];
     return (Math.round(A[0] + (B[0] - A[0]) * t) << 16) | (Math.round(A[1] + (B[1] - A[1]) * t) << 8) | Math.round(A[2] + (B[2] - A[2]) * t); };
@@ -31288,6 +31293,19 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     }
     return out;
   }
+  function glTitle(S){   // (the board's title from its state: on the page, or in the labs' worker, LABS ON THEIR OWN CORE)
+      let e2 = 0; for (let i = 0; i < S.n; i++) e2 += S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i];
+      const T = e2 / S.n / 3;   // (the gas and mixing boards: one mass, so the mean of v² over three)
+      if (S.kind === 'brown') return 'Gas lab — Brownian motion: one heavy ball among ' + (S.n - 1) + ' · it has wandered ' + S.walked.toFixed(1) + ' along its way, and is '
+        + Math.hypot(S.x[0], S.y[0], S.z[0]).toFixed(1) + ' from where it began (the gold trail) · ' + Math.round(S.t) + ' s';
+      if (S.kind === 'piston') return 'Gas lab — a wall that moves: ' + S.n + ' balls, the gold wall ' + (glWallU(S.t) < 0 ? 'squeezing' : 'letting out') + ' · volume '
+        + Math.round(100 * (S.wall + GL_H) / (2 * GL_H)) + '% · temperature ' + T.toFixed(2) + ' (' + (T / S.T0).toFixed(2) + '× the start) · pressure ' + S.pressure.toFixed(3) + ' · ' + Math.round(S.t) + ' s';
+      if (S.kind === 'cool') return 'Gas lab — a granular gas cooling: ' + S.n + ' balls, each touch giving back ' + Math.round(100 * S.e) + '% of its speed · energy '
+        + Math.round(100 * glEnergy(S) / S.e0) + '% left (gold bar) · ' + Math.round(100 * (S.clumped || 0)) + '% in clumps · ' + Math.round(S.t) + ' s';
+      return S.kind === 'gas'
+        ? 'Gas lab — a gas of ' + S.n + ' balls · the speeds (bars) settling into Maxwell\'s law (gold) · temperature ' + T.toFixed(2) + ' · pressure ' + S.pressure.toFixed(3) + ' · ' + Math.round(S.t) + ' s'
+        : 'Gas lab — mixing ' + S.n + ' balls, red and blue · ' + Math.round(100 * S.mixed) + '% mixed (gold bar) · ' + Math.round(S.t) + ' s';
+  }
   const gas = {
     name: 'Gas lab',
     realtime: true,
@@ -31307,22 +31325,10 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       glPlate: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.opacity = 0.35; return g; },
     },
     cellGrid(){ return { n: 1, colors: [BASE] }; },
-    cellItems(c, r){ const S = glOf(c, r); glAdvance(S, !!(GLIVE && GLIVE.c === c && GLIVE.r === r)); return glItems(S); },
+    cellItems(c, r){ return LABW.items('gas', c, r); },
     menu: [{ head: 'Gas lab', items: [{ label: GDL.item.label, title: GDL.item.title, on(){ GDL.item.on(); GLS.clear(); try { fieldItemsChanged(); } catch {} } }, GPICK.item, GSND.item] }],
-    cellTitle(c, r){
-      const S = glOf(c, r); let e2 = 0; for (let i = 0; i < S.n; i++) e2 += S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i] + S.vz[i] * S.vz[i];
-      const T = e2 / S.n / 3;   // (the gas and mixing boards: one mass, so the mean of v² over three)
-      if (S.kind === 'brown') return 'Gas lab — Brownian motion: one heavy ball among ' + (S.n - 1) + ' · it has wandered ' + S.walked.toFixed(1) + ' along its way, and is '
-        + Math.hypot(S.x[0], S.y[0], S.z[0]).toFixed(1) + ' from where it began (the gold trail) · ' + Math.round(S.t) + ' s';
-      if (S.kind === 'piston') return 'Gas lab — a wall that moves: ' + S.n + ' balls, the gold wall ' + (glWallU(S.t) < 0 ? 'squeezing' : 'letting out') + ' · volume '
-        + Math.round(100 * (S.wall + GL_H) / (2 * GL_H)) + '% · temperature ' + T.toFixed(2) + ' (' + (T / S.T0).toFixed(2) + '× the start) · pressure ' + S.pressure.toFixed(3) + ' · ' + Math.round(S.t) + ' s';
-      if (S.kind === 'cool') return 'Gas lab — a granular gas cooling: ' + S.n + ' balls, each touch giving back ' + Math.round(100 * S.e) + '% of its speed · energy '
-        + Math.round(100 * glEnergy(S) / S.e0) + '% left (gold bar) · ' + Math.round(100 * (S.clumped || 0)) + '% in clumps · ' + Math.round(S.t) + ' s';
-      return S.kind === 'gas'
-        ? 'Gas lab — a gas of ' + S.n + ' balls · the speeds (bars) settling into Maxwell\'s law (gold) · temperature ' + T.toFixed(2) + ' · pressure ' + S.pressure.toFixed(3) + ' · ' + Math.round(S.t) + ' s'
-        : 'Gas lab — mixing ' + S.n + ' balls, red and blue · ' + Math.round(100 * S.mixed) + '% mixed (gold bar) · ' + Math.round(S.t) + ' s';
-    },
-    onReset(c, r){ GLS.delete(gkey(c, r)); GLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
+    cellTitle(c, r){ return LABW.title('gas', c, r); },
+    onReset(c, r){ GLS.delete(gkey(c, r)); LABW.reset('gas', gkey(c, r)); GLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
     onFramed(c, r){ GLIVE = c == null ? null : { c, r }; },
     onCellTap(c, r, u, v){ const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1); return !off && !!(GLIVE && GLIVE.c === c && GLIVE.r === r); },
     drawIcon(ctx, sz){
@@ -31333,7 +31339,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       const R = rng(7); for (let i = 0; i < 22; i++){ const x = a + 0.08 * sz + R() * (b - 0.1 * sz), y = a + R() * b, c = i < 11 ? '#e0443a' : '#3a6fe0';
         ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + (i < 11 ? 0 : 0), y, sz * 0.025, 0, 7); ctx.fill(); }
     },
-    _debug: { GLS, GPICK, GSND, glHeard, glSound, glWall, GL_PIST_V, GL_PIST_T, glNew, glStep, glMixed, glClumped, glEnergy, GL_KINDS, glOf, glItems, glAdvance, GL_N, GL_R, GL_H, levelOf: (c, r) => glLevel(boardIdx(c, r)), get LIVE(){ return GLIVE; }, set LIVE(v){ GLIVE = v; } },
+    _debug: { get LABW(){ return LABW; }, GLS, GPICK, GSND, glHeard, glSound, glWall, GL_PIST_V, GL_PIST_T, glNew, glStep, glMixed, glClumped, glEnergy, GL_KINDS, glOf, glItems, glAdvance, GL_N, GL_R, GL_H, levelOf: (c, r) => glLevel(boardIdx(c, r)), get LIVE(){ return GLIVE; }, set LIVE(v){ GLIVE = v; } },
   };
   /* ═══ GRAVITY LAB (Nov 30: "Create a new application for gravity"). Gas lab's cube, here in its closure, made a sky: bodies that pull one
      another by Newton's law, a = G·m·r/|r|³ (G = 1 in the box's own units), and nothing else: no glass to bounce off (the cube's frame is there
@@ -31440,8 +31446,8 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     let back = 0; [[-1, 0], [1, 0], [0, 0]].forEach(([a, b], i) => { back = Math.max(back, Math.hypot(S.x[i] - a, S.z[i] - b)); });
     return (GV_SD_FIT[name] = { reach, back, T });
   }
-  function gvNew(idx, lv, run = 0){
-    const kind = GVPICK.kindOf(idx), R = rng(idx * 7919 + 101 + run * 104729);
+  function gvNew(idx, lv, run = 0, kindIs){
+    const kind = kindIs || GVPICK.kindOf(idx), R = rng(idx * 7919 + 101 + run * 104729);
     let S;
     if (kind === 'kepler'){
       const np = lv + 1; S = gvBody(1 + np, 1 + np); S.eps = 0.02; S.dt = 1 / 600; S.rate = 1; S.GM = 40;
@@ -31543,7 +31549,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     const t0 = performance.now(); let left = want, k = 0; while (left > 1e-9 && k++ < 4000){ const h = Math.min(gvH(S), left); gvStep(S, h); left -= h; }
     gvUsed += performance.now() - t0;
     const end = S.kind === 'three' ? (S.name === 'pythagoras' ? 75 : S.name === 'lagrange' ? 60 : 0) : GV_RUN[S.kind];
-    if (end && S.t > end){ const T = gvNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
+    if (end && S.t > end){ const T = gvNew(S.idx, S.lv, S.run + 1, S.kind); Object.assign(S, T); }
   }
   // drawn inside the cube and a little past it; what has gone farther is not
   const gvIn = (x, y, z) => Math.abs(x) < GV_H * 1.1 && Math.abs(y) < GV_H * 1.1 && Math.abs(z) < GV_H * 1.1;
@@ -31944,30 +31950,8 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     const L = rcLim(); for (let k = 0; k < 96; k++){ const a = k * Math.PI / 48; out.push({ kind: 'gvDot', ...UV(S.x[0] + L * Math.cos(a), 0, S.z[0] + L * Math.sin(a)), scale: 0.03 * K, color: 0x8a96a8 }); }   // (grey, so not taken for torn grains)
     const r2 = (2 * GR_RC) ** 2; for (let i = 1; i < S.n; i++){ const dx = S.x[i] - S.mc[0], dy = S.y[i] - S.mc[1], dz = S.z[i] - S.mc[2]; S.col[i] = dx * dx + dy * dy + dz * dz < r2 ? 0xe8e2d0 : 0xff8a5a; }
   }
-  const gravity = {
-    name: 'Gravity lab',
-    realtime: true,
-    get frameFit(){ try { const F = fitCube(); if (F) return F.af; } catch {} return 3; },
-    get frameLift(){ try { const F = fitCube(); if (F) return F.rows; } catch {} return 1; },
-    pitchFloor: 3,
-    pitchMax: 89,
-    fitView(F){ F.st.pitch = 50; zoomBoardToFit(); },
-    cellFar: { light: 0x1a2433, dark: BASE },
-    itemMinPx: 3,
-    itemGeometries: {
-      zgBar: T => new T.BoxGeometry(1, 1, 1),
-      zgGlass: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.opacity = 0.05; g.userData.unlit = true; return g; },
-      zgShadow: T => { const g = new T.CylinderGeometry(0.5, 0.5, 0.01, 18); g.userData.opacity = 0.35; g.userData.unlit = true; return g; },
-      gvBall: T => new T.SphereGeometry(0.5, 16, 12),
-      gvStar: T => { const g = new T.SphereGeometry(0.5, 16, 12); g.userData.unlit = true; return g; },
-      gvDot: T => { const g = new T.SphereGeometry(0.5, 6, 4); g.userData.unlit = true; return g; },
-      gvMist: T => { const g = new T.SphereGeometry(0.5, 8, 6); g.userData.opacity = 0.3; g.userData.unlit = true; return g; },
-    },
-    cellGrid(){ return { n: 1, colors: [BASE] }; },
-    cellItems(c, r){ const S = gvOf(c, r); gvAdvance(S, !!(GVLIVE && GVLIVE.c === c && GVLIVE.r === r)); return gvItems(S); },
-    menu: [{ head: 'Gravity lab', items: [{ label: GVL.item.label, title: GVL.item.title, on(){ GVL.item.on(); GVS.clear(); try { fieldItemsChanged(); } catch {} } }, GVPICK.item] }],
-    cellTitle(c, r){
-      const S = gvOf(c, r), ts = Math.round(S.t) + ' s';
+  function gvTitle(S){   // (the board's title from its state: on the page, or in the labs' worker, LABS ON THEIR OWN CORE)
+      const ts = Math.round(S.t) + ' s';
       if (S.kind === 'column'){ const m = g => Math.hypot(g[0], g[1], g[2]), inS = S.body.parts.some(P => P.hole && Math.hypot(...S.probe) < P.hole);
         return 'Gravity lab — the column: ' + S.body.name + ' · the pull summed from each direction\'s column (gold) ' + m(S.gCol).toFixed(3) + ', Newton\'s mass by mass (white) ' + m(S.gNew).toFixed(3)
           + (inS ? ' · inside the shell every column has its equal opposite: no pull' : '') + ' · ' + ts; }
@@ -31997,8 +31981,31 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
         return 'Gravity lab — three bodies: ' + nm + ' · energy kept to ' + (100 * Math.abs(gvEnergy(S).E / S.E0 - 1)).toFixed(2) + '% · ' + ts; }
       if (S.kind === 'collapse'){ const E = gvEnergy(S); return 'Gravity lab — collapse: ' + S.n + ' bodies falling together from rest · virial ratio 2K/|W| ' + (2 * E.K / Math.abs(E.W)).toFixed(2) + ' (a settled cluster: about 1) · ' + ts; }
       return 'Gravity lab — two galaxies passing: ' + S.ng + ' stars each · ' + Math.round(100 * gvPulled(S)) + '% pulled out into tails and a bridge · ' + ts;
+  }
+  const gravity = {
+    name: 'Gravity lab',
+    realtime: true,
+    get frameFit(){ try { const F = fitCube(); if (F) return F.af; } catch {} return 3; },
+    get frameLift(){ try { const F = fitCube(); if (F) return F.rows; } catch {} return 1; },
+    pitchFloor: 3,
+    pitchMax: 89,
+    fitView(F){ F.st.pitch = 50; zoomBoardToFit(); },
+    cellFar: { light: 0x1a2433, dark: BASE },
+    itemMinPx: 3,
+    itemGeometries: {
+      zgBar: T => new T.BoxGeometry(1, 1, 1),
+      zgGlass: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.opacity = 0.05; g.userData.unlit = true; return g; },
+      zgShadow: T => { const g = new T.CylinderGeometry(0.5, 0.5, 0.01, 18); g.userData.opacity = 0.35; g.userData.unlit = true; return g; },
+      gvBall: T => new T.SphereGeometry(0.5, 16, 12),
+      gvStar: T => { const g = new T.SphereGeometry(0.5, 16, 12); g.userData.unlit = true; return g; },
+      gvDot: T => { const g = new T.SphereGeometry(0.5, 6, 4); g.userData.unlit = true; return g; },
+      gvMist: T => { const g = new T.SphereGeometry(0.5, 8, 6); g.userData.opacity = 0.3; g.userData.unlit = true; return g; },
     },
-    onReset(c, r){ GVS.delete(gkey(c, r)); GVLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
+    cellGrid(){ return { n: 1, colors: [BASE] }; },
+    cellItems(c, r){ return LABW.items('gravity', c, r); },
+    menu: [{ head: 'Gravity lab', items: [{ label: GVL.item.label, title: GVL.item.title, on(){ GVL.item.on(); GVS.clear(); try { fieldItemsChanged(); } catch {} } }, GVPICK.item] }],
+    cellTitle(c, r){ return LABW.title('gravity', c, r); },
+    onReset(c, r){ GVS.delete(gkey(c, r)); LABW.reset('gravity', gkey(c, r)); GVLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
     onFramed(c, r){ GVLIVE = c == null ? null : { c, r }; },
     onCellTap(c, r, u, v){ const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1); return !off && !!(GVLIVE && GVLIVE.c === c && GVLIVE.r === r); },
     drawIcon(ctx, sz){
@@ -32008,7 +32015,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       const dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, 7); ctx.fill(); };
       dot(0.5, 0.52, 0.08, '#f2c14e'); dot(0.83, 0.42, 0.04, '#6fb3ff'); dot(0.33, 0.6, 0.03, '#e8843a');
     },
-    _debug: { GVS, GVPICK, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, grNew, GR_SYS, rsNew, rsCount, rcNew, rcTogether, rcLim, slNew, SL_PASS, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
+    _debug: { get LABW(){ return LABW; }, GVS, GVPICK, gvNew, gvStep, gvAccel, gvH, gvEnergy, gvPulled, gvStir, gvSDfit, grNew, GR_SYS, rsNew, rsCount, rcNew, rcTogether, rcLim, slNew, SL_PASS, gjNew, gjClumped, gcNew, gcColumnPull, gcNewton, gcProbe, glzNew, glzTrace, glzMap, glzSource, GLZ_RE, GLZ_N, GLZ_W, GC_BODIES, gvOf, gvItems, gvAdvance, GV_KINDS, GV_THREE, GV_H, levelOf: (c, r) => gvLevel(boardIdx(c, r)), get LIVE(){ return GVLIVE; }, set LIVE(v){ GVLIVE = v; } },
   };
   /* ═══ CHARGE LAB (Dec 1: "What's next", then "A third lab"): electricity and magnetism in the same cube, here in its closure as Gas lab and
      Gravity lab are. Charges push and pull by Coulomb's law (k = 1: a = q·E/m, E = Σ qj·r/|r|³) and are turned by a magnetic field (the
@@ -32104,8 +32111,8 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     let nx = x - px, ny = y - py, nz = z - pz; const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L;
     S.x[i] = px; S.y[i] = py; S.z[i] = pz; const vn = S.vx[i] * nx + S.vy[i] * ny + S.vz[i] * nz; if (vn > 0){ S.vx[i] -= vn * nx; S.vy[i] -= vn * ny; S.vz[i] -= vn * nz; } };
   const chGauss = R => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R());
-  function chNew(idx, lv, run = 0){
-    const kind = CHPICK.kindOf(idx), R = rng(idx * 6007 + 31 + run * 7919); let S;
+  function chNew(idx, lv, run = 0, kindIs){
+    const kind = kindIs || CHPICK.kindOf(idx), R = rng(idx * 6007 + 31 + run * 7919); let S;
     if (kind === 'crystal'){
       const n = [64, 96, 128, 160, 216][lv - 1]; S = chBody(n); S.core = true; S.drag = 0.25; S.dt = 1 / 240; S.wall = chGlass;
       for (let i = 0; i < n; i++){ S.q[i] = i % 2 ? -1 : 1; S.x[i] = (R() * 2 - 1) * 2.6; S.y[i] = (R() * 2 - 1) * 2.6; S.z[i] = (R() * 2 - 1) * 2.6;
@@ -32249,7 +32256,7 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
     chUsed += performance.now() - t0;
     if (S.kind === 'lines'){ for (let i = S.nf; i < S.n; i++){ let near = false; for (let j = 0; j < S.nf; j++) if (S.q[j] < 0 && Math.hypot(S.x[i] - S.x[j], S.y[i] - S.y[j], S.z[i] - S.z[j]) < 0.15) near = true;
         if (near || Math.abs(S.x[i]) > GV_H - 0.2 || Math.abs(S.z[i]) > GV_H - 0.2 || Math.abs(S.y[i]) > GV_H - 0.2 || S.t - (S.born ? S.born[i] || 0 : 0) > 12){ chTestAt(S, i, S.R); (S.born || (S.born = []))[i] = S.t; } } }
-    const end = S.kind === 'magnet' ? [20, 9, 14, 30, 30][S.lv - 1] : CH_RUN[S.kind]; if (end && S.t > end){ const T = chNew(S.idx, S.lv, S.run + 1); Object.assign(S, T); }
+    const end = S.kind === 'magnet' ? [20, 9, 14, 30, 30][S.lv - 1] : CH_RUN[S.kind]; if (end && S.t > end){ const T = chNew(S.idx, S.lv, S.run + 1, S.kind); Object.assign(S, T); }
   }
   function chItems(S){
     const out = frameItems(EDGE).slice(), dot = (x, y, z, s, col) => { if (gvIn(x, y, z)) out.push({ kind: 'gvDot', ...UV(x, y, z), scale: s * K, color: col }); };
@@ -32268,6 +32275,27 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       if (S.fixed[i]) out.push({ kind: 'gvStar', ...UV(x, y, z), scale: (0.18 + 0.06 * Math.abs(S.q[i])) * K, color: S.kind === 'rutherford' ? GL_GOLD : col });
       else out.push({ kind: S.kind === 'crystal' ? 'gvBall' : 'gvDot', ...UV(x, y, z), scale: (S.kind === 'crystal' ? GC_D * 0.8 : S.kind === 'lines' ? 0.09 : S.kind === 'conductor' ? 0.16 : 0.1) * K, color: col }); }
     return out;
+  }
+  function chTitle(S){   // (the board's title from its state: on the page, or in the labs' worker, LABS ON THEIR OWN CORE)
+      const ts = Math.round(S.t) + ' s';
+      if (S.kind === 'crystal'){ const O = chOrder(S); return 'Charge lab — a crystal: ' + S.n + ' ions, + and −, cooling · about each ion ' + O.op.toFixed(1) + ' of the other sign and ' + O.li.toFixed(1) + ' alike (a perfect block of rock salt this size: '
+        + chBlockN(S.n).toFixed(1) + ' and 0; cooled this fast it sets in pieces) · ' + ts; }
+      if (S.kind === 'lines') return 'Charge lab — field lines: ' + ['a dipole', 'two alike', '+2 and −1', 'a square of four', 'five at random'][S.lv - 1] + ' · 14 lines for each unit of charge (Gauss\'s law), '
+        + S.toCharge + ' of ' + S.nLines + ' ending on a charge, the rest going out; small charges riding them · ' + ts;
+      if (S.kind === 'magnet'){ const T = S.cyc.filter((C, i) => C.T > 0 && !S.gone[i]), want = 2 * Math.PI / S.B0;
+        if (S.lv <= 2) return 'Charge lab — a magnetic field' + (S.lv === 2 ? ', charges moving along it too (helices)' : '') + ': + turning one way, − the other · once round ' + (T.length ? (T.reduce((a, C) => a + C.T, 0) / T.length).toFixed(3) : '…') + ' s (2πm/qB: ' + want.toFixed(3) + ') · ' + ts;
+        if (S.lv === 3){ const d = S.drift0 && S.t > 1 ? [0, 1].map(s => { let a = 0, c = 0; for (let i = s; i < S.n; i += 2){ a += chGc(S, i) - S.drift0[i]; c++; } return a / c / S.t; }) : null;
+          return 'Charge lab — crossed fields: E across B · + and − drifting the same way at ' + (d ? d.map(v => v.toFixed(2)).join(' and ') : '…') + ' (E/B: ' + (S.E0[0] / S.B0).toFixed(2) + ') · ' + ts; }
+        const held = S.cyc.filter((C, i) => !S.gone[i]).length; return 'Charge lab — a magnetic bottle, the field ' + (S.Bmax / S.B0).toFixed(1) + '× as strong at its ends · ' + held + ' of ' + S.n + ' held ('
+          + Math.round(100 * held / S.n) + '%; outside the loss cone, √(1 − B0/Bmax): ' + Math.round(100 * Math.sqrt(1 - S.B0 / S.Bmax)) + '%) · ' + ts; }
+      if (S.kind === 'conductor'){ const C = chConductor(S), nm = ['twelve on a sphere', 'thirty-two on a sphere', 'a cube', 'a rod', 'two hundred on a sphere'][S.lv - 1];
+        return 'Charge lab — a conductor, ' + nm + ' · ' + Math.round(100 * C.at) + '% at the surface · the field at the middle ' + C.inside.toFixed(3) + ' of the field outside'
+          + (C.thomson != null && S.n <= 32 ? ' · energy ' + C.thomson.toFixed(3) + ' (Thomson\'s least: ' + (S.n === 12 ? '49.165' : '412.261') + ')' : '')
+          + (C.corner != null ? ' · ' + Math.round(100 * C.corner) + '% at its ' + (S.lv === 4 ? 'ends' : 'corners') + ', which are ' + Math.round(100 * C.cornerArea) + '% of its surface' : '') + ' · ' + ts; }
+      if (S.kind === 'rutherford') return 'Charge lab — Rutherford\'s foil: ' + S.out + ' alpha particles past a nucleus · ' + (S.out ? (100 * S.back / S.out).toFixed(1) : '…') + '% thrown back past 90° (Rutherford: '
+        + (100 * chRuthPast(S, Math.PI / 2)).toFixed(1) + '%) · bars counted, gold his law · ' + ts;
+      let w = 0, e = 0, wn = 0, en = 0; for (let i = 0; i < S.n; i++){ if (S.gone[i]) continue; const s = S.az0[i].sum; if (S.q[i] > 0){ if (s < 0) w++; else e++; } else { if (s < 0) wn++; else en++; } }   // (east positive)
+      return 'Charge lab — Earth\'s belts: charges bouncing pole to pole along the field and drifting round the Earth · + drifting west ' + w + ', east ' + e + ' · − west ' + wn + ', east ' + en + ' · ' + ts;
   }
   const charge = {
     name: 'Charge lab',
@@ -32288,30 +32316,10 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       gvDot: T => { const g = new T.SphereGeometry(0.5, 6, 4); g.userData.unlit = true; return g; },
     },
     cellGrid(){ return { n: 1, colors: [BASE] }; },
-    cellItems(c, r){ const S = chOf(c, r); chAdvance(S, !!(CHLIVE && CHLIVE.c === c && CHLIVE.r === r)); return chItems(S); },
+    cellItems(c, r){ return LABW.items('charge', c, r); },
     menu: [{ head: 'Charge lab', items: [{ label: CHL.item.label, title: CHL.item.title, on(){ CHL.item.on(); CHS.clear(); try { fieldItemsChanged(); } catch {} } }, CHPICK.item] }],
-    cellTitle(c, r){
-      const S = chOf(c, r), ts = Math.round(S.t) + ' s';
-      if (S.kind === 'crystal'){ const O = chOrder(S); return 'Charge lab — a crystal: ' + S.n + ' ions, + and −, cooling · about each ion ' + O.op.toFixed(1) + ' of the other sign and ' + O.li.toFixed(1) + ' alike (a perfect block of rock salt this size: '
-        + chBlockN(S.n).toFixed(1) + ' and 0; cooled this fast it sets in pieces) · ' + ts; }
-      if (S.kind === 'lines') return 'Charge lab — field lines: ' + ['a dipole', 'two alike', '+2 and −1', 'a square of four', 'five at random'][S.lv - 1] + ' · 14 lines for each unit of charge (Gauss\'s law), '
-        + S.toCharge + ' of ' + S.nLines + ' ending on a charge, the rest going out; small charges riding them · ' + ts;
-      if (S.kind === 'magnet'){ const T = S.cyc.filter((C, i) => C.T > 0 && !S.gone[i]), want = 2 * Math.PI / S.B0;
-        if (S.lv <= 2) return 'Charge lab — a magnetic field' + (S.lv === 2 ? ', charges moving along it too (helices)' : '') + ': + turning one way, − the other · once round ' + (T.length ? (T.reduce((a, C) => a + C.T, 0) / T.length).toFixed(3) : '…') + ' s (2πm/qB: ' + want.toFixed(3) + ') · ' + ts;
-        if (S.lv === 3){ const d = S.drift0 && S.t > 1 ? [0, 1].map(s => { let a = 0, c = 0; for (let i = s; i < S.n; i += 2){ a += chGc(S, i) - S.drift0[i]; c++; } return a / c / S.t; }) : null;
-          return 'Charge lab — crossed fields: E across B · + and − drifting the same way at ' + (d ? d.map(v => v.toFixed(2)).join(' and ') : '…') + ' (E/B: ' + (S.E0[0] / S.B0).toFixed(2) + ') · ' + ts; }
-        const held = S.cyc.filter((C, i) => !S.gone[i]).length; return 'Charge lab — a magnetic bottle, the field ' + (S.Bmax / S.B0).toFixed(1) + '× as strong at its ends · ' + held + ' of ' + S.n + ' held ('
-          + Math.round(100 * held / S.n) + '%; outside the loss cone, √(1 − B0/Bmax): ' + Math.round(100 * Math.sqrt(1 - S.B0 / S.Bmax)) + '%) · ' + ts; }
-      if (S.kind === 'conductor'){ const C = chConductor(S), nm = ['twelve on a sphere', 'thirty-two on a sphere', 'a cube', 'a rod', 'two hundred on a sphere'][S.lv - 1];
-        return 'Charge lab — a conductor, ' + nm + ' · ' + Math.round(100 * C.at) + '% at the surface · the field at the middle ' + C.inside.toFixed(3) + ' of the field outside'
-          + (C.thomson != null && S.n <= 32 ? ' · energy ' + C.thomson.toFixed(3) + ' (Thomson\'s least: ' + (S.n === 12 ? '49.165' : '412.261') + ')' : '')
-          + (C.corner != null ? ' · ' + Math.round(100 * C.corner) + '% at its ' + (S.lv === 4 ? 'ends' : 'corners') + ', which are ' + Math.round(100 * C.cornerArea) + '% of its surface' : '') + ' · ' + ts; }
-      if (S.kind === 'rutherford') return 'Charge lab — Rutherford\'s foil: ' + S.out + ' alpha particles past a nucleus · ' + (S.out ? (100 * S.back / S.out).toFixed(1) : '…') + '% thrown back past 90° (Rutherford: '
-        + (100 * chRuthPast(S, Math.PI / 2)).toFixed(1) + '%) · bars counted, gold his law · ' + ts;
-      let w = 0, e = 0, wn = 0, en = 0; for (let i = 0; i < S.n; i++){ if (S.gone[i]) continue; const s = S.az0[i].sum; if (S.q[i] > 0){ if (s < 0) w++; else e++; } else { if (s < 0) wn++; else en++; } }   // (east positive)
-      return 'Charge lab — Earth\'s belts: charges bouncing pole to pole along the field and drifting round the Earth · + drifting west ' + w + ', east ' + e + ' · − west ' + wn + ', east ' + en + ' · ' + ts;
-    },
-    onReset(c, r){ CHS.delete(gkey(c, r)); CHLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
+    cellTitle(c, r){ return LABW.title('charge', c, r); },
+    onReset(c, r){ CHS.delete(gkey(c, r)); LABW.reset('charge', gkey(c, r)); CHLIVE = { c, r }; try { fieldItemsChanged(); } catch {} return true; },
     onFramed(c, r){ CHLIVE = c == null ? null : { c, r }; },
     onCellTap(c, r, u, v){ const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1); return !off && !!(CHLIVE && CHLIVE.c === c && CHLIVE.r === r); },
     drawIcon(ctx, sz){
@@ -32321,8 +32329,105 @@ const [ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP] = (() => {
       const dot = (x, y, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, sz * 0.08, 0, 7); ctx.fill(); };
       dot(0.3, 0.5, '#ff6a5a'); dot(0.7, 0.5, '#5a8fff');
     },
-    _debug: { CHS, CHPICK, chNew, chStep, chH, chField, chOrder, chConductor, chRuthPast, chOf, chItems, chAdvance, CH_KINDS, levelOf: (c, r) => chLevel(boardIdx(c, r)), get LIVE(){ return CHLIVE; }, set LIVE(v){ CHLIVE = v; } },
+    _debug: { get LABW(){ return LABW; }, CHS, CHPICK, chNew, chStep, chH, chField, chOrder, chConductor, chRuthPast, chOf, chItems, chAdvance, CH_KINDS, levelOf: (c, r) => chLevel(boardIdx(c, r)), get LIVE(){ return CHLIVE; }, set LIVE(v){ CHLIVE = v; } },
   };
+  // <<< end of LABS
+  /* LABS ON THEIR OWN CORE (Dec 1: "What's next", then "2": "Workers for the labs' physics. Move each lab's stepping off the main thread so far
+     boards stop competing with the one you're viewing"). The three labs' boards are stepped in a worker, not on the page: one worker for all
+     three (one lab is in view at a time), made, as zero-g pool's are, from the page's own text (`labWorkerSrc`: the zero-g engine, the cube's
+     drawing and the labs between their marks, LABS, after a few stand-ins: a level and a kind are sent with each board, there is no sound and no
+     menu), so its boards are the page's. Once a frame the page sends the boards it asked for (each board's key, number, level and kind, which
+     is the one brought in, and whether its title is wanted), the worker steps each in its share of time (the board brought in first, then the
+     rest as `glAdvance`/`gvAdvance`/`chAdvance` always did) and sends back each board's pieces, packed into one Float32Array of nine numbers a
+     piece (kind, place, size, colour: `LAB_KINDS`) and handed over, not copied, with a board's title when it was asked for and, for Gas lab's
+     board brought in, what it heard (its hits on the glass, its mixing, the heavy ball's knock), which the page plays (`glSound`, on a stand-in
+     of the board, `W.ear`). A board's pieces are the last the worker sent (the frame before, or the one before that); a board never asked yet
+     shows its empty cube for a frame or two, its title "…". The page does no physics: the worker's share of time does not come out of the
+     frame. A worker that fails or cannot be made puts every lab back on the page as it was before (`W.mode` 'page'); the checks call the labs'
+     own functions on the page (`_debug`), which are the same text. */
+  const LAB_KINDS = ['zgBar', 'zgGlass', 'glBall', 'glBar', 'glDot', 'glPlate', 'gvBall', 'gvStar', 'gvDot', 'gvMist', 'zgShadow'];
+  function labWorkerSrc(){
+    const sc = [...document.scripts].find(x => x.textContent.includes('// >>> LABS:') && x.textContent.includes('// <<< end of LABS')); if (!sc) return null;
+    const t = sc.textContent, cut = (A, Z) => { const a = t.indexOf(A), b = t.indexOf(Z, a); return a < 0 || b < 0 ? null : t.slice(a, b); };
+    const eng = cut('// >>> ZERO-G ENGINE', '// <<< end of ZERO-G ENGINE'), draw = cut('// >>> LAB DRAWING', '// <<< end of LAB DRAWING'), labs = cut('// >>> LABS:', '// <<< end of LABS');
+    if (!eng || !draw || !labs) return null;
+    const stand = `const ZG_F = ${ZG_F}, BASE = ${BASE}, EDGE = ${EDGE}; const rng = zgRng, gkey = (c, r) => c * 100003 + r, boardIdx = () => 0;
+      const ARCADE = { difficulty: () => ({ item: { label: () => '', title: '' } }), sounds: () => ({ on: false, item: { label: () => '' } }) };
+      const BOARD_KIT = { levelAt: () => 1, rng: zgRng }; const knock = () => {}, loud = () => 0, fieldItemsChanged = () => {}, fitCube = () => null, zoomBoardToFit = () => {};\n`;
+    const drive = `
+      const LK = ${JSON.stringify(LAB_KINDS)}, LKI = new Map(LK.map((k, i) => [k, i])), SERVED = new Map(), LAB_BUDGET = 14;
+      const LABS = { gas: { New: (i, l, k) => glNew(i, l, 0, k), adv: glAdvance, items: glItems, title: glTitle, M: new Map() },
+        gravity: { New: (i, l, k) => gvNew(i, l, 0, k), adv: gvAdvance, items: gvItems, title: gvTitle, M: new Map() },
+        charge: { New: (i, l, k) => chNew(i, l, 0, k), adv: chAdvance, items: chItems, title: chTitle, M: new Map() } };
+      const pack = L => { const f = new Float32Array(L.length * 9); let o = 0;
+        for (const it of L){ const k = LKI.get(it.kind); f[o] = k == null ? -1 : k; f[o + 1] = it.u; f[o + 2] = it.v; f[o + 3] = it.lift; f[o + 4] = it.scale;
+          f[o + 5] = it.sx == null ? NaN : it.sx; f[o + 6] = it.sy == null ? NaN : it.sy; f[o + 7] = it.sz == null ? NaN : it.sz; f[o + 8] = it.color; o += 9; }
+        return f; };
+      onmessage = e => { const d = e.data, L = LABS[d.lab]; if (!L) return;
+        if (d.reset != null){ L.M.delete(d.reset); return; }
+        const out = [], bufs = [], t0 = performance.now();
+        // (the board brought in first, then the boards served longest ago, while LAB_BUDGET lasts: a board made new, a cooling gas's 500 balls
+        // placed apart, can take tens of milliseconds, and all of them at once kept the first answer back for seconds)
+        d.boards.sort((a, b) => (b.framed - a.framed) || ((SERVED.get(a.key) || 0) - (SERVED.get(b.key) || 0)));
+        for (const b of d.boards){ if (!b.framed && performance.now() - t0 > LAB_BUDGET) break; SERVED.set(b.key, performance.now()); let S = L.M.get(b.key);
+          if (!S || S.kind !== b.kind || S.lv !== b.lv){ S = L.New(b.idx, b.lv, b.kind); } L.M.delete(b.key); L.M.set(b.key, S);
+          L.adv(S, b.framed); const f = pack(L.items(S)); bufs.push(f.buffer);
+          const o = { key: b.key, f }; if (b.title) o.title = L.title(S);
+          if (b.framed && d.lab === 'gas'){ o.snd = { kind: S.kind, hits: S.hits, hitV: S.hitV, bigHit: S.bigHit, mixed: S.mixed }; S.bigHit = 0; }
+          out.push(o); }
+        while (L.M.size > 600) L.M.delete(L.M.keys().next().value); if (SERVED.size > 4000) SERVED.clear();
+        postMessage({ lab: d.lab, out, ms: performance.now() - t0 }, bufs); };\n`;
+    return eng + '\n' + stand + draw + '\n' + labs + '\n' + drive;
+  }
+  const LABW = (() => {
+    const LAB = { gas: { of: glOf, adv: glAdvance, items: glItems, title: glTitle, pick: GPICK, level: glLevel, live: () => GLIVE, name: 'Gas lab' },
+      gravity: { of: gvOf, adv: gvAdvance, items: gvItems, title: gvTitle, pick: GVPICK, level: gvLevel, live: () => GVLIVE, name: 'Gravity lab' },
+      charge: { of: chOf, adv: chAdvance, items: chItems, title: chTitle, pick: CHPICK, level: chLevel, live: () => CHLIVE, name: 'Charge lab' } };
+    const W = { w: null, failed: false, mode: 'page', replies: 0, workMs: 0, items: new Map(), titles: new Map(), want: new Map(), pending: false, frame: -1, lab: null, ear: new Map(), heardAt: 0 };
+    function start(){
+      if (W.w) return true; if (W.failed) return false;
+      try { const src = labWorkerSrc(); if (!src || typeof Worker === 'undefined') throw 0;
+        W.w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+        W.w.onmessage = receive; W.w.onerror = e => { console.warn('labs worker', e && e.message); fail(); }; W.mode = 'worker'; return true; }
+      catch { fail(); return false; }
+    }
+    function fail(){ W.failed = true; W.mode = 'page'; try { W.w && W.w.terminate(); } catch {} W.w = null; W.items.clear(); W.titles.clear(); W.pending = false; }
+    const unpack = f => { const out = []; for (let o = 0; o < f.length; o += 9){ const k = LAB_KINDS[f[o]]; if (!k) continue;
+      const it = { kind: k, u: f[o + 1], v: f[o + 2], lift: f[o + 3], scale: f[o + 4], color: f[o + 8] }; if (f[o + 5] === f[o + 5]){ it.sx = f[o + 5]; it.sy = f[o + 6]; it.sz = f[o + 7]; } out.push(it); } return out; };
+    function receive(e){
+      const d = e.data; W.pending = false; W.replies++; W.workMs = d.ms; if (d.lab !== W.lab) return;
+      const now = performance.now(), dt = Math.min(0.1, (now - (W.heardAt || now)) / 1000); W.heardAt = now;
+      for (const o of d.out){ W.items.set(o.key, unpack(o.f)); if (o.title != null) W.titles.set(o.key, o.title);
+        if (o.snd){ let P = W.ear.get(o.key); if (!P || P.kind !== o.snd.kind){ P = { kind: o.snd.kind, hits: 0, hitV: 0, heardHits: o.snd.hits, tickAcc: 0, chimeT: 0, bigHit: 0, mixed: 0 }; W.ear.set(o.key, P); }
+          P.hits = o.snd.hits; P.hitV = o.snd.hitV; P.mixed = o.snd.mixed; P.bigHit = Math.max(P.bigHit, o.snd.bigHit); if (P.hits < P.heardHits) P.heardHits = P.hits;
+          try { glSound(P, dt); } catch {} } }
+    }
+    // the boards asked last frame, sent once a frame, when the worker has answered the last
+    function flush(){
+      const f = (window.FIELD_WORLD && window.FIELD_WORLD.frameNo) || Math.floor(performance.now() / 16);
+      if (f === W.frame || W.pending || !W.want.size) return; W.frame = f;
+      W.pending = true; W.w.postMessage({ lab: W.lab, boards: [...W.want.values()] }); W.want.clear();
+    }
+    function ask(lab, c, r, title){
+      const L = LAB[lab], key = gkey(c, r), idx = boardIdx(c, r), live = L.live();
+      if (W.lab !== lab){ W.lab = lab; W.items.clear(); W.titles.clear(); W.want.clear(); W.ear.clear(); W.pending = false; }
+      const was = W.want.get(key), framed = !!(live && live.c === c && live.r === r);
+      W.want.set(key, { key, idx, lv: L.level(idx), kind: L.pick.kindOf(idx), framed, title: title || (was && was.title) || framed });
+      flush(); return key;
+    }
+    function items(lab, c, r){
+      const L = LAB[lab];
+      if (!start()){ const S = L.of(c, r), live = L.live(), framed = !!(live && live.c === c && live.r === r), want = L.adv(S, framed);
+        if (framed && lab === 'gas' && want) glSound(S, want); return L.items(S); }
+      const key = ask(lab, c, r, false); return W.items.get(key) || frameItems(EDGE);
+    }
+    function title(lab, c, r){
+      const L = LAB[lab]; if (!start()) return L.title(L.of(c, r));
+      const key = ask(lab, c, r, true); return W.titles.get(key) || L.name + ' — …';
+    }
+    function reset(lab, key){ W.items.delete(key); W.titles.delete(key); if (W.w) W.w.postMessage({ lab, reset: key }); }
+    return { items, title, reset, W, get mode(){ return W.mode; }, src: labWorkerSrc };
+  })();
   return [app, gas, gravity, charge];
 })();
 /* ═══ EDIT KIT (Oct 27: "what other needlessly complicated things could be removed?", then "remove dead code and the shared
