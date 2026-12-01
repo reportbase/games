@@ -2074,6 +2074,30 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${id}, a double click shows the board alone, full screen: ${on ? on.pieces + ' pieces' + (on.box ? ', in its box' : ', no box') + ', "' + on.title + '…"' : 'not opened'}; shut by a double click ${off}`);
   }
 
+  // (Dec 1: "Could we add double click to full screen to the games to?", "Playable focus"): a real double click on the board you are on shows it
+  // alone and large, the page's controls away and no other board built; a real tap on it still reaches the game; a tap off it selects nothing;
+  // a double click on it again, or Escape, brings the field back
+  for (const id of ['checkers', 'minigolf', 'tetris']){
+    current = id;
+    await page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id);
+    await drawn(page, 2500); await page.evaluate(() => window.__settle());
+    const p = await page.evaluate(() => window.__aim(8, 3, 3));
+    await page.mouse.dblclick(p.x, p.y); await drawn(page, 2500); await page.evaluate(() => window.__settle());
+    const on = await page.evaluate(() => ({ on: window.fieldFocus.on, menu: getComputedStyle(document.getElementById('menuBtn')).display, fabric: window.__fieldFabric ? window.__fieldFabric.visible : null }));
+    // (a tap on the board reaches the game; one in a corner of the screen, off the board, reaches nothing)
+    await page.evaluate(() => { const A = window.getFieldApp(); window.__taps = 0; window.__tapOrig = A.onCellTap; A.onCellTap = function(...a){ window.__taps++; return window.__tapOrig ? window.__tapOrig.apply(this, a) : false; }; });
+    const q = await page.evaluate(() => window.__aim(8, 4, 5));
+    await page.mouse.click(q.x, q.y); await drawn(page, 900);
+    await page.mouse.click(8, 8); await drawn(page, 600);
+    const taps = await page.evaluate(() => { const A = window.getFieldApp(); A.onCellTap = window.__tapOrig; return window.__taps; });
+    if (id === 'tetris'){ await page.keyboard.press('Escape'); } else { const r = await page.evaluate(() => window.__aim(8, 3, 3)); await page.mouse.dblclick(r.x, r.y); }
+    await drawn(page, 2000);
+    const off = await page.evaluate(() => ({ on: window.fieldFocus.on, menu: getComputedStyle(document.getElementById('menuBtn')).display, fabric: window.__fieldFabric ? window.__fieldFabric.visible : null }));
+    const ok = p.ok && on.on && on.menu === 'none' && on.fabric === false && taps >= 1 && !off.on && off.menu !== 'none' && off.fabric !== false;
+    if (!ok) failures.push('[focus] ' + id + ' ' + JSON.stringify({ p, on, taps, off }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${id}, a double click on the board you are on shows it full screen: ${on.on ? 'on' : 'off'}, the menu ${on.menu}; taps reaching the game ${taps}; ${id === 'tetris' ? 'Escape' : 'a double click'} back: ${off.on ? 'still on' : 'off'}`);
+  }
+
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }

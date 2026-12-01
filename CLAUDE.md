@@ -88,6 +88,8 @@ a new game or a change keeps to them.
 - **Only the user moves the view.** No game flies to another board by itself. A single tap
   never selects another board; a double tap brings one in; a tap on the board you are on is
   the game's. A long press does nothing to the bottom row (Nov 22; Minesweeper keeps its flag): the dots open it, its × shuts it.
+  A double click on the board you are on shows it full screen and playable, alone (Dec 1, `focusOpen`, `docs/field.md`); a double click or
+  Escape goes back. An app that takes the double itself keeps it; the labs show theirs in their own view (`soloOnDouble`).
 - **Games play with the row shut.** The row never opens by itself; what a gesture cannot do
   goes on the play pad (`playActs`). An editor's row is opened by its ✎ or menu item.
   Small tools always at hand (a palette, undo) go on the tool bar (`toolTiles`, `onToolTap`, Nov 26): icons only, chips in the
