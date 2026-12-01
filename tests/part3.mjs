@@ -979,16 +979,16 @@ try {
       act('undo'); act('undo');
       return { kinds: added.map(T => Object.keys(T)[0]).join(), door: (added.find(T => T.swing) || {}).swing, items, back: ED.src.toys.length === n0 }; });
     if (td.kinds !== 'arm,swing' || !td.door || !(td.door[2] > 1) || !(td.items >= 3) || !td.back) failures.push(`[${current}] turnstile and door in the editor: ${JSON.stringify(td)}`);
-    // the quick buttons (Oct 9): icon buttons at the top right of the bottom pane; a real click on Undo takes the gate away
-    await page.waitForFunction(() => document.querySelectorAll('#bbQuick button').length === 6, null, { timeout: 20000 }).catch(() => {});
-    const qb = await page.evaluate(() => { const bs = [...document.querySelectorAll('#bbQuick button')], u = bs.find(b => b.title === 'Undo'), r = u && u.getBoundingClientRect();
+    // the quick buttons (Oct 9): icon buttons (since Dec 1 chips in the tool ring, "remove the small icons on top of the footer"); a real click on Undo takes the gate away
+    await page.waitForFunction(() => document.querySelectorAll('#gameBar > .tchip[data-quick]:not([data-quick=""])').length === 6, null, { timeout: 20000 }).catch(() => {});
+    const qb = await page.evaluate(() => { const bs = [...document.querySelectorAll('#gameBar > .tchip[data-quick]:not([data-quick=""])')], u = bs.find(b => b.title === 'Undo'), r = u && u.getBoundingClientRect();
       return { n: bs.length, text: bs.map(b => b.textContent).join(''), titles: bs.map(b => b.title), at: r && { x: r.x + r.width / 2, y: r.y + r.height / 2, right: innerWidth - r.right, w: r.width } }; });
     let qbUndo = -1;
     if (qb.at){ const before = await page.evaluate(() => window.getFieldApp()._debug.editor.ED.src.toys.length);
       await page.mouse.click(qb.at.x, qb.at.y); await drawn(page, 300);
       qbUndo = before - await page.evaluate(() => window.getFieldApp()._debug.editor.ED.src.toys.length);
       if (qbUndo !== 1) qb.dbg = await page.evaluate(at => { const E = window.getFieldApp()._debug.editor, el = document.elementFromPoint(at.x, at.y); return { el: el && (el.id || el.tagName) + '/' + (el.parentElement && el.parentElement.id), on: E.ED.on, undo: E.ED.undo.length, redo: (E.ED.redo || []).length, shut: document.body.classList.contains('bb-collapsed') }; }, qb.at); }
-    if (qb.n !== 6 || !qb.at || qb.at.right > 220 || qb.at.w > 40 || /[a-z]/i.test(qb.text) || qbUndo !== 1) failures.push(`[${current}] quick buttons: ${JSON.stringify(qb)}, undo took ${qbUndo}`);
+    if (qb.n !== 6 || !qb.at || qb.at.w > 60 || /[a-z]/i.test(qb.text) || qbUndo !== 1) failures.push(`[${current}] quick buttons: ${JSON.stringify(qb)}, undo took ${qbUndo}`);
     // select and move in place (Oct 9: "editing the boards is clumsy. lets make it better, like the draw project … I want
     // to edit the boards as much as possible in place"): what is placed is selected; Select takes a thing by a tap and a
     // drag moves it, snapped to the half cells; a second tap on the same spot takes what is under it; the bar beside the
@@ -1467,8 +1467,8 @@ try {
     // time and never crossing itself however often it is pressed; a planter, a path and a green keep what follows their
     // leaves; a bumper selected brings no such buttons
     // (a tap selects it, as a finger would, and the quick buttons follow the selection)
-    const srPrep = async (js, want) => { await page.evaluate(js); await page.waitForFunction(n => document.querySelectorAll('#bbQuick button[title="Smoother"]').length === n, want, { timeout: 5000 }).catch(() => {}); };
-    const srBtn = t => page.locator(`#bbQuick button[title="${t}"]`);
+    const srPrep = async (js, want) => { await page.evaluate(js); await page.waitForFunction(n => document.querySelectorAll('#gameBar > .tchip[data-quick]:not([data-quick=""])[title="Smoother"]').length === n, want, { timeout: 5000 }).catch(() => {}); };
+    const srBtn = t => page.locator(`#gameBar > .tchip[data-quick]:not([data-quick=""])[title="${t}"]`);
     const srClick = async t => { await srBtn(t).click(); await drawn(page, 120); };
     await srPrep(() => { const E = window.getFieldApp()._debug.editor, ED = E.ED, wob = [];
       for (let q = 0; q < 16; q++){ const a = (q + 0.5) / 16 * 2 * Math.PI, r = 1.3 + 0.28 * Math.cos(5 * a) + 0.12 * Math.cos(7 * a + 1); wob.push(+(4 + r * Math.cos(a)).toFixed(2), +(6.5 + 0.8 * r * Math.sin(a)).toFixed(2)); }
@@ -1628,10 +1628,10 @@ try {
     if (!escZ.on || escZ2.on || escZ2.target !== escZ.target || Math.abs(escZ2.zoom - escZ.zoom) > 5 || Math.abs(escZ3 - escZ.zoom) > 5) failures.push(`[${current}] Escape: ${JSON.stringify({ escZ, escZ2, escZ3 })}`);
     // no buttons while the pane is shut (Oct 9: "dont show any buttons when the bottom panel is not visible"): the dots shut
     // it and the buttons go; the dots open it and they are back
-    const qVis = () => page.evaluate(() => { const q = document.getElementById('bbQuick'); return !!(q && q.offsetParent && q.getBoundingClientRect().width > 0); });
+    const qVis = () => page.evaluate(() => { return [...document.querySelectorAll('#gameBar > .tchip')].some(q => q.dataset.quick && q.getBoundingClientRect().width > 0); });
     // (the dots found again before each click, as they ride on the pane, and each change waited for, not a fixed half second)
     const isShut = shut => page.waitForFunction(w => document.body.classList.contains('bb-collapsed') === w, shut, { timeout: 15000 }).catch(() => {});
-    const quickIs = vis => page.waitForFunction(w => { const q = document.getElementById('bbQuick'); return !!(q && q.offsetParent && q.getBoundingClientRect().width > 0) === w; }, vis, { timeout: 15000, polling: 200 }).catch(() => {});
+    const quickIs = vis => page.waitForFunction(w => { return [...document.querySelectorAll('#gameBar > .tchip')].some(q => q.dataset.quick && q.getBoundingClientRect().width > 0) === w; }, vis, { timeout: 15000, polling: 200 }).catch(() => {});
     let dotsAt = await dotsReady();
     const shut0 = await page.evaluate(() => document.body.classList.contains('bb-collapsed'));
     if (shut0){ await page.mouse.click(dotsAt.x, dotsAt.y); await isShut(false); dotsAt = await dotsReady(); }

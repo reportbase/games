@@ -999,7 +999,10 @@ try {
     current = 'open row';
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'chess')));
     await drawn(page, 2500); await page.evaluate(() => window.__settle());
-    await page.evaluate(() => { window.tvf.fn.toggleBoardBrowser(true); window.tvf.fn.syncBrowserVisibility(); }); await drawn(page, 1500);
+    // (opened only if shut: the call toggles it, and chess may have it open already)
+    await page.evaluate(() => { if (document.body.classList.contains('bb-collapsed')) window.tvf.fn.toggleBoardBrowser(true); window.tvf.fn.syncBrowserVisibility(); });
+    await page.waitForFunction(() => !document.body.classList.contains('bb-collapsed') && document.getElementById('boardBrowser').getBoundingClientRect().bottom <= innerHeight + 1, null, { timeout: 15000 }).catch(() => {});
+    await drawn(page, 1500);
     const r = await page.evaluate(() => { const B = document.getElementById('boardBrowser'), b = B.getBoundingClientRect(), cs = getComputedStyle(B), tiles = [...B.querySelectorAll('.bb-tile')].filter(t => t.getBoundingClientRect().width > 0);
       const tb = tiles.map(t => t.getBoundingClientRect()), top = Math.min(...tb.map(q => q.top)), bot = Math.max(...tb.map(q => q.bottom));
       // (a point in the row with no tile on it: just above the tiles' middle, between the two leftmost)
@@ -1013,7 +1016,7 @@ try {
     const ok = r.bg === 'rgba(0, 0, 0, 0)' && (!r.blur || r.blur === 'none') && r.h <= r.tiles + 12 && r.gap && r.tile && !r.quickBar && (q.offered === 0 || q.chips === q.offered);
     if (!ok) failures.push('[open row] ' + JSON.stringify({ r, q }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} the open row: clear (${r.bg}), ${r.h} px for tiles ${r.tiles} px, a press between tiles reaches the field (${r.gap}), one on a tile the row (${r.tile}); quick buttons in the ring ${q.chips} of ${q.offered}`);
-    await page.evaluate(() => { window.tvf.fn.toggleBoardBrowser(false); window.tvf.fn.syncBrowserVisibility(); });
+    await page.evaluate(() => { if (!document.body.classList.contains('bb-collapsed')) window.tvf.fn.toggleBoardBrowser(false); window.tvf.fn.syncBrowserVisibility(); });
   }
 
 } catch (e){
