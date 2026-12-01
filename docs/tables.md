@@ -2114,3 +2114,8 @@ three boards, and the title.
 "Double click a labs board to show it alone wth full screen." The three labs set `soloOnDouble`, the field's ONE BOARD, ALONE, FULL SCREEN
 (`docs/field.md`): a double click shows the board by itself over the whole page, turned by a drag, nearer by the wheel or two fingers, shut by a
 double click, Escape or ×. Its pieces are asked at the screen's size, so a thousand-body board shows every body (A PIXEL'S WORTH does not apply).
+Then (1 Dec 2026, "Is the box needed in full screen mode", then "Yes, remove it for gravity and charge"): shown alone, Gravity lab and Charge lab
+leave out their box (its edges, floor and glass; `soloItems`, `noBox`), since nothing in them touches it, and draw what has flown out of it
+out to three times its size (`LAB_SOLO`, which `gvIn` reads, set in the worker around the board's pieces); the shadows stay, on a faint floor
+grid of the view's own (`soloFloor`). Gas lab keeps its box: its balls bounce off it, its wall moves, its bars stand on its floor. The view is
+now fitted to how far the pieces reach from the middle (the shadows left out). Part 5's check sees Gas lab in its box and the other two without.
