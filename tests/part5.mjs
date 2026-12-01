@@ -1912,12 +1912,12 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
   {
     const gj = await page.evaluate(() => { const D = window.getFieldApp()._debug, out = { kind: D.GV_KINDS[7] };
       const S = D.gvNew(7, 3); out.c0 = D.gjClumped(S); while (S.t < 30) D.gvStep(S, D.gvH(S));
-      out.c30 = +D.gjClumped(S).toFixed(2); out.warm = +(D.gvEnergy(S).K / S.K0).toFixed(1); out.dE = +Math.abs(D.gvEnergy(S).E / S.E0 - 1).toFixed(4);
+      out.c30 = +D.gjClumped(S).toFixed(2); out.warm = +(D.gvEnergy(S).K / S.K0).toFixed(1); out.dE = +Math.abs(D.gvEnergy(S).E / S.E0 - 1).toFixed(4); out.dEK = +Math.abs((D.gvEnergy(S).E - S.E0) / D.gvEnergy(S).K).toFixed(4);
       const W = D.gvNew(7, 3); for (let i = 0; i < W.n; i++){ W.vx[i] *= 3; W.vy[i] *= 3; W.vz[i] *= 3; } while (W.t < 30) D.gvStep(W, D.gvH(W)); out.warm30 = +D.gjClumped(W).toFixed(2);
       return out; });
-    const ok = gj.kind === 'jeans' && gj.c0 < 0.05 && gj.c30 > 0.2 && gj.warm > 3 && gj.dE < 0.2 && gj.warm30 < 0.1;   // (the mesh's energy drifts 6–14% as clumps reach a cell: Dec 1)
+    const ok = gj.kind === 'jeans' && gj.c0 < 0.05 && gj.c30 > 0.2 && gj.warm > 3 && gj.dE < 0.1 && gj.dEK < 0.01 && gj.warm30 < 0.1;   // (the gas starts with next to no energy of position, so the drift is also read against the warmed gas's motion: Dec 1)
     if (!ok) failures.push('[gravity jeans] ' + JSON.stringify(gj));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, clumping: ${gj.c0} in clumps at the start, ${gj.c30} after 30 s, ${gj.warm}× as warm, energy kept to ${gj.dE}; three times as warm (Jeans length past the box) ${gj.warm30}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, clumping: ${gj.c0} in clumps at the start, ${gj.c30} after 30 s, ${gj.warm}× as warm, energy kept to ${gj.dE} of the start's, ${gj.dEK} of the motion's at 30 s; three times as warm (Jeans length past the box) ${gj.warm30}`);
   }
 
   // (Nov 30: "Real work presets"): each real system's bodies, given only the outermost one's period, go round in their real periods (to 1%),
@@ -2027,13 +2027,17 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const S = D.gvNew(3, 4); while (S.t < 4) D.gvStep(S, D.gvH(S)); D.gvAccel(S); const A = [Array.from(S.ax), Array.from(S.ay), Array.from(S.az)];
       S.fine = true; D.gvAccel(S); let e = 0, m = 0; for (let i = 0; i < S.n; i++){ e += (A[0][i] - S.ax[i]) ** 2 + (A[1][i] - S.ay[i]) ** 2 + (A[2][i] - S.az[i]) ** 2; m += S.ax[i] ** 2 + S.ay[i] ** 2 + S.az[i] ** 2; }
       out.n = S.n; out.tree = +Math.sqrt(e / m).toFixed(4);
-      const P = D.gvNew(7, 1), n = P.n; for (let i = 0; i < n; i++){ P.m[i] = 0; P.x[i] = 0.13 + (i % 5) * 0.5 + 0.5; P.y[i] = 0.07; P.z[i] = -0.05; } P.m[0] = 1; P.x[0] = 0.13; D.gvAccel(P);
-      out.mesh = [1, 2, 3].map(k => +(-P.ax[k] * ((P.x[k] - 0.13) ** 2)).toFixed(3));
+      const P = D.gvNew(7, 1), n = P.n; for (let i = 0; i < n; i++){ P.m[i] = 0; P.x[i] = 0.13 + [0.15, 0.4, 1, 1.5, 2][i % 5]; P.y[i] = 0.07; P.z[i] = -0.05; } P.m[0] = 1; P.x[0] = 0.13; D.gvAccel(P);
+      out.mesh = [0, 1, 2, 3, 4].map(k => { const r = P.x[k + 5] - 0.13; return +(-P.ax[k + 5] * (r * r + P.eps * P.eps) ** 1.5 / r).toFixed(3); });
       out.pool = D.LABW.W.n;
+      // (A PIXEL'S WORTH, Dec 1: a far board's bodies sharing a pixel drawn as one, as large as their areas added; above 200 px every body its own)
+      { const C = D.gvNew(3, 5); while (C.t < 8) D.gvStep(C, D.gvH(C)); const L = D.gvItems(C), a60 = D.labThin(L, 60), a300 = D.labThin(L, 300);
+        const area = A => A.filter(i => i.kind === 'gvDot').reduce((s, i) => s + i.scale * i.scale, 0);
+        out.thin = { all: L.length, at60: a60.length, at300: a300.length, area: +(area(a60) / area(L)).toFixed(4), cap: window.getFieldApp().itemCaps('gvDot') }; }
       return out; });
-    const ok = bh.n === 750 && bh.tree < 0.03 && bh.mesh.every(v => Math.abs(v - 1) < 0.1)   /* (the wrapping box's copies pull back more the farther out: 0.934 at 2) */ && bh.pool >= 1;
+    const ok = bh.n === 750 && bh.tree < 0.03 && bh.mesh.slice(0, 3).every(v => Math.abs(v - 1) < 0.07) && bh.mesh.every(v => Math.abs(v - 1) < 0.1)   /* (under a cell, 0.25, as well as past it; the wrapping box's copies pull back more the farther out) */ && bh.pool >= 1 && bh.thin.at60 < 0.8 * bh.thin.all && bh.thin.at300 === bh.thin.all && Math.abs(bh.thin.area - 1) < 1e-6 && bh.thin.cap > 48000;
     if (!ok) failures.push('[gravity tree/mesh] ' + JSON.stringify(bh));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, more bodies: the tree's pulls against every pair's for ${bh.n} bodies, ${bh.tree} apart; the mesh's pull × r² of one mass at 1, 1.5 and 2: ${bh.mesh}; ${bh.pool} lab worker(s)`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gravity lab, more bodies: the tree's pulls against every pair's for ${bh.n} bodies, ${bh.tree} apart; the wrapping box's pull (tree and mesh) of one mass against Newton's at 0.15, 0.4, 1, 1.5 and 2: ${bh.mesh}; ${bh.pool} lab worker(s); a far board's ${bh.thin.all} pieces ${bh.thin.at60} at 60 px (area kept ${bh.thin.area}), ${bh.thin.at300} at 300`);
   }
 
 } catch (e){

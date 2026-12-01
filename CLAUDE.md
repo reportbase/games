@@ -103,7 +103,7 @@ a new game or a change keeps to them.
 - **Trick shots' worker** is made from its own text up to "IN THE FIELD": nothing of a kit
   may go above that line.
 - **Draw only what is seen, in full.** Every board on the screen has all its pieces at any
-  size; detail fades by the kits' morphing kinds, never by swapping pieces.
+  size; detail fades by the kits' morphing kinds, never by swapping pieces. A far lab board's bodies that share a pixel are one piece, as large as their areas added (Dec 1, `labThin`).
 
 ## Shared with draw: change with care
 `games.html` carries two blocks of draw's **verbatim**, inside `const TVF_CURVE = (() => { … })()` before `GOLF_APP`:
