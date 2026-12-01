@@ -17101,9 +17101,12 @@ function handleGroundTap(hit, ev){
         // (Oct 31: a double tap on the board already framed, locked and square lets it go; else it frames the board and locks it there)
         // (Dec 1: a double click on the board you are on shows it full screen, and again goes back: THE BOARD YOU ARE ON, FULL SCREEN; until then
         //  it let a framed, square board's lock go, Oct 31, which the menu's Board lock does)
+        //  …but a board moved off its place is first put back, as ever (framedAsDefault, Oct 28; the full smoke test's "double tap off default"
+        //  caught it going full screen instead): the next double on it, square and in place, shows it full screen
         if (onFramed && FOCUS.on){ focusClose(); return; }
+        const _toFocus = onFramed && framedAsDefault();
         if (!onFramed) gotoCell(gx, gz);
-        if (onFramed) focusOpen(); else zoomBoardToFit();
+        if (_toFocus) focusOpen(); else zoomBoardToFit();
         target.active = true;
         PAN.vx = PAN.vz = 0; setBoardLock(true);
         /* …AND AN APP THAT PLAYS ON ITS FIRST TAP STARTS HERE TOO (Nov 2: "in mini-golf double click should set the golf-hole current.   user
