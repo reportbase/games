@@ -66698,7 +66698,8 @@ onmessage = ev => {
     if (!rec.meta || !rec.meta.bots || rec.err) return null;
     let P = PLAYS.get(rec.bk);
     if (!P || P.key !== rec.key){
-      P = { key: rec.key, src: rec.src, c: rec.c, r: rec.r, realtime: rec.meta.realtime, wins: rec.meta.wins, frames: [], done: false, broken: false, asked: 0, par: null };
+      P = { key: rec.key, src: rec.src, c: rec.c, r: rec.r, realtime: rec.meta.realtime, wins: rec.meta.wins, frames: [], done: false, broken: false, asked: nowS(), par: null };   // (asked now, not 0: Dec 4, a new board's play
+      //  made when PLAYS was full was itself the least lately asked and went at once, its par never made)
       PLAYS.set(rec.bk, P);
       if (PLAYS.size > PLAYS_CAP){ let old = null; for (const [k, Q] of PLAYS) if (!old || Q.asked < PLAYS.get(old).asked) old = k; PLAYS.delete(old); BOX.call('unrec', { rk: old }).catch(() => {}); }
     }
