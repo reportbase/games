@@ -58190,7 +58190,10 @@ function cushionHit(b, c) {
 //    it, Z up): the slide at the contact, Han's impulse with restitution E_RAIL and friction MU_RAIL (sticking if the
 //    friction can stop the slide within the push, sliding otherwise), the vertical impulse left to the slate. ══
 function han(b, n) {
-    const sh = CUSH_H / b.r - 1, ch = Math.sqrt(1 - sh * sh), t = [n[1], -n[0]], m = b.m, Rb = b.r, II = 0.4 * m * Rb * Rb;
+    // (a ball of another size than the pool ball, games' crowd balls half one across or pool hockey's mallets, meets the
+    //  cushion no more steeply, up or down, than a pool ball does: its share held to ±(CUSH_H/R − 1), so a ball under the
+    //  nose has a contact at all, where Han's own share would pass 1; a pool ball's own share, to rounding, left as it is; Dec 4)
+    const sm = RATIO.cushH - 1, sr = CUSH_H / b.r - 1, sh = Math.abs(sr) > sm * 1.000001 ? Math.sign(sr) * sm : sr, ch = Math.sqrt(1 - sh * sh), t = [n[1], -n[0]], m = b.m, Rb = b.r, II = 0.4 * m * Rb * Rb;
     const VX = b.vx * n[0] + b.vz * n[1], VY = b.vx * t[0] + b.vz * t[1], VZ = b.y > 0 ? b.vy : 0;
     const wX = b.wx * n[0] + b.wz * n[1], wY = b.wx * t[0] + b.wz * t[1], wZ = b.wy;
     const sx = VX * sh - VZ * ch + Rb * wY, sy = -VY - Rb * wZ * ch + Rb * wX * sh, cc = -VX * ch;
