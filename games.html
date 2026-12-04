@@ -58574,7 +58574,7 @@ const CHALLENGES = [   // in sight first (the preview shows the whole shot), the
       goal: s => whiteOut(s) || (touched(s, 1) ? 'the 1 was touched' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 22.2, p: 60, el: 50 } },
     { id: 'masse', name: 'massé', see: 1, par: 3, text: 'pot the 2 without touching the 1: raise the cue high, strike the white to one side (the round inset), and curve it round.',
       B: () => LAYOUTS.masse().B, at: 2, power: 14, mark: { avoid: [1], target: [2] },
-      goal: s => whiteOut(s) || (touched(s, 1) ? 'the 1 was touched' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 26, p: 26, el: 66, tip: [-0.3, 0] } },
+      goal: s => whiteOut(s) || (touched(s, 1) ? 'the 1 was touched' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 23.15, p: 28, el: 66, tip: [-0.3, 0] } },
     { id: 'thin', name: 'blind cut', see: 0, par: 3, text: 'pot the 1, a thin cut. You see only the white, to the ghost ball, as at a real table: judge the cut.',
       B: () => [ballOf(0, ...THIN.W), ballOf(1, ...THIN.T)], at: 1, power: 12,
       goal: potted1, sol: { a: 70, p: 16 } },
@@ -58606,7 +58606,7 @@ const CHALLENGES = [   // in sight first (the preview shows the whole shot), the
       goal: s => whiteOut(s) || (!potOf(s, 4) && 'the 4 stayed up'), sol: { a: 24, p: 16 } },
     { id: 'break', name: 'the break', see: 1, par: 4, text: 'break the rack: pot one or more and keep the white on the table. Past the first contact you are on your own.',
       B: () => LAYOUTS.rack().B, at: null, power: 14,
-      goal: s => whiteOut(s) || (!s.sunk.some(p => p.n !== 0 && p.pocket >= 0) && 'none went in'), sol: { a: 7.5, p: 50 } },
+      goal: s => whiteOut(s) || (!s.sunk.some(p => p.n !== 0 && p.pocket >= 0) && 'none went in'), sol: { a: 3.25, p: 45 } },
 ];
 function inZone(s, z) { const w = restOf(s, 0); return Math.hypot(w.x - z[0], w.z - z[1]) <= z[2] ? null : 'the white stopped outside the ring'; }
 function respot(balls) {   // the white, if pocketed or off the table, back on the head spot (or the nearest free place behind it);
