@@ -58109,14 +58109,14 @@ function pairsGrid(B, log) {
         for (const j of near) meet(B[i], B[j], log);
     }
 }
-function meet(A, Bb, log) {
+function meet(A, Bb, log, touch) {   // touch: the event integrator (EVT) calls it at the moment h + v = 1, not past it
     {
         if (A.sunk || Bb.sunk) return;
         if (A.y > 0 || Bb.y > 0) { inAir(A, Bb, log); return; }   // one of them off the cloth: the reading takes the height in
         const ex = Bb.x - A.x, ez = Bb.z - A.z, d2 = ex * ex + ez * ez, rr = A.r + Bb.r;
-        if (!(rr * rr > d2) || d2 === 0) return;   // the pair's h + v, squared, below 1: no root taken until it nears contact
+        if (!touch && (!(rr * rr > d2) || d2 === 0)) return;   // the pair's h + v, squared, below 1: no root taken until it nears contact
         const ia = image(A, Bb), ib = image(Bb, A);
-        if (!(ib.v + ia.v > 1)) return;                 // contact is h + v = 1
+        if (!touch && !(ib.v + ia.v > 1)) return;       // contact is h + v = 1
         const uA = [A.vx / A.r, A.vz / A.r], uB = [Bb.vx / Bb.r, Bb.vz / Bb.r];
         const ra = respond(A, ia, ib, uB, E_BALL, FRAME / SUB), rb = respond(Bb, ib, ia, uA, E_BALL, FRAME / SUB);
         // the grip between them (throw, spin passed on): where they touch, their surfaces slide across each other at
@@ -58274,6 +58274,160 @@ function own(B, h, onSink, onRail) {
     }
 }
 
+/* ══ EVENTS: the same physics placed at its moments (4 Dec 2026, EVT, plans/evt-plan.md; Tom: "proceed", after PEB found the
+   fixed tick hiding events, a slip ending within a tick, the cloth's pull between a contact and the tick's end). An option:
+   `useEvents(true)` hands `simulate` to `simulateEvents`, which returns the same record; off (the default) nothing changes, so
+   games and the baked games play as before. Between events every ball on the cloth moves in closed form (sliding, its slip
+   shrinks at 3.5·MU_S along one direction, the 2/7 and 5/7 shares as the tick's; rolling, its speed falls at MU; at rest), and
+   the next event is the least root ahead of: a slip ending, a ball stopping, two balls touching (h + v = 1, multiplied out, a
+   quartic in t), a ball touching a rail or a facing (its centre's reach to the line, a quadratic, or to an end, a quartic), a
+   jaw's nose and a pocket's hole (quartics). At an event the engine's own responses act (meet, han, the hole). A ball off the
+   cloth is stepped by the tick until all are back on it; a slope, a ball on a rail, a fixed ball, a TRAP or a crowd plays by the
+   tick whole (eventsFit). Every tolerance is of the top (lengths in R, times in √(R/G)), so the scale test still holds. No
+   trigonometry but the first contact's recorded cut, as in simulate. ══ */
+let EVENTS = false;
+function useEvents(on) { EVENTS = !!on; }
+const eventsFit = B0 => !TRAP && !SLOPE[0] && !SLOPE[1] && B0.length <= CROWD_N && B0.every(b => !b.rail && !b.fixed);
+const pev = (c, x) => { let s = 0; for (let i = c.length - 1; i >= 0; i--) s = s * x + c[i]; return s; };
+const pder = c => c.slice(1).map((v, i) => v * (i + 1));
+function rootsIn(c, a, b, tu) {   // the real roots of the polynomial c (lowest power first) in [a, b], by its turning points and halving
+    c = c.slice(); while (c.length > 1 && c[c.length - 1] === 0) c.pop();
+    if (c.length <= 1) return [];
+    if (c.length === 2) { const r = -c[0] / c[1]; return r >= a && r <= b ? [r] : []; }
+    const pts = [a, ...rootsIn(pder(c), a, b, tu), b], out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+        let lo = pts[i], hi = pts[i + 1], flo = pev(c, lo); const fhi = pev(c, hi);
+        if (flo === 0) { out.push(lo); continue; }
+        if (flo * fhi > 0) continue;
+        for (let k = 0; k < 200 && hi - lo > 1e-15 * Math.max(tu, Math.abs(hi)); k++) { const m = (lo + hi) / 2, fm = pev(c, m); if ((fm < 0) === (flo < 0)) { lo = m; flo = fm; } else hi = m; }
+        out.push(hi);
+    }
+    return out;
+}
+function motionOf(b) {   // x(t) = x + vx·t + ½·ax·t², valid for t ≤ T
+    if (b.sunk) return { ph: 'none', ax: 0, az: 0, T: Infinity };
+    if (b.y > 0 || b.vy > 0) return { ph: 'air', ax: 0, az: 0, T: 0 };
+    const u = slipOf(b), us = Math.hypot(u[0], u[1]);
+    if (us > EPS) return { ph: 'slide', ax: -MU_S * u[0] / us, az: -MU_S * u[1] / us, T: us / (3.5 * MU_S) };
+    const s = Math.hypot(b.vx, b.vz);
+    if (s > 0) return { ph: 'roll', ax: -MU * b.vx / s, az: -MU * b.vz / s, T: s / MU };
+    return { ph: 'still', ax: 0, az: 0, T: Infinity };
+}
+function advanceBall(b, m, dt, end) {
+    if (b.wy && dt > 0 && m.ph !== 'none') { const d = MU_SP * dt / b.r; b.wy = Math.abs(b.wy) <= d ? 0 : b.wy - Math.sign(b.wy) * d; }
+    if (!(m.ph === 'slide' || m.ph === 'roll') || dt === 0) return;
+    b.x += b.vx * dt + 0.5 * m.ax * dt * dt; b.z += b.vz * dt + 0.5 * m.az * dt * dt;
+    b.vx += m.ax * dt; b.vz += m.az * dt;
+    if (m.ph === 'slide') { b.wx -= 2.5 * m.az * dt / b.r; b.wz += 2.5 * m.ax * dt / b.r; }
+    if (end && m.ph === 'roll') { b.vx = 0; b.vz = 0; }
+    if (m.ph === 'roll' || end) { b.wx = b.vz / b.r; b.wz = -b.vx / b.r; }
+}
+// the quartic |P + Q·t + A·t²|² − ρ², lowest power first
+const quart = (P, Q, A, rho) => [P[0] * P[0] + P[1] * P[1] - rho * rho, 2 * (P[0] * Q[0] + P[1] * Q[1]), Q[0] * Q[0] + Q[1] * Q[1] + 2 * (P[0] * A[0] + P[1] * A[1]),
+    2 * (Q[0] * A[0] + Q[1] * A[1]), A[0] * A[0] + A[1] * A[1]];
+function simulateEvents(B0, ang, power, w, vy) {
+    const B = B0.map(b => ({ y: 0, vy: 0, wx: 0, wy: 0, wz: 0, ...b })), n = B.length, cue = B.find(b => b.cue && !b.sunk);
+    if (!cue) return null;
+    cue.vx = power * Math.cos(ang); cue.vz = power * Math.sin(ang);
+    [cue.wx, cue.wy, cue.wz] = w || [0, 0, 0]; cue.vy = vy || 0;
+    const TU = Math.sqrt(R / G), TOL = 1e-12 * TU, h = FRAME / SUB, tEnd = 60 * 45 * FRAME;
+    const frames = [], heights = [], contacts = [], sunk = [], cushions = []; let first = null, rails = 0, t = 0, nextF = 0, events = 0, airTicks = 0;
+    const snapAt = (M, tau) => { const f = new Float32Array(2 * n), y = new Float32Array(n);
+        B.forEach((b, k) => { const m = M[k], mv = m.ph === 'slide' || m.ph === 'roll';
+            f[2 * k] = b.sunk ? NaN : b.x + (mv ? b.vx * tau + 0.5 * m.ax * tau * tau : 0); f[2 * k + 1] = b.sunk ? NaN : b.z + (mv ? b.vz * tau + 0.5 * m.az * tau * tau : 0); y[k] = b.y; });
+        frames.push(f); heights.push(y); };
+    const log = (A, Bb, ia, ib, ra) => {   // as simulate's
+        const ax = A.x - A.vx * ra.tau, az = A.z - A.vz * ra.tau;
+        contacts.push({ t: t - ra.tau, x: ax + ra.n[0] * A.r, z: az + ra.n[1] * A.r, hv: ia.v + ib.v, hvC: ra.hvC, a: A.n, b: Bb.n, w: Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz), A, Bb });
+        if (!first && (A.cue || Bb.cue)) {
+            const c = A.cue ? A : Bb, o = A.cue ? Bb : A, n_ = ra.n, sp = Math.hypot(c.vx, c.vz) || 1;
+            const sinPhi = Math.min(1, Math.abs((c.vx * n_[1] - c.vz * n_[0]) / sp));
+            first = { n: o.n, rails, overlap: 1 - sinPhi, cut: Math.asin(sinPhi) / D, ghost: [c.x - c.vx * ra.tau, c.z - c.vz * ra.tau] };
+        }
+    };
+    const fixLog = c0 => { for (let k = c0; k < contacts.length; k++) { const c = contacts[k]; if (!c.A) continue; c.va = [c.A.vx, c.A.vz]; c.vb = [c.Bb.vx, c.Bb.vz]; delete c.A; delete c.Bb; } };
+    const onSink = (b, k) => sunk.push({ n: b.n, pocket: k, t });
+    const onRail = b => { cushions.push({ n: b.n, t, w: Math.hypot(b.vx, b.vz) }); if (b.cue && !first) rails++; };
+    while (t < tEnd && events < 200000) {
+        const M = B.map(motionOf);
+        if (M.some(m => m.ph === 'air')) {   // a ball off the cloth: the tick, on the frames' grid, until all are back on it
+            while (nextF <= t + TOL && frames.length < 2701) { snapAt(B.map(() => ({ ph: 'still' })), 0); nextF += FRAME; }
+            t += h; airTicks++; events++; own(B, h, onSink, onRail); const c0 = contacts.length; pairs(B, log); fixLog(c0);
+            continue;
+        }
+        let Tm = Infinity; for (const m of M) if (m.ph === 'slide' || m.ph === 'roll') Tm = Math.min(Tm, m.T);
+        if (!isFinite(Tm)) break;
+        let tBest = Tm, found = [];
+        const consider = (tt, e) => { if (tt < tBest - TOL) { tBest = tt; found = [e]; } else if (tt <= tBest + TOL) found.push(e); };
+        for (let i = 0; i < n; i++) {
+            const b = B[i], m = M[i]; if (b.sunk) continue;
+            const mv = m.ph === 'slide' || m.ph === 'roll', Ab = [m.ax / 2, m.az / 2];
+            for (let j = i + 1; j < n; j++) {
+                const c = B[j], mc = M[j]; if (c.sunk) continue;
+                if (!mv && !(mc.ph === 'slide' || mc.ph === 'roll')) continue;
+                const P = [c.x - b.x, c.z - b.z], Q = [c.vx - b.vx, c.vz - b.vz], A2 = [(mc.ax - m.ax) / 2, (mc.az - m.az) / 2], rr = b.r + c.r, tm = Math.min(tBest + TOL, Tm);
+                if (Math.hypot(P[0], P[1]) - rr > Math.hypot(Q[0], Q[1]) * tm + Math.hypot(A2[0], A2[1]) * tm * tm + 1e-9 * R) continue;
+                const poly = quart(P, Q, A2, rr);
+                if (poly[0] <= 1e-12 * rr * rr) { if (poly[1] < 0) consider(0, { k: 'ball', i, j }); continue; }
+                for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { consider(r, { k: 'ball', i, j }); break; }
+            }
+            if (!mv) continue;
+            const tm = Math.min(tBest + TOL, Tm), reach = Math.hypot(b.vx, b.vz) * tm + Math.hypot(Ab[0], Ab[1]) * tm * tm;
+            const X = [b.x, b.z], V = [b.vx, b.vz];
+            if (!(Math.abs(b.x) < CUSH_BOX[0] - b.r - reach && Math.abs(b.z) < CUSH_BOX[1] - b.r - reach)) {
+                for (let k = 0; k < RAIL_SEGS.length; k++) {   // a rail or a facing: its line within the segment, then its two ends
+                    const sg = RAIL_SEGS[k], o = sg.o, dx = sg.q[0] - sg.p[0], dz = sg.q[1] - sg.p[1], L2 = dx * dx + dz * dz;
+                    const g = [(sg.p[0] - X[0]) * o[0] + (sg.p[1] - X[1]) * o[1] - b.r, -(V[0] * o[0] + V[1] * o[1]), -(Ab[0] * o[0] + Ab[1] * o[1])];
+                    const along = tt => { const x = X[0] + V[0] * tt + Ab[0] * tt * tt, z = X[1] + V[1] * tt + Ab[1] * tt * tt; return ((x - sg.p[0]) * dx + (z - sg.p[1]) * dz) / L2; };
+                    if (g[0] <= 1e-12 * R) { if (g[1] < 0 && g[0] > -b.r && (sg.whole || (along(0) >= 0 && along(0) <= 1))) consider(0, { k: 'seg', i, s: k }); }
+                    else for (const r of rootsIn(g, 0, tm, TU)) if (pev(pder(g), r) < 0) { const a = along(r); if (sg.whole || (a >= 0 && a <= 1)) consider(r, { k: 'seg', i, s: k }); break; }
+                    if (sg.whole) continue;
+                    for (const e of [sg.p, sg.q]) {
+                        const P = [X[0] - e[0], X[1] - e[1]];
+                        if (Math.hypot(P[0], P[1]) - b.r > reach + 1e-9 * R) continue;
+                        const poly = quart(P, V, Ab, b.r);
+                        if (poly[0] <= 1e-12 * b.r * b.r) { if (poly[1] < 0) consider(0, { k: 'pt', i, c: e, rr: 0 }); continue; }
+                        for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { consider(r, { k: 'pt', i, c: e, rr: 0 }); break; }
+                    }
+                }
+                for (const ns of NOSES) {
+                    const P = [X[0] - ns.c[0], X[1] - ns.c[1]], rho = b.r + ns.r;
+                    if (Math.hypot(P[0], P[1]) - rho > reach + 1e-9 * R) continue;
+                    const poly = quart(P, V, Ab, rho);
+                    if (poly[0] <= 1e-12 * rho * rho) { if (poly[1] < 0) consider(0, { k: 'pt', i, c: ns.c, rr: ns.r }); continue; }
+                    for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { consider(r, { k: 'pt', i, c: ns.c, rr: ns.r }); break; }
+                }
+                for (let k = 0; k < HOLES.length; k++) {
+                    const hl = HOLES[k], P = [X[0] - hl.c[0], X[1] - hl.c[1]];
+                    if (Math.hypot(P[0], P[1]) - hl.r > reach + 1e-9 * R) continue;
+                    const poly = quart(P, V, Ab, hl.r);
+                    if (poly[0] < 0) { consider(0, { k: 'hole', i, h: k }); continue; }
+                    for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { consider(r, { k: 'hole', i, h: k }); break; }
+                }
+            }
+        }
+        const dt = Math.min(tBest, tEnd - t);
+        while (nextF <= t + dt && frames.length < 2701) { snapAt(M, nextF - t); nextF += FRAME; }
+        B.forEach((b, i) => advanceBall(b, M[i], dt, (M[i].ph === 'slide' || M[i].ph === 'roll') && Math.abs(M[i].T - dt) <= TOL));
+        t += dt; events++;
+        if (!found.length) continue;   // a slip ended or a ball stopped
+        for (const e of found) if (e.k === 'hole') { const b = B[e.i]; if (b.sunk) continue; b.sunk = true; b.vx = b.vz = b.wx = b.wy = b.wz = 0; onSink(b, HOLES[e.h].name); }
+        const c0 = contacts.length;
+        for (const e of found) if (e.k === 'ball') meet(B[e.i], B[e.j], log, true);
+        fixLog(c0);
+        for (const e of found) {
+            if (e.k !== 'seg' && e.k !== 'pt') continue;
+            const b = B[e.i]; if (b.sunk) continue;
+            let nn;
+            if (e.k === 'seg') nn = RAIL_SEGS[e.s].o; else { const ex = e.c[0] - b.x, ez = e.c[1] - b.z, d = Math.hypot(ex, ez); nn = [ex / d, ez / d]; }
+            if (!(b.vx * nn[0] + b.vz * nn[1] > 0)) continue;
+            han(b, nn); onRail(b);
+        }
+    }
+    const Mf = B.map(motionOf);
+    while (frames.length < 2 || (nextF <= t + TOL && frames.length < 2701)) { snapAt(Mf.map(() => ({ ph: 'still' })), 0); nextF += FRAME; }
+    return { frames, heights, contacts, sunk, cushions, first, final: B, events, airTicks };
+}
 // ══ the aim alone: how far the white goes straight before it meets a ball (h + v = 1, the ghost ball) or a cushion ══
 function firstStop(balls, c, a) {   // (the balls passed in: games keeps a table a board)
     const u = [Math.cos(a), Math.sin(a)]; let t = Infinity, ball = null;
@@ -58288,6 +58442,7 @@ function firstStop(balls, c, a) {   // (the balls passed in: games keeps a table
 
 // ══ the whole shot, ahead of time: every frame, every contact, every pot, to rest ══
 function simulate(B0, ang, power, w, vy) {   // w: the white's spin from the strike (none: pushed without spin); vy: its leap
+    if (EVENTS && eventsFit(B0)) return simulateEvents(B0, ang, power, w, vy);
     const B = B0.map(b => ({ y: 0, vy: 0, wx: 0, wy: 0, wz: 0, ...b })), n = B.length, cue = B.find(b => b.cue && !b.sunk);
     if (!cue) return null;
     cue.vx = power * Math.cos(ang); cue.vz = power * Math.sin(ang);
