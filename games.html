@@ -58019,7 +58019,7 @@ function buildTable() {
         // the facing toward −u and out by dir; the nose sits inside the cushion, tangent to the rail line
         const jaw = (p, u, o, dir, len) => {
             const f = [-u[0] * dir[0] + o[0] * dir[1], -u[1] * dir[0] + o[1] * dir[1]];
-            RAIL_SEGS.push({ p, q: [p[0] + f[0] * len, p[1] + f[1] * len], facing: true });
+            RAIL_SEGS.push({ p, q: [p[0] + f[0] * len, p[1] + f[1] * len], facing: true, o: [u[0] * dir[1] + o[0] * dir[0], u[1] * dir[1] + o[1] * dir[0]] });
             NOSES.push({ c: [p[0] + o[0] * rn, p[1] + o[1] * rn], r: rn });
         };
         const X = LX / 2, Z = LZ / 2;
@@ -58033,12 +58033,14 @@ function buildTable() {
             HOLES.push({ c: [0, sz * (Z + JAW.sHole[0] * R)], r: JAW.sHole[1] * R, name: sz < 0 ? 1 : 4 });
         }
         // the rails' noses, jaw to jaw: the long rails in two halves either side of the side pocket, the short rails whole
-        for (const sz of [-1, 1]) { RAIL_SEGS.push({ p: [-(X - a), sz * Z], q: [-w, sz * Z] }, { p: [w, sz * Z], q: [X - a, sz * Z] }); }
-        for (const sx of [-1, 1]) RAIL_SEGS.push({ p: [sx * X, -(Z - a)], q: [sx * X, Z - a] });
+        for (const sz of [-1, 1]) { RAIL_SEGS.push({ p: [-(X - a), sz * Z], q: [-w, sz * Z], o: [0, sz] }, { p: [w, sz * Z], q: [X - a, sz * Z], o: [0, sz] }); }
+        for (const sx of [-1, 1]) RAIL_SEGS.push({ p: [sx * X, -(Z - a)], q: [sx * X, Z - a], o: [sx, 0] });
         const so = RATIO.sideOff * R;
         POCKETS.push([-X, -Z], [0, -Z - so], [X, -Z], [-X, Z], [0, Z + so], [X, Z]);
-    } else {   // no jaws: four whole rails, and plain round holes (a ball drops when its centre is within POCK of one)
-        RAIL_SEGS.push({ p: [-X0, -Z0], q: [X0, -Z0] }, { p: [-X0, Z0], q: [X0, Z0] }, { p: [-X0, -Z0], q: [-X0, Z0] }, { p: [X0, -Z0], q: [X0, Z0] });
+    } else {   // no jaws: four whole rails, each read as its whole line with its side (`whole`), as the old table's were, so nothing
+               //   squeezed into a corner gets past one; and plain round holes (a ball drops when its centre is within POCK of one)
+        RAIL_SEGS.push({ p: [-X0, -Z0], q: [X0, -Z0], o: [0, -1], whole: true }, { p: [-X0, Z0], q: [X0, Z0], o: [0, 1], whole: true },
+                       { p: [-X0, -Z0], q: [-X0, Z0], o: [-1, 0], whole: true }, { p: [X0, -Z0], q: [X0, Z0], o: [1, 0], whole: true });
         if (Array.isArray(TABLE.pockets)) TABLE.pockets.forEach((p, k) => { POCKETS.push([p[0], p[1]]); HOLES.push({ c: [p[0], p[1]], r: POCK, name: k }); });
     }
     CUSH_ALL = RAIL_SEGS.concat(NOSES);
@@ -58172,6 +58174,10 @@ function cushionHit(b, c) {
     let ex, ez, rho;
     if (c.q) {   // a segment p–q: the nearest point, its share along the segment clamped to [0, 1]
         const dx = c.q[0] - c.p[0], dz = c.q[1] - c.p[1], t = Math.max(0, Math.min(1, ((b.x - c.p[0]) * dx + (b.z - c.p[1]) * dz) / (dx * dx + dz * dz)));
+        // a ball whose centre has passed the segment's line (a fast one, within a substep): the rail's own side, o, out of the
+        // table, so it is sent back, not on through (games' pool hockey found the puck leaving the table; Dec 4). Only past
+        // the line: a contact from the table's side is read as before, bit for bit
+        if (c.o && (c.whole || (t > 0 && t < 1))) { const sd = (c.p[0] - b.x) * c.o[0] + (c.p[1] - b.z) * c.o[1]; if (sd <= 0) return { n: c.o, gap: b.r - sd }; }
         ex = c.p[0] + t * dx - b.x; ez = c.p[1] + t * dz - b.z; rho = b.r;
     } else { ex = c.c[0] - b.x; ez = c.c[1] - b.z; rho = b.r + c.r; }
     const d2 = ex * ex + ez * ez;
