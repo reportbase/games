@@ -57991,7 +57991,7 @@ const gripOf = slide => RATIO.gripA + RATIO.gripB * Math.exp(-RATIO.gripC * slid
 //    hole (a circle just past the mouth). All in R. ══
 const JAW = { cMouth: 4, sMouth: 4.444, cDir: [0.788, 0.616], sDir: [0.242, 0.970], depth: 1.778, nose: 0.15,
               cHole: [0.3, 1.9], sHole: [0.9, 1.6] };   // a hole: [its centre's distance past the corner or rail, its radius], in R
-let RAIL_SEGS = [], NOSES = [], HOLES = [], CUSH_ALL = [];
+let RAIL_SEGS = [], NOSES = [], HOLES = [], CUSH_ALL = [], CUSH_BOX = [0, 0];
 // the table's kind (setTable): six pockets with jaws (the default), no pockets (`pockets: 'none'`), or plain round holes at
 // given points (`pockets: [[x, z], …]`, bumper pool's); `out` moves the rails that far past the cloth's edge (bowling's ditch).
 // POCKETS is the table's pockets as a game names and aims at them (index = the pocket's number), CUSHIONS the four rails as
@@ -58044,6 +58044,7 @@ function buildTable() {
         if (Array.isArray(TABLE.pockets)) TABLE.pockets.forEach((p, k) => { POCKETS.push([p[0], p[1]]); HOLES.push({ c: [p[0], p[1]], r: POCK, name: k }); });
     }
     CUSH_ALL = RAIL_SEGS.concat(NOSES);
+    CUSH_BOX = [X0, Z0];   // every rail, facing and nose lies on or outside this box's edge (the noses tangent to it from outside)
 }
 function setTable(spec) { TABLE = { ...(spec || {}) }; buildTable(); }
 // a table of another kind for one call, the default put back after (games' carom, bowling and bumper pool)
@@ -58255,6 +58256,10 @@ function own(B, h, onSink, onRail) {
             b.sunk = true; b.off = true; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; onSink && onSink(b, -1); continue;
         }
         if (b.y > CUSH_H) continue;                 // its bottom above the cushion's nose: it passes over
+        // a ball more than its radius inside the cushions' box can touch none of them: the pieces are not asked (Dec 4: thirty
+        // pieces asked of every ball every substep made the jawed table seven times slower than the old four lines; the answer
+        // is the same, each skipped piece one that would have found no contact)
+        if (Math.abs(b.x) < CUSH_BOX[0] - b.r && Math.abs(b.z) < CUSH_BOX[1] - b.r) continue;
         for (const c of CUSH_ALL) {
             const hit = cushionHit(b, c); if (!hit) continue;
             const n = hit.n, vn = b.vx * n[0] + b.vz * n[1];
