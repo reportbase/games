@@ -122,6 +122,16 @@ across. `node tests/draw-sync.mjs` (also the weekly "Draw sync" workflow) fails 
 (`DRAW_HTML=../draw/draw.html` compares with a local draw). `TVF_CURVE` is the curve library; the older `TVF` is the
 3D shape helper the field-lib uses, a different thing.
 
+## Shared with wander: the pool engine
+Trick shots and every pool game (9-ball, 8-ball, one-pocket, bank and straight pool, pool hockey, three-cushion, bowling,
+bumper pool) run on wander's `pool-engine.js`, carried **verbatim** inside `TRICK_APP` between
+`// >>> copied from wander, unchanged: pool-engine` and `// <<< end of pool-engine` (Dec 4 2026: "Do the correct thing because we
+will be using the pool engine as a stand alone in both repositories."). Don't edit inside it: change the engine in wander first,
+then copy the file across. `node tests/pool-sync.mjs` (also the "Pool sync" workflow, on every PR and weekly) fails when the copy
+differs from wander's `main` (`POOL_ENGINE=../wander/pool-engine.js` compares with a local copy). A game that needs another table
+asks the engine for it (`withTable({ pockets: 'none' | [[x, z], …], out }, f)`), never by editing `POCKETS` or `CUSHIONS`. The
+engine keeps one top (R, G): a new constant is a ratio in its `RATIO`.
+
 ## Conventions
 - Comments explain *why*, at length, and often quote the owner's request with a
   date, e.g. `(Sep 22: "…")`. There are hundreds of these. Keep the voice: when a

@@ -57925,481 +57925,660 @@ const TANKS_APP = (() => {
      The keys are the page's. A challenge's try is a shot: missed, the balls go back and the board says why; the fewest tries kept
      (localStorage trickshots.best). Sounds are the page's knocks. */
 const TRICK_APP = (() => {
-  const TAU = 2 * Math.PI, D = Math.PI / 180;
-  // ══ the table (as pool.html; the cloth a little quicker, so a shot settles in seconds) ══
-  const R_TIP = 0.1, LX = 20, LZ = 10, R = 0.45, POCK = 0.85, MU = 1.2, E_BALL = 0.96, E_RAIL = 0.8, FRAME = 1 / 60, SUB = 4, HEAD = [-LX / 4, 0];
-  // spin: the cloth's grip on a sliding ball (MU_S), its drag on a rolling one (MU), on a ball's spin about the vertical
-  // (MU_SP, at its surface), the rail's grip on the ball's side (MU_C), and the chalked tip's grip on the white (MU_TIP).
-  // Real cloth grips a sliding ball about twenty times harder than it drags a rolling one; a chalked tip about 0.6.
-  const MU_S = 30, MU_SP = 4, MU_C = 0.2, MU_TIP = 0.6;
-  // between balls the grip is weak (a polished ball on a polished ball), enough to throw a struck ball a few degrees and
-  // to pass it some of the white's side spin, and it falls as they slide past each other faster: the fit to measured
-  // throw in Alciatore's TP A-14, μ = 0.00995 + 0.108·e^(−1.088·v), v their sliding speed in m/s (CUE run 2,
-  // plans/cue-plan.md; it was the constant 0.06, right only near a medium hit, run 1). Off the cloth a ball falls (G,
-  // the table's gravity in its own scale: 9.81 m/s² over a real ball's 2.86 cm radius, times this table's radius 0.45)
-  // and bounces on the slate (E_TABLE).
-  const M_PER_UNIT = 0.028575 / R, gripOf = slide => 9.951e-3 + 0.108 * Math.exp(-1.088 * slide * M_PER_UNIT);
-  const G = 154, E_TABLE = 0.5;
-  // the cushion's nose stands 0.635 of a ball's height above the cloth: a ball in the air whose bottom is above it flies
-  // over the cushion, and off the table once wholly past it.
-  // (Tried and taken out, 11 Oct: the cloth gripping the white during the instant a raised cue presses it into the slate.
-  // At real cloth's grip, MU_S/G = 0.195, that stops the white's slip at once, so a massé's whole bend became a kink at
-  // the strike, though real massés curve: the ball sinks a little into the cloth, which this contact does not model.)
-  const CUSH_H = 1.27 * R;
-  let TRAP = null;  // (games' bowling ditch, Nov 25: a hook on every ball after it moves, which puts the ball on a rail as it falls in)
-  let muB = null;   // the balls' grip: null, the fit (gripOf); 0 in spinChecks for the textbook results (which assume balls without it)
-  const POCKETS = [[-LX / 2, -LZ / 2], [0, -LZ / 2 - 0.2], [LX / 2, -LZ / 2], [-LX / 2, LZ / 2], [0, LZ / 2 + 0.2], [LX / 2, LZ / 2]];
-  const COLS = { 1: '#e3c33b', 2: '#2f5fd0', 3: '#d23a2f', 4: '#6b3fa0', 5: '#e0782a', 6: '#2e8b57', 7: '#7a2f2a', 8: '#16161a' };
-  for (let k = 9; k <= 15; k++) COLS[k] = COLS[k - 8];
-  for (let k = 16; k <= 25; k++) COLS[k] = k <= 20 ? '#c8312b' : '#ece4cf';   // (bumper pool's reds and ivories, Nov 25)
-  const ballOf = (n, x, z) => ({ n, x, z, y: 0, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0, r: R, m: 1, col: n === 0 ? '#f2f0ea' : COLS[n], stripe: n >= 9, cue: n === 0, sunk: false });
+  // >>> copied from wander, unchanged: pool-engine (wander's pool-engine.js, the source: change it there, then copy it here;
+  //     tests/pool-sync.mjs fails when this drifts from wander's main)
+/* ═══ THE POOL ENGINE ══════════════════════════════════════════════════════════════════════════════════════════════════
+   (4 Dec 2026; Tom: "Do the correct thing because we will be using the pool engine as a stand alone in both repositories.")
+   The table played from inside, as one file with no page in it: wander's play-trick.html loads it (<script src>), and the
+   games page carries it verbatim inside its TRICK_APP, between `// >>> copied from wander, unchanged: pool-engine` and
+   `// <<< end of pool-engine` (games' tests/pool-sync.mjs fails when the copy drifts). THIS FILE IS THE SOURCE: change it
+   here, in wander, then copy it into games.html. A classic script; its top-level names are the engine's.
+   It holds: the tower (one top, R and G, every other amount a ratio of its unit: PEX, plans/pex-plan.md; keep it so, a new
+   constant goes into RATIO and `scaleTest(4, refShots())` must stay bit for bit), the table (setTop, setTable, withTable:
+   six pockets with jaws, no pockets, or plain holes; rails moved out), the physics (contact at h + v = 1 read from inside,
+   Han's cushion, the cloth, spin, throw, squirt, jumps, a slope), games' additions (fixed balls, balls on a rail, the TRAP
+   hook; Nov 25), the whole shot ahead (`simulate`), what a player sees (`sightOf`), the layouts and the fifteen challenges
+   with their reference shots, the strike, and the checks (`spinChecks`, `scaleTest`, `refShots`).
+   It reads nothing of a page: a function that needs the balls on a table, the chalk or the cue's rise takes them. ══ */
+const TAU = 2 * Math.PI, D = Math.PI / 180;
+// ══ THE TOWER (4 Dec 2026, PEX, plans/pex-plan.md; Tom: "expland the pool engine to support more physics, and integrate
+//    simplification ideas from the paper such as the tower"). One top: the ball's radius R (a length) and the table's
+//    gravity G (an acceleration). Every other amount the engine reads is a ratio of the unit it is: a length in R, a
+//    time in √(R/G), a speed in √(G·R), an acceleration in G, a threshold in the unit it compares. Material constants
+//    are pure numbers. So the engine has no amount but the top: scaled by k (R ×k, G kept, times and speeds ×√k), the
+//    game is the same game bit for bit (X1; PTA and MJA found the amounts where an engine's units enter, this one has
+//    none but R and G). The page draws at R = 0.45, G = 154 (9.81 m/s² over a real ball's 0.028575 m, times 0.45: real
+//    seconds); the one amount carried in is the real radius, for metres. The ratios are this table's old numbers
+//    divided by their units at the page's top, so the page plays as before; setTop() builds the engine at any top. ══
+const TOP0 = { R: 0.45, G: 154 }, R_M = 0.028575;
+const T0 = Math.sqrt(TOP0.R / TOP0.G), V0 = Math.sqrt(TOP0.G * TOP0.R);
+const RATIO = {
+    lx: 20 / TOP0.R, lz: 10 / TOP0.R, tip: 0.1 / TOP0.R, cushH: 1.27,
+    frame: (1 / 60) / T0, sub: 4,
+    roll: 1.2 / TOP0.G, slide: 30 / TOP0.G, spin: 4 / TOP0.G,          // the cloth's drag, its grip on a slip, the spin's wear: of G
+    eBall: 0.96, eTable: 0.5, muTip: 0.6,
+    gripA: 9.951e-3, gripB: 0.108, gripC: 1.088 * (R_M / TOP0.R) * V0,  // the throw's fit, its slide speed over √(GR)
+    bounce: 1.5 / V0, eps: 1e-12 / V0,                                   // a bounce too small to leave the slate; a slip that is none
+    // Han's cushion (2005, as pooltool 0.6.0 carries it): restitution and friction, pure numbers
+    eRail: 0.85, muRail: 0.2,
+    // squirt (Alciatore TP A-31): the ball's mass over the cue's end mass
+    mEnd: 20,
+    // the pockets as games aim at them (the old table's points and its pocket's reach, 0.85): in R
+    pock: 0.85 / TOP0.R, sideOff: 0.2 / TOP0.R,
+    // games' crowded tables (Nov 29): the grid's cell past the widest pair's reach, of the widest ball
+    cellPad: 0.05 / TOP0.R,
+};
+let R, G, R_TIP, LX, LZ, FRAME, SUB, MU, MU_S, MU_SP, E_BALL, E_TABLE, MU_TIP, CUSH_H, EPS, BOUNCE, HEAD, E_RAIL, MU_RAIL, POCK;
+let ABS_SLIP = false;   // X1b: the slip threshold left an absolute amount (10⁻¹² units a second), for the scale test only
+let SLOPE = [0, 0];     // the cloth's slope, a share in x and z (PEX 4): downhill pull on a ball's centre G·σ
+const gripOf = slide => RATIO.gripA + RATIO.gripB * Math.exp(-RATIO.gripC * slide / Math.sqrt(G * R));
+// spin: the cloth's grip on a sliding ball (MU_S), its drag on a rolling one (MU), on a ball's spin about the vertical
+// (MU_SP, at its surface), the chalked tip's grip on the white (MU_TIP). Real cloth grips a sliding ball about twenty
+// times harder than it drags a rolling one; a chalked tip about 0.6. Between balls the grip is weak (a polished ball on
+// a polished ball), enough to throw a struck ball a few degrees and to pass it some of the white's side spin, and it
+// falls as they slide past each other faster: the fit to measured throw in Alciatore's TP A-14, μ = 0.00995 +
+// 0.108·e^(−1.088·v), v their sliding speed in m/s (CUE run 2), written here with the speed over √(G·R). Off the cloth
+// a ball falls (G) and bounces on the slate (E_TABLE).
+// (Tried and taken out, 11 Oct: the cloth gripping the white during the instant a raised cue presses it into the slate.
+// At real cloth's grip, MU_S/G = 0.195, that stops the white's slip at once, so a massé's whole bend became a kink at
+// the strike, though real massés curve: the ball sinks a little into the cloth, which this contact does not model.)
+// the cushion's nose stands 0.635 of a ball's height above the cloth (CUSH_H): a ball in the air whose bottom is above
+// it flies over the cushion, and off the table once wholly past it.
+// ══ pockets with jaws (PEX 5): the rails end at jaw points; from each a facing runs into the pocket at the pocket's
+//    mouth angle (WPA: corner mouth 4.5 in, 142°; side 5 in, 104°; a ball 2.25 in, so an inch is R/1.125), with a small
+//    round nose at the jaw point. The facings' directions are written as their unit vectors (the blueprint's geometry,
+//    given, not turned): corner (0.788, 0.616), side (0.242, 0.970). A ball drops when its centre is over the pocket's
+//    hole (a circle just past the mouth). All in R. ══
+const JAW = { cMouth: 4, sMouth: 4.444, cDir: [0.788, 0.616], sDir: [0.242, 0.970], depth: 1.778, nose: 0.15,
+              cHole: [0.3, 1.9], sHole: [0.9, 1.6] };   // a hole: [its centre's distance past the corner or rail, its radius], in R
+let RAIL_SEGS = [], NOSES = [], HOLES = [], CUSH_ALL = [], CUSH_BOX = [0, 0];
+// the table's kind (setTable): six pockets with jaws (the default), no pockets (`pockets: 'none'`), or plain round holes at
+// given points (`pockets: [[x, z], …]`, bumper pool's); `out` moves the rails that far past the cloth's edge (bowling's ditch).
+// POCKETS is the table's pockets as a game names and aims at them (index = the pocket's number), CUSHIONS the four rails as
+// lines (a ball in the air wholly past one is off the table). Both are kept in place, so a reference to them stays good.
+const POCKETS = [], CUSHIONS = [];
+let TABLE = {};
+function setTop(Rv, Gv) {
+    R = Rv; G = Gv; const T = Math.sqrt(R / G), V = Math.sqrt(G * R);
+    R_TIP = RATIO.tip * R; LX = RATIO.lx * R; LZ = RATIO.lz * R; CUSH_H = RATIO.cushH * R;
+    FRAME = RATIO.frame * T; SUB = RATIO.sub;
+    MU = RATIO.roll * G; MU_S = RATIO.slide * G; MU_SP = RATIO.spin * G;
+    E_BALL = RATIO.eBall; E_TABLE = RATIO.eTable; MU_TIP = RATIO.muTip; E_RAIL = RATIO.eRail; MU_RAIL = RATIO.muRail;
+    EPS = RATIO.eps * V; BOUNCE = RATIO.bounce * V; HEAD = [-LX / 4, 0]; POCK = RATIO.pock * R;
+    buildTable();
+}
+function buildTable() {
+    RAIL_SEGS = []; NOSES = []; HOLES = []; POCKETS.length = 0;
+    const out = TABLE.out || 0, X0 = LX / 2 + out, Z0 = LZ / 2 + out;
+    CUSHIONS.splice(0, CUSHIONS.length, [-1, 0, b => b.x + X0], [1, 0, b => X0 - b.x], [0, -1, b => b.z + Z0], [0, 1, b => Z0 - b.z]);
+    if (TABLE.pockets == null || TABLE.pockets === 'six') {
+        // the cushions: per corner of the table and per long side, the jaw points and their facings
+        const a = JAW.cMouth / Math.SQRT2 * R, w = JAW.sMouth / 2 * R, dep = JAW.depth * R, rn = JAW.nose * R;
+        const cLen = dep / JAW.cDir[1], sLen = dep / JAW.sDir[1];
+        // a jaw: its point p on the rail line, the rail running along +u (into the table's side), out the cushion's outward normal o,
+        // the facing toward −u and out by dir; the nose sits inside the cushion, tangent to the rail line
+        const jaw = (p, u, o, dir, len) => {
+            const f = [-u[0] * dir[0] + o[0] * dir[1], -u[1] * dir[0] + o[1] * dir[1]];
+            RAIL_SEGS.push({ p, q: [p[0] + f[0] * len, p[1] + f[1] * len], facing: true, o: [u[0] * dir[1] + o[0] * dir[0], u[1] * dir[1] + o[1] * dir[0]] });
+            NOSES.push({ c: [p[0] + o[0] * rn, p[1] + o[1] * rn], r: rn });
+        };
+        const X = LX / 2, Z = LZ / 2;
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) {   // a corner pocket at (sx·X, sz·Z)
+            jaw([sx * (X - a), sz * Z], [-sx, 0], [0, sz], JAW.cDir, cLen);      // on the long rail
+            jaw([sx * X, sz * (Z - a)], [0, -sz], [sx, 0], JAW.cDir, cLen);      // on the short rail
+            const k = JAW.cHole[0] * R / Math.SQRT2; HOLES.push({ c: [sx * (X + k), sz * (Z + k)], r: JAW.cHole[1] * R, name: (sz < 0 ? 0 : 3) + (sx < 0 ? 0 : 2) });
+        }
+        for (const sz of [-1, 1]) {                               // a side pocket at (0, sz·Z)
+            jaw([w, sz * Z], [1, 0], [0, sz], JAW.sDir, sLen); jaw([-w, sz * Z], [-1, 0], [0, sz], JAW.sDir, sLen);
+            HOLES.push({ c: [0, sz * (Z + JAW.sHole[0] * R)], r: JAW.sHole[1] * R, name: sz < 0 ? 1 : 4 });
+        }
+        // the rails' noses, jaw to jaw: the long rails in two halves either side of the side pocket, the short rails whole
+        for (const sz of [-1, 1]) { RAIL_SEGS.push({ p: [-(X - a), sz * Z], q: [-w, sz * Z], o: [0, sz] }, { p: [w, sz * Z], q: [X - a, sz * Z], o: [0, sz] }); }
+        for (const sx of [-1, 1]) RAIL_SEGS.push({ p: [sx * X, -(Z - a)], q: [sx * X, Z - a], o: [sx, 0] });
+        const so = RATIO.sideOff * R;
+        POCKETS.push([-X, -Z], [0, -Z - so], [X, -Z], [-X, Z], [0, Z + so], [X, Z]);
+    } else {   // no jaws: four whole rails, each read as its whole line with its side (`whole`), as the old table's were, so nothing
+               //   squeezed into a corner gets past one; and plain round holes (a ball drops when its centre is within POCK of one)
+        RAIL_SEGS.push({ p: [-X0, -Z0], q: [X0, -Z0], o: [0, -1], whole: true }, { p: [-X0, Z0], q: [X0, Z0], o: [0, 1], whole: true },
+                       { p: [-X0, -Z0], q: [-X0, Z0], o: [-1, 0], whole: true }, { p: [X0, -Z0], q: [X0, Z0], o: [1, 0], whole: true });
+        if (Array.isArray(TABLE.pockets)) TABLE.pockets.forEach((p, k) => { POCKETS.push([p[0], p[1]]); HOLES.push({ c: [p[0], p[1]], r: POCK, name: k }); });
+    }
+    CUSH_ALL = RAIL_SEGS.concat(NOSES);
+    CUSH_BOX = [X0, Z0];   // every rail, facing and nose lies on or outside this box's edge (the noses tangent to it from outside)
+}
+function setTable(spec) { TABLE = { ...(spec || {}) }; buildTable(); }
+// a table of another kind for one call, the default put back after (games' carom, bowling and bumper pool)
+function withTable(spec, f) { const old = TABLE; setTable(spec); try { return f(); } finally { setTable(old); } }
+setTop(TOP0.R, TOP0.G);
+// a hole's name is the pocket's number as a game names it (0–2 the near rail's corner, side, corner; 3–5 the far rail's)
+let muB = null;   // the balls' grip: null, the fit (gripOf); 0 in spinChecks for the textbook results (which assume balls without it)
+const COLS = { 1: '#e3c33b', 2: '#2f5fd0', 3: '#d23a2f', 4: '#6b3fa0', 5: '#e0782a', 6: '#2e8b57', 7: '#7a2f2a', 8: '#16161a' };
+for (let k = 9; k <= 15; k++) COLS[k] = COLS[k - 8];
+for (let k = 16; k <= 25; k++) COLS[k] = k <= 20 ? '#c8312b' : '#ece4cf';   // (games' bumper pool: reds and ivories, Nov 25)
+let TRAP = null;  // (games' bowling ditch, Nov 25: a hook on every ball after it moves, which puts the ball on a rail as it falls in)
+const ballOf = (n, x, z) => ({ n, x, z, y: 0, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0, r: R, m: 1, col: n === 0 ? '#f2f0ea' : COLS[n], stripe: n >= 9, cue: n === 0, sunk: false });
 
-  // ══ played from inside (pool.html, POL runs 1–2) ══
-  // what arrives at a from b: b's direction and v = r_b/d
-  function image(a, b) { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); return { n: [dx / d, dz / d], v: b.r / d, fix: !!b.fixed, rail: b.rail || null }; }
-  // what a does with it, in its own size: the other's motion converted by v/h, the mass ratio (h/v)³ (one material)
-  function respond(a, ia, ib, ub, e, tick) {
-      const v = ia.v, h = ib.v, n = ia.n, ua = [a.vx / a.r, a.vz / a.r];
-      const over = (h + v - 1) / (2 * h), ubA = [ub[0] * v / h, ub[1] * v / h];
-      const w = [ubA[0] - ua[0], ubA[1] - ua[1]], vr = w[0] * n[0] + w[1] * n[1];
-      // a ball on a rail (games' bowling ditch, Nov 25: "The balls can move in the ditch lateraly") moves only along it: what it is pushed it takes
-      // along the rail alone, and against a push square to its rail it stands as a fixed ball does
-      const rl = a.rail, pr = s => rl ? [(s[0] * rl[0] + s[1] * rl[1]) * rl[0], (s[0] * rl[0] + s[1] * rl[1]) * rl[1]] : s;
-      if (!(vr < 0)) return { step: pr([-over * n[0], -over * n[1]]), du: [0, 0], hit: false, n, tau: 0 };
-      // exact contact (POL run 9): the reading passed h + v = 1 within this tick. How long ago was it exactly 1? In a's own
-      // radii the other is at n/h, the pair touches at 1 + v/h, and they close at w: solve |n/h − w·τ| = 1 + v/h, τ ≥ 0
-      const p = [n[0] / h, n[1] / h], c = 1 + v / h, ww = w[0] * w[0] + w[1] * w[1], pw = p[0] * w[0] + p[1] * w[1];
-      let tau = ww > 0 ? (pw + Math.sqrt(Math.max(0, pw * pw - ww * (p[0] * p[0] + p[1] * p[1] - c * c)))) / ww : NaN;
-      let m = n, step;
-      if (tau >= 0 && tau <= (tick || 0)) {   // the line of centres then; respond along it; since then it has moved with the new motion
-          const pc = [p[0] - w[0] * tau, p[1] - w[1] * tau], l = Math.hypot(...pc); m = [pc[0] / l, pc[1] / l];
-      } else tau = NaN;                        // overlapping from before this tick (a ball set down too close): the old push
-      // a fixed ball (games' bowling ditch, Nov 25: "The balls in the ditch block other balls") takes no push and gives the whole rebound
-      // each side's share of the push along the line of centres: 1 free, 0 fixed, the square of the line's slope to its rail on a rail
-      const cOf = (fx, r_) => fx ? 0 : r_ ? (r_[0] * m[0] + r_[1] * m[1]) ** 2 : 1, ca = cOf(a.fixed, rl), cb = cOf(ia.fix, ia.rail), den = ca + (h / v) ** 3 * cb;
-      const k = ca && den > 0 ? (1 + e) * (w[0] * m[0] + w[1] * m[1]) / den : 0, du = pr([k * m[0], k * m[1]]);
-      step = a.fixed ? [0, 0] : isNaN(tau) ? pr([-over * n[0], -over * n[1]]) : [du[0] * tau, du[1] * tau];
-      return { step, du, hit: true, n: m, tau: isNaN(tau) ? 0 : tau, hvC: isNaN(tau) ? h + v : c / Math.hypot(p[0] - w[0] * tau, p[1] - w[1] * tau) };
-  }
-  /* MANY BALLS, ONE CELL AT A TIME (Nov 29: "The pool engine is very realistic.   I wonder if we could create a scaled up version of that for more
-     complicated situations"): every pair of balls was asked whether it touched, n(n − 1)/2 questions a substep, 11,000 of them for 150 balls. Above
-     `CROWD_N` balls the table is cut into cells a little wider than the widest pair can reach, and a ball asks only the balls in its own cell and the
-     eight round it, in the same order as before (i, then each j > i in turn): two balls in cells apart cannot touch, so what is found is what the
-     whole loop finds. Below `CROWD_N` (every rack of the other games) the loop is as it was, so their shots and their baked games are unchanged. */
-  const CROWD_N = 40;
-  function pairs(B, log) {
-      if (B.length > CROWD_N) return pairsGrid(B, log);
-      for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) meet(B[i], B[j], log);
-  }
-  function pairsGrid(B, log) {
-      let rm = 0; for (const b of B) if (!b.sunk && b.r > rm) rm = b.r;
-      const cs = 2 * rm + 0.05, cell = new Map(), key = (cx, cz) => cx * 65536 + cz, at = new Array(B.length);
-      for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.sunk) continue;
-          const cx = Math.floor(b.x / cs), cz = Math.floor(b.z / cs), k = key(cx, cz); at[i] = [cx, cz];
-          const L = cell.get(k); if (L) L.push(i); else cell.set(k, [i]); }
-      const near = [];
-      for (let i = 0; i < B.length; i++) { const c = at[i]; if (!c) continue;
-          near.length = 0;
-          for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const L = cell.get(key(c[0] + dx, c[1] + dz)); if (L) for (const j of L) if (j > i) near.push(j); }
-          near.sort((a, b) => a - b);
-          for (const j of near) meet(B[i], B[j], log);
-      }
-  }
-  function meet(A, Bb, log) {
-      {
-          if (A.sunk || Bb.sunk) return;
-          if (A.y > 0 || Bb.y > 0) { inAir(A, Bb, log); return; }   // one of them off the cloth: the reading takes the height in
-          const ex = Bb.x - A.x, ez = Bb.z - A.z, d2 = ex * ex + ez * ez, rr = A.r + Bb.r;
-          if (!(rr * rr > d2) || d2 === 0) return;   // the pair's h + v, squared, below 1: no root taken until it nears contact
-          const ia = image(A, Bb), ib = image(Bb, A);
-          if (!(ib.v + ia.v > 1)) return;                 // contact is h + v = 1
-          const uA = [A.vx / A.r, A.vz / A.r], uB = [Bb.vx / Bb.r, Bb.vz / Bb.r];
-          const ra = respond(A, ia, ib, uB, E_BALL, FRAME / SUB), rb = respond(Bb, ib, ia, uA, E_BALL, FRAME / SUB);
-          // the grip between them (throw, spin passed on): where they touch, their surfaces slide across each other at
-          // s, along the horizontal t = ŷ × n, from the motions across the line of centres and both side spins (each tells
-          // the other its side spin with its motion). Friction pulls against s, up to the grip (gripOf, at their sliding speed) times the push, and stops the
-          // sliding if it can (each ball's share 7/2 per unit of mass: 1 from its motion, 5/2 from its spin).
-          // The slide has an upright part too, sv, from top and back spin (and any motion up or down): the grip pulls against
-          // the whole slide, (s, sv), up to the grip times the push. The upright pull turns only the spins (the slate takes its
-          // push), 5/2 per unit of mass, so a rolling white leaves the struck ball a little backspin, gear-fashion.
-          let ft = null;
-          if (ra.hit) {
-              const n = ra.n, tx = n[1], tz = -n[0], s = (A.vx - Bb.vx) * tx + (A.vz - Bb.vz) * tz + A.r * A.wy + Bb.r * Bb.wy;
-              const sv = (A.vy - Bb.vy) + A.r * (A.wz * n[0] - A.wx * n[1]) + Bb.r * (Bb.wz * n[0] - Bb.wx * n[1]);   // (ω × n)·ŷ
-              const Jn = A.m * Math.hypot(ra.du[0], ra.du[1]) * A.r, ss = Math.hypot(s, sv), im = 1 / A.m + 1 / Bb.m;
-              if (ss > 1e-12) {
-                  const k = (3.5 * s * s + 2.5 * sv * sv) / (ss * ss), J = Math.min((muB ?? gripOf(ss)) * Jn, ss / (k * im)), Jt = J * s / ss, Jv = J * sv / ss;
-                  // the upright pull −Jv·ŷ on A at r_a·n, +Jv·ŷ on B at −r_b·n: each spin turns by −(5/2)·Jv/(m r) about n × ŷ
-                  const nxy = [-n[1], 0, n[0]];   // n × ŷ, n = (n0, 0, n1)
-                  ft = { ax: -Jt * tx / A.m, az: -Jt * tz / A.m, bx: Jt * tx / Bb.m, bz: Jt * tz / Bb.m,
-                         wa: -2.5 * Jt / (A.m * A.r), wb: -2.5 * Jt / (Bb.m * Bb.r),
-                         ua: nxy.map(x => -2.5 * Jv * x / (A.m * A.r)), ub: nxy.map(x => -2.5 * Jv * x / (Bb.m * Bb.r)) };
-              }
-          }
-          if (log && (ra.hit || rb.hit)) log(A, Bb, ia, ib, ra);   // before either changes its motion
-          A.x += ra.step[0] * A.r; A.z += ra.step[1] * A.r; Bb.x += rb.step[0] * Bb.r; Bb.z += rb.step[1] * Bb.r;
-          A.vx += ra.du[0] * A.r; A.vz += ra.du[1] * A.r; Bb.vx += rb.du[0] * Bb.r; Bb.vz += rb.du[1] * Bb.r;
-          if (ft) {
-              A.vx += ft.ax; A.vz += ft.az; Bb.vx += ft.bx; Bb.vz += ft.bz; A.wy += ft.wa; Bb.wy += ft.wb;
-              A.wx += ft.ua[0]; A.wz += ft.ua[2]; Bb.wx += ft.ub[0]; Bb.wz += ft.ub[2];
-              A.x += ft.ax * ra.tau; A.z += ft.az * ra.tau; Bb.x += ft.bx * rb.tau; Bb.z += ft.bz * rb.tau;   // moved with it since contact
-          }
-      }
-  }
-  // ══ a contact with a ball off the cloth (a jump): the pair reads h + v = (r_a + r_b)/d with d through the air, height
-  //    included; they touch at h + v = 1 and push along the line of centres in three dimensions. A ball on the cloth takes
-  //    no downward push (the slate takes it). Found at the tick, not exactly as on the cloth (POL run 9): rare and brief. ══
-  function inAir(A, Bb, log) {
-      const dx = Bb.x - A.x, dy = Bb.y - A.y, dz = Bb.z - A.z, d = Math.hypot(dx, dy, dz), rr = A.r + Bb.r;
-      if (!(d < rr) || d === 0) return;
-      const n = [dx / d, dy / d, dz / d], vr = (Bb.vx - A.vx) * n[0] + (Bb.vy - A.vy) * n[1] + (Bb.vz - A.vz) * n[2];
-      const push = (rr - d) / 2;
-      A.x -= n[0] * push; A.z -= n[2] * push; Bb.x += n[0] * push; Bb.z += n[2] * push;
-      if (A.y > 0) A.y = Math.max(0, A.y - n[1] * push); if (Bb.y > 0) Bb.y = Math.max(0, Bb.y + n[1] * push);
-      if (!(vr < 0)) return;
-      const J = (1 + E_BALL) * vr / (1 / A.m + 1 / Bb.m), l2 = Math.hypot(n[0], n[2]) || 1;
-      if (log) log(A, Bb, { v: A.r / d }, { v: Bb.r / d }, { n: [n[0] / l2, n[2] / l2], tau: 0, hvC: rr / d });
-      A.vx += J / A.m * n[0]; A.vz += J / A.m * n[2]; Bb.vx -= J / Bb.m * n[0]; Bb.vz -= J / Bb.m * n[2];
-      const ay = J / A.m * n[1], by = -J / Bb.m * n[1];
-      if (A.y > 0 || ay > 0) A.vy += ay; if (Bb.y > 0 || by > 0) Bb.vy += by;
-  }
-  // a cushion is met as one's own mirror image, v = r/(2·gap) = h, contact at the corner; signed once the edge is behind
-  const CUSHIONS = [[-1, 0, b => b.x + LX / 2], [1, 0, b => LX / 2 - b.x], [0, -1, b => b.z + LZ / 2], [0, 1, b => LZ / 2 - b.z]];
-  const imageInCushion = (b, c) => { const gap = c[2](b) || -1e-300; return { n: [c[0], c[1]], v: b.r / (2 * gap) }; };
-  // ══ spin and the cloth. A ball's state is its motion (vx, vz) and its spin (wx, wy, wz; y up). The point it stands on
-  //    moves over the cloth at u = (vx + r·wz, vz − r·wx): its slip. While it slips the cloth grips it (MU_S, against u),
-  //    which slows or speeds the ball and turns its spin, until the slip is gone, after 2/7 of it has gone into the
-  //    motion and 5/7 into the spin: then it rolls, and only the cloth's drag (MU) slows it, its spin following its motion.
-  //    Spin about the vertical (side, "English") does not touch the slip; it wears off on its own (MU_SP). ══
-  const slipOf = b => [b.vx + b.r * b.wz, b.vz - b.r * b.wx];
-  function cloth(b, h) {
-      const [ux, uz] = slipOf(b), us = Math.hypot(ux, uz);
-      if (us > 1e-12) {
-          if (us <= 3.5 * MU_S * h) {   // the slip is gone within this tick: the impulse −(2/7)·u, exactly
-              b.vx -= 2 / 7 * ux; b.vz -= 2 / 7 * uz; b.wx += 5 / 7 * uz / b.r; b.wz -= 5 / 7 * ux / b.r;
-          } else {                       // sliding: the cloth pulls against the slip (torque about the centre from the foot)
-              const fx = -MU_S * ux / us, fz = -MU_S * uz / us;
-              b.vx += fx * h; b.vz += fz * h; b.wx -= 2.5 * fz * h / b.r; b.wz += 2.5 * fx * h / b.r;
-          }
-      } else {                           // rolling: the drag, and the spin that goes with rolling
-          const sp = Math.hypot(b.vx, b.vz);
-          if (sp > 0) { const ns = Math.max(0, sp - MU * h); b.vx *= ns / sp; b.vz *= ns / sp; }
-          b.wx = b.vz / b.r; b.wz = -b.vx / b.r;
-      }
-      if (b.wy) { const d = MU_SP * h / b.r; b.wy = Math.abs(b.wy) <= d ? 0 : b.wy - Math.sign(b.wy) * d; }
-  }
-  // held on its rail: only its motion along the rail kept, and it put back on the rail's line (rp: its place across the rail)
-  function railOn(b) { const t = b.rail, s = b.vx * t[0] + b.vz * t[1], q = b.z * t[0] - b.x * t[1];
-      b.vx = s * t[0]; b.vz = s * t[1]; b.x -= (b.rp - q) * t[1]; b.z += (b.rp - q) * t[0]; b.y = 0; b.vy = 0; }
-  function own(B, h, onSink, onRail) {
-      for (const b of B) {
-          if (b.sunk) continue;
-          if (b.y > 0 || b.vy > 0) {   // off the cloth: no grip, only the fall; on landing, a bounce off the slate (or it stays down)
-              b.vy -= G * h; b.y += b.vy * h;
-              if (b.y <= 0) { b.y = 0; b.vy = -b.vy * E_TABLE > 1.5 ? -b.vy * E_TABLE : 0; }
-          } else cloth(b, h);
-          b.x += b.vx * h; b.z += b.vz * h;
-          if (TRAP) TRAP(b);
-          if (b.rail) railOn(b);
-          if (b.y < 0.3 * b.r) for (let k = 0; k < POCKETS.length; k++) {
-              const p = POCKETS[k], ex = b.x - p[0], ez = b.z - p[1];
-              if (POCK * POCK > ex * ex + ez * ez) { b.sunk = true; b.vx = b.vz = b.wx = b.wy = b.wz = 0; onSink && onSink(b, k); break; }   // the pocket fills its view: v = POCK/d > 1, squared
-          }
-          if (b.sunk) continue;
-          if (b.y > CUSH_H && CUSHIONS.some(c => c[2](b) < -b.r)) {   // over the cushion's nose and wholly past it: off the table
-              b.sunk = true; b.off = true; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; onSink && onSink(b, -1); continue;
-          }
-          for (const c of CUSHIONS) {
-              if (b.y > CUSH_H) continue;                 // its bottom above the cushion's nose: it passes over
-              if (!(c[2](b) < b.r)) continue;            // its image fills under half its view: v < ½, no contact
-              const im = imageInCushion(b, c);
-              if (!(im.v + im.v > 1 || im.v < 0)) continue;
-              const u = [b.vx / b.r, b.vz / b.r], un = u[0] * im.n[0] + u[1] * im.n[1];
-              const r = respond(b, im, im, [u[0] - 2 * un * im.n[0], u[1] - 2 * un * im.n[1]], E_RAIL);
-              if (r.hit && onRail) onRail(b);
-              // exact contact (POL run 9): its image read exactly ½ when the gap was r, (r − gap)/(its speed in) ago
-              const tau = un > 0 ? (1 - c[2](b) / b.r) / un : NaN, step = r.hit && tau >= 0 && tau <= h ? [r.du[0] * tau, r.du[1] * tau] : r.step;
-              b.x += step[0] * b.r; b.z += step[1] * b.r; b.vx += r.du[0] * b.r; b.vz += r.du[1] * b.r;
-              if (r.hit) {   // the rail grips the ball's side (taken at its equator): side spin turns the rebound, up to MU_C of the push
-                  const n = im.n, Jn = (1 + E_RAIL) * un * b.r, vn = b.vx * n[0] + b.vz * n[1];
-                  const sx = b.vx - vn * n[0] + b.r * b.wy * n[1], sz = b.vz - vn * n[1] - b.r * b.wy * n[0], ss = Math.hypot(sx, sz);
-                  if (ss > 1e-12) {
-                      const Jt = Math.min(MU_C * Jn, 2 / 7 * ss), ex = sx / ss, ez = sz / ss;
-                      b.vx -= Jt * ex; b.vz -= Jt * ez; b.wy -= 2.5 * Jt * (n[1] * ex - n[0] * ez) / b.r;
-                  }
-              }
-          }
-      }
-  }
+// ══ played from inside (pool.html, POL runs 1–2) ══
+// what arrives at a from b: b's direction and v = r_b/d
+function image(a, b) { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); return { n: [dx / d, dz / d], v: b.r / d, fix: !!b.fixed, rail: b.rail || null }; }
+// what a does with it, in its own size: the other's motion converted by v/h, the mass ratio (h/v)³ (one material)
+function respond(a, ia, ib, ub, e, tick) {
+    const v = ia.v, h = ib.v, n = ia.n, ua = [a.vx / a.r, a.vz / a.r];
+    const over = (h + v - 1) / (2 * h), ubA = [ub[0] * v / h, ub[1] * v / h];
+    const w = [ubA[0] - ua[0], ubA[1] - ua[1]], vr = w[0] * n[0] + w[1] * n[1];
+    // a ball on a rail (games' bowling ditch, Nov 25: "The balls can move in the ditch lateraly") moves only along it: what it is pushed it takes
+    // along the rail alone, and against a push square to its rail it stands as a fixed ball does
+    const rl = a.rail, pr = s => rl ? [(s[0] * rl[0] + s[1] * rl[1]) * rl[0], (s[0] * rl[0] + s[1] * rl[1]) * rl[1]] : s;
+    if (!(vr < 0)) return { step: pr([-over * n[0], -over * n[1]]), du: [0, 0], hit: false, n, tau: 0 };
+    // exact contact (POL run 9): the reading passed h + v = 1 within this tick. How long ago was it exactly 1? In a's own
+    // radii the other is at n/h, the pair touches at 1 + v/h, and they close at w: solve |n/h − w·τ| = 1 + v/h, τ ≥ 0
+    const p = [n[0] / h, n[1] / h], c = 1 + v / h, ww = w[0] * w[0] + w[1] * w[1], pw = p[0] * w[0] + p[1] * w[1];
+    let tau = ww > 0 ? (pw + Math.sqrt(Math.max(0, pw * pw - ww * (p[0] * p[0] + p[1] * p[1] - c * c)))) / ww : NaN;
+    let m = n, step;
+    if (tau >= 0 && tau <= (tick || 0)) {   // the line of centres then; respond along it; since then it has moved with the new motion
+        const pc = [p[0] - w[0] * tau, p[1] - w[1] * tau], l = Math.hypot(...pc); m = [pc[0] / l, pc[1] / l];
+    } else tau = NaN;                        // overlapping from before this tick (a ball set down too close): the old push
+    // a fixed ball (games' bowling ditch, Nov 25: "The balls in the ditch block other balls") takes no push and gives the whole rebound
+    // each side's share of the push along the line of centres: 1 free, 0 fixed, the square of the line's slope to its rail on a rail
+    const cOf = (fx, r_) => fx ? 0 : r_ ? (r_[0] * m[0] + r_[1] * m[1]) ** 2 : 1, ca = cOf(a.fixed, rl), cb = cOf(ia.fix, ia.rail), den = ca + (h / v) ** 3 * cb;
+    const k = ca && den > 0 ? (1 + e) * (w[0] * m[0] + w[1] * m[1]) / den : 0, du = pr([k * m[0], k * m[1]]);
+    step = a.fixed ? [0, 0] : isNaN(tau) ? pr([-over * n[0], -over * n[1]]) : [du[0] * tau, du[1] * tau];
+    return { step, du, hit: true, n: m, tau: isNaN(tau) ? 0 : tau, hvC: isNaN(tau) ? h + v : c / Math.hypot(p[0] - w[0] * tau, p[1] - w[1] * tau) };
+}
+/* MANY BALLS, ONE CELL AT A TIME (Nov 29: "The pool engine is very realistic.   I wonder if we could create a scaled up version of that for more
+   complicated situations"): every pair of balls was asked whether it touched, n(n − 1)/2 questions a substep, 11,000 of them for 150 balls. Above
+   `CROWD_N` balls the table is cut into cells a little wider than the widest pair can reach (a ratio of the widest ball, so the
+   cut scales with the top), and a ball asks only the balls in its own cell and the eight round it, in the same order as before
+   (i, then each j > i in turn): two balls in cells apart cannot touch, so what is found is what the whole loop finds. Below `CROWD_N` (every rack of the other games) the loop is as it was, so their shots and their baked games are unchanged. */
+const CROWD_N = 40;
+function pairs(B, log) {
+    if (B.length > CROWD_N) return pairsGrid(B, log);
+    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) meet(B[i], B[j], log);
+}
+function pairsGrid(B, log) {
+    let rm = 0; for (const b of B) if (!b.sunk && b.r > rm) rm = b.r;
+    const cs = (2 + RATIO.cellPad) * rm, cell = new Map(), key = (cx, cz) => cx * 65536 + cz, at = new Array(B.length);
+    for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.sunk) continue;
+        const cx = Math.floor(b.x / cs), cz = Math.floor(b.z / cs), k = key(cx, cz); at[i] = [cx, cz];
+        const L = cell.get(k); if (L) L.push(i); else cell.set(k, [i]); }
+    const near = [];
+    for (let i = 0; i < B.length; i++) { const c = at[i]; if (!c) continue;
+        near.length = 0;
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const L = cell.get(key(c[0] + dx, c[1] + dz)); if (L) for (const j of L) if (j > i) near.push(j); }
+        near.sort((a, b) => a - b);
+        for (const j of near) meet(B[i], B[j], log);
+    }
+}
+function meet(A, Bb, log) {
+    {
+        if (A.sunk || Bb.sunk) return;
+        if (A.y > 0 || Bb.y > 0) { inAir(A, Bb, log); return; }   // one of them off the cloth: the reading takes the height in
+        const ex = Bb.x - A.x, ez = Bb.z - A.z, d2 = ex * ex + ez * ez, rr = A.r + Bb.r;
+        if (!(rr * rr > d2) || d2 === 0) return;   // the pair's h + v, squared, below 1: no root taken until it nears contact
+        const ia = image(A, Bb), ib = image(Bb, A);
+        if (!(ib.v + ia.v > 1)) return;                 // contact is h + v = 1
+        const uA = [A.vx / A.r, A.vz / A.r], uB = [Bb.vx / Bb.r, Bb.vz / Bb.r];
+        const ra = respond(A, ia, ib, uB, E_BALL, FRAME / SUB), rb = respond(Bb, ib, ia, uA, E_BALL, FRAME / SUB);
+        // the grip between them (throw, spin passed on): where they touch, their surfaces slide across each other at
+        // s, along the horizontal t = ŷ × n, from the motions across the line of centres and both side spins (each tells
+        // the other its side spin with its motion). Friction pulls against s, up to the grip (gripOf, at their sliding speed) times the push, and stops the
+        // sliding if it can (each ball's share 7/2 per unit of mass: 1 from its motion, 5/2 from its spin).
+        // The slide has an upright part too, sv, from top and back spin (and any motion up or down): the grip pulls against
+        // the whole slide, (s, sv), up to the grip times the push. The upright pull turns only the spins (the slate takes its
+        // push), 5/2 per unit of mass, so a rolling white leaves the struck ball a little backspin, gear-fashion.
+        let ft = null;
+        if (ra.hit) {
+            const n = ra.n, tx = n[1], tz = -n[0], s = (A.vx - Bb.vx) * tx + (A.vz - Bb.vz) * tz + A.r * A.wy + Bb.r * Bb.wy;
+            const sv = (A.vy - Bb.vy) + A.r * (A.wz * n[0] - A.wx * n[1]) + Bb.r * (Bb.wz * n[0] - Bb.wx * n[1]);   // (ω × n)·ŷ
+            const Jn = A.m * Math.hypot(ra.du[0], ra.du[1]) * A.r, ss = Math.hypot(s, sv), im = 1 / A.m + 1 / Bb.m;
+            if (ss > EPS) {
+                const k = (3.5 * s * s + 2.5 * sv * sv) / (ss * ss), J = Math.min((muB ?? gripOf(ss)) * Jn, ss / (k * im)), Jt = J * s / ss, Jv = J * sv / ss;
+                // the upright pull −Jv·ŷ on A at r_a·n, +Jv·ŷ on B at −r_b·n: each spin turns by −(5/2)·Jv/(m r) about n × ŷ
+                const nxy = [-n[1], 0, n[0]];   // n × ŷ, n = (n0, 0, n1)
+                ft = { ax: -Jt * tx / A.m, az: -Jt * tz / A.m, bx: Jt * tx / Bb.m, bz: Jt * tz / Bb.m,
+                       wa: -2.5 * Jt / (A.m * A.r), wb: -2.5 * Jt / (Bb.m * Bb.r),
+                       ua: nxy.map(x => -2.5 * Jv * x / (A.m * A.r)), ub: nxy.map(x => -2.5 * Jv * x / (Bb.m * Bb.r)) };
+            }
+        }
+        if (log && (ra.hit || rb.hit)) log(A, Bb, ia, ib, ra);   // before either changes its motion
+        A.x += ra.step[0] * A.r; A.z += ra.step[1] * A.r; Bb.x += rb.step[0] * Bb.r; Bb.z += rb.step[1] * Bb.r;
+        A.vx += ra.du[0] * A.r; A.vz += ra.du[1] * A.r; Bb.vx += rb.du[0] * Bb.r; Bb.vz += rb.du[1] * Bb.r;
+        if (ft) {
+            A.vx += ft.ax; A.vz += ft.az; Bb.vx += ft.bx; Bb.vz += ft.bz; A.wy += ft.wa; Bb.wy += ft.wb;
+            A.wx += ft.ua[0]; A.wz += ft.ua[2]; Bb.wx += ft.ub[0]; Bb.wz += ft.ub[2];
+            A.x += ft.ax * ra.tau; A.z += ft.az * ra.tau; Bb.x += ft.bx * rb.tau; Bb.z += ft.bz * rb.tau;   // moved with it since contact
+        }
+    }
+}
+// ══ a contact with a ball off the cloth (a jump): the pair reads h + v = (r_a + r_b)/d with d through the air, height
+//    included; they touch at h + v = 1 and push along the line of centres in three dimensions. A ball on the cloth takes
+//    no downward push (the slate takes it). Found at the tick, not exactly as on the cloth (POL run 9): rare and brief. ══
+function inAir(A, Bb, log) {
+    const dx = Bb.x - A.x, dy = Bb.y - A.y, dz = Bb.z - A.z, d = Math.hypot(dx, dy, dz), rr = A.r + Bb.r;
+    if (!(d < rr) || d === 0) return;
+    const n = [dx / d, dy / d, dz / d], vr = (Bb.vx - A.vx) * n[0] + (Bb.vy - A.vy) * n[1] + (Bb.vz - A.vz) * n[2];
+    const push = (rr - d) / 2;
+    A.x -= n[0] * push; A.z -= n[2] * push; Bb.x += n[0] * push; Bb.z += n[2] * push;
+    if (A.y > 0) A.y = Math.max(0, A.y - n[1] * push); if (Bb.y > 0) Bb.y = Math.max(0, Bb.y + n[1] * push);
+    if (!(vr < 0)) return;
+    const J = (1 + E_BALL) * vr / (1 / A.m + 1 / Bb.m), l2 = Math.hypot(n[0], n[2]) || 1;
+    if (log) log(A, Bb, { v: A.r / d }, { v: Bb.r / d }, { n: [n[0] / l2, n[2] / l2], tau: 0, hvC: rr / d });
+    A.vx += J / A.m * n[0]; A.vz += J / A.m * n[2]; Bb.vx -= J / Bb.m * n[0]; Bb.vz -= J / Bb.m * n[2];
+    const ay = J / A.m * n[1], by = -J / Bb.m * n[1];
+    if (A.y > 0 || ay > 0) A.vy += ay; if (Bb.y > 0 || by > 0) Bb.vy += by;
+}
+// ══ a cushion, met (PEX 2, 5): a rail or a facing is a segment, a jaw's nose a small round post. Each is read as a ball
+//    reads anything with an edge: its reach ρ (R for a segment, R + the nose's radius for a nose) over its distance δ to
+//    the nearest point, and it touches at ρ/δ = 1, multiplied out, ρ² ≥ δ² (no root until it is met). The normal n points
+//    from the ball to that point. ══
+function cushionHit(b, c) {
+    let ex, ez, rho;
+    if (c.q) {   // a segment p–q: the nearest point, its share along the segment clamped to [0, 1]
+        const dx = c.q[0] - c.p[0], dz = c.q[1] - c.p[1], t = Math.max(0, Math.min(1, ((b.x - c.p[0]) * dx + (b.z - c.p[1]) * dz) / (dx * dx + dz * dz)));
+        // a ball whose centre has passed the segment's line (a fast one, within a substep): the rail's own side, o, out of the
+        // table, so it is sent back, not on through (games' pool hockey found the puck leaving the table; Dec 4). Only past
+        // the line: a contact from the table's side is read as before, bit for bit
+        if (c.o && (c.whole || (t > 0 && t < 1))) { const sd = (c.p[0] - b.x) * c.o[0] + (c.p[1] - b.z) * c.o[1]; if (sd <= 0) return { n: c.o, gap: b.r - sd }; }
+        ex = c.p[0] + t * dx - b.x; ez = c.p[1] + t * dz - b.z; rho = b.r;
+    } else { ex = c.c[0] - b.x; ez = c.c[1] - b.z; rho = b.r + c.r; }
+    const d2 = ex * ex + ez * ez;
+    if (!(rho * rho > d2) || d2 === 0) return null;
+    const d = Math.sqrt(d2); return { n: [ex / d, ez / d], gap: rho - d };
+}
+// ══ Han's cushion (2005; as pooltool 0.6.0's han2005, PEX 2). The rail meets the ball above its equator, at its nose,
+//    CUSH_H up: from the ball's centre the contact's rise over its reach is a share, s = CUSH_H/R − 1, and the run
+//    c = √(1 − s²); Han's θ_a enters only as these two (no angle). In the cushion's frame (X toward the cushion, Y along
+//    it, Z up): the slide at the contact, Han's impulse with restitution E_RAIL and friction MU_RAIL (sticking if the
+//    friction can stop the slide within the push, sliding otherwise), the vertical impulse left to the slate. ══
+function han(b, n) {
+    // (a ball of another size than the pool ball, games' crowd balls half one across or pool hockey's mallets, meets the
+    //  cushion no more steeply, up or down, than a pool ball does: its share held to ±(CUSH_H/R − 1), so a ball under the
+    //  nose has a contact at all, where Han's own share would pass 1; a pool ball's own share, to rounding, left as it is; Dec 4)
+    const sm = RATIO.cushH - 1, sr = CUSH_H / b.r - 1, sh = Math.abs(sr) > sm * 1.000001 ? Math.sign(sr) * sm : sr, ch = Math.sqrt(1 - sh * sh), t = [n[1], -n[0]], m = b.m, Rb = b.r, II = 0.4 * m * Rb * Rb;
+    const VX = b.vx * n[0] + b.vz * n[1], VY = b.vx * t[0] + b.vz * t[1], VZ = b.y > 0 ? b.vy : 0;
+    const wX = b.wx * n[0] + b.wz * n[1], wY = b.wx * t[0] + b.wz * t[1], wZ = b.wy;
+    const sx = VX * sh - VZ * ch + Rb * wY, sy = -VY - Rb * wZ * ch + Rb * wX * sh, cc = -VX * ch;
+    const A = 3.5 / m, B = 1 / m, PzE = -(1 + E_RAIL) * cc / B, s0 = Math.hypot(sx, sy);
+    let PxE, PyE;
+    if (s0 / A <= MU_RAIL * PzE) { PxE = sx / A; PyE = sy / A; }
+    else { PxE = MU_RAIL * PzE * sx / s0; PyE = MU_RAIL * PzE * sy / s0; }
+    const PX = -PxE * sh - PzE * ch, PY = PyE, PZ = PxE * ch - PzE * sh;
+    const vX = VX + PX / m, vY = VY + PY / m;
+    const nwX = wX - Rb / II * PY * sh, nwY = wY + Rb / II * (PX * sh - PZ * ch), nwZ = wZ + Rb / II * PY * ch;
+    b.vx = vX * n[0] + vY * t[0]; b.vz = vX * n[1] + vY * t[1];
+    b.wx = nwX * n[0] + nwY * t[0]; b.wz = nwX * n[1] + nwY * t[1]; b.wy = nwZ;
+}
+// ══ spin and the cloth. A ball's state is its motion (vx, vz) and its spin (wx, wy, wz; y up). The point it stands on
+//    moves over the cloth at u = (vx + r·wz, vz − r·wx): its slip. While it slips the cloth grips it (MU_S, against u),
+//    which slows or speeds the ball and turns its spin, until the slip is gone, after 2/7 of it has gone into the
+//    motion and 5/7 into the spin: then it rolls, and only the cloth's drag (MU) slows it, its spin following its motion.
+//    Spin about the vertical (side, "English") does not touch the slip; it wears off on its own (MU_SP). ══
+const slipOf = b => [b.vx + b.r * b.wz, b.vz - b.r * b.wx];
+const pulled = b => !b.sunk && (SLOPE[0] || SLOPE[1]) && 5 / 7 * G * Math.hypot(SLOPE[0], SLOPE[1]) > MU;
+function cloth(b, h) {
+    const [ux, uz] = slipOf(b), us = Math.hypot(ux, uz);
+    if (us > (ABS_SLIP ? 1e-12 : EPS)) {
+        b.vx += G * SLOPE[0] * h; b.vz += G * SLOPE[1] * h;   // the slope pulls on the centre (PEX 4); the slip's grip shares it out
+        if (us <= 3.5 * MU_S * h) {   // the slip is gone within this tick: the impulse −(2/7)·u, exactly
+            b.vx -= 2 / 7 * ux; b.vz -= 2 / 7 * uz; b.wx += 5 / 7 * uz / b.r; b.wz -= 5 / 7 * ux / b.r;
+        } else {                       // sliding: the cloth pulls against the slip (torque about the centre from the foot)
+            const fx = -MU_S * ux / us, fz = -MU_S * uz / us;
+            b.vx += fx * h; b.vz += fz * h; b.wx -= 2.5 * fz * h / b.r; b.wz += 2.5 * fx * h / b.r;
+        }
+    } else {                           // rolling: the drag, and the spin that goes with rolling
+        // rolling down a slope σ: (5/7)·G·σ (the centre's pull, two sevenths of it going into the spin), then the drag
+        if (SLOPE[0] || SLOPE[1]) { b.vx += 5 / 7 * G * SLOPE[0] * h; b.vz += 5 / 7 * G * SLOPE[1] * h; }
+        const sp = Math.hypot(b.vx, b.vz);
+        if (sp > 0) { const ns = Math.max(0, sp - MU * h); b.vx *= ns / sp; b.vz *= ns / sp; }
+        b.wx = b.vz / b.r; b.wz = -b.vx / b.r;
+    }
+    if (b.wy) { const d = MU_SP * h / b.r; b.wy = Math.abs(b.wy) <= d ? 0 : b.wy - Math.sign(b.wy) * d; }
+}
+// held on its rail: only its motion along the rail kept, and it put back on the rail's line (rp: its place across the rail)
+function railOn(b) { const t = b.rail, s = b.vx * t[0] + b.vz * t[1], q = b.z * t[0] - b.x * t[1];
+    b.vx = s * t[0]; b.vz = s * t[1]; b.x -= (b.rp - q) * t[1]; b.z += (b.rp - q) * t[0]; b.y = 0; b.vy = 0; }
+function own(B, h, onSink, onRail) {
+    for (const b of B) {
+        if (b.sunk) continue;
+        if (b.y > 0 || b.vy > 0) {   // off the cloth: no grip, only the fall; on landing, a bounce off the slate (or it stays down)
+            b.vy -= G * h; b.y += b.vy * h;
+            if (b.y <= 0) { b.y = 0; b.vy = -b.vy * E_TABLE > BOUNCE ? -b.vy * E_TABLE : 0; }
+        } else cloth(b, h);
+        b.x += b.vx * h; b.z += b.vz * h;
+        if (TRAP) TRAP(b);
+        if (b.rail) railOn(b);
+        if (b.y < 0.3 * b.r) for (let k = 0; k < HOLES.length; k++) {
+            const p = HOLES[k].c, ex = b.x - p[0], ez = b.z - p[1], rp = HOLES[k].r;
+            if (rp * rp > ex * ex + ez * ez) { b.sunk = true; b.vx = b.vz = b.wx = b.wy = b.wz = 0; onSink && onSink(b, HOLES[k].name); break; }   // over the hole: its centre within the hole's radius, squared
+        }
+        if (b.sunk) continue;
+        if (b.y > CUSH_H && CUSHIONS.some(c => c[2](b) < -b.r)) {   // over the cushion's nose and wholly past it: off the table
+            b.sunk = true; b.off = true; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; onSink && onSink(b, -1); continue;
+        }
+        if (b.y > CUSH_H) continue;                 // its bottom above the cushion's nose: it passes over
+        // a ball more than its radius inside the cushions' box can touch none of them: the pieces are not asked (Dec 4: thirty
+        // pieces asked of every ball every substep made the jawed table seven times slower than the old four lines; the answer
+        // is the same, each skipped piece one that would have found no contact)
+        if (Math.abs(b.x) < CUSH_BOX[0] - b.r && Math.abs(b.z) < CUSH_BOX[1] - b.r) continue;
+        for (const c of CUSH_ALL) {
+            const hit = cushionHit(b, c); if (!hit) continue;
+            const n = hit.n, vn = b.vx * n[0] + b.vz * n[1];
+            if (!(vn > 0)) {   // touching but not closing (set down too close): out to touching
+                b.x -= n[0] * hit.gap; b.z -= n[1] * hit.gap; continue; }
+            // exact contact (POL run 9): it touched gap/vn ago; back to that moment, Han's impulse, on with the new motion
+            const tau = Math.min(h, hit.gap / vn);
+            b.x -= b.vx * tau; b.z -= b.vz * tau;
+            han(b, n); if (onRail) onRail(b);
+            b.x += b.vx * tau; b.z += b.vz * tau;
+        }
+    }
+}
 
-  // ══ the aim alone: how far the white goes straight before it meets a ball (h + v = 1, the ghost ball) or a cushion ══
-  function firstStop(balls, c, a) {   // (the balls passed in: games keeps a table a board)
-      const u = [Math.cos(a), Math.sin(a)]; let t = Infinity, ball = null;
-      for (const b of balls) {
-          if (b === c || b.sunk) continue;
-          const wx = b.x - c.x, wz = b.z - c.z, along = wx * u[0] + wz * u[1], perp2 = wx * wx + wz * wz - along * along, rr = c.r + b.r;
-          if (along > 0 && perp2 < rr * rr) { const tt = along - Math.sqrt(rr * rr - perp2); if (tt < t) { t = Math.max(0, tt); ball = b; } }
-      }
-      for (const [k, lim] of [[0, LX / 2 - c.r], [1, LZ / 2 - c.r]]) if (u[k]) { const tt = ((u[k] > 0 ? lim : -lim) - (k ? c.z : c.x)) / u[k]; if (tt >= 0 && tt < t) { t = tt; ball = null; } }
-      return { t, ball };
-  }
+// ══ the aim alone: how far the white goes straight before it meets a ball (h + v = 1, the ghost ball) or a cushion ══
+function firstStop(balls, c, a) {   // (the balls passed in: games keeps a table a board)
+    const u = [Math.cos(a), Math.sin(a)]; let t = Infinity, ball = null;
+    for (const b of balls) {
+        if (b === c || b.sunk) continue;
+        const wx = b.x - c.x, wz = b.z - c.z, along = wx * u[0] + wz * u[1], perp2 = wx * wx + wz * wz - along * along, rr = c.r + b.r;
+        if (along > 0 && perp2 < rr * rr) { const tt = along - Math.sqrt(rr * rr - perp2); if (tt < t) { t = Math.max(0, tt); ball = b; } }
+    }
+    for (const [k, lim] of [[0, LX / 2 - c.r], [1, LZ / 2 - c.r]]) if (u[k]) { const tt = ((u[k] > 0 ? lim : -lim) - (k ? c.z : c.x)) / u[k]; if (tt >= 0 && tt < t) { t = tt; ball = null; } }
+    return { t, ball };
+}
 
-  // ══ the whole shot, ahead of time: every frame, every contact, every pot, to rest ══
-  function simulate(B0, ang, power, w, vy) {   // w: the white's spin from the strike (none: pushed without spin); vy: its leap
-      const B = B0.map(b => ({ y: 0, vy: 0, wx: 0, wy: 0, wz: 0, ...b })), n = B.length, cue = B.find(b => b.cue && !b.sunk);
-      if (!cue) return null;
-      cue.vx = power * Math.cos(ang); cue.vz = power * Math.sin(ang);
-      [cue.wx, cue.wy, cue.wz] = w || [0, 0, 0]; cue.vy = vy || 0;
-      const snap = () => { const f = new Float32Array(2 * n); B.forEach((b, k) => { f[2 * k] = b.sunk ? NaN : b.x; f[2 * k + 1] = b.sunk ? NaN : b.z; }); return f; };
-      const snapY = () => { const f = new Float32Array(n); B.forEach((b, k) => { f[k] = b.y; }); return f; };
-      const frames = [snap()], heights = [snapY()], contacts = [], sunk = []; let first = null, rails = 0, t = 0;
-      const log = (A, Bb, ia, ib, ra) => {   // ra: A's response, with the line of centres (n) at the exact contact, τ before now
-          const ax = A.x - A.vx * ra.tau, az = A.z - A.vz * ra.tau;
-          contacts.push({ t: t - ra.tau, x: ax + ra.n[0] * A.r, z: az + ra.n[1] * A.r, hv: ia.v + ib.v, hvC: ra.hvC, a: A.n, b: Bb.n, w: Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz), A, Bb });
-          if (!first && (A.cue || Bb.cue)) {   // the first ball the cue ball meets, read from the cue ball
-              const c = A.cue ? A : Bb, o = A.cue ? Bb : A, n_ = ra.n, sp = Math.hypot(c.vx, c.vz) || 1;
-              const sinPhi = Math.min(1, Math.abs((c.vx * n_[1] - c.vz * n_[0]) / sp));
-              first = { n: o.n, rails, overlap: 1 - sinPhi, cut: Math.asin(sinPhi) / D, ghost: [c.x - c.vx * ra.tau, c.z - c.vz * ra.tau] };
-          }
-      };
-      const onSink = (b, k) => sunk.push({ n: b.n, pocket: k, t }), cushions = [];
-      const onRail = b => { cushions.push({ n: b.n, t, w: Math.hypot(b.vx, b.vz) }); if (b.cue && !first) rails++; };   // w: how hard, for the sound
-      const moving = () => B.some(b => { if (b.sunk) return false; if (b.vx !== 0 || b.vz !== 0 || b.y > 0 || b.vy !== 0) return true; const u = slipOf(b); return Math.abs(u[0]) + Math.abs(u[1]) > 1e-12; });
-      for (let f = 0; f < 60 * 45 && moving(); f++) {
-          for (let s = 0; s < SUB; s++) {
-              t += FRAME / SUB; own(B, FRAME / SUB, onSink, onRail); const c0 = contacts.length; pairs(B, log);
-              for (let k = c0; k < contacts.length; k++) { const c = contacts[k];   // each ball's motion just after the contact (POL run 8)
-                  c.va = [c.A.vx, c.A.vz]; c.vb = [c.Bb.vx, c.Bb.vz]; delete c.A; delete c.Bb; }
-          }
-          frames.push(snap()); heights.push(snapY());
-      }
-      return { frames, heights, contacts, sunk, cushions, first, final: B };
-  }
+// ══ the whole shot, ahead of time: every frame, every contact, every pot, to rest ══
+function simulate(B0, ang, power, w, vy) {   // w: the white's spin from the strike (none: pushed without spin); vy: its leap
+    const B = B0.map(b => ({ y: 0, vy: 0, wx: 0, wy: 0, wz: 0, ...b })), n = B.length, cue = B.find(b => b.cue && !b.sunk);
+    if (!cue) return null;
+    cue.vx = power * Math.cos(ang); cue.vz = power * Math.sin(ang);
+    [cue.wx, cue.wy, cue.wz] = w || [0, 0, 0]; cue.vy = vy || 0;
+    const snap = () => { const f = new Float32Array(2 * n); B.forEach((b, k) => { f[2 * k] = b.sunk ? NaN : b.x; f[2 * k + 1] = b.sunk ? NaN : b.z; }); return f; };
+    const snapY = () => { const f = new Float32Array(n); B.forEach((b, k) => { f[k] = b.y; }); return f; };
+    const frames = [snap()], heights = [snapY()], contacts = [], sunk = []; let first = null, rails = 0, t = 0;
+    const log = (A, Bb, ia, ib, ra) => {   // ra: A's response, with the line of centres (n) at the exact contact, τ before now
+        const ax = A.x - A.vx * ra.tau, az = A.z - A.vz * ra.tau;
+        contacts.push({ t: t - ra.tau, x: ax + ra.n[0] * A.r, z: az + ra.n[1] * A.r, hv: ia.v + ib.v, hvC: ra.hvC, a: A.n, b: Bb.n, w: Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz), A, Bb });
+        if (!first && (A.cue || Bb.cue)) {   // the first ball the cue ball meets, read from the cue ball
+            const c = A.cue ? A : Bb, o = A.cue ? Bb : A, n_ = ra.n, sp = Math.hypot(c.vx, c.vz) || 1;
+            const sinPhi = Math.min(1, Math.abs((c.vx * n_[1] - c.vz * n_[0]) / sp));
+            first = { n: o.n, rails, overlap: 1 - sinPhi, cut: Math.asin(sinPhi) / D, ghost: [c.x - c.vx * ra.tau, c.z - c.vz * ra.tau] };
+        }
+    };
+    const onSink = (b, k) => sunk.push({ n: b.n, pocket: k, t }), cushions = [];
+    const onRail = b => { cushions.push({ n: b.n, t, w: Math.hypot(b.vx, b.vz) }); if (b.cue && !first) rails++; };   // w: how hard, for the sound
+    const moving = () => B.some(b => { if (b.sunk) return false; if (b.vx !== 0 || b.vz !== 0 || b.y > 0 || b.vy !== 0) return true; const u = slipOf(b); return Math.abs(u[0]) + Math.abs(u[1]) > EPS || pulled(b); });
+    for (let f = 0; f < 60 * 45 && moving(); f++) {
+        for (let s = 0; s < SUB; s++) {
+            t += FRAME / SUB; own(B, FRAME / SUB, onSink, onRail); const c0 = contacts.length; pairs(B, log);
+            for (let k = c0; k < contacts.length; k++) { const c = contacts[k];   // each ball's motion just after the contact (POL run 8)
+                c.va = [c.A.vx, c.A.vz]; c.vb = [c.Bb.vx, c.Bb.vz]; delete c.A; delete c.Bb; }
+        }
+        frames.push(snap()); heights.push(snapY());
+    }
+    return { frames, heights, contacts, sunk, cushions, first, final: B };
+}
 
-  // ══ how far ahead a player sees (POL runs 8–9): each contact costs about as many levels of aim as the run before it
-  //    spanned, so on an open table a 0.1° aim error passes half a pocket by the third contact. A ball's motion is in
-  //    sight while it is at most `k` contacts from the cue: each contact puts both balls one deeper than the deeper of
-  //    the two. Returns, per ball, the time its motion passes out of sight (Infinity if never).
-  //    With k = 0 only the white is in sight, up to the first ball it meets: the ghost ball, what a player at a real table sees.
-  function sightOf(s, k) {
-      const depth = { 0: 0 }, cut = {};
-      for (const c of s.contacts) {
-          const nd = Math.max(depth[c.a] ?? 0, depth[c.b] ?? 0) + 1;
-          for (const x of [c.a, c.b]) { depth[x] = nd; if (nd > k && cut[x] == null) cut[x] = c.t; }
-      }
-      return { cut: n => cut[n] ?? Infinity, inSight: c => Math.max(depth[c.a] ?? 0, depth[c.b] ?? 0) <= k };
-  }
+// ══ how far ahead a player sees (POL runs 8–9): each contact costs about as many levels of aim as the run before it
+//    spanned, so on an open table a 0.1° aim error passes half a pocket by the third contact. A ball's motion is in
+//    sight while it is at most `k` contacts from the cue: each contact puts both balls one deeper than the deeper of
+//    the two. Returns, per ball, the time its motion passes out of sight (Infinity if never).
+//    With k = 0 only the white is in sight, up to the first ball it meets: the ghost ball, what a player at a real table sees.
+function sightOf(s, k) {
+    const depth = { 0: 0 }, cut = {};
+    for (const c of s.contacts) {
+        const nd = Math.max(depth[c.a] ?? 0, depth[c.b] ?? 0) + 1;
+        for (const x of [c.a, c.b]) { depth[x] = nd; if (nd > k && cut[x] == null) cut[x] = c.t; }
+    }
+    return { cut: n => cut[n] ?? Infinity, inSight: c => Math.max(depth[c.a] ?? 0, depth[c.b] ?? 0) <= k };
+}
 
-  // ══ layouts ══
-  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-  const free = (B, x, z, skip) => B.every(b => b === skip || b.sunk || Math.hypot(b.x - x, b.z - z) >= b.r + R + 0.01)
-      && Math.abs(x) <= LX / 2 - R && Math.abs(z) <= LZ / 2 - R && POCKETS.every(p => Math.hypot(p[0] - x, p[1] - z) > POCK + R * 0.2);
-  const LAYOUTS = {
-      rack() {   // the white on the head spot, fifteen in five rows
-          const B = [ballOf(0, ...HEAD)], order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15], sp = 2 * R + 0.02; let k = 0;
-          for (let row = 0; row < 5; row++) for (let j = 0; j <= row; j++) B.push(ballOf(order[k++], LX / 4 + row * sp * 0.866, (j - row / 2) * sp));
-          return { B, ang: 0, power: 14 };
-      },
-      scatter(seed = 7) {
-          const rnd = rng(seed), B = [ballOf(0, ...HEAD)];
-          for (let n = 1; n <= 15; n++) for (let tries = 0; tries < 500; tries++) {
-              const x = -LX / 2 + 1 + rnd() * (LX - 2), z = -LZ / 2 + 1 + rnd() * (LZ - 2);
-              if (free(B, x, z)) { B.push(ballOf(n, x, z)); break; }
-          }
-          return { B, ang: 0, power: 10 };
-      },
-      line() {   // four in a row pointing at the corner pocket, straight in from the white; a few others about
-          const u = [LX / 2, LZ / 2], l = Math.hypot(...u), nn = [u[0] / l, u[1] / l], sp = 2 * R + 0.04;
-          const B = [ballOf(0, -5, -2.5)];
-          for (let k = 0; k < 4; k++) B.push(ballOf(k + 1, k * sp * nn[0], k * sp * nn[1]));
-          B.push(ballOf(5, 4, -3), ballOf(6, -2, -3.2), ballOf(8, 6, 1.2), ballOf(9, -6, 3), ballOf(11, 3, 3.6));
-          return { B, ang: Math.atan2(2.5, 5), power: 12 };
-      },
-      jump() {   // the 2 by the corner pocket, the 1 straight in the way: raise the cue and jump it
-          const T = [6, 2.6], P = [LX / 2, LZ / 2], l = Math.hypot(P[0] - T[0], P[1] - T[1]), nn = [(P[0] - T[0]) / l, (P[1] - T[1]) / l];
-          const Gh = [T[0] - 2 * R * nn[0], T[1] - 2 * R * nn[1]], W = [-5, -2], a = Math.atan2(Gh[1] - W[1], Gh[0] - W[0]);
-          const B = [ballOf(0, ...W), ballOf(1, W[0] + 3.2 * Math.cos(a), W[1] + 3.2 * Math.sin(a)), ballOf(2, ...T), ballOf(9, -2, 3.5), ballOf(5, 3, -3)];
-          return { B, ang: a, power: 60, elev: 50 };
-      },
-      masse() {   // the 1 between the white and the 2: raise the cue high, strike to one side, and curve round it
-          const B = [ballOf(0, -6, 0), ballOf(1, -2.5, 0), ballOf(2, 3, 1.5), ballOf(8, 6, -3)];
-          return { B, ang: -0.18, power: 22, elev: 72, tip: { x: 0.35, y: 0 } };
-      },
-  };
+// ══ layouts ══
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const free = (B, x, z, skip) => B.every(b => b === skip || b.sunk || Math.hypot(b.x - x, b.z - z) >= b.r + R + 0.01)
+    && Math.abs(x) <= LX / 2 - R && Math.abs(z) <= LZ / 2 - R && HOLES.every(p => Math.hypot(p.c[0] - x, p.c[1] - z) > p.r + R * 0.2);
+const LAYOUTS = {
+    rack() {   // the white on the head spot, fifteen in five rows
+        const B = [ballOf(0, ...HEAD)], order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15], sp = 2 * R + 0.02; let k = 0;
+        for (let row = 0; row < 5; row++) for (let j = 0; j <= row; j++) B.push(ballOf(order[k++], LX / 4 + row * sp * 0.866, (j - row / 2) * sp));
+        return { B, ang: 0, power: 14 };
+    },
+    scatter(seed = 7) {
+        const rnd = rng(seed), B = [ballOf(0, ...HEAD)];
+        for (let n = 1; n <= 15; n++) for (let tries = 0; tries < 500; tries++) {
+            const x = -LX / 2 + 1 + rnd() * (LX - 2), z = -LZ / 2 + 1 + rnd() * (LZ - 2);
+            if (free(B, x, z)) { B.push(ballOf(n, x, z)); break; }
+        }
+        return { B, ang: 0, power: 10 };
+    },
+    line() {   // four in a row pointing at the corner pocket, straight in from the white; a few others about
+        const u = [LX / 2, LZ / 2], l = Math.hypot(...u), nn = [u[0] / l, u[1] / l], sp = 2 * R + 0.04;
+        const B = [ballOf(0, -5, -2.5)];
+        for (let k = 0; k < 4; k++) B.push(ballOf(k + 1, k * sp * nn[0], k * sp * nn[1]));
+        B.push(ballOf(5, 4, -3), ballOf(6, -2, -3.2), ballOf(8, 6, 1.2), ballOf(9, -6, 3), ballOf(11, 3, 3.6));
+        return { B, ang: Math.atan2(2.5, 5), power: 12 };
+    },
+    jump() {   // the 2 by the corner pocket, the 1 straight in the way: raise the cue and jump it
+        const T = [6, 2.6], P = [LX / 2, LZ / 2], l = Math.hypot(P[0] - T[0], P[1] - T[1]), nn = [(P[0] - T[0]) / l, (P[1] - T[1]) / l];
+        const Gh = [T[0] - 2 * R * nn[0], T[1] - 2 * R * nn[1]], W = [-5, -2], a = Math.atan2(Gh[1] - W[1], Gh[0] - W[0]);
+        const B = [ballOf(0, ...W), ballOf(1, W[0] + 3.2 * Math.cos(a), W[1] + 3.2 * Math.sin(a)), ballOf(2, ...T), ballOf(9, -2, 3.5), ballOf(5, 3, -3)];
+        return { B, ang: a, power: 60, elev: 50 };
+    },
+    masse() {   // the 1 between the white and the 2: raise the cue high, strike to one side, and curve round it
+        const B = [ballOf(0, -6, 0), ballOf(1, -2.5, 0), ballOf(2, 3, 1.5), ballOf(8, 6, -3)];
+        return { B, ang: -0.18, power: 22, elev: 72, tip: { x: 0.35, y: 0 } };
+    },
+};
 
-  // ══ challenges (11 Oct, Tom: "yes", to a challenges mode): a puzzle each, needing one mechanic. Each fixes how far ahead
-  //    the preview sees, the situated horizon as the difficulty: the first are played in sight, the later past it, where
-  //    the preview stops at the contacts you could follow and the rest must be judged. A try is a shot; a missed try puts
-  //    the balls back where they were (the cue as you left it). Par is the tries a player reading the table should need,
-  //    set from how wide each one's window of aim is (the reference shot `sol`, found on this engine, and the aim around it
-  //    that also solves it). The balls cannot be moved, and the white must stay on the table unless a challenge says. ══
-  const potOf = (s, n) => s.sunk.find(p => p.n === n && p.pocket >= 0);
-  const whiteOut = s => { const p = s.sunk.find(p => p.n === 0); return p ? (p.pocket < 0 ? 'the white left the table' : 'the white went in') : null; };
-  const met = (s, a, b) => s.contacts.filter(c => (c.a === a && c.b === b) || (c.a === b && c.b === a));
-  const touched = (s, n) => s.contacts.some(c => c.a === n || c.b === n);
-  const restOf = (s, n) => s.final.find(b => b.n === n);
-  // a straight or cut shot set up: the object ball at T, its pocket P; the white L back from the ghost ball, coming in
-  // `cut` degrees off the pocket's line (signed: positive turns the white's line clockwise on the landscape table)
-  function cutSetup(T, P, cut, L) {
-      const l = Math.hypot(P[0] - T[0], P[1] - T[1]), nn = [(P[0] - T[0]) / l, (P[1] - T[1]) / l];
-      const Gh = [T[0] - 2 * R * nn[0], T[1] - 2 * R * nn[1]], c = Math.cos(cut * D), s = Math.sin(cut * D), u = [nn[0] * c - nn[1] * s, nn[0] * s + nn[1] * c];
-      return { W: [Gh[0] - L * u[0], Gh[1] - L * u[1]], T, Gh, nn };
-  }
-  const HALF = cutSetup([5, -2.5], [LX / 2, -LZ / 2], -30, 7), THIN = cutSetup([6.6, 4.1], [LX / 2, LZ / 2], 55, 5);
-  const STUN = cutSetup([5, 2.2], [LX / 2, LZ / 2], 0, 5), DRAW = cutSetup([4, -2.4], [LX / 2, -LZ / 2], 0, 3), FOLLOW = cutSetup([-3.5, 1.2], [0, LZ / 2 + 0.2], 0, 4.5);
-  const along = (S, k) => [S.Gh[0] + k * S.nn[0], S.Gh[1] + k * S.nn[1]];
-  // the throw (CUE run 2's grip): the 2 five from the corner on its diagonal, the 1 frozen behind it on a line 8° off the
-  // pocket's; the white four back from the 1, 35° off that line. Played straight the 2 misses; the grip turns it in,
-  // and only a slow meeting grips enough (power 10 to 17 pots it, on this engine; with the grip off almost nothing does)
-  const THROW = (() => { const P = [LX / 2, -LZ / 2], u = [Math.SQRT1_2, -Math.SQRT1_2], turn = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
-      const n = turn(u, 8 * D), T2 = [P[0] - 5 * u[0], P[1] - 5 * u[1]], T1 = [T2[0] - (2 * R + 0.002) * n[0], T2[1] - (2 * R + 0.002) * n[1]], w = turn(n, -35 * D);
-      return { W: [T1[0] - 4 * w[0], T1[1] - 4 * w[1]], T1, T2 }; })();
-  // two rails: the 1 four from the top corner on its diagonal, the white coming in 30° off the pocket's line
-  const TWO = cutSetup([LX / 2 - 4 * Math.SQRT1_2, LZ / 2 - 4 * Math.SQRT1_2], [LX / 2, LZ / 2], -30, 4);
-  const railsAfter = s => { const c1 = s.contacts.find(c => c.a === 0 || c.b === 0); return c1 ? s.cushions.filter(c => c.n === 0 && c.t > c1.t).length : 0; };
-  const potted1 = s => whiteOut(s) || (!potOf(s, 1) && 'the 1 stayed up');
-  const CHALLENGES = [   // in sight first (the preview shows the whole shot), then past it
-      { id: 'half', name: '½-ball', see: 1, par: 1, text: 'pot the 1. The preview follows it: aim until its path meets the pocket (a ½-ball hit, the white covering half the 1, is a 30° cut).',
-        B: () => [ballOf(0, ...HALF.W), ballOf(1, ...HALF.T), ballOf(8, -6, 3)], at: 1, power: 12,
-        goal: potted1, sol: { a: -56.75, p: 12 } },
-      { id: 'bank', name: 'bank', see: 1, par: 2, text: 'bank the 1: it must meet a cushion before it drops.',
-        B: () => [ballOf(0, 3, -4.2), ballOf(1, 5, -1.5), ballOf(5, -6, 2.5)], at: 1, power: 12,
-        goal: s => { const w = whiteOut(s); if (w) return w; const p = potOf(s, 1); if (!p) return 'the 1 stayed up';
-            return s.cushions.some(c => c.n === 1 && c.t < p.t) ? null : 'the 1 went straight in, off no cushion'; }, sol: { a: 54.6, p: 12 } },
-      { id: 'kick', name: 'kick', see: 1, par: 2, text: 'the 1 is hidden behind a wall: send the white off a cushion first, and pot the 1.',
-        B: () => [ballOf(0, -6, -2.5), ballOf(1, 7.5, -3.6), ballOf(2, 1, -4.1), ballOf(3, 1, -3.15), ballOf(4, 1, -2.2)], at: 1, power: 12, mark: { avoid: [2, 3, 4] },
-        goal: s => whiteOut(s) || (!s.first || s.first.n !== 1 ? `the white met the ${s.first ? s.first.n : 'no ball'} first` : !s.first.rails ? 'the white met the 1 before a cushion' : !potOf(s, 1) && 'the 1 stayed up'), sol: { a: 64, p: 22 } },
-      { id: 'jump', name: 'jump', see: 1, par: 3, text: 'pot the 2 without touching the 1: raise the cue (cue ↑) and jump it.',
-        B: () => LAYOUTS.jump().B, at: 2, power: 14, mark: { avoid: [1], target: [2] },
-        goal: s => whiteOut(s) || (touched(s, 1) ? 'the 1 was touched' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 22.2, p: 60, el: 50 } },
-      { id: 'masse', name: 'massé', see: 1, par: 3, text: 'pot the 2 without touching the 1: raise the cue high, strike the white to one side (the round inset), and curve it round.',
-        B: () => LAYOUTS.masse().B, at: 2, power: 14, mark: { avoid: [1], target: [2] },
-        goal: s => whiteOut(s) || (touched(s, 1) ? 'the 1 was touched' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 26.7, p: 26, el: 66, tip: [-0.3, 0] } },
-      { id: 'thin', name: 'blind cut', see: 0, par: 3, text: 'pot the 1, a thin cut. You see only the white, to the ghost ball, as at a real table: judge the cut.',
-        B: () => [ballOf(0, ...THIN.W), ballOf(1, ...THIN.T)], at: 1, power: 12,
-        goal: potted1, sol: { a: 70, p: 16 } },
-      { id: 'stun', name: 'stun', see: 0, par: 3, text: 'pot the 1 and stop the white dead in the ring, where it meets the 1 (strike below the middle, with pace).', zone: [...STUN.Gh, 0.6],
-        B: () => [ballOf(0, ...STUN.W), ballOf(1, ...STUN.T)], at: 1, power: 12,
-        goal: (s, c) => potted1(s) || inZone(s, c.zone), sol: { a: 29.25, p: 20, tip: [0, -0.5] } },
-      { id: 'draw', name: 'draw', see: 0, par: 3, text: 'pot the 1 and draw the white back into the ring.', zone: [...along(DRAW, -2.4), 1],
-        B: () => [ballOf(0, ...DRAW.W), ballOf(1, ...DRAW.T)], at: 1, power: 12,
-        goal: (s, c) => potted1(s) || inZone(s, c.zone), sol: { a: -23.43, p: 23, tip: [0, -0.4] } },
-      { id: 'follow', name: 'follow', see: 0, par: 3, text: 'pot the 1 and let the white follow it into the ring (not into the pocket).', zone: [...along(FOLLOW, 2.6), 0.7],
-        B: () => [ballOf(0, ...FOLLOW.W), ballOf(1, ...FOLLOW.T)], at: 1, power: 6,
-        goal: (s, c) => potted1(s) || inZone(s, c.zone), sol: { a: 49.19, p: 12, tip: [0, 0.2] } },
-      { id: 'tworail', name: 'two rails', see: 0, par: 4, text: 'pot the 1 and bring the white off two cushions into the ring. You see the white only as far as the 1: judge its pace.', zone: [6, -3.5, 0.9],
-        B: () => [ballOf(0, ...TWO.W), ballOf(1, ...TWO.T)], at: 1, power: 14,
-        goal: (s, c) => { const p = potted1(s); if (p) return p; const n = railsAfter(s);
-            return n < 2 ? `the white met ${n === 1 ? 'one cushion' : 'no cushion'} after the 1, not two` : inZone(s, c.zone); }, sol: { a: 15.1, p: 29 } },
-      { id: 'cannon', name: 'cannon', see: 1, par: 3, text: 'a cannon: the white meets the 1, then the 2. The second contact is past what you can see.',
-        B: () => [ballOf(0, -6, 1), ballOf(1, 0, -1.5), ballOf(2, 6, 2.8)], at: 1, power: 12, mark: { target: [2] },
-        goal: s => { const w = whiteOut(s); if (w) return w; if (!s.first || s.first.n !== 1) return 'the white did not meet the 1 first';
-            return met(s, 0, 2).some(c => c.t > met(s, 0, 1)[0].t) ? null : 'the white missed the 2'; }, sol: { a: -19.1, p: 30 } },
-      { id: 'combo', name: 'combination', see: 1, par: 3, text: 'pot the 2 off the 1: the white meets the 1, the 1 meets the 2. The 2 is past what you can see.',
-        B: () => [ballOf(0, -3, -0.5), ballOf(1, 5.2, 1.9), ballOf(2, 8.2, 3.7), ballOf(6, 6, -3)], at: 1, power: 12, mark: { target: [2] },
-        goal: s => whiteOut(s) || (!s.first || s.first.n !== 1 ? 'the white did not meet the 1 first' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 14.65, p: 12 } },
-      { id: 'throw', name: 'throw', see: 1, par: 3, text: 'the 1 and the 2 are frozen together, and their line misses the corner. Throw the 2 in: the grip between them turns it toward the pocket, more the slower they meet, but it must still get there.',
-        B: () => [ballOf(0, ...THROW.W), ballOf(1, ...THROW.T1), ballOf(2, ...THROW.T2)], at: 1, power: 28, mark: { target: [2] },
-        goal: s => whiteOut(s) || (!s.first || s.first.n !== 1 ? 'the white did not meet the 1 first' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: -71.6, p: 12 } },
-      { id: 'row', name: 'row of four', see: 3, par: 2, text: 'pot the 4, at the end of the row: four contacts deep, one past what you can see.',
-        B: () => LAYOUTS.line().B, at: 1, off: -8, power: 12, mark: { target: [4] },
-        goal: s => whiteOut(s) || (!potOf(s, 4) && 'the 4 stayed up'), sol: { a: 24, p: 16 } },
-      { id: 'break', name: 'the break', see: 1, par: 4, text: 'break the rack: pot one or more and keep the white on the table. Past the first contact you are on your own.',
-        B: () => LAYOUTS.rack().B, at: null, power: 14,
-        goal: s => whiteOut(s) || (!s.sunk.some(p => p.n !== 0 && p.pocket >= 0) && 'none went in'), sol: { a: 7.5, p: 50 } },
-  ];
-  function inZone(s, z) { const w = restOf(s, 0); return Math.hypot(w.x - z[0], w.z - z[1]) <= z[2] ? null : 'the white stopped outside the ring'; }
-  function respot(balls) {   // the white, if pocketed or off the table, back on the head spot (or the nearest free place behind it);
-      //                      a ball off the table back on the foot spot (or the nearest free place behind it)
-      for (const b of balls) if (b.off && !b.cue) {
-          for (let k = 0; k < 40; k++) { const x = LX / 4 + k * 0.3; if (free(balls, x, 0, b)) { b.x = x; b.z = 0; break; } }
-          b.sunk = false; b.off = false; b.y = 0;
-      }
-      const c = balls.find(b => b.cue); if (!c.sunk) return;
-      for (let k = 0; k < 40; k++) { const x = HEAD[0] - k * 0.3; if (free(balls, x, 0, c)) { c.x = x; c.z = 0; break; } }
-      c.sunk = false; c.off = false; c.y = 0; c.vx = c.vz = 0;
-  }
-  // ══ the strike: the cue's tip meets the white on h + v = 1, at a point on its face chosen in its own size: fx of its
-  //    half-width to the right, fy up, as seen from behind the cue (sin φ = √(fx² + fy²), φ between the cue's line and the
-  //    line of centres). A chalked tip grips while tan φ ≤ MU_TIP: the push goes along the cue, the white leaves on the
-  //    cue's line, and the off-centre push becomes spin, (point struck × push)/(2/5·R²). Past that the tip slides off the
-  //    edge of its grip (a miscue): the push leans from the line of centres toward the cue by MU_TIP, and the white turns.
-  //    A bare tip (MU 0) pushes along the line of centres alone: no spin, the white turns by φ (sin φ = fx at the equator).
-  //    The part of the push into the cloth is taken up by the table; the part upward (a low miscue) is left out. ══
-  // The cue may be raised by `el` (massé, jump): its line then points down into the white, and fx, fy are read on the
-  // white's face as seen along it. The downward part of the push presses the white into the slate, which throws it
-  // back up at E_TABLE of it (a small press is taken up by the cloth); the white's spin turns about a tilted axis, and
-  // the cloth's grip on it bends its path (massé).
-  function strikeOf(a, fx, fy, pw, mu = MU_TIP, el = 0) {   // (games: the chalk and the cue's rise passed in, a game's own)
-      const f2 = fx * fx + fy * fy; if (f2 > 0.9) { const k = Math.sqrt(0.9 / f2); fx *= k; fy *= k; }
-      const ce = Math.cos(el), se = Math.sin(el), ca = Math.sqrt(1 - fx * fx - fy * fy);
-      const c = [ce * Math.cos(a), -se, ce * Math.sin(a)], sv = [-Math.sin(a), 0, Math.cos(a)];
-      const up = [sv[1] * c[2] - sv[2] * c[1], sv[2] * c[0] - sv[0] * c[2], sv[0] * c[1] - sv[1] * c[0]];   // up on the face, seen along the cue
-      const n = [0, 1, 2].map(k => ca * c[k] - fx * sv[k] - fy * up[k]);          // from the tip to the white's middle
-      const grip = Math.hypot(fx, fy) <= mu * ca + 1e-12;                          // tan φ ≤ mu
-      let J;
-      if (grip) J = c.map(x => pw * x);
-      else {
-          const cn = c[0] * n[0] + c[1] * n[1] + c[2] * n[2], t = [0, 1, 2].map(k => c[k] - cn * n[k]), tl = Math.hypot(...t) || 1;
-          J = [0, 1, 2].map(k => pw * ca * (n[k] + mu * t[k] / tl));
-      }
-      const r = [0, 1, 2].map(k => R * (-ca * c[k] + fx * sv[k] + fy * up[k]));   // from the middle to the point struck
-      const w = [r[1] * J[2] - r[2] * J[1], r[2] * J[0] - r[0] * J[2], r[0] * J[1] - r[1] * J[0]].map(x => 2.5 * x / (R * R));
-      const vx = J[0], vz = J[2], dir = Math.atan2(vz, vx), vy0 = J[1] < 0 ? -J[1] * E_TABLE : J[1], vy = vy0 > 1.5 ? vy0 : 0;
-      return { dir, speed: Math.hypot(vx, vz), w, vy, grip, turn: Math.atan2(Math.sin(dir - a), Math.cos(dir - a)) };
-  }
-  // ══ the textbook results, run on this engine (smoke test step 11) ══
-  function spinChecks() {
-      const out = {}, h = FRAME / SUB, ball = (n, x, z) => ballOf(n, x, z);
-      const run = (B, until, max = 60 * 40 * SUB) => { for (let k = 0; k < max; k++) { own(B, h); pairs(B, null); if (until(B)) return k; } return -1; };
-      const rolling = b => Math.hypot(...slipOf(b)) < 1e-9;
-      // 1. struck 2/5 of its half-width above the middle (chalked), the white rolls at once: no slip
-      const s1 = strikeOf(0, 0, 0.4, 10, MU_TIP), w1 = ball(0, 0, 0); [w1.vx, w1.vz] = [s1.speed * Math.cos(s1.dir), s1.speed * Math.sin(s1.dir)]; [w1.wx, w1.wy, w1.wz] = s1.w;
-      out.rollSlip = Math.hypot(...slipOf(w1));
-      muB = 0;   // 2–4 are the textbook's, for balls without grip on each other
-      // 2. a rolling white meets a ball full: it stops (all but (1 − e)/2), then its roll takes it on at 2/7 of the rest
-      { const W = ball(0, 0, 0), O = ball(1, 3, 0); W.vx = 10; W.wz = -10 / R; const B = [W, O]; let vc = null, before = 10;
-        run(B, b => { if (vc == null && b[1].vx !== 0) vc = before; before = b[0].vx; return vc != null && rolling(b[0]) && b[0].vx > 0; });
-        out.follow = W.vx / vc;   // at the moment it rolls again (no drag while it slides), over its speed at contact
-        out.followPred = (1 - E_BALL) / 2 + 2 / 7 * (1 - (1 - E_BALL) / 2); }
-      // 3. a white sliding with no spin (a stun) meets a ball full: it stops dead
-      { const W = ball(0, 0, 0), O = ball(1, 0.92, 0); W.vx = 10; const B = [W, O]; run(B, b => !b.some(x => x.vx || x.vz || !rolling(x)));
-        out.stun = W.x - 0.02; }
-      // 4. struck low (chalked), the white draws back after a full hit
-      { const s = strikeOf(0, 0, -0.45, 12, MU_TIP), W = ball(0, 0, 0), O = ball(1, 2, 0); W.vx = s.speed; W.wx = s.w[0]; W.wy = s.w[1]; W.wz = s.w[2];
-        const B = [W, O]; run(B, b => O.vx !== 0 && !b.some(x => (x.vx || x.vz || !rolling(x)) && !x.sunk)); out.draw = W.x; }
-      muB = null;
-      // 5. right English straight into a cushion: it comes back to the shooter's right
-      { const s = strikeOf(Math.PI / 2, 0.35, 0, 8, MU_TIP), W = ball(0, 4, 2); W.vx = s.speed * Math.cos(s.dir); W.vz = s.speed * Math.sin(s.dir); [W.wx, W.wy, W.wz] = s.w;
-        const B = [W]; run(B, b => b[0].vz < 0 && b[0].z < 4); out.englishVx = W.vx; out.rightX = -1; }   // just off the rail   // aiming down the table (+z), the shooter's right is −x
-      // 6. the strike: chalked inside the grip, the white stays on the cue's line; bare, it turns by sin φ = fx; a miscue turns part way
-      out.grip = strikeOf(0, 0.3, 0.2, 10, MU_TIP); out.bare = strikeOf(0, 0.5, 0, 10, 0); out.miscue = strikeOf(0, 0.7, 0, 10, MU_TIP);
-      for (const k of ['grip', 'bare', 'miscue']) out[k] = { turn: out[k].turn / D, w: out[k].w, grip: out[k].grip };
-      // 7. throw from a cut: a stun half-ball hit throws the struck ball a little toward the white's travel (cut less than 30°)
-      { const W = ball(0, 0, 0), O = ball(1, 0.5 + 0.9 * Math.cos(30 * D), 0.9 * Math.sin(30 * D)); W.vx = 10; const B = [W, O];
-        run(B, b => b[1].vx !== 0); out.cutThrow = 30 - Math.atan2(O.vz, O.vx) / D; }
-      // 8. throw from side spin, and spin passed on: right English, full and stun; the struck ball goes a little left, spinning the other way
-      { const W = ball(0, 0, 0), O = ball(1, 1.4, 0); W.vx = 10; W.wy = 12; const B = [W, O];
-        run(B, b => b[1].vx !== 0); out.sideThrow = Math.atan2(O.vz, O.vx) / D; out.passed = O.wy; }   // shooting +x the shooter's left is −z
-      // 9. massé: the cue raised 72°, struck right of the middle: the white's path bends
-      { const s = strikeOf(0, 0.35, 0, 22, MU_TIP, 72 * D), W = ball(0, -8, 0); W.vx = s.speed * Math.cos(s.dir); W.vz = s.speed * Math.sin(s.dir); [W.wx, W.wy, W.wz] = s.w;
-        const d0 = Math.atan2(W.vz, W.vx); run([W], b => Math.hypot(b[0].vx, b[0].vz) < 0.3 * s.speed || Math.abs(b[0].z) > 4);
-        out.masseBend = Math.atan2(Math.sin(Math.atan2(W.vz, W.vx) - d0), Math.cos(Math.atan2(W.vz, W.vx) - d0)) / D; }
-      // 11. a rolling white meets a ball full: the struck ball leaves with a little backspin (the gear between them)
-      { const W = ball(0, 0, 0), O = ball(1, 3, 0); W.vx = 10; W.wz = -10 / R; const B = [W, O]; run(B, b => b[1].vx !== 0); out.backspinPassed = O.wz; }
-      // 12. jumped hard at the cushion, the white flies over it and off the table
-      { const s = strikeOf(0, 0, 0, 60, MU_TIP, 55 * D), sim = simulate([ball(0, 6, 0)], s.dir, s.speed, s.w, s.vy); out.offTable = sim.sunk.some(p => p.n === 0 && p.pocket < 0); }
-      // 13. with the balls' grip, a rolling white follows a full hit by less than the textbook 2/7 (some of its roll goes into the other ball)
-      { const W = ball(0, 0, 0), O = ball(1, 3, 0); W.vx = 10; W.wz = -10 / R; const B = [W, O]; let vc = null, before = 10;
-        run(B, b => { if (vc == null && b[1].vx !== 0) vc = before; before = b[0].vx; return vc != null && rolling(b[0]) && b[0].vx > 0; });
-        out.followGrip = W.vx / vc; }
-      // 10. jump: the cue raised 50° at full power over a ball 3.2 ahead; the white clears it and lands beyond
-      { const s = strikeOf(0, 0, 0, 60, MU_TIP, 50 * D), sim = simulate([ball(0, -6, 0), ball(1, -2.8, 0)], s.dir, s.speed, s.w, s.vy);
-        const land = sim.heights.findIndex((f, k) => k > 0 && f[0] === 0 && sim.frames[k][0] > -2.8 + 2 * R);   // down again past the ball
-        out.jumpVy = s.vy; out.jumpLand = land; out.jumpPeak = Math.max(...sim.heights.map(f => f[0]));
-        out.jumpCleared = land > 0 && !sim.contacts.some(c => (c.a === 0 || c.b === 0) && c.t < land / 60); }
-      return out;
-  }
+// ══ challenges (11 Oct, Tom: "yes", to a challenges mode): a puzzle each, needing one mechanic. Each fixes how far ahead
+//    the preview sees, the situated horizon as the difficulty: the first are played in sight, the later past it, where
+//    the preview stops at the contacts you could follow and the rest must be judged. A try is a shot; a missed try puts
+//    the balls back where they were (the cue as you left it). Par is the tries a player reading the table should need,
+//    set from how wide each one's window of aim is (the reference shot `sol`, found on this engine, and the aim around it
+//    that also solves it). The balls cannot be moved, and the white must stay on the table unless a challenge says. ══
+const potOf = (s, n) => s.sunk.find(p => p.n === n && p.pocket >= 0);
+const whiteOut = s => { const p = s.sunk.find(p => p.n === 0); return p ? (p.pocket < 0 ? 'the white left the table' : 'the white went in') : null; };
+const met = (s, a, b) => s.contacts.filter(c => (c.a === a && c.b === b) || (c.a === b && c.b === a));
+const touched = (s, n) => s.contacts.some(c => c.a === n || c.b === n);
+const restOf = (s, n) => s.final.find(b => b.n === n);
+// a straight or cut shot set up: the object ball at T, its pocket P; the white L back from the ghost ball, coming in
+// `cut` degrees off the pocket's line (signed: positive turns the white's line clockwise on the landscape table)
+function cutSetup(T, P, cut, L) {
+    const l = Math.hypot(P[0] - T[0], P[1] - T[1]), nn = [(P[0] - T[0]) / l, (P[1] - T[1]) / l];
+    const Gh = [T[0] - 2 * R * nn[0], T[1] - 2 * R * nn[1]], c = Math.cos(cut * D), s = Math.sin(cut * D), u = [nn[0] * c - nn[1] * s, nn[0] * s + nn[1] * c];
+    return { W: [Gh[0] - L * u[0], Gh[1] - L * u[1]], T, Gh, nn };
+}
+const HALF = cutSetup([5, -2.5], [LX / 2, -LZ / 2], -30, 7), THIN = cutSetup([6.6, 4.1], [LX / 2, LZ / 2], 55, 5);
+const STUN = cutSetup([5, 2.2], [LX / 2, LZ / 2], 0, 5), DRAW = cutSetup([4, -2.4], [LX / 2, -LZ / 2], 0, 3), FOLLOW = cutSetup([-3.5, 1.2], [0, LZ / 2 + 0.2], 0, 4.5);
+const along = (S, k) => [S.Gh[0] + k * S.nn[0], S.Gh[1] + k * S.nn[1]];
+// the throw (CUE run 2's grip): the 2 five from the corner on its diagonal, the 1 frozen behind it on a line 13° off the
+// pocket's (8° until 4 Dec: the jaws' facings, PEX 5, took a 2 that far off in without the grip); the white four back
+// from the 1, 35° off that line. Played straight the 2 misses; the grip turns it in, and only a slow meeting grips
+// enough (power 11 to 13 pots it, on this engine; with the grip off the reference shot misses)
+const THROW = (() => { const P = [LX / 2, -LZ / 2], u = [Math.SQRT1_2, -Math.SQRT1_2], turn = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
+    const n = turn(u, 13 * D), T2 = [P[0] - 5 * u[0], P[1] - 5 * u[1]], T1 = [T2[0] - (2 * R + 0.002) * n[0], T2[1] - (2 * R + 0.002) * n[1]], w = turn(n, -35 * D);
+    return { W: [T1[0] - 4 * w[0], T1[1] - 4 * w[1]], T1, T2 }; })();
+// two rails: the 1 four from the top corner on its diagonal, the white coming in 30° off the pocket's line
+const TWO = cutSetup([LX / 2 - 4 * Math.SQRT1_2, LZ / 2 - 4 * Math.SQRT1_2], [LX / 2, LZ / 2], -30, 4);
+const railsAfter = s => { const c1 = s.contacts.find(c => c.a === 0 || c.b === 0); return c1 ? s.cushions.filter(c => c.n === 0 && c.t > c1.t).length : 0; };
+const potted1 = s => whiteOut(s) || (!potOf(s, 1) && 'the 1 stayed up');
+const CHALLENGES = [   // in sight first (the preview shows the whole shot), then past it
+    { id: 'half', name: '½-ball', see: 1, par: 1, text: 'pot the 1. The preview follows it: aim until its path meets the pocket (a ½-ball hit, the white covering half the 1, is a 30° cut).',
+      B: () => [ballOf(0, ...HALF.W), ballOf(1, ...HALF.T), ballOf(8, -6, 3)], at: 1, power: 12,
+      goal: potted1, sol: { a: -56.75, p: 12 } },
+    { id: 'bank', name: 'bank', see: 1, par: 2, text: 'bank the 1: it must meet a cushion before it drops.',
+      B: () => [ballOf(0, 3, -4.2), ballOf(1, 5, -1.5), ballOf(5, -6, 2.5)], at: 1, power: 12,
+      goal: s => { const w = whiteOut(s); if (w) return w; const p = potOf(s, 1); if (!p) return 'the 1 stayed up';
+          return s.cushions.some(c => c.n === 1 && c.t < p.t) ? null : 'the 1 went straight in, off no cushion'; }, sol: { a: 54.9, p: 12 } },
+    { id: 'kick', name: 'kick', see: 1, par: 2, text: 'the 1 is hidden behind a wall: send the white off a cushion first, and pot the 1.',
+      B: () => [ballOf(0, -6, -2.5), ballOf(1, 7.5, -3.6), ballOf(2, 1, -4.1), ballOf(3, 1, -3.15), ballOf(4, 1, -2.2)], at: 1, power: 12, mark: { avoid: [2, 3, 4] },
+      goal: s => whiteOut(s) || (!s.first || s.first.n !== 1 ? `the white met the ${s.first ? s.first.n : 'no ball'} first` : !s.first.rails ? 'the white met the 1 before a cushion' : !potOf(s, 1) && 'the 1 stayed up'), sol: { a: 55.8, p: 18 } },
+    { id: 'jump', name: 'jump', see: 1, par: 3, text: 'pot the 2 without touching the 1: raise the cue (cue ↑) and jump it.',
+      B: () => LAYOUTS.jump().B, at: 2, power: 14, mark: { avoid: [1], target: [2] },
+      goal: s => whiteOut(s) || (touched(s, 1) ? 'the 1 was touched' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 22.2, p: 60, el: 50 } },
+    { id: 'masse', name: 'massé', see: 1, par: 3, text: 'pot the 2 without touching the 1: raise the cue high, strike the white to one side (the round inset), and curve it round.',
+      B: () => LAYOUTS.masse().B, at: 2, power: 14, mark: { avoid: [1], target: [2] },
+      goal: s => whiteOut(s) || (touched(s, 1) ? 'the 1 was touched' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 26, p: 26, el: 66, tip: [-0.3, 0] } },
+    { id: 'thin', name: 'blind cut', see: 0, par: 3, text: 'pot the 1, a thin cut. You see only the white, to the ghost ball, as at a real table: judge the cut.',
+      B: () => [ballOf(0, ...THIN.W), ballOf(1, ...THIN.T)], at: 1, power: 12,
+      goal: potted1, sol: { a: 70, p: 16 } },
+    { id: 'stun', name: 'stun', see: 0, par: 3, text: 'pot the 1 and stop the white dead in the ring, where it meets the 1 (strike below the middle, with pace).', zone: [...STUN.Gh, 0.6],
+      B: () => [ballOf(0, ...STUN.W), ballOf(1, ...STUN.T)], at: 1, power: 12,
+      goal: (s, c) => potted1(s) || inZone(s, c.zone), sol: { a: 29.25, p: 20, tip: [0, -0.5] } },
+    { id: 'draw', name: 'draw', see: 0, par: 3, text: 'pot the 1 and draw the white back into the ring.', zone: [...along(DRAW, -2.4), 1],
+      B: () => [ballOf(0, ...DRAW.W), ballOf(1, ...DRAW.T)], at: 1, power: 12,
+      goal: (s, c) => potted1(s) || inZone(s, c.zone), sol: { a: -23.43, p: 23, tip: [0, -0.4] } },
+    { id: 'follow', name: 'follow', see: 0, par: 3, text: 'pot the 1 and let the white follow it into the ring (not into the pocket).', zone: [...along(FOLLOW, 2.6), 0.7],
+      B: () => [ballOf(0, ...FOLLOW.W), ballOf(1, ...FOLLOW.T)], at: 1, power: 6,
+      goal: (s, c) => potted1(s) || inZone(s, c.zone), sol: { a: 49.19, p: 12, tip: [0, 0.2] } },
+    { id: 'tworail', name: 'two rails', see: 0, par: 4, text: 'pot the 1 and bring the white off two cushions into the ring. You see the white only as far as the 1: judge its pace.', zone: [6, -3.5, 0.9],
+      B: () => [ballOf(0, ...TWO.W), ballOf(1, ...TWO.T)], at: 1, power: 14,
+      goal: (s, c) => { const p = potted1(s); if (p) return p; const n = railsAfter(s);
+          return n < 2 ? `the white met ${n === 1 ? 'one cushion' : 'no cushion'} after the 1, not two` : inZone(s, c.zone); }, sol: { a: 16.85, p: 36.5 } },
+    { id: 'cannon', name: 'cannon', see: 1, par: 3, text: 'a cannon: the white meets the 1, then the 2. The second contact is past what you can see.',
+      B: () => [ballOf(0, -6, 1), ballOf(1, 0, -1.5), ballOf(2, 6, 2.8)], at: 1, power: 12, mark: { target: [2] },
+      goal: s => { const w = whiteOut(s); if (w) return w; if (!s.first || s.first.n !== 1) return 'the white did not meet the 1 first';
+          return met(s, 0, 2).some(c => c.t > met(s, 0, 1)[0].t) ? null : 'the white missed the 2'; }, sol: { a: -19.1, p: 30 } },
+    { id: 'combo', name: 'combination', see: 1, par: 3, text: 'pot the 2 off the 1: the white meets the 1, the 1 meets the 2. The 2 is past what you can see.',
+      B: () => [ballOf(0, -3, -0.5), ballOf(1, 5.2, 1.9), ballOf(2, 8.2, 3.7), ballOf(6, 6, -3)], at: 1, power: 12, mark: { target: [2] },
+      goal: s => whiteOut(s) || (!s.first || s.first.n !== 1 ? 'the white did not meet the 1 first' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 14.65, p: 12 } },
+    { id: 'throw', name: 'throw', see: 1, par: 3, text: 'the 1 and the 2 are frozen together, and their line misses the corner. Throw the 2 in: the grip between them turns it toward the pocket, more the slower they meet, but it must still get there.',
+      B: () => [ballOf(0, ...THROW.W), ballOf(1, ...THROW.T1), ballOf(2, ...THROW.T2)], at: 1, power: 28, mark: { target: [2] },
+      goal: s => whiteOut(s) || (!s.first || s.first.n !== 1 ? 'the white did not meet the 1 first' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: -68, p: 12 } },
+    { id: 'row', name: 'row of four', see: 3, par: 2, text: 'pot the 4, at the end of the row: four contacts deep, one past what you can see.',
+      B: () => LAYOUTS.line().B, at: 1, off: -8, power: 12, mark: { target: [4] },
+      goal: s => whiteOut(s) || (!potOf(s, 4) && 'the 4 stayed up'), sol: { a: 24, p: 16 } },
+    { id: 'break', name: 'the break', see: 1, par: 4, text: 'break the rack: pot one or more and keep the white on the table. Past the first contact you are on your own.',
+      B: () => LAYOUTS.rack().B, at: null, power: 14,
+      goal: s => whiteOut(s) || (!s.sunk.some(p => p.n !== 0 && p.pocket >= 0) && 'none went in'), sol: { a: 7.5, p: 50 } },
+];
+function inZone(s, z) { const w = restOf(s, 0); return Math.hypot(w.x - z[0], w.z - z[1]) <= z[2] ? null : 'the white stopped outside the ring'; }
+function respot(balls) {   // the white, if pocketed or off the table, back on the head spot (or the nearest free place behind it);
+    //                      a ball off the table back on the foot spot (or the nearest free place behind it)
+    for (const b of balls) if (b.off && !b.cue) {
+        for (let k = 0; k < 40; k++) { const x = LX / 4 + k * 0.3; if (free(balls, x, 0, b)) { b.x = x; b.z = 0; break; } }
+        b.sunk = false; b.off = false; b.y = 0;
+    }
+    const c = balls.find(b => b.cue); if (!c.sunk) return;
+    for (let k = 0; k < 40; k++) { const x = HEAD[0] - k * 0.3; if (free(balls, x, 0, c)) { c.x = x; c.z = 0; break; } }
+    c.sunk = false; c.off = false; c.y = 0; c.vx = c.vz = 0;
+}
+// ══ the strike: the cue's tip meets the white on h + v = 1, at a point on its face chosen in its own size: fx of its
+//    half-width to the right, fy up, as seen from behind the cue (sin φ = √(fx² + fy²), φ between the cue's line and the
+//    line of centres). A chalked tip grips while tan φ ≤ MU_TIP: the push goes along the cue, the white leaves on the
+//    cue's line, and the off-centre push becomes spin, (point struck × push)/(2/5·R²). Past that the tip slides off the
+//    edge of its grip (a miscue): the push leans from the line of centres toward the cue by MU_TIP, and the white turns.
+//    A bare tip (MU 0) pushes along the line of centres alone: no spin, the white turns by φ (sin φ = fx at the equator).
+//    The part of the push into the cloth is taken up by the table; the part upward (a low miscue) is left out. ══
+// The cue may be raised by `el` (massé, jump): its line then points down into the white, and fx, fy are read on the
+// white's face as seen along it. The downward part of the push presses the white into the slate, which throws it
+// back up at E_TABLE of it (a small press is taken up by the cloth); the white's spin turns about a tilted axis, and
+// the cloth's grip on it bends its path (massé).
+function strikeOf(a, fx, fy, pw, mu = MU_TIP, el = 0) {   // (the chalk and the cue's rise passed in: a page's or a game's own)
+    const f2 = fx * fx + fy * fy; if (f2 > 0.9) { const k = Math.sqrt(0.9 / f2); fx *= k; fy *= k; }
+    const ce = Math.cos(el), se = Math.sin(el), ca = Math.sqrt(1 - fx * fx - fy * fy);
+    const c = [ce * Math.cos(a), -se, ce * Math.sin(a)], sv = [-Math.sin(a), 0, Math.cos(a)];
+    const up = [sv[1] * c[2] - sv[2] * c[1], sv[2] * c[0] - sv[0] * c[2], sv[0] * c[1] - sv[1] * c[0]];   // up on the face, seen along the cue
+    const n = [0, 1, 2].map(k => ca * c[k] - fx * sv[k] - fy * up[k]);          // from the tip to the white's middle
+    const grip = Math.hypot(fx, fy) <= mu * ca + 1e-12;                          // tan φ ≤ mu
+    let J;
+    if (grip) J = c.map(x => pw * x);
+    else {
+        const cn = c[0] * n[0] + c[1] * n[1] + c[2] * n[2], t = [0, 1, 2].map(k => c[k] - cn * n[k]), tl = Math.hypot(...t) || 1;
+        J = [0, 1, 2].map(k => pw * ca * (n[k] + mu * t[k] / tl));
+    }
+    const r = [0, 1, 2].map(k => R * (-ca * c[k] + fx * sv[k] + fy * up[k]));   // from the middle to the point struck
+    const w = [r[1] * J[2] - r[2] * J[1], r[2] * J[0] - r[0] * J[2], r[0] * J[1] - r[1] * J[0]].map(x => 2.5 * x / (R * R));
+    // squirt (PEX 3; Alciatore TP A-31): struck off the middle across, the white leaves off the cue's line, away from
+    // the side struck, at the slope tan α = (5/2)·b·√(1 − b²) / (1 + m/m_e + (5/2)(1 − b²)), b the offset across
+    // (fx), m/m_e the ball's mass over the cue's end mass: a slope from shares, no angle. Its spin is the strike's.
+    let vx = J[0], vz = J[2];
+    if (grip && fx) {
+        const b2 = 1 - fx * fx, sq = -2.5 * fx * Math.sqrt(b2) / (1 + RATIO.mEnd + 2.5 * b2), k = 1 / Math.sqrt(1 + sq * sq);
+        [vx, vz] = [(vx + sq * sv[0] * Math.hypot(vx, vz)) * k, (vz + sq * sv[2] * Math.hypot(vx, vz)) * k];
+    }
+    const dir = Math.atan2(vz, vx), vy0 = J[1] < 0 ? -J[1] * E_TABLE : J[1], vy = vy0 > BOUNCE ? vy0 : 0;
+    return { dir, speed: Math.hypot(vx, vz), w, vy, grip, turn: Math.atan2(Math.sin(dir - a), Math.cos(dir - a)) };
+}
+
+// ══ the textbook results, run on this engine (smoke test step 11) ══
+function spinChecks() {
+    const out = {}, h = FRAME / SUB, ball = (n, x, z) => ballOf(n, x, z);
+    const run = (B, until, max = 60 * 40 * SUB) => { for (let k = 0; k < max; k++) { own(B, h); pairs(B, null); if (until(B)) return k; } return -1; };
+    const rolling = b => Math.hypot(...slipOf(b)) < 1e-9;
+    // 1. struck 2/5 of its half-width above the middle (chalked), the white rolls at once: no slip
+    const s1 = strikeOf(0, 0, 0.4, 10, MU_TIP), w1 = ball(0, 0, 0); [w1.vx, w1.vz] = [s1.speed * Math.cos(s1.dir), s1.speed * Math.sin(s1.dir)]; [w1.wx, w1.wy, w1.wz] = s1.w;
+    out.rollSlip = Math.hypot(...slipOf(w1));
+    muB = 0;   // 2–4 are the textbook's, for balls without grip on each other
+    // 2. a rolling white meets a ball full: it stops (all but (1 − e)/2), then its roll takes it on at 2/7 of the rest
+    { const W = ball(0, 0, 0), O = ball(1, 3, 0); W.vx = 10; W.wz = -10 / R; const B = [W, O]; let vc = null, before = 10;
+      run(B, b => { if (vc == null && b[1].vx !== 0) vc = before; before = b[0].vx; return vc != null && rolling(b[0]) && b[0].vx > 0; });
+      out.follow = W.vx / vc;   // at the moment it rolls again (no drag while it slides), over its speed at contact
+      out.followPred = (1 - E_BALL) / 2 + 2 / 7 * (1 - (1 - E_BALL) / 2); }
+    // 3. a white sliding with no spin (a stun) meets a ball full: it stops dead
+    { const W = ball(0, 0, 0), O = ball(1, 0.92, 0); W.vx = 10; const B = [W, O]; run(B, b => !b.some(x => x.vx || x.vz || !rolling(x)));
+      out.stun = W.x - 0.02; }
+    // 4. struck low (chalked), the white draws back after a full hit
+    { const s = strikeOf(0, 0, -0.45, 12, MU_TIP), W = ball(0, 0, 0), O = ball(1, 2, 0); W.vx = s.speed; W.wx = s.w[0]; W.wy = s.w[1]; W.wz = s.w[2];
+      const B = [W, O]; run(B, b => O.vx !== 0 && !b.some(x => (x.vx || x.vz || !rolling(x)) && !x.sunk)); out.draw = W.x; }
+    muB = null;
+    // 5. right English straight into a cushion: it comes back to the shooter's right
+    { const s = strikeOf(Math.PI / 2, 0.35, 0, 8, MU_TIP), W = ball(0, 4, 2); W.vx = s.speed * Math.cos(s.dir); W.vz = s.speed * Math.sin(s.dir); [W.wx, W.wy, W.wz] = s.w;
+      const B = [W]; run(B, b => b[0].vz < 0 && b[0].z < 4); out.englishVx = W.vx; out.rightX = -1; }   // just off the rail   // aiming down the table (+z), the shooter's right is −x
+    // 6. the strike: chalked inside the grip, the white stays on the cue's line; bare, it turns by sin φ = fx; a miscue turns part way
+    out.grip = strikeOf(0, 0.3, 0.2, 10, MU_TIP); out.bare = strikeOf(0, 0.5, 0, 10, 0); out.miscue = strikeOf(0, 0.7, 0, 10, MU_TIP);
+    for (const k of ['grip', 'bare', 'miscue']) out[k] = { turn: out[k].turn / D, w: out[k].w, grip: out[k].grip };
+    // 7. throw from a cut: a stun half-ball hit throws the struck ball a little toward the white's travel (cut less than 30°)
+    { const W = ball(0, 0, 0), O = ball(1, 0.5 + 0.9 * Math.cos(30 * D), 0.9 * Math.sin(30 * D)); W.vx = 10; const B = [W, O];
+      run(B, b => b[1].vx !== 0); out.cutThrow = 30 - Math.atan2(O.vz, O.vx) / D; }
+    // 8. throw from side spin, and spin passed on: right English, full and stun; the struck ball goes a little left, spinning the other way
+    { const W = ball(0, 0, 0), O = ball(1, 1.4, 0); W.vx = 10; W.wy = 12; const B = [W, O];
+      run(B, b => b[1].vx !== 0); out.sideThrow = Math.atan2(O.vz, O.vx) / D; out.passed = O.wy; }   // shooting +x the shooter's left is −z
+    // 9. massé: the cue raised 72°, struck right of the middle: the white's path bends
+    { const s = strikeOf(0, 0.35, 0, 22, MU_TIP, 72 * D), W = ball(0, -8, 0); W.vx = s.speed * Math.cos(s.dir); W.vz = s.speed * Math.sin(s.dir); [W.wx, W.wy, W.wz] = s.w;
+      const d0 = Math.atan2(W.vz, W.vx); run([W], b => Math.hypot(b[0].vx, b[0].vz) < 0.3 * s.speed || Math.abs(b[0].z) > 4);
+      out.masseBend = Math.atan2(Math.sin(Math.atan2(W.vz, W.vx) - d0), Math.cos(Math.atan2(W.vz, W.vx) - d0)) / D; }
+    // 11. a rolling white meets a ball full: the struck ball leaves with a little backspin (the gear between them)
+    { const W = ball(0, 0, 0), O = ball(1, 3, 0); W.vx = 10; W.wz = -10 / R; const B = [W, O]; run(B, b => b[1].vx !== 0); out.backspinPassed = O.wz; }
+    // 12. jumped hard at the cushion, the white flies over it and off the table
+    { const s = strikeOf(0, 0, 0, 60, MU_TIP, 55 * D), sim = simulate([ball(0, 6, 0)], s.dir, s.speed, s.w, s.vy); out.offTable = sim.sunk.some(p => p.n === 0 && p.pocket < 0); }
+    // 13. with the balls' grip, a rolling white follows a full hit by less than the textbook 2/7 (some of its roll goes into the other ball)
+    { const W = ball(0, 0, 0), O = ball(1, 3, 0); W.vx = 10; W.wz = -10 / R; const B = [W, O]; let vc = null, before = 10;
+      run(B, b => { if (vc == null && b[1].vx !== 0) vc = before; before = b[0].vx; return vc != null && rolling(b[0]) && b[0].vx > 0; });
+      out.followGrip = W.vx / vc; }
+    // 10. jump: the cue raised 50° at full power over a ball 3.2 ahead; the white clears it and lands beyond
+    { const s = strikeOf(0, 0, 0, 60, MU_TIP, 50 * D), sim = simulate([ball(0, -6, 0), ball(1, -2.8, 0)], s.dir, s.speed, s.w, s.vy);
+      const land = sim.heights.findIndex((f, k) => k > 0 && f[0] === 0 && sim.frames[k][0] > -2.8 + 2 * R);   // down again past the ball
+      out.jumpVy = s.vy; out.jumpLand = land; out.jumpPeak = Math.max(...sim.heights.map(f => f[0]));
+      out.jumpCleared = land > 0 && !sim.contacts.some(c => (c.a === 0 || c.b === 0) && c.t < land / 60); }
+    return out;
+}
+
+// ══ the scale test (PEX X1): the same shot at the top R·k (G kept), the balls set k times as far out, speeds ×√k, spins
+//    ÷√k; every frame divided by k against the shot at the page's top, and the final state. Returns, per shot, whether the
+//    two are equal bit for bit, and the largest difference as a share of a table length. ══
+function scaleTest(k, shots, opts = {}) {
+    const r0 = R, g0 = G, sk = Math.sqrt(k), out = [];
+    for (const sh of shots) {
+        const st = sh.st, a = simulate(sh.B.map(b => ({ ...b })), st.dir, st.speed, st.w, st.vy);
+        const f0 = FRAME; setTop(r0 * k, g0); if (opts.keepTick) FRAME = f0;   // the control: the tick left in its old amount
+        const B1 = sh.B.map(b => ({ ...b, x: b.x * k, z: b.z * k, r: b.r * k }));
+        const b1 = simulate(B1, st.dir, st.speed * sk, st.w.map(x => x / sk), st.vy * sk);
+        setTop(r0, g0);
+        let same = a.frames.length === b1.frames.length, worst = 0;
+        for (let f = 0; f < Math.min(a.frames.length, b1.frames.length); f++) for (let i = 0; i < a.frames[f].length; i++) {
+            const x0 = a.frames[f][i], x1 = b1.frames[f][i] / k;
+            if (Number.isNaN(x0) && Number.isNaN(x1)) continue;
+            if (x0 !== x1) { same = false; worst = Math.max(worst, Number.isFinite(x1 - x0) ? Math.abs(x1 - x0) / LX : 1); }
+        }
+        for (let i = 0; i < a.final.length; i++) { const p = a.final[i], q = b1.final[i];
+            if (p.sunk !== q.sunk || (!p.sunk && (p.x !== q.x / k || p.z !== q.z / k))) { same = false; if (!p.sunk && !q.sunk) worst = Math.max(worst, Math.abs(q.x / k - p.x) / LX, Math.abs(q.z / k - p.z) / LX); else worst = Math.max(worst, 1); } }
+        out.push({ id: sh.id, same, worst, frames: a.frames.length });
+    }
+    return out;
+}
+// the challenges' reference shots, struck: the shots the scale test and the checks play
+const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = strikeOf(o.a * D, ...(o.tip || [0, 0]), o.p, MU_TIP, (o.el || 0) * D); return { id: c.id, B, st }; });
+  // <<< end of pool-engine
 
 
   /* ══ EVERY BOARD ITS OWN TRICK SHOT (Oct 22: "1,2,5", the first being "every board its own trick shot, harder farther out").
@@ -59711,7 +59890,7 @@ const TRICK_APP = (() => {
       + ' · you: ' + left(0) + ' · the computer: ' + left(1) + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
   // >>> ON THE WORKERS TOO
-  const noPock = f => { const P = POCKETS.splice(0); try { return f(); } finally { POCKETS.push(...P); } };
+  const noPock = f => withTable({ pockets: 'none' }, f);   // (the engine's table with no pockets: four whole rails)
   const simC = (...a) => noPock(() => simulate(...a));
   // <<< end of ON THE WORKERS TOO
   const simM = (...a) => (M() || MATCH.nine).sim(...a);
@@ -59832,13 +60011,12 @@ const TRICK_APP = (() => {
   // <<< end of ON THE WORKERS TOO
   /* THE BALLS ROLL ALONG THE DITCH (Nov 25: "The balls can move in the ditch lateraly.  Make this a two player game, first player to clear his balls
      wins"). Until now a ball that fell in lay where it went over, fixed. Now the ditch is a trough: the table is flown with its cushions swapped for a
-     frame at the ditch's outer edge (`BWL_FRAME`) and no pockets, and the engine's `TRAP` puts a ball whose middle passes the table's edge on a rail
+     frame at the ditch's outer edge (the engine's `withTable({ pockets: 'none', out: BWL_DW })`) and no pockets, and the engine's `TRAP` puts a ball whose middle passes the table's edge on a rail
      along the ditch's middle line on that side (`rail`, `rp`; the engine's `railOn` and `respond`: it moves only along its rail, takes a push only
      along it, and stands against one square to it). So a ball in the ditch rolls on along it, is knocked along it by what comes after, stops at the
      frame's ends, and still keeps out a ball that meets it square. A ball keeps its rail from shot to shot. The white struck from the ditch is off
      its rail (`esc`) until it has been back on the table; one that never comes out is put back on the ditch's middle line where it stopped. */
   // >>> ON THE WORKERS TOO
-  const BWL_FRAME = [[-1, 0, b => b.x + LX / 2 + BWL_DW], [1, 0, b => LX / 2 + BWL_DW - b.x], [0, -1, b => b.z + LZ / 2 + BWL_DW], [0, 1, b => LZ / 2 + BWL_DW - b.z]];
   const bwlOut = (x, z) => Math.abs(x) > LX / 2 || Math.abs(z) > LZ / 2;
   const bwlRail = (x, z) => Math.abs(z) - LZ / 2 >= Math.abs(x) - LX / 2 ? { rail: [1, 0], rp: Math.sign(z || 1) * (LZ / 2 + BWL_DW / 2) }
                                                                          : { rail: [0, 1], rp: -Math.sign(x || 1) * (LX / 2 + BWL_DW / 2) };
@@ -59846,9 +60024,9 @@ const TRICK_APP = (() => {
   function simB(B, ang, power, w, vy){
     const B1 = B.map(b => b.ditch && !b.cue ? { ...b, ...(b.rail ? {} : bwlRail(b.x, b.z)), y: 0 }
                                              : { ...b, rail: undefined, rp: undefined, y: 0, esc: !!(b.ditch && b.cue) });
-    const C = CUSHIONS.splice(0, CUSHIONS.length, ...BWL_FRAME), P = POCKETS.splice(0); let s;
+    let s;   // (the engine's table with no pockets and the rails out at the ditch's outer edge)
     TRAP = b => { if (b.rail) return; const out = bwlOut(b.x, b.z); if (b.esc){ if (!out) b.esc = false; return; } if (out) Object.assign(b, bwlRail(b.x, b.z)); };
-    try { s = simulate(B1, ang, power, w, vy); } finally { TRAP = null; CUSHIONS.splice(0, CUSHIONS.length, ...C); POCKETS.push(...P); }
+    try { s = withTable({ pockets: 'none', out: BWL_DW }, () => simulate(B1, ang, power, w, vy)); } finally { TRAP = null; }
     if (!s) return s;
     const n = B.length, F = s.frames, Hh = s.heights, fell = new Array(n).fill(-1);
     for (let k = 0; k < F.length; k++) for (let i = 0; i < n; i++){
@@ -60168,9 +60346,9 @@ const TRICK_APP = (() => {
   // >>> ON THE WORKERS TOO
   function simBpOn(B, ang, power, w, vy, at){
     const n = B.length, posts = at.map(([x, z], k) => ({ ...ballOf(100 + k, x, z), r: BP_BR, m: 1e9, fixed: true, px: x, pz: z, cue: false }));
-    const P = POCKETS.splice(0, POCKETS.length, ...BP_POCK); let s;
+    let s;   // (the engine's table with BP_POCK's two plain holes, four whole rails)
     TRAP = b => { if (b.fixed){ b.x = b.px; b.z = b.pz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; } };
-    try { s = simulate([...B, ...posts], ang, power, w, vy); } finally { TRAP = null; POCKETS.splice(0, POCKETS.length, ...P); }
+    try { s = withTable({ pockets: BP_POCK }, () => simulate([...B, ...posts], ang, power, w, vy)); } finally { TRAP = null; }
     if (!s) return s;
     s.frames = s.frames.map(f => f.slice(0, 2 * n)); s.heights = s.heights.map(h => h.slice(0, n)); s.final = s.final.slice(0, n);
     const post = c => c.a >= 100 || c.b >= 100;
@@ -66520,7 +66698,8 @@ onmessage = ev => {
     if (!rec.meta || !rec.meta.bots || rec.err) return null;
     let P = PLAYS.get(rec.bk);
     if (!P || P.key !== rec.key){
-      P = { key: rec.key, src: rec.src, c: rec.c, r: rec.r, realtime: rec.meta.realtime, wins: rec.meta.wins, frames: [], done: false, broken: false, asked: 0, par: null };
+      P = { key: rec.key, src: rec.src, c: rec.c, r: rec.r, realtime: rec.meta.realtime, wins: rec.meta.wins, frames: [], done: false, broken: false, asked: nowS(), par: null };   // (asked now, not 0: Dec 4, a new board's play
+      //  made when PLAYS was full was itself the least lately asked and went at once, its par never made)
       PLAYS.set(rec.bk, P);
       if (PLAYS.size > PLAYS_CAP){ let old = null; for (const [k, Q] of PLAYS) if (!old || Q.asked < PLAYS.get(old).asked) old = k; PLAYS.delete(old); BOX.call('unrec', { rk: old }).catch(() => {}); }
     }

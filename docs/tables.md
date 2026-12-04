@@ -2119,3 +2119,23 @@ leave out their box (its edges, floor and glass; `soloItems`, `noBox`), since no
 out to three times its size (`LAB_SOLO`, which `gvIn` reads, set in the worker around the board's pieces); the shadows stay, on a faint floor
 grid of the view's own (`soloFloor`). Gas lab keeps its box: its balls bounce off it, its wall moves, its bars stand on its floor. The view is
 now fitted to how far the pieces reach from the middle (the shadows left out). Part 5's check sees Gas lab in its box and the other two without.
+
+## The pool engine, wander's, shared (Dec 4)
+
+Dec 4: "Do the correct thing because we will be using the pool engine as a stand alone in both repositories." The engine at the
+top of `TRICK_APP` (everything from the table to `spinChecks`) was a copy of wander's `play-trick.html` as of Oct 22, with games'
+own additions since (fixed balls and balls on a rail for bowling's ditch, the `TRAP` hook, bumper pool's colours, the cell grid
+past `CROWD_N` balls). Wander had meanwhile rewritten its engine (PEX, its plans/pex-plan.md): one top, R and G, every other amount
+a ratio of its unit, so a table four times larger plays the same game bit for bit; Han's cushion; squirt; a cloth's slope; pockets
+with jaws. Both are now one file, wander's `pool-engine.js`, carried here verbatim between the `pool-engine` markers and checked by
+`tests/pool-sync.mjs`. What changed here with it:
+
+- The tables a game swaps go through the engine: three-cushion and pool hockey (`noPock`) are `withTable({ pockets: 'none' })`,
+  bowling `withTable({ pockets: 'none', out: BWL_DW })` (its old `BWL_FRAME` lines gone), bumper pool `withTable({ pockets:
+  BP_POCK })`. `POCKETS` and `CUSHIONS` are the engine's, rebuilt by the table, never spliced.
+- The cushions are Han's (2005) and the six-pocket table has jaws: a ball can rattle out of a pocket, and the corner and side
+  pockets take a ball by its centre over the hole past the mouth. `POCKETS` stays the six aim points in the old order, `POCK` their
+  reach, so the planners aim as before.
+- The challenges' reference shots are wander's re-found ones (bank 54.9°, kick 55.8° at 18, massé 26°, two rails 16.85° at
+  36.5; the throw's pair now 13° off the pocket's line).
+- The struck white squirts off the cue's line with side spin (a slope, Alciatore's).
