@@ -58548,7 +58548,9 @@ const along = (S, k) => [S.Gh[0] + k * S.nn[0], S.Gh[1] + k * S.nn[1]];
 // the throw (CUE run 2's grip): the 2 five from the corner on its diagonal, the 1 frozen behind it on a line 13° off the
 // pocket's (8° until 4 Dec: the jaws' facings, PEX 5, took a 2 that far off in without the grip); the white four back
 // from the 1, 35° off that line. Played straight the 2 misses; the grip turns it in, and only a slow meeting grips
-// enough (power 11 to 13 pots it, on this engine; with the grip off the reference shot misses)
+// enough (with the grip off the reference shot misses). The reference shot is −60.05° at power 16 since EVT run 3 (4 Dec):
+// a window 0.33° wide on both integrators; the old one, −68° at 12, sat on a comb of the tick's rounding at the jaw and
+// solved under the tick alone
 const THROW = (() => { const P = [LX / 2, -LZ / 2], u = [Math.SQRT1_2, -Math.SQRT1_2], turn = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
     const n = turn(u, 13 * D), T2 = [P[0] - 5 * u[0], P[1] - 5 * u[1]], T1 = [T2[0] - (2 * R + 0.002) * n[0], T2[1] - (2 * R + 0.002) * n[1]], w = turn(n, -35 * D);
     return { W: [T1[0] - 4 * w[0], T1[1] - 4 * w[1]], T1, T2 }; })();
@@ -58598,7 +58600,7 @@ const CHALLENGES = [   // in sight first (the preview shows the whole shot), the
       goal: s => whiteOut(s) || (!s.first || s.first.n !== 1 ? 'the white did not meet the 1 first' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 14.65, p: 12 } },
     { id: 'throw', name: 'throw', see: 1, par: 3, text: 'the 1 and the 2 are frozen together, and their line misses the corner. Throw the 2 in: the grip between them turns it toward the pocket, more the slower they meet, but it must still get there.',
       B: () => [ballOf(0, ...THROW.W), ballOf(1, ...THROW.T1), ballOf(2, ...THROW.T2)], at: 1, power: 28, mark: { target: [2] },
-      goal: s => whiteOut(s) || (!s.first || s.first.n !== 1 ? 'the white did not meet the 1 first' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: -68, p: 12 } },
+      goal: s => whiteOut(s) || (!s.first || s.first.n !== 1 ? 'the white did not meet the 1 first' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: -60.05, p: 16 } },
     { id: 'row', name: 'row of four', see: 3, par: 2, text: 'pot the 4, at the end of the row: four contacts deep, one past what you can see.',
       B: () => LAYOUTS.line().B, at: 1, off: -8, power: 12, mark: { target: [4] },
       goal: s => whiteOut(s) || (!potOf(s, 4) && 'the 4 stayed up'), sol: { a: 24, p: 16 } },
