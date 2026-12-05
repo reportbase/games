@@ -1742,6 +1742,44 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} crowd pool: the rack by level (${cr && cr.rack}), each ball a point, the white down two shots gone, the table clear three stars, a short game one, a board no one plays breaking its rack, Space shoots`);
   }
 
+  // DOMINO CHAINS (Dec 5: built in wander as play-chain.html, then "I never want games in wander" and "Yes" to building it here): a board made
+  // from its pocket backwards with a solution the engine plays; the tray's balls on the rail, a drag puts one on the cloth and back; a shot with
+  // the tray not emptied fails and puts the balls back as set; the board's own solution sinks the gold with every ball moved, three stars at the
+  // second try; a board no one plays shows its solution.
+  {
+    current = 'dominochains';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'dominochains')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const made = await page.evaluate(() => { const D = window.getFieldApp()._debug, out = [];
+      for (let lv = 1; lv <= 5; lv++){ const it = D.chnMake(3000 + lv, lv); let r; do { r = it.next(); } while (!r.done); const L = r.value;
+        out.push(L ? [L.B.filter(b => b.n < 16).length - 2, L.tray.length, L.B.filter(b => b.n >= 16).length].join('/') : 'none'); }
+      return out.join(' '); });
+    const ch = await page.evaluate(async () => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Domino chains' && A.id === 'dominochains' };
+      const L = D.LIVE; if (!L) return { ...out, none: true };
+      let g = null; for (let k = 0; k < 600 && !g; k++){ g = D.gameAt(L.c, L.r); if (!g) await new Promise(r => setTimeout(r, 50)); }
+      if (!g) return { ...out, none: 'never made' };
+      const b = g.balls.find(q => q.tray), o = D.chnSoon(g.idx, g.lv).B.find(q => q.n === b.n);
+      out.tray = !!b && b.sunk && b.z > 5;
+      A.claimsPan(D.Ub(b.x), D.Vb(b.z), null); A.onPan(0, 0, { u: D.Ub(o.x), v: D.Vb(o.z) }); A.onPanEnd();
+      out.placed = !b.sunk && !b.tray && Math.hypot(b.x - o.x, b.z - o.z) < 1e-9;
+      A.claimsPan(D.Ub(b.x), D.Vb(b.z), null); A.onPan(0, 0, { u: D.Ub(0), v: D.Vb(D.chnTrayAt(0)[1]) }); A.onPanEnd();
+      out.back = b.sunk && b.tray && b.x === D.chnTrayAt(b.slot)[0];
+      const fly = async () => { D.shoot(g); for (let k = 0; k < 400 && g.anim; k++){ await new Promise(r => setTimeout(r, 50)); D.viewOf(L.c, L.r); } };
+      g.ang = Math.atan2(-g.balls[0].z, -g.balls[0].x); await fly();
+      out.miss = [g.nine.tries, g.nine.over, /^missed: /.test(g.nine.said), g.balls.filter(q => q.tray).length > 0].join();
+      D.chnSolved(g); await fly();
+      out.solve = [g.nine.tries, g.nine.over, g.nine.stars].join();
+      out.title = /^Domino chains — level \d · ★★★ solved in 2 tries/.test(A.cellTitle(L.c, L.r));
+      return out; });
+    const bg = await page.evaluate(async () => { const D = window.getFieldApp()._debug, m = D.MATCH.chain, wake = () => {}; let t = performance.now(), V = null;
+      for (let k = 0; k < 600 && !(V && V.trail); k++){ V = D.crowdView(905, m, t, wake); await new Promise(r => setTimeout(r, 50)); t += 60; }
+      return { ran: !!(V && V.trail), n: V ? V.B.length : 0 }; });
+    const ok = !/none/.test(made) && ch && !ch.none && ch.app && ch.tray && ch.placed && ch.back && /^1,0,true,true$/.test(ch.miss) && ch.solve === '2,1,3' && ch.title && bg.ran && bg.n > 3;
+    if (!ok) failures.push('[dominochains] ' + JSON.stringify({ made, ch, bg }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} domino chains: boards made at every level (chain/tray/reds ${made}), a tray ball dragged on and back, a try with the tray full missed and put back, the board's solution three stars at the second try, a board no one plays shows its solution`);
+  }
+
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the
   // player watch the games."): pool in a glass cube, no gravity, the eight corners the pockets, every board played by the computer. The racks by
   // level (a pyramid, no two balls overlapping, inside the cube); a head-on hit hands on the white's speed, a glancing one meets the ball first, a

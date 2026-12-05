@@ -1723,6 +1723,38 @@ Tom: "The pool engine is very realistic.   I wonder if we could create a scaled 
   title; a plan; a game played out; a board no one plays breaking its rack and moving; the real Space shoots. Looked at on a screen (headless):
   the rack and the aim, and after the break the balls spread with 13 of 66 down. Not played by hand on a phone.
 
+## Domino chains (Dec 5)
+Tom, in wander: "What kind of games could we create that could use lots of balls", then "Domino chains." It was built there first, as
+`play-chain.html`, the same day; then "I never want games in wander" and "Yes" to building it here (wander's copy was taken out). `CHAIN_APP`
+(`TRICK_APP.chain`), id `dominochains`, an entry of `MATCH` ('chain') after crowd pool, on the shared pool engine as it is (events on).
+- **The puzzle:** one shot must set off every ball on the table, one after another, and the gold (the 1) must end in the pocket ringed in gold.
+  Some balls stand where the board put them; the rest wait in the tray on the near rail's wood (`chnTrayAt`), sunk to the engine (`tray`,
+  `mov`), drawn there (`liveView` draws a sunk `tray` ball). A drag on one (`claimsPan`, `onPan`) moves it where the finger is: onto the cloth
+  where it is free of the others, and let go off the cloth it goes back to its place in the tray (`onPanEnd`). A tap on one shoots nothing. The
+  reds (the bumper pool red, `face` 17) must not be touched. A try that fails says why in the title (`chnJudge`: the white down, a red touched,
+  the gold up or in the wrong pocket, balls never moved, or balls still in the tray) and puts the balls back as you set them; success holds the
+  table with the gold down, tap to play again. Stars by tries, par 2 (`starsOf`); best in `trickshots.best` under `dc:`. The shot is seen
+  ahead one touch deep at levels 1–2 and only to the first ball at 3–5 (`CHN_SEE`).
+- **A board is made from its pocket backwards** (`chnSeed`, wander's `genSeed` unchanged in its rules, made a generator that yields after
+  every flight): the gold 6–20 balls from a corner pocket on a line into it, the ball before it where a cut (up to 35°, 4° less for each ball
+  past three, not under 15°) sends the gold along that line, from its ghost ball back along the cut's line 3–10 balls (shorter the longer
+  the chain), of 40 such places the one with the most room to the rails, and so on to the white; the reds off every line of the chain. The
+  engine then plays it, the white's aim stepped 0.02° either side of the chain's own line out to 1°, at powers 40, 52, 60 (60, 50 for chains
+  past four); a board is kept only if a shot passes the judge, so every board has a solution (`sol`). `chnMake` tries twelve seeds of the
+  board's number and level, then four each of the shorter chains: in a probe a chain of seven failed all of the first eight seeds on one board
+  of seven, every other came out in 0.3–5 s here (0.2–1.3 s for six).
+- **Levels** (`CHN_SHAPE`, by the board's level 1–5): the chain 3, 4, 5, 6, 7 balls between the white and the gold, 1, 2, 2, 3, 4 of them in
+  the tray, 0, 1, 2, 3, 5 reds.
+- **On the workers** (`chnSoon`, `chnNext`): the generator is in an ON THE WORKERS TOO block, so a board is made on a worker (`chainId`), the
+  board you are on first and the others while a worker is left for the boards' flights; where there are no workers it runs here, a slice of
+  the boards' share a frame (`URGENT_MS` for the board you are on). A board waiting shows its bare table. 400 boards kept (`CHN`), not kept
+  between visits. In the page 27 boards were made in 15 s on the workers.
+- **A board no one plays** shows its own solution, every ball where it was made and the shot it was kept by, flown once and played again
+  (`crowdView`, which now takes an entry's `show(idx)`: crowd pool's own break otherwise).
+- **Tested** (part 5, "domino chains"): a board made at every level, a tray ball dragged onto the cloth through the pan hooks and back, a try
+  with the tray full missed and put back, the board's solution three stars at the second try, a board no one plays flying its solution. Not
+  tested with a real finger on the canvas.
+
 ## Zero-g pool (Nov 29)
 Tom: "What about a 3d situation", then "Zero-g cube" of three offered (a cube with no gravity, a stacked rack under gravity, a bowl). `ZEROG_APP`,
 id `zerogpool`, an app of its own (not an entry of trick shots' `MATCH`: its table, its view and its aiming are all three-dimensional), before
