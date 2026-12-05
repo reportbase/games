@@ -62163,7 +62163,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       ctx.beginPath(); ctx.moveTo(sz * 0.18, sz * 0.62); ctx.lineTo(sz * 0.4, sz * 0.5); ctx.lineTo(sz * 0.62, sz * 0.56); ctx.lineTo(sz * 0.8, sz * 0.4); ctx.lineTo(sz * 0.94, sz * 0.26); ctx.stroke(); ctx.setLineDash([]);
       ctx.strokeStyle = '#d4a052'; ctx.lineWidth = Math.max(1.5, sz / 28); ctx.beginPath(); ctx.arc(sz * 0.94, sz * 0.26, sz * 0.085, 0, 7); ctx.stroke();
       for (const [x, y, c] of [[0.18, 0.62, '#f2f0ea'], [0.4, 0.5, '#2f5fd0'], [0.62, 0.56, '#e0782a'], [0.8, 0.4, '#e3c33b'], [0.5, 0.36, '#c8312b']]) dot(ctx, x * sz, y * sz, sz * 0.045, c); },
-    debug: { rackCh, chnMake, chnSeed, chnJudge, chnSoon, chnShow, chnFinish, chnSolved, chnTitle, chnTrayAt, CHN, CHN_JOBS, CHN_SHAPE, CHN_N, get chnOut(){ return chnOut; } } });
+    debug: { rackCh, crowdView, chnMake, chnSeed, chnJudge, chnSoon, chnShow, chnFinish, chnSolved, chnTitle, chnTrayAt, CHN, CHN_JOBS, CHN_SHAPE, CHN_N, get chnOut(){ return chnOut; } } });
   return app;
 })();
 const NINEBALL_APP = TRICK_APP.nine;   // (9-ball against the computer, on trick shots' engine and table, Nov 22)
