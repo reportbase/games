@@ -1751,6 +1751,11 @@ Tom, in wander: "What kind of games could we create that could use lots of balls
   between visits. In the page 27 boards were made in 15 s on the workers.
 - **A board no one plays** shows its own solution, every ball where it was made and the shot it was kept by, flown once and played again
   (`crowdView`, which now takes an entry's `show(idx)`: crowd pool's own break otherwise).
+- **A board left resets** (Dec 5: "When I move to another board, the old board does not reset to auto play"): a board with a game shows that
+  game while it is kept, so a board you had played stood still with your tray half placed after you moved on. Now, once another board is
+  brought in and its shot has run out, its game is dropped (`viewOf`) and it shows its own solution again; brought in again it starts afresh.
+  Its stars are kept. Zoomed out with no board brought in, the board you were on keeps its game. Probed: a board played, another tapped, the
+  first's game gone and its view the solution's.
 - **Tested** (part 5, "domino chains"): a board made at every level, a tray ball dragged onto the cloth through the pan hooks and back, a try
   with the tray full missed and put back, the board's solution three stars at the second try, a board no one plays flying its solution. Not
   tested with a real finger on the canvas.

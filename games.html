@@ -61095,7 +61095,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function viewOf(c, r, bp){
     pump();
     if (ED.on && ED.c === c && ED.r === r){ ctlHide(); return edView(); }
-    const here = LIVE && LIVE.c === c && LIVE.r === r && liveGame(), g = here || GAMES.get(gkey(c, r));
+    const here = LIVE && LIVE.c === c && LIVE.r === r && liveGame(); let g = here || GAMES.get(gkey(c, r));
+    /* (domino chains, Dec 5: "When I move to another board, the old board does not reset to auto play": a board left is a puzzle no one is playing,
+       so once another board is brought in and its shot has run out, its game is dropped and it shows its own solution again, as a board never played does; brought in again, it
+       starts afresh, the tray full. Its best is kept.) */
+    if (!here && LIVE && g && g.nine && g.nine.kind === 'chain' && !g.anim){ GAMES.delete(gkey(c, r)); g = null; }
     if (here && g.nine){ if (g.nine.rt) hkLive(g); else nineTick(g); }
     if (here) ctlSync(g);   // (whatever the board's size: the inset and the bar show only when the hand asks for them, Nov 22; until then from CTL_PX across)
     if (g){ const V = liveView(g); if (here) mapDraw(g, V); return V; }
