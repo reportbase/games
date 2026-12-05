@@ -1751,11 +1751,8 @@ Tom, in wander: "What kind of games could we create that could use lots of balls
   between visits. In the page 27 boards were made in 15 s on the workers.
 - **A board no one plays** shows its own solution, every ball where it was made and the shot it was kept by, flown once and played again
   (`crowdView`, which now takes an entry's `show(idx)`: crowd pool's own break otherwise).
-- **A board left resets** (Dec 5: "When I move to another board, the old board does not reset to auto play"): a board with a game shows that
-  game while it is kept, so a board you had played stood still with your tray half placed after you moved on. Now, once another board is
-  brought in and its shot has run out, its game is dropped (`viewOf`) and it shows its own solution again; brought in again it starts afresh.
-  Its stars are kept. Zoomed out with no board brought in, the board you were on keeps its game. Probed: a board played, another tapped, the
-  first's game gone and its view the solution's.
+- **A board left resets** (Dec 5: "When I move to another board, the old board does not reset to auto play", then "All pool games do this"):
+  see "A board left plays itself again" under the pool engine below; Domino chains was the first.
 - **Tested** (part 5, "domino chains"): a board made at every level, a tray ball dragged onto the cloth through the pan hooks and back, a try
   with the tray full missed and put back, the board's solution three stars at the second try, a board no one plays flying its solution. Not
   tested with a real finger on the canvas.
@@ -2183,3 +2180,13 @@ shots and the challenges play by events (a jump's flight, a slope, rails, fixed 
 says). `POOL_GAMES` baked again on it (`node tools/bake-pool.mjs`, 5.5 minutes): `bakedCheck` over the eight kinds, balls 0.1 or more
 from the next table 0–1.7% (nine 3 of 380, eight 23 of 2,038, one 36 of 3,271, bank 8 of 1,314, straight 41 of 3,634, carom 6 of 360,
 bowling 3 of 1,020, bumper 0 of 365), where `main`'s bake, aimed on an older engine, had 6–62% off. Not checked: the smoke test's parts.
+
+### A board left plays itself again (5 Dec 2026)
+Tom, of Domino chains: "When I move to another board, the old board does not reset to auto play", then "All pool games do this". A board with a
+game (`GAMES`) showed that game for as long as it was kept, so a board you had played stood still where you left it, the cue held, the tray half
+placed, a match mid-rack. Now `viewOf` drops the game of a board that is not the one brought in, once another board is brought in (`LIVE` set)
+and its shot has run out (`!g.anim`); the board then plays itself as a board no one plays does (a game played ahead, crowd pool's break, a chain's
+solution, a trick shot's), and brought in again it starts afresh. Bests and stars are kept (`BEST`). With no board brought in (zoomed out) the
+board you were on keeps its game. All of trick shots' app: every `MATCH` game and the trick shots, free play included. Probed for 9-ball, crowd
+pool, trick shots and domino chains: a shot played, another board tapped, the first board's game gone, and a fresh game (no shots) on coming back.
+
