@@ -2190,3 +2190,10 @@ solution, a trick shot's), and brought in again it starts afresh. Bests and star
 board you were on keeps its game. All of trick shots' app: every `MATCH` game and the trick shots, free play included. Probed for 9-ball, crowd
 pool, trick shots and domino chains: a shot played, another board tapped, the first board's game gone, and a fresh game (no shots) on coming back.
 
+
+### The event engine's holes (5 Dec 2026)
+Wander's LCK run 4 found that the event engine (`simulateEvents`) asked for the holes only outside the cushions' box less
+the ball's reach, though the corner holes reach into that box (0.10 of a hole's radius for a full ball, 0.47 for crowd
+pool's half-size balls). So a ball could cross a pocket's edge without falling. Fixed in wander (Tom: "Yes fix it and
+merge") and copied here verbatim. The fifteen challenges and the scale test are unchanged on both integrators. Crowds
+past 40 balls play on the tick, which never had the gap.

@@ -58398,13 +58398,17 @@ function simulateEvents(B0, ang, power, w, vy) {
                     if (poly[0] <= 1e-12 * rho * rho) { if (poly[1] < 0) consider(0, { k: 'pt', i, c: ns.c, rr: ns.r }); continue; }
                     for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { consider(r, { k: 'pt', i, c: ns.c, rr: ns.r }); break; }
                 }
-                for (let k = 0; k < HOLES.length; k++) {
-                    const hl = HOLES[k], P = [X[0] - hl.c[0], X[1] - hl.c[1]];
-                    if (Math.hypot(P[0], P[1]) - hl.r > reach + 1e-9 * R) continue;
-                    const poly = quart(P, V, Ab, hl.r);
-                    if (poly[0] < 0) { consider(0, { k: 'hole', i, h: k }); continue; }
-                    for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { consider(r, { k: 'hole', i, h: k }); break; }
-                }
+            }
+            // the holes are asked of every moving ball, not only those near the cushions' box (Dec 5, LCK run 4: the corner
+            // holes reach into the box, 0.10 of a hole's radius for a full ball and 0.47 for a half-size one, so a ball inside
+            // the box could cross a hole's edge unasked; the tick asks the holes before its box test and never had the gap).
+            // Each hole costs one distance against the reach, the quartic only for a hole within it.
+            for (let k = 0; k < HOLES.length; k++) {
+                const hl = HOLES[k], P = [X[0] - hl.c[0], X[1] - hl.c[1]];
+                if (Math.hypot(P[0], P[1]) - hl.r > reach + 1e-9 * R) continue;
+                const poly = quart(P, V, Ab, hl.r);
+                if (poly[0] < 0) { consider(0, { k: 'hole', i, h: k }); continue; }
+                for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { consider(r, { k: 'hole', i, h: k }); break; }
             }
         }
         const dt = Math.min(tBest, tEnd - t);
