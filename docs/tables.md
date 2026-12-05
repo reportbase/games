@@ -2139,3 +2139,10 @@ with jaws. Both are now one file, wander's `pool-engine.js`, carried here verbat
 - The challenges' reference shots are wander's re-found ones (bank 54.9°, kick 55.8° at 18, massé 26°, two rails 16.85° at
   36.5; the throw's pair now 13° off the pocket's line).
 - The struck white squirts off the cue's line with side spin (a slope, Alciatore's).
+
+**The pool engine plays by events** (Dec 5: "Flip it .    Is it flipped on games?"). Wander's `pool-engine.js` now has its event
+integrator on by default (`EVENTS = true`; `useEvents(false)` for the fixed tick), and the copy here follows it, so every pool game, trick
+shots and the challenges play by events (a jump's flight, a slope, rails, fixed balls, `TRAP` and crowds still on the tick, as the engine
+says). `POOL_GAMES` baked again on it (`node tools/bake-pool.mjs`, 5.5 minutes): `bakedCheck` over the eight kinds, balls 0.1 or more
+from the next table 0–1.7% (nine 3 of 380, eight 23 of 2,038, one 36 of 3,271, bank 8 of 1,314, straight 41 of 3,634, carom 6 of 360,
+bowling 3 of 1,020, bumper 0 of 365), where `main`'s bake, aimed on an older engine, had 6–62% off. Not checked: the smoke test's parts.
