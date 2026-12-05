@@ -61096,10 +61096,12 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     pump();
     if (ED.on && ED.c === c && ED.r === r){ ctlHide(); return edView(); }
     const here = LIVE && LIVE.c === c && LIVE.r === r && liveGame(); let g = here || GAMES.get(gkey(c, r));
-    /* (domino chains, Dec 5: "When I move to another board, the old board does not reset to auto play": a board left is a puzzle no one is playing,
-       so once another board is brought in and its shot has run out, its game is dropped and it shows its own solution again, as a board never played does; brought in again, it
-       starts afresh, the tray full. Its best is kept.) */
-    if (!here && LIVE && g && g.nine && g.nine.kind === 'chain' && !g.anim){ GAMES.delete(gkey(c, r)); g = null; }
+    /* A BOARD LEFT PLAYS ITSELF AGAIN (Dec 5, domino chains first: "When I move to another board, the old board does not reset to auto play", then
+       "All pool games do this"): a board with a game showed that game for as long as it was kept, so a board you had played stood still where you
+       left it. Now, once another board is brought in and the shot on it has run out, its game is dropped and it plays itself again as a board no one
+       plays does (a game played ahead, a break, a solution, a trick shot); brought in again it starts afresh. Bests and stars are kept. Zoomed out
+       with no board brought in, the board you were on keeps its game. Every pool game here and trick shots alike. */
+    if (!here && LIVE && g && !g.anim){ GAMES.delete(gkey(c, r)); g = null; }
     if (here && g.nine){ if (g.nine.rt) hkLive(g); else nineTick(g); }
     if (here) ctlSync(g);   // (whatever the board's size: the inset and the bar show only when the hand asks for them, Nov 22; until then from CTL_PX across)
     if (g){ const V = liveView(g); if (here) mapDraw(g, V); return V; }
