@@ -1904,6 +1904,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
           Object.assign(B2[t], { fixed: true, cup: r.cup, x: hl[0], z: hl[1], hx: hl[0], hz: hl[1] }); const nx = B2.findIndex(b => b.tray); if (nx >= 0) Object.assign(B2[nx], { sunk: false, tray: false, x: L2.tee[0], z: L2.tee[1] }); if (off) break; }
         return n; };
         return (play(false) === P.holes.length) + ':' + (k === 0 || play(true) === 0); }).join(' ');   // (the first, the warm-up, can be done straight)
+      // (Dec 6: "rotating the cue stick is to fast.": the finger taken a quarter turn round the ball on the tee turns the cue a third of that)
+      { const gt = { balls: D.rackSling(65, 5), nine: D.slNew() }, b = gt.balls[0], a0 = b.x > 0 ? Math.PI : 0, rr = 3;
+        for (let k = 0; k <= 9; k++){ const a = k * Math.PI / 18; D.slAim1(gt, D.Ub(b.x + rr * Math.cos(a)), D.Vb(b.z + rr * Math.sin(a))); }
+        const got = Math.atan2(gt.nine.aimV[1], gt.nine.aimV[0]) - a0; out.gain = Math.abs(got - Math.PI / 6) < 0.02; }
       return out; });
     const gS = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); if (!g) return null; const N = g.nine;
       return { throws: N.throws, fly: N.fly, tee: N.tee, aim: N.aimV && N.aimV.slice(), path: (D.slPreview(g) || []).length, cue: D.slCueOf(g), title: window.getFieldApp().cellTitle(L.c, L.r) }; });
@@ -1924,11 +1928,11 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const TH = R && R.S.slThrows, th = TH && TH[0], fr = R && R.s.frames, way = th ? fr.slice(Math.ceil(th.f0 * R.s.hz / 60), Math.floor(th.f1 * R.s.hz / 60)).filter(f => !isNaN(f[2 * th.i])).length : 0;
       const tw = th && th.vx != null ? D.slTrue(D.ttLayoutOf(R.S.B), th.x0, th.z0, th.vx, th.vz, 3, 4) : [];   // (Dec 6, "2 3": the true orbit beside each board's throw)
       return [!!R, R && R.S.kind, !!V && V.pos.filter(Boolean).length > 3, !!TH && TH.length >= 1 && way > 5, !V || V.slPath == null || Array.isArray(V.slPath), tw.length > 5].join(); });
-    const ok = sl && sl.app && sl.rack === 'true,true,true,true' && sl.bend && sl.orbit && sl.auto === 'true,true,true' && sl.trueOrbit === 'true,true,true' && /^(true:true ?)+$/.test(sl.puz) && s0 && s0.throws === 0 && sTap && sTap.throws === 0
+    const ok = sl && sl.app && sl.rack === 'true,true,true,true' && sl.bend && sl.orbit && sl.auto === 'true,true,true' && sl.gain && sl.trueOrbit === 'true,true,true' && /^(true:true ?)+$/.test(sl.puz) && s0 && s0.throws === 0 && sTap && sTap.throws === 0
       && sAim && sAim.aim && sAim.aim[0] > 3 && Math.abs(sAim.aim[1]) < 0.5 * sAim.aim[0] && sAim.path > 5 && sAim.cue && Math.abs(sAim.cue.ang - Math.atan2(sAim.aim[1], sAim.aim[0])) < 1e-9 && sAim.cue.power > 10 && sThr && !sThr.cue && sThr && sThr.throws === 1 && sThr.fly >= 0
       && sNext && sNext.fly < 0 && sNext.tee !== sThr.tee && /^Slingshot — level \d · \d+ of \d+ holes filled · 1 throws/.test(sNext.title) && srec === 'true,sling,true,true,true,true';
     if (!ok) failures.push('[slingshot] ' + JSON.stringify({ sl, s0, sTap, sAim, sThr, sNext, srec }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} slingshot: the rack on the tee and in the tray, a throw past a well bent and a slow one carried round it, the steady hand fills every hole at levels 1, 3, 5, a press let go throws nothing, a real drag back aims the other way with its way dotted and the cue behind the ball along it, and letting go throws, the next ball onto the tee, a board no one plays is a recording showing each throw's way and its true orbit; the true orbit on its circle while the ball spirals in; every puzzle solved by its kept throws, and not with the wells taken away (${sl && sl.puz})`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} slingshot: the rack on the tee and in the tray, a throw past a well bent and a slow one carried round it, the steady hand fills every hole at levels 1, 3, 5, a press let go throws nothing, a real drag aims along the cue (turned by a third of the finger's turn about the ball, as the pool games') with its way dotted and the cue behind the ball along it, and letting go throws, the next ball onto the tee, a board no one plays is a recording showing each throw's way and its true orbit; the true orbit on its circle while the ball spirals in; every puzzle solved by its kept throws, and not with the wells taken away (${sl && sl.puz})`);
   }
 
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the

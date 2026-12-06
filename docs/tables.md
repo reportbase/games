@@ -2412,3 +2412,19 @@ draws it, laid flat) lies behind it along the way it will be thrown, drawn back 
 along the table toward the far end (`slCueOf`). It goes while a ball is rolling and when the board is over. Only the board you are on shows
 it, as in the pool games. Checked: a screenshot of the cue behind the ball, along the dotted way; the smoke test's real drag finds the cue
 along the aim, drawn back, and gone once the ball is thrown.
+
+### The slingshot: missed balls stay on the board (Dec 6)
+"leave the missed balls on the board". A ball that stops anywhere but a hole was taken off. Now it is left where it came to rest, as a ball
+like any other: later throws meet it, knock it, and can knock it into a hole, which fills that hole. The wells pull harder than the slick
+felt holds a ball nearly everywhere, so a missed ball comes to rest at the bottom of a well, and the wells fill with misses as a board goes on.
+A ball the rails took (a puzzle's) is still gone; one still rolling when the throw's 10 s run out is held where it is. A throw is now over
+when the thrown ball has dropped, gone or stopped and every ball it set rolling has settled (`slFlyOver`), so the next ball waits for the
+table to be still. A ball left on the tee itself is cleared off for the next. The dotted way, the true orbit and the steady hand all see the
+balls left on the board (`slFly` copies every ball on the cloth).
+
+### The slingshot: the cue turns as the pool games' does (Dec 6)
+"rotating the cue stick is to fast.   see the other pool games for correct speed." The throw's way was the line from the finger back to
+where it pressed, so near the press point a small move swung the cue a long way. Now the cue turns as the pool games' cue does (Nov 27,
+`TURN_GAIN`): from the way it already points (the last throw's, or along the table), by a third of the turn the finger makes about the ball
+on the tee (`slAim1`, `slHeading`). How far the finger has gone from where it pressed is still the throw's strength, the cue drawing back
+with it.
