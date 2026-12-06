@@ -1800,9 +1800,14 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       for (let f = 0; f < 600; f++) D.ttFrame(B, L, [0, 0], null, null);
       const xs = B.map(b => b.x); D.ttFrame(B, L, [0, 0], null, null); out.rest = B.every((b, i) => b.sunk || Math.abs(b.x - xs[i]) < 1e-9);
       const one = [{ ...B[0], sunk: false, cup: null, x: L.holes[0][0] - 1.5, z: L.holes[0][1], vx: 3, vz: 0, wx: 0, wy: 0, wz: -3 / B[0].r }], dn = [];
-      for (let f = 0; f < 60 && !one[0].sunk; f++) D.ttFrame(one, L, [0, 0], null, b => dn.push(b.cup));
-      out.drop = [one[0].sunk, dn[0] === 0, one[0].x === L.holes[0][0]].join();
-      out.auto = [1, 3, 5].map(lv => { const a = D.ttAuto(90 + lv, lv); return a.t != null && a.down === a.n; }).join();
+      for (let f = 0; f < 60 && !one[0].fixed; f++) D.ttFrame(one, L, [0, 0], null, b => dn.push(b.cup));
+      out.drop = [one[0].fixed && !one[0].sunk, dn[0] === 0, one[0].x === L.holes[0][0]].join();
+      // (Dec 6: "Once a ball falls in a hole,  no more balls can fall in that hole."): a second ball rolled at the filled hole meets the ball in it
+      // and does not drop; the one in it stays put
+      const two = [one[0], { ...one[0], n: 99, fixed: false, cup: null, x: L.holes[0][0] + 2, z: L.holes[0][1] + 0.3, vx: -3, vz: 0, wx: 0, wy: 0, wz: 3 / one[0].r }];
+      for (let f = 0; f < 90; f++) D.ttFrame(two, L, [0, 0], null, null);
+      out.full = [two[1].cup == null && !two[1].fixed && !two[1].sunk, two[0].x === L.holes[0][0] && two[0].z === L.holes[0][1]].join();
+      out.auto = [1, 3, 5].map(lv => { const a = D.ttAuto(90 + lv, lv); return a.t != null && a.filled === a.holes; }).join();
       const g = { idx: 1, lv: 2, auto: false, balls: D.rackTilt(1, 2), nine: D.ttNew() }; g.nine.t = 12; g.balls.forEach(b => { b.sunk = true; });
       D.ttDone(g); out.done = [g.nine.over, g.nine.stars].join();
       // (Dec 6: "Can you change the table itself to show the tilt?"): tipped toward +x, the far end's pieces stand lower than the near end's and
@@ -1827,10 +1832,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     let t1 = null; for (let k = 0; k < 40; k++){ t1 = await gT(); if (t1 && t1.started && t1.t > 0.5) break; await frame(page, 250); }
     await page.mouse.up();
     const rec = await page.evaluate(() => { const D = window.getFieldApp()._debug, R = D.nineRecSoon(9, true), V = R && D.shownOf(R); return [!!R, R && R.S.kind, !!V && V.pos.length > 9].join(); });
-    const ok = tt && tt.app && /^8:10:true 7:14:true 6:18:true 6:24:true 5:30:true$/.test(tt.lays) && tt.downhill && tt.rest && tt.drop === 'true,true,true' && tt.auto === 'true,true,true'
-      && tt.done === '1,3' && tt.tipped === 'true,true,true,true,true' && tt.device === 'true,true,true' && t0 && !t0.started && t1 && t1.started && t1.t > 0.5 && t1.tilt[0] > 0.02 && Math.abs(t1.tilt[1]) < t1.tilt[0] && /^Tilt table — level \d · \d+ of \d+ down/.test(t1.title) && /^true,tilt,true$/.test(rec);
+    const ok = tt && tt.app && /^6:10:true 8:14:true 10:18:true 12:24:true 14:30:true$/.test(tt.lays) && tt.downhill && tt.rest && tt.drop === 'true,true,true' && tt.full === 'true,true' && tt.auto === 'true,true,true'
+      && tt.done === '1,3' && tt.tipped === 'true,true,true,true,true' && tt.device === 'true,true,true' && t0 && !t0.started && t1 && t1.started && t1.t > 0.5 && t1.tilt[0] > 0.02 && Math.abs(t1.tilt[1]) < t1.tilt[0] && /^Tilt table — level \d · \d+ of \d+ holes filled/.test(t1.title) && /^true,tilt,true$/.test(rec);
     if (!ok) failures.push('[tilttable] ' + JSON.stringify({ tt, t0, t1, rec }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} tilt table: holes and balls by level (holes:balls:apart ${tt && tt.lays}), the tilt rolls the balls downhill and a level table lets them stop, a ball over a hole drops into it, the steady hand clears boards at levels 1, 3, 5, all down three stars inside par, the table drawn tipped, the device's tilt read, a real drag tilts the board toward the finger and starts the clock, a board no one plays is a recording`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} tilt table: holes and balls by level (holes:balls:apart ${tt && tt.lays}), the tilt rolls the balls downhill and a level table lets them stop, a ball over a hole drops into it and fills it, a second ball meets it and stays up, the steady hand fills every hole at levels 1, 3, 5, all down three stars inside par, the table drawn tipped, the device's tilt read, a real drag tilts the board toward the finger and starts the clock, a board no one plays is a recording`);
   }
 
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the
