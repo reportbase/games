@@ -60063,7 +60063,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         if (L.wells && L.wells.length) for (const b of B){ if (b.sunk || b.fixed) continue; const [px, pz] = gwPull(L, b.x, b.z); b.vx += wk * G * px * h; b.vz += wk * G * pz * h; }   // (the wells' pull, as a slope's on the centre)
         own(B, h, (b, k) => { const i = open[k], o = L.holes[i]; HOLES[k].r = 0;
           Object.assign(b, { sunk: false, fixed: true, cup: i, x: o[0], z: o[1], hx: o[0], hz: o[1], y: 0, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0 }); if (onDown) onDown(b); },
-          b => { if (onHit) onHit('rail', Math.hypot(b.vx, b.vz)); });
+          b => { if (onHit) onHit('rail', Math.hypot(b.vx, b.vz)); if (L.ditch && !b.fixed){ b.sunk = true; b.vx = b.vz = b.vy = 0; } });   // (a slingshot puzzle's rails take the ball)
         pairs(B, (A, Bb) => { if (onHit) onHit('ball', Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz)); });
       }
     }); } finally { SLOPE = s0; MU = mu0; TRAP = null; }
@@ -60180,6 +60180,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   /* SLINGSHOT PUZZLES (Dec 6, of five ways on, "2 3": the third, "Hand-made boards with one throw each"): the first boards (`SL_PUZ`, the innermost,
      as trick shots' challenges are) are made by hand, not from their number: wells, holes, a tee, black balls fixed to the cloth that block the
      straight way (`block`: held where they stand, as a ball in a hole is), and a few balls to throw. Each has a way the wells' bend is needed for,
+     the rails taking any ball that touches them (`ditch`, drawn red), so no bank off a cushion stands in for the bend. A way is
      found by searching every throw from its tee in the page's own physics and kept as its solution (`sol`, the throws a board no one plays shows);
      the search's share of throws that drop (`win`) is how narrow it is (docs/tables.md). Par is a throw a hole; three stars at par, two at one more. */
   const SL_PUZ = [
@@ -60193,7 +60194,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const SL_PUZ_LAYS = new Map();
   function slPuzLayout(k){
     let L = SL_PUZ_LAYS.get(k); if (L) return L; const P = SL_PUZ[k], r = TT_R[0];
-    L = { idx: -1 - k, lv: 1, kind: 'wells', puz: k, tee: P.tee, holes: P.holes.map(([x, z]) => [x, z, r]), wells: P.wells.map(([x, z, q]) => [x, z, GW_A(q), GW_EPS]) };
+    L = { idx: -1 - k, lv: 1, kind: 'wells', puz: k, ditch: true, tee: P.tee, holes: P.holes.map(([x, z]) => [x, z, r]), wells: P.wells.map(([x, z, q]) => [x, z, GW_A(q), GW_EPS]) };
     SL_PUZ_LAYS.set(k, L); return L;
   }
   /* THE TRUE ORBIT BESIDE THE THROW (Dec 6, the second of five ways on: "the true orbit beside the dent"): while a throw is aimed, a second, silver
@@ -61647,6 +61648,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       const t = V.tilt, m = t ? Math.hypot(t[0], t[1]) : 0;
       if (m > 0){ const len = 1 + 5 * m / TT_MAX, n = Math.round(len / 0.45); for (let k = 1; k <= n; k++){ const f = k * 0.45; out.push({ kind: 'tsDot', u: Ub(t[0] / m * f), v: Vb(t[1] / m * f), scale: Sb(0.16 + 0.1 * k / n), lift: Sb(0.16), color: GOLD }); } }
       // (the slingshot: its tee ringed, and the throw being aimed as gold dots along the way the wells will bend it, fading as it goes)
+      if ((M() || {}).key === 'sling' && ttLayoutOf(V.B).ditch) for (const [x, z, sx, sz] of [[0, -LZ / 2 + 0.05, LX, 0.1], [0, LZ / 2 - 0.05, LX, 0.1], [-LX / 2 + 0.05, 0, 0.1, LZ], [LX / 2 - 0.05, 0, 0.1, LZ]])
+        out.push({ kind: 'tsBox', u: Ub(x), v: Vb(z), scale: Sb(1), sx, sy: 0.02, sz, lift: Sb(0.13), color: 0xb03a2e });   // (a puzzle's rails take the ball: a red edge)
       if ((M() || {}).key === 'sling'){ const [tx, tz] = slTee(ttLayoutOf(V.B)); out.push({ kind: 'tsRing', u: Ub(tx), v: Vb(tz), scale: Sb(2 * R + 0.5), lift: Sb(0.14), color: GOLD });
         if (V.slPath) V.slPath.forEach(([x, z], k, a) => { if (k) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(0.22 - 0.12 * k / a.length), lift: Sb(0.16), color: GOLD }); });
         if (V.slTrue) V.slTrue.forEach(([x, z], k, a) => { if (k) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(0.14 - 0.06 * k / a.length), lift: Sb(0.155), color: 0xc9d2dc }); }); }   // (the true orbit, silver)
