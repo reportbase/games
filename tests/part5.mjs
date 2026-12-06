@@ -1780,6 +1780,49 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} domino chains: boards made at every level (chain/tray/reds ${made}), a tray ball dragged on and back, a try with the tray full missed and put back, the board's solution three stars at the second try, a board no one plays shows its solution`);
   }
 
+  // BAGATELLE (Dec 6: "Let's focus on the pool engine.   What games  could we do with tilt", then "Build bagatelle"): nine cups and their pins seeded by
+  // the board, the horseshoes only round the 50s and the 100; the table tilted (a ball shot gently up rolls back down and is lost); a pin is a
+  // cushion that never moves; a fast ball skims over a cup and a slow one drops in; nine balls played out to stars against par, each one in a cup
+  // drawn lying in it; a board no one plays flies its first shot on the entry's own flight; Space shoots.
+  {
+    current = 'bagatelle';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'bagatelle')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const bt = await page.evaluate(async () => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Bagatelle' && A.id === 'bagatelle' };
+      out.lays = [1, 2, 3, 4, 5].map(lv => { const L = D.bagLayout(70 + lv, lv); let md = 99; for (let i = 0; i < L.cups.length; i++) for (let j = i + 1; j < L.cups.length; j++) md = Math.min(md, Math.hypot(L.cups[i][0] - L.cups[j][0], L.cups[i][1] - L.cups[j][1]));
+        return L.cups.length + ':' + L.cups.reduce((a, c) => a + c[2], 0) + ':' + (md >= 2.5) + ':' + L.pins.length; }).join(' ');
+      const ball = (n, x, z, cue) => ({ n, x, z, y: 0, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0, r: 0.45, m: 1, cue: !!cue, sunk: false });
+      const T = (cups, pins) => ({ idx: 0, lv: 1, cups, pins, slope: D.BAG_SLOPE[0], peek: 9 });
+      let s = D.simBagOn([ball(1, -8.7, 0, 1)], 0, 10, [0, 0, 0], 0, T([], [])), f = s.final[0];
+      let top = -99; for (const fr of s.frames) if (!isNaN(fr[0])) top = Math.max(top, fr[0]);
+      out.back = f.sunk && f.gone && top > -7 && s.frames.length < 600;
+      s = D.simBagOn([ball(1, -8.7, 0, 1)], 0, 18, [0, 0, 0], 0, T([], [[-3, 0]])); f = s.final[0];
+      out.pin = s.cushions.length > 0 && f.gone;
+      // a cup a few units up: shot hard the ball skims it (and the top rail sends it on), shot softly it dies in it
+      const hard = D.simBagOn([ball(1, -8.7, 0, 1)], 0, 40, [0, 0, 0], 0, T([[-5, 0, 10]], [])), soft = D.simBagOn([ball(1, -8.7, 0, 1)], 0, 10, [0, 0, 0], 0, T([[-5.9, 0, 10]], []));
+      out.skim = [hard.sunk.length === 0, soft.sunk.length === 1 && soft.sunk[0].pocket === 0].join();
+      const L = D.LIVE; if (!L) return { ...out, none: true };
+      const g = D.gameAt(L.c, L.r); if (!g) return { ...out, none: 'no game' };
+      out.rack = [g.balls.length, g.balls.filter(b => b.tray).length, g.balls.filter(b => b.cue && !b.sunk).length].join();
+      const fly = async () => { D.shoot(g); for (let k = 0; k < 600 && g.anim; k++){ await new Promise(r => setTimeout(r, 30)); D.viewOf(L.c, L.r); } };
+      for (let k = 0; k < 9 && !g.nine.over; k++){ const it = D.bagPlanGen(g, 5); let q; do { q = it.next(); } while (!q.done); g.ang = q.value.a; g.power = q.value.p; g.dirty = true; await fly(); }
+      const cups = g.balls.filter(b => b.cup != null), V = D.viewOf(L.c, L.r), lay = D.bagLayoutOf(g.balls);
+      out.game = [g.nine.played, g.nine.over, g.nine.score === cups.reduce((a, b) => a + lay.cups[b.cup][2], 0), g.nine.stars >= 1, V.pos.filter(p => p && p[2] < 0).length === cups.length].join();
+      out.title = /^Bagatelle — level \d · ★+☆* \d+ with nine balls, tap to play again · par \d+/.test(A.cellTitle(L.c, L.r));
+      A.onReset(L.c, L.r); const g2 = D.gameAt(L.c, L.r); out.again = g2.nine.played === 0 && g2.balls.filter(b => b.tray).length === 8;
+      return out; });
+    const btBg = await page.evaluate(async () => { const D = window.getFieldApp()._debug, m = D.MATCH.bag, wake = () => {}; let t = performance.now(), V = null;
+      for (let k = 0; k < 600 && !(V && V.trail); k++){ V = D.crowdView(907, m, t, wake); await new Promise(r => setTimeout(r, 50)); t += 60; }
+      return { ran: !!(V && V.trail) }; });
+    const gB = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? g.shots : null; });
+    const before = await gB(); await page.keyboard.press('Space'); await drawn(page, 300); const after = await gB();
+    const ok = bt && !bt.none && bt.app && /^(9:305:true:\d+ ?){5}$/.test(bt.lays) && bt.back && bt.pin && bt.skim === 'true,true' && bt.rack === '9,8,1'
+      && /^9,1,true,true,true$/.test(bt.game) && bt.title && bt.again && btBg.ran && after === before + 1;
+    if (!ok) failures.push('[bagatelle] ' + JSON.stringify({ bt, btBg, before, after }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} bagatelle: nine cups a board at every level (cups:points:apart:pins ${bt && bt.lays}), a ball shot gently up rolls back and is lost, a pin is a cushion, a fast ball skims a cup and a slow one drops, nine balls to stars, the board again, a board no one plays flies its shot, Space shoots`);
+  }
+
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the
   // player watch the games."): pool in a glass cube, no gravity, the eight corners the pockets, every board played by the computer. The racks by
   // level (a pyramid, no two balls overlapping, inside the cube); a head-on hit hands on the white's speed, a glancing one meets the ball first, a
