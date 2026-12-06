@@ -2371,3 +2371,5 @@ Offered five ways on after the slingshot, the owner chose "2 3": the true orbit 
 - Each puzzle's solution (`sol`) was found by trying 720 directions × 24 strengths from its tee in the page's own physics, hole by hole. It
   takes the throw with the most neighbouring throws that also drop into the same hole, so it sits in the middle of its window, not on an edge.
   A board no one plays shows these throws. The share of all throws that drop is how narrow each puzzle is (below).
+  Shares of all throws that drop, first hole: Three in three 9.1%, Between two 1.35%, Over the wall 0.39%, Round the post 0.30%, Come back
+  0.05% (`win`); each kept solution replays to a ball a hole on a fresh rack.
