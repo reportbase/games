@@ -2325,3 +2325,27 @@ past 40 balls play on the tick, which never had the gap.
 spilled over the rail. Now a well near an edge draws its rings closer together, so the outermost stops 0.05 inside the nearer edge of the cloth. The
 middle keeps its size, and the pull is unchanged (it only looks shallower toward the edge). The minimap's dents are clipped to the table. Checked:
 over 20,000 well places no ring reaches past the cloth and the rings keep their order; the page loads with no errors and the screenshot shows the dents inside.
+
+### The slingshot (Dec 6)
+Of gravity wells, offered five ways on and asked for the first: "Slingshot mode for Gravity wells". It is a game of its own (`SLINGSHOT_APP`,
+`?app=slingshot`, MATCH `sling`, pre `g`, best `gs:`), on gravity wells' own boards: the same wells and holes (`ttLayout(…, 'wells')`), so each
+game's menu switches to the other on the board you are on ("Play this board as a slingshot", "Play this board by tilting").
+- **The throw.** The table stays level. A ball waits on a tee at one end (`slTee`: the end spot farthest from the wells and holes); press anywhere,
+  drag back and let go, and the ball is thrown the other way, as hard as the drag was long (`SL_PULL` 4 units for the hardest, `SL_V` 14 units a
+  second). While it is aimed, gold dots show its way over the next 3 s (`slPreview`, the throw played out on a copy of the table), so the bend a
+  well will give it is seen before letting go. A press let go where it was throws nothing.
+- **Why it can swing round a well.** On the tilt table's felt a ball rolled round a well lost its speed in under one turn, so the slingshot's felt is
+  slicker (`SL_MU`, 0.08 of the drag) and its wells pull harder (`SL_K`, three times gravity wells'). A fast throw flies by and is bent; a slower one
+  is caught and goes round, its loop slowly shrinking. The cloth's grip still turns the wells' pull into rolling (5/7 of it).
+- **The board.** A ball that drops fills its hole (a hole takes one); a ball that comes to rest anywhere else, or still rolls after `SL_T` 10 s, is
+  gone, and the next comes from the tray along the rail (`slSupply`: the holes and `SL_SPARE` 6, 6, 5, 5, 4 by level, at most 15). Every hole filled
+  clears it; the tray empty first ends it with no stars.
+- **Par.** The steady hand (`slAim`) tries a ring of 48 throws at five strengths round the tee and takes the first that drops, else the one that came
+  nearest an open hole. Measured on eight boards a level it filled a hole every throw (5, 6, 7, 8, 9 throws for levels 1–5; one board at level 5
+  left one hole open), 0.4 to 6 s of searching for eight boards. So par is the board's holes plus `SL_SLACK` (3, 3, 3, 2, 2): three stars at par or
+  fewer throws, two at two more, one for more (`slPar`, `slDone`).
+- **A board no one plays** shows the steady hand throwing (`slRecGen`, up to 45 s), the tray's balls shown in it.
+- Plumbing: `ttFrame` takes a sixth argument for the slingshot (the wells × `SL_K`, `MU` × `SL_MU` for the tick, put back after); a real-time
+  game's `aimEnd` is called when the finger lets go (`onPanEnd`) and after a tap. The smoke test's part 5 checks it ("slingshot"): the rack, a throw
+  bent past a well and a slow one carried round it, the steady hand at levels 1, 3, 5, a real drag back aimed the other way with its way dotted, the
+  let-go throwing, the next ball onto the tee, the recording.

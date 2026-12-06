@@ -1872,6 +1872,48 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} gravity wells: wells and holes by level (wells:holes:clear ${gw && gw.lays}), the steepest pull under the steepest tilt, a ball swings through a well, the full tilt carries one out, the steady hand fills every hole at levels 1, 3, 5, a real drag starts the clock, a board no one plays is a recording`);
   }
 
+  // THE SLINGSHOT (Dec 6: "Slingshot mode for Gravity wells"): gravity wells' board, the table level, the balls thrown. The rack a ball on the tee and
+  // the rest in the tray; a throw past a well is bent and a slower one caught and carried round it; the steady hand fills every hole; a real drag
+  // back and let go throws the tee's ball the other way (its way dotted ahead while aimed), a press let go where it was throws nothing; a ball
+  // that stops off a hole is gone and the next comes onto the tee; each game's menu offers the other; a board no one plays is a recording.
+  {
+    current = 'slingshot';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'slingshot')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const sl = await page.evaluate(() => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Slingshot' && A.id === 'slingshot' };
+      const B = D.rackSling(65, 5), L = D.ttLayoutOf(B), tee = D.slTee(L);
+      out.rack = [B.length === D.slSupply(L), B[0].x === tee[0] && B[0].z === tee[1] && !B[0].sunk, B.slice(1).every(b => b.sunk && b.tray), L.wells.length === 3].join();
+      // (past a well: a throw aimed to miss it by 2 comes out turned toward it; one let go slowly beside it goes round it, the angle about it past a whole turn)
+      const w = L.wells[0], none = { ...L, holes: [] }, mk = (x, z, vx, vz) => [{ ...B[0], x, z, vx, vz, vy: 0, wx: vz / B[0].r, wy: 0, wz: -vx / B[0].r, sunk: false, tray: false, fixed: false, cup: null }];
+      const by = mk(w[0] - 5, w[1] + 2, 10, 0); for (let f = 0; f < 70; f++) D.ttFrame(by, none, [0, 0], null, null, true);
+      out.bend = Math.atan2(by[0].vz, by[0].vx) < -0.1;
+      const lp = mk(w[0] + 2, w[1], 0, 4); let turn = 0, a0 = 0; for (let f = 0; f < 600; f++){ D.ttFrame(lp, none, [0, 0], null, null, true); const a = Math.atan2(lp[0].z - w[1], lp[0].x - w[0]); if (f){ let d = a - a0; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); turn += d; } a0 = a; }
+      out.orbit = Math.abs(turn) > 2 * Math.PI;
+      out.auto = [1, 3, 5].map(lv => { const a = D.slAuto(70 + lv, lv); return a.ok && a.throws <= a.holes + 2; }).join();
+      out.menu = [A.menu && JSON.stringify(A.menu.length), !!window.FIELD_APPS.find(a => a.id === 'gravitywells')].join();
+      return out; });
+    const gS = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); if (!g) return null; const N = g.nine;
+      return { throws: N.throws, fly: N.fly, tee: N.tee, aim: N.aimV && N.aimV.slice(), path: (D.slPreview(g) || []).length, title: window.getFieldApp().cellTitle(L.c, L.r) }; });
+    const sp = await page.evaluate(() => { const D = window.getFieldApp()._debug, W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), L = window.LAB;
+      const P = (x, z) => { const pv = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(x)) * bW * (L.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(z)) * bW * (L.cellH || 1)).project(W.camera); return [(pv.x + 1) / 2 * innerWidth, (1 - pv.y) / 2 * innerHeight]; };
+      return { a: P(0, 0), b: P(-3, 0) }; });
+    const s0 = await gS();
+    await page.mouse.move(sp.a[0], sp.a[1]); await page.mouse.down(); await page.mouse.up(); await drawn(page, 600);   // (a press let go where it was)
+    const sTap = await gS();
+    await page.mouse.move(sp.a[0], sp.a[1]); await page.mouse.down(); await page.mouse.move(sp.b[0], sp.b[1], { steps: 6 }); await drawn(page, 400);
+    const sAim = await gS();
+    await page.mouse.up();
+    const sThr = await gS();
+    let sNext = null; for (let k = 0; k < 80; k++){ sNext = await gS(); if (sNext && sNext.fly < 0 && sNext.tee !== sThr.tee) break; await frame(page, 250); }
+    const srec = await page.evaluate(() => { const D = window.getFieldApp()._debug, R = D.nineRecSoon(9, true), V = R && D.shownOf(R); return [!!R, R && R.S.kind, !!V && V.pos.filter(Boolean).length > 3].join(); });
+    const ok = sl && sl.app && sl.rack === 'true,true,true,true' && sl.bend && sl.orbit && sl.auto === 'true,true,true' && s0 && s0.throws === 0 && sTap && sTap.throws === 0
+      && sAim && sAim.aim && sAim.aim[0] > 3 && Math.abs(sAim.aim[1]) < 0.5 * sAim.aim[0] && sAim.path > 5 && sThr && sThr.throws === 1 && sThr.fly >= 0
+      && sNext && sNext.fly < 0 && sNext.tee !== sThr.tee && /^Slingshot — level \d · \d+ of \d+ holes filled · 1 throws/.test(sNext.title) && srec === 'true,sling,true';
+    if (!ok) failures.push('[slingshot] ' + JSON.stringify({ sl, s0, sTap, sAim, sThr, sNext, srec }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} slingshot: the rack on the tee and in the tray, a throw past a well bent and a slow one carried round it, the steady hand fills every hole at levels 1, 3, 5, a press let go throws nothing, a real drag back aims the other way with its way dotted and letting go throws, the next ball onto the tee, a board no one plays is a recording`);
+  }
+
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the
   // player watch the games."): pool in a glass cube, no gravity, the eight corners the pockets, every board played by the computer. The racks by
   // level (a pyramid, no two balls overlapping, inside the cube); a head-on hit hands on the white's speed, a glancing one meets the ball first, a
