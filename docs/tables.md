@@ -1825,7 +1825,8 @@ every hole filled, more balls than holes: holes 6, 8, 10, 12, 14 by level (were 
 ball's middle dropping within 0.46 down to 0.32). The steady hand now fills them in 7 5 7 8 7 7 s at level 1, 6 11 7 8 9 5, 10 8 10 5 8 7,
 5 8 8 8 8 10, 15 11 10 8 11 8 at level 5 (with the first hole counts, 5 to 9, it took 2 to 9 s at every level: a table of balls finds a few holes
 by itself), so par, twice its mean rounded up to 5 s, is 15, 20, 20, 20, 25 s. Part 5's check adds a second ball rolled at a filled hole: it
-meets the ball in it, stays up, and the ball in the hole does not move.
+meets the ball in it, stays up, and the ball in the hole does not move. Part 5 run: the aim check passed (3, 1, 2, 3) and every clause of the tilt table's
+but its own spacing (written 3 apart; the holes are 2.6 apart now), corrected after.
 
 **The aim's sight read from before the touch** (Dec 6: "Fix the failing aim."). Part 5's "pool: the shot seen as far as the aim reaches" had
 failed since the event engine became the default (Dec 5): three balls in a line, the aim of 0.1° saw two contacts, not three. At each contact

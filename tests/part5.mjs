@@ -1793,7 +1793,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       out.lays = [1, 2, 3, 4, 5].map(lv => { const B = D.rackTilt(80 + lv, lv), L = D.ttLayoutOf(B); let md = 99, bd = 99;
         for (let i = 0; i < L.holes.length; i++) for (let j = i + 1; j < L.holes.length; j++) md = Math.min(md, Math.hypot(L.holes[i][0] - L.holes[j][0], L.holes[i][1] - L.holes[j][1]));
         for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) bd = Math.min(bd, Math.hypot(B[i].x - B[j].x, B[i].z - B[j].z));
-        return L.holes.length + ':' + B.length + ':' + (md >= 3 && bd >= 2 * B[0].r); }).join(' ');
+        return L.holes.length + ':' + B.length + ':' + (md >= 2.6 && bd >= 2 * B[0].r); }).join(' ');
       const B = D.rackTilt(81, 1), L = D.ttLayoutOf(B), x0 = B.map(b => b.x);
       for (let f = 0; f < 30; f++) D.ttFrame(B, L, [D.TT_MAX, 0], null, null);
       out.downhill = B.filter((b, i) => !b.sunk && b.x > x0[i] + 0.05).length >= B.filter(b => !b.sunk).length - 2;
