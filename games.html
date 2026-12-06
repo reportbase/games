@@ -62567,7 +62567,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       ctx.strokeStyle = 'rgba(227,195,59,0.9)'; ctx.lineWidth = Math.max(1, sz / 36); ctx.setLineDash([sz / 30, sz / 30]); ctx.beginPath(); ctx.moveTo(sz * 0.14, sz * 0.5); ctx.bezierCurveTo(sz * 0.5, sz * 0.15, sz * 0.85, sz * 0.5, sz * 0.56, sz * 0.72); ctx.bezierCurveTo(sz * 0.35, sz * 0.85, sz * 0.3, sz * 0.55, sz * 0.5, sz * 0.4); ctx.stroke(); ctx.setLineDash([]);
       dot(ctx, sz * 0.14, sz * 0.5, sz * 0.045, '#e3c33b'); },
     menuMore: () => [{ label: 'Play this board by tilting', title: 'Gravity wells: the same wells and holes, the balls rolled by tilting the table.', on(){ try { window.setFieldApp(app.wells); } catch {} } }],
-    debug: { rackSling, slTee, slSupply, slFly, slAim, slThrow, slNext, slLive, slAim1, slLetGo, slPreview, slAuto, slRecGen, slTitle, slNew, SL_K, SL_MU, SL_V, SL_PULL, SL_T, SL_SLACK, SL_SPARE, slPar } });
+    debug: { rackSling, ttLayout, ttLayoutOf, ttFrame, slTee, slSupply, slFly, slAim, slThrow, slNext, slLive, slAim1, slLetGo, slPreview, slAuto, slRecGen, slTitle, slNew, SL_K, SL_MU, SL_V, SL_PULL, SL_T, SL_SLACK, SL_SPARE, slPar } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
     level: 'How steady the computer\'s hand is, how many shots it tries and how far your own ball is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The ten balls on their places, your shot.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
