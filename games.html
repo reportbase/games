@@ -59124,7 +59124,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     // (and the pieces below the line a board's flight needs, each kit-free, marked ON THE WORKERS TOO: bowling's ditch, bumper pool's bumpers, the pocketless table)
     let more = '', i = b; const O = '  // >>> ON THE WORKERS TOO\n', C = '  // <<< end of ON THE WORKERS TOO';
     while ((i = t.indexOf(O, i)) >= 0){ const j = t.indexOf(C, i); if (j < 0) break; more += t.slice(i + O.length, j); i = j + C.length; }
-    return t.slice(a, b) + more + '\nconst FLY = { simulate, simB, simBpOn, simC };\nonmessage = e => { const d = e.data;'
+    return t.slice(a, b) + more + '\nconst FLY = { simulate, simB, simBpOn, simC, simBagOn };\nonmessage = e => { const d = e.data;'
       // (a board's flight, Nov 29: the engine's `simulate` on the table it is handed, the frames' buffers handed back, the touches without their balls)
       + ' if (d.simId){ let s = null; try { s = FLY[d.fn || "simulate"](...d.args); if (s) for (const c of s.contacts){ delete c.A; delete c.Bb; } } catch (err) { s = null; }'
       + ' postMessage({ simId: d.simId, s }, s ? [...s.frames, ...s.heights].map(f => f.buffer) : []); return; }'
@@ -59614,6 +59614,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
                 planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, app: null },
     chain:    { key: 'chain', pre: 'y', best: 'dc:', games: new Map(), rack: idx => rackCh(idx), cue: B => ({ ang: chnAim(B), power: 40, elev: 0 }), fresh: () => chnNew(), see: () => CHN_SEE, finish: (g, s) => chnFinish(g, s),
                 planGen: g => chnPlanGen(g), title: g => chnTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, show: idx => chnShow(idx), app: null },
+    bag:      { key: 'bag', pre: 'g', best: 'bg:', games: new Map(), rack: idx => rackBag(idx), cue: () => ({ ang: bagAim(), power: 18, elev: 0 }), fresh: () => bagNew(), see: () => [4, 4, 4, 4, 4], finish: (g, s) => bagFinish(g, s),
+                planGen: (g, lv) => bagPlanGen(g, lv), title: g => bagTitle(g), sim: (...a) => simBag(...a), wsim: B => ({ fn: 'simBagOn', more: [bagLayoutOf(B)] }), brk: false, recShots: () => 1, loop: true, bare: true,
+                show: idx => bagShow(idx), holes: B => bagLayoutOf(B).cups, app: null },   // (bagatelle: nine balls up a tilted table of pins and cups, Dec 6)
   };
   const M = () => { try { const A = window.getFieldApp(); for (const k in MATCH) if (MATCH[k].app === A) return MATCH[k]; } catch {} return null; };
   const matchState = m => Object.assign(m.fresh(), { kind: m.key }), kindOf = g => MATCH[g.nine.kind];
@@ -60421,14 +60424,15 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (now - G.at < BG_AIM * 1000){ wake(); return { ...rest, cue: { ang: G.ang, power: G.p, elev: 0, tip: { x: 0, y: 0 }, chalk: true }, paths: 'off' }; }
       if (!G.s){
         if (G.ask !== 'here'){   // (on another core, Nov 29: asked once, the cue held until it comes back)
-          if (!G.ask){ const st = strikeOf(G.ang, 0, 0, G.p, MU_TIP, 0); G.ask = simAsk([B, st.dir, st.speed, st.w, st.vy], sm => { G.ws = sm || 'none'; }) ? 'sent' : 'here'; }
+          if (!G.ask){ const st = strikeOf(G.ang, 0, 0, G.p, MU_TIP, 0), W = typeof m.wsim === 'function' ? m.wsim(B) : { fn: undefined, more: [] };   // (bagatelle: its own flight, Dec 6)
+            G.ask = simAsk([B, st.dir, st.speed, st.w, st.vy, ...W.more], sm => { G.ws = sm || 'none'; }, W.fn) ? 'sent' : 'here'; }
           if (G.ask === 'sent'){ if (!G.ws){ wake(); return { ...rest, cue: { ang: G.ang, power: G.p, elev: 0, tip: { x: 0, y: 0 }, chalk: true }, paths: 'off' }; }
             G.s = G.ws === 'none' ? null : G.ws; G.ws = null; if (!G.s){ G.phase = 'hold'; G.at = now; return rest; } }
         }
         if (!G.s){
           if (now - bgAt > 12){ bgAt = now; bgUsed = 0; }
           if (bgUsed > BG_MS){ wake(); return rest; }
-          const t0 = performance.now(), st = strikeOf(G.ang, 0, 0, G.p, MU_TIP, 0); G.s = simulate(B, st.dir, st.speed, st.w, st.vy); bgUsed += performance.now() - t0;
+          const t0 = performance.now(), st = strikeOf(G.ang, 0, 0, G.p, MU_TIP, 0); G.s = m.sim(B, st.dir, st.speed, st.w, st.vy); bgUsed += performance.now() - t0;
           if (!G.s){ G.phase = 'hold'; G.at = now; return rest; }
         }
       }
@@ -60620,6 +60624,135 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       : (t ? 'drag the ' + (t === 1 ? 'ball' : t + ' balls') + ' in the tray onto the cloth, then ' : '') + 'one shot: every ball moves, the gold into the ringed pocket, no red touched'
         + (N.tries ? ' · try ' + (N.tries + 1) : '') + (N.said ? ' · ' + N.said : ''))
       + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power;
+  }
+  /* BAGATELLE (Dec 6: "Let's focus on the pool engine.   What games  could we do with tilt", then "Build bagatelle", the first of the five put: a
+     table of pins and cups, tilted, every piece of it already the engine's). An entry of `MATCH` ('bag', id `bagatelle`): one player, no computer.
+     - THE TABLE TILTS TOWARD YOU (the engine's `SLOPE`, downhill toward −x, the near end): a ball shot up it slows, turns and rolls back down through
+       the pins. Steeper farther out (`BAG_SLOPE`, a share: 0.08 at level 1 to 0.14 at level 5, so a ball rolling up loses (5/7)·G·σ plus the cloth's
+       drag every second). The engine plays a slope by its tick, not its events.
+     - THE PINS are round rubber posts: the engine's noses (the round ends of a jaw, Han's cushion), added to the table for the shot (`simBagOn`), so a
+       pin is a cushion, not a ball, and never moves. The cushions' box is opened (`CUSH_BOX` 0) so every ball asks them wherever it is.
+     - THE CUPS are the engine's plain holes (`pockets: [[x, z], …]`) made small (`BAG_CUP`: a ball drops when its middle comes within a third of a ball
+       of the cup's, whatever its speed). Nine a board, valued by height up the table: the three lowest 10, the next three 25, two 50, the top one 100
+       (`BAG_VALS`), the ring round each in its value's colour (grey, blue, orange, gold). Each stands in a horseshoe of pins open uphill, where the balls
+       come down from, narrower for the higher cups and farther out (`bagLayout`); the rest of the table has pins scattered, more farther out.
+     - NINE BALLS (the 1 to the 9): one on the table at a time, at the launch place near the near rail (`BG_LAUNCH`, a little to either side by the
+       ball's turn), the rest waiting in the tray on the near rail's wood. A ball in a cup scores its value and stays there; one that rolls back down
+       past the pins (`BAG_EXIT`) is lost; one that comes to rest against a pin for a second and a half (the slope still pressing it) is lost as well,
+       so a shot always ends. After the ninth the board is over: three stars at par or better, two at three quarters of it, one for less.
+     - SEEN AHEAD as far as the bounces (`BAG_PEEK`): the shot's dots run to the fourth thing it strikes, a pin or a rail, at level 1, and to the first
+       at level 5, so where it ends is read from the pins, not seen.
+     - PAR is what a steady hand scores: the planner (`bagPlanGen`, a fan of aims up the table at a few powers, the best by the cup it reaches, then the
+       level's hand error) played out on boards of each level, a share of the most there is (`BAG_PAR`, measured: docs/tables.md).
+     - A board no one plays shows its first ball's planned shot, flown once and played again (`crowdView`, with the entry's own flight). */
+  // >>> ON THE WORKERS TOO
+  const BAG_CUP = 0.55, BAG_SKIM = 7, BAG_PIN = 0.11, BAG_EXIT = -LX / 2 + 2.4;
+  // (the shot on the tilted table: the board's cups as small plain holes, its pins as noses, the slope, and a ball lost once back down or stuck)
+  function simBagOn(B, ang, power, w, vy, L){
+    const s0 = SLOPE; let s;
+    const off = b => { b.sunk = true; b.gone = true; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; };
+    TRAP = b => { if (b.sunk) return; if (b.vx < 0 && b.x < BAG_EXIT){ off(b); return; }
+      b.still = Math.abs(b.vx) + Math.abs(b.vz) < 0.25 ? (b.still || 0) + 1 : 0; if (b.still > 360){ off(b); b.stuck = true; return; }
+      // (a ball faster than BAG_SKIM skims over a cup: held just above where the engine would drop it while it is over one, as a fast
+      //  ball rolls across a hole's mouth; the engine drops a ball in at any speed)
+      if (b.y <= 0.31 * b.r && b.vx * b.vx + b.vz * b.vz > BAG_SKIM * BAG_SKIM) for (const h of HOLES)
+        if ((b.x - h.c[0]) ** 2 + (b.z - h.c[1]) ** 2 < h.r * h.r){ b.y = 0.31 * b.r; b.vy = 0; break; } };
+    SLOPE = [-L.slope, 0];
+    try { s = withTable({ pockets: L.cups.map(c => [c[0], c[1]]) }, () => {
+      for (const h of HOLES) h.r = BAG_CUP;
+      for (const [x, z] of L.pins) NOSES.push({ c: [x, z], r: BAG_PIN });
+      CUSH_ALL = RAIL_SEGS.concat(NOSES); CUSH_BOX = [0, 0];
+      return simulate(B, ang, power, w, vy); }); } finally { TRAP = null; SLOPE = s0; }
+    if (!s) return s;
+    const c = s.final.find(b => b.cue), hits = c ? s.cushions.filter(q => q.n === c.n) : [];
+    s.peek = L.peek < hits.length ? hits[L.peek].t : Infinity;   // (as far as the shot is seen: to the level's count of things it strikes)
+    return s;
+  }
+  // <<< end of ON THE WORKERS TOO
+  const BAG_N = 9, BAG_SLOPE = [0.08, 0.09, 0.1, 0.12, 0.14], BAG_PEEK = [3, 2, 1, 1, 0], BAG_PINS = [6, 10, 14, 18, 24], BAG_OPEN = [80, 74, 68, 64, 60];
+  const BAG_VALS = [10, 10, 10, 25, 25, 25, 50, 50, 100], BAG_RING = 0.78, BAG_PAR = [0.21, 0.15, 0.13, 0.075, 0.055];
+  const bagCol = v => v >= 100 ? GOLD : v >= 50 ? 0xe0782a : v >= 25 ? 0x4f86d9 : 0x9aa4ae;
+  const bagLaunch = k => [-LX / 2 + 1.3, [0, 1.2, -1.2, 0.6, -0.6, 1.8, -1.8, 2.4, -2.4][k % 9]];
+  const BAG_LAYS = new Map();
+  // a board's table: its cups, their horseshoes and the scattered pins, seeded by its number and level (always the same board)
+  function bagLayout(idx, lv){
+    const key = pkey(idx || 0, lv); if (BAG_LAYS.has(key)) return BAG_LAYS.get(key);
+    const rnd = rng((idx || 0) * 7919 + 211 + 31 * lv), cups = [], pins = [];
+    for (let k = 0; k < 4000 && cups.length < BAG_N; k++){
+      const x = -3.4 + rnd() * 12, z = (rnd() * 2 - 1) * 3.5;
+      if (cups.every(c => Math.hypot(c[0] - x, c[1] - z) >= 2.5)) cups.push([x, z, 0]);
+    }
+    cups.sort((a, b) => a[0] - b[0]).forEach((c, k) => { c[2] = BAG_VALS[k]; });
+    for (const c of cups){   // a horseshoe open downhill (toward you, −x) round the 50s and the 100, narrower for the 100 and farther out; the 10s and 25s open
+      if (c[2] < 50) continue;
+      const tier = BAG_VALS.indexOf(c[2]) >= 8 ? 3 : c[2] >= 50 ? 2 : c[2] >= 25 ? 1 : 0, h = (BAG_OPEN[lv - 1] - 3 * tier) * D, n = Math.ceil((2 * Math.PI - 2 * h) / (38 * D));
+      for (let j = 0; j <= n; j++){ const a = h + (2 * Math.PI - 2 * h) * j / n; pins.push([c[0] - BAG_RING * Math.cos(a), c[1] + BAG_RING * Math.sin(a)]); }
+    }
+    for (let k = 0, got = 0; k < 2000 && got < BAG_PINS[lv - 1]; k++){
+      const x = -6 + rnd() * 15.2, z = (rnd() * 2 - 1) * (LZ / 2 - 0.7);
+      if (cups.some(c => Math.hypot(c[0] - x, c[1] - z) < 1.7) || pins.some(p => Math.hypot(p[0] - x, p[1] - z) < 1.3)) continue;
+      pins.push([x, z]); got++;
+    }
+    const L = { idx: idx || 0, lv, cups, pins, slope: BAG_SLOPE[lv - 1], peek: BAG_PEEK[lv - 1] };
+    BAG_LAYS.set(key, L); if (BAG_LAYS.size > 400) BAG_LAYS.delete(BAG_LAYS.keys().next().value); return L;
+  }
+  const bagLayoutOf = B => { const b = B && B.find(q => q.lay != null); return bagLayout(b ? b.lay : 0, b ? b.blv : 1); };
+  const simBag = (B, ang, power, w, vy) => simBagOn(B, ang, power, w, vy, bagLayoutOf(B));
+  function rackBag(idx){
+    const lv = Math.max(1, Math.min(5, levelAt(idx || 0))), B = [];
+    for (let k = 0; k < BAG_N; k++){ const n = k + 1, t = { lay: idx || 0, blv: lv, stripe: false };
+      if (!k) B.push({ ...ballOf(n, ...bagLaunch(0)), ...t, cue: true });
+      else { const [x, z] = chnTrayAt(k - 1); B.push({ ...ballOf(n, x, z), ...t, cue: false, sunk: true, tray: true, slot: k - 1 }); } }
+    return B;
+  }
+  const bagNew = () => ({ turn: 0, hand: false, fouls: [0, 0], over: 0, stars: 0, score: 0, played: 0, said: '', plan: null, thinkAt: 0, planAt: 0 });
+  const bagKey = g => 'bg:' + g.idx + '@' + g.lv;
+  const bagMost = () => BAG_N * 100;
+  const bagPar = g => Math.round(BAG_PAR[Math.max(1, Math.min(5, g.lv || 1)) - 1] * bagMost() / 5) * 5;
+  const bagAim = () => 0;   // (straight up the table)
+  function bagFinish(g, s){
+    const N = g.nine, L = bagLayoutOf(g.balls), was = g.balls.find(b => b.cue && !b.sunk), n = was ? was.n : 0;
+    g.balls = s.final.map(b => { const o = { ...b, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0 }; delete o.still; return o; });
+    const shot = g.balls.find(b => b.n === n), sk = s.sunk.find(p => p.n === n && p.pocket >= 0);
+    let got = 0;
+    if (shot && sk && L.cups[sk.pocket]){ const c = L.cups[sk.pocket]; got = c[2]; Object.assign(shot, { sunk: true, cup: sk.pocket, x: c[0], z: c[1], gone: false }); N.said = 'the ' + n + ' in a ' + got; }
+    else if (shot){ N.said = 'the ' + n + (shot.stuck ? ' stuck on a pin: lost' : ' back down: lost'); Object.assign(shot, { sunk: true, gone: true, cup: null }); delete shot.stuck; }
+    if (shot) shot.cue = false;
+    N.score += got; N.played++;
+    const next = g.balls.filter(b => b.tray).sort((a, b) => a.slot - b.slot)[0];
+    if (next){ const [x, z] = bagLaunch(N.played); Object.assign(next, { tray: false, sunk: false, cue: true, x, z, y: 0 }); g.ang = bagAim(); }
+    else { N.over = 1;
+      if (!g.auto){ const par = bagPar(g); N.stars = N.score >= par ? 3 : N.score * 4 >= par * 3 ? 2 : 1; const k = bagKey(g); if (!(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } } }
+    N.plan = null; N.gen = null; N.thinkAt = 0; g.anim = null; g.dirty = true; if (!g.auto) touch();
+  }
+  // a steady hand: a fan of aims up the table at a few powers, the best by the cup it reaches; then the level's hand error
+  const BAG_TRY = [{ angs: 9, pows: [14, 22] }, { angs: 13, pows: [12, 18, 26] }, { angs: 17, pows: [12, 18, 26] }, { angs: 25, pows: [10, 15, 21, 28] }, { angs: 33, pows: [10, 14, 19, 25, 32] }];
+  function* bagPlanGen(g, lvIn){
+    const lv = Math.max(1, Math.min(5, lvIn || g.lv || 1)), T = BAG_TRY[lv - 1], L = bagLayoutOf(g.balls), w = g.balls.find(b => b.cue && !b.sunk);
+    let best = null;
+    if (w) for (let k = 0; k < T.angs; k++) for (const pw of T.pows){
+      const a = (-60 + 120 * k / (T.angs - 1)) * D, st = strikeOf(a, 0, 0, pw, MU_TIP, 0), sm = simBagOn(g.balls, st.dir, st.speed, st.w, st.vy, L); yield;
+      if (!sm) continue; const sk = sm.sunk.find(p => p.n === w.n && p.pocket >= 0), score = sk && L.cups[sk.pocket] ? L.cups[sk.pocket][2] : 0;
+      if (!best || score > best.score) best = { a, p: pw, tip: [0, 0], score };
+    }
+    if (!best) best = { a: 0, p: 18, tip: [0, 0], score: -1 };
+    const u1 = Math.random() || 1e-9, u2 = Math.random(), gauss = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    return { a: best.a + gauss * NINE_ERR[lv - 1] * D, p: best.p, tip: best.tip, score: best.score };
+  }
+  function bagAuto(idx, lv){ const g = matchAuto('bag', idx, lv, lv, BAG_N + 2); return { score: g.nine.score, played: g.nine.played, over: g.nine.over, balls: g.balls }; }
+  // a board no one plays: its first ball's planned shot (the planner at the board's level, its hand steady), worked out once
+  const BAG_SHOW = new Map();
+  function bagShow(idx){
+    if (BAG_SHOW.has(idx)) return BAG_SHOW.get(idx);
+    const lv = Math.max(1, Math.min(5, levelAt(idx || 0))), B = rackBag(idx), g = { idx, lv, balls: B, nine: bagNew() }, it = bagPlanGen(g, 5); let r; do { r = it.next(); } while (!r.done);
+    const S = { B: B.filter(b => !b.tray), ang: r.value.a, p: r.value.p };
+    BAG_SHOW.set(idx, S); if (BAG_SHOW.size > 60) BAG_SHOW.delete(BAG_SHOW.keys().next().value); return S;
+  }
+  function bagTitle(g){
+    const N = g.nine, b = BEST[bagKey(g)], par = bagPar(g);
+    return 'Bagatelle — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.score + ' with nine balls, tap to play again'
+      : 'ball ' + (N.played + 1) + ' of ' + BAG_N + ' · ' + N.score + ' so far') + ' · par ' + par
+      + ' · the cups: grey 10, blue 25, orange 50, gold 100' + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power;
   }
   /* BUMPER POOL (Nov 25: "Add the full rack of balls.   Then create a bumper pool game."): the pool table and its engine, with bumper pool's table and
      rules. An entry of `MATCH` ('bumper'; the field's `bumperpool`).
@@ -60969,9 +61102,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      round it, shrinking to a third of its size and sinking below the cloth, eased out, so it is seen to drop through. `pos[i][3]` is the size
      the drawing gives it (`itemsOf`). Applied wherever a shot is played by the clock: yours and the computer's, a replay, the boards no one plays. */
   const DROP_T = 0.5;
+  // the holes a game's balls drop into, by their numbers: the six pockets, bumper pool's two, bagatelle's cups (Dec 6)
+  const holePts = B => { const m = M(); return m && m.holes ? m.holes(B) : m && m.bumper ? BP_POCK : POCKETS; };
   function sinking(s, B, pos, el, hz){
     if (!s || !s.sunk || !s.sunk.length) return pos;
-    const P = (M() && M().bumper) ? BP_POCK : POCKETS, fr = s.frames;
+    const P = holePts(B), fr = s.frames;
     for (const sk of s.sunk){
       if (!(sk.pocket >= 0) || !P[sk.pocket] || el < sk.t || el > sk.t + DROP_T) continue;
       const i = B.findIndex(b => b.n === sk.n); if (i < 0 || pos[i]) continue;
@@ -61083,14 +61218,14 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      the shot seen ahead (the preview, as far as `see` reaches). */
   function liveView(g){
     if (g.rp) return rpView(g);
-    let pos = g.balls.map(b => b.sunk ? (b.tray ? [b.x, b.z, 0] : null) : [b.x, b.z, b.ditch ? BWL_SINK : 0]);   // (domino chains: a ball in the tray is drawn on the rail)   // (bowling: a ball in the ditch lies sunk in it)
+    let pos = g.balls.map(b => b.sunk ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [b.x, b.z, b.ditch ? BWL_SINK : 0]);   // (bagatelle: a ball in a cup lies in it, Dec 6)   // (domino chains: a ball in the tray is drawn on the rail)   // (bowling: a ball in the ditch lies sunk in it)
     if (g.nine && g.nine.rt) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv };   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
     if (g.anim){
       const an = g.anim, fr = an.s.frames, el = (performance.now() - an.t0) / 1000, k = Math.min(fr.length - 1, Math.floor(el * 60));
       soundsTo(an, el);
       for (; an.rk < k; an.rk++){ const a = fr[an.rk], b = fr[an.rk + 1], h = an.s.heights[an.rk + 1];   // each frame since the last drawn, rolled
         for (let i = 0; i < g.balls.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) g.rot[i] = roll(g.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
-      pos = sinking(an.s, g.balls, g.balls.map((b, i) => isNaN(fr[k][2 * i]) ? (b.tray ? [b.x, b.z, 0] : null) : [fr[k][2 * i], fr[k][2 * i + 1], an.s.heights[k][i]]), el, 60);
+      pos = sinking(an.s, g.balls, g.balls.map((b, i) => isNaN(fr[k][2 * i]) ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [fr[k][2 * i], fr[k][2 * i + 1], an.s.heights[k][i]]), el, 60);
       if (k >= fr.length - 1 && (!g.ch || el > (fr.length - 1) / 60 + 0.9)){ finish(g); behindCue(g); return liveView(g); }   // a try's end held a moment
       return { B: g.balls, pos, ch: g.ch, rot: g.rot, trail: { fr, k, hz: 60 }, lv: g.lv };
     }
@@ -61180,7 +61315,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   const sightFor = (s, ch, see) => ch ? sightOf(s, see) : aimSight(s, see);
   function pathItems(out, V){
-    const s = V.sim, fr = s.frames, sight = sightFor(s, V.ch, V.see), hz = V.hz; let dots = 0;
+    const s = V.sim, fr = s.frames, sight0 = sightFor(s, V.ch, V.see), hz = V.hz; let dots = 0;
+    // (bagatelle, Dec 6: the shot seen to the level's count of pins and rails it strikes, `s.peek`; past it read from the pins)
+    const sight = s.peek != null && isFinite(s.peek) ? { cut: n => Math.min(sight0.cut(n), s.peek), inSight: c => sight0.inSight(c) && c.t <= s.peek, fade: sight0.fade } : sight0;
     /* (a crowd, Nov 29: a hundred balls' ways and their thousand touches drawn at once were a blot over the rack; there the white's way is drawn
        and the ways of the balls it would put down, and no touches) */
     const crowd = V.B.length > CROWD_N, down = crowd ? new Set(s.sunk.filter(p => p.pocket >= 0).map(p => p.n)) : null;
@@ -61201,7 +61338,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       else if (!isNaN(last[2 * i])) out.push({ kind: 'tsRing', u: Ub(last[2 * i]), v: Vb(last[2 * i + 1]), scale: Sb(2 * (b.r || R)), color: col });
     });
     if (V.paths === 'all' && !crowd) for (const c of s.contacts) if (sight.inSight(c)) out.push({ kind: 'tsDot', u: Ub(c.x), v: Vb(c.z), scale: Sb(0.24), color: 0xffffff });
-    for (const p of s.sunk){ if (p.t > sight.cut(p.n) || p.pocket < 0) continue; const [x, z] = POCKETS[p.pocket]; out.push({ kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK + 0.3), color: GOLD }); }
+    const HP = holePts(V.B);
+    for (const p of s.sunk){ if (p.t > sight.cut(p.n) || p.pocket < 0 || !HP[p.pocket]) continue; const [x, z] = HP[p.pocket]; out.push({ kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK + 0.3), color: GOLD }); }
     if (s.first) out.push({ kind: 'tsGhost', u: Ub(s.first.ghost[0]), v: Vb(s.first.ghost[1]), scale: Sb(2 * R), color: 0xf2f0ea });
   }
   function cueItems(out, V){
@@ -61238,6 +61376,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if ((M() || {}).bumper){   // (bumper pool: its two pockets, a ring of its side's colour round each, and its bumpers)
       BP_POCK.forEach(([x, z], k) => out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK + 0.3), color: k ? 0xc8312b : 0xece4cf }));
       for (const [x, z] of bpPostsOf(V.B)) out.push({ kind: 'tsPost', u: Ub(x), v: Vb(z), scale: Sb(1), sx: 2 * BP_BR, sy: CUSH_H * 1.1, sz: 2 * BP_BR, color: 0x1c1c20 });
+    }
+    if ((M() || {}).key === 'bag'){   // (bagatelle: each cup dark, ringed in its value's colour, and the pins, Dec 6)
+      const L = bagLayoutOf(V.B);
+      for (const [x, z, v] of L.cups) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * R + 0.06), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * R + 0.34), color: bagCol(v) });
+      for (const [x, z] of L.pins) out.push({ kind: 'tsPost', u: Ub(x), v: Vb(z), scale: Sb(1), sx: 2 * BAG_PIN, sy: CUSH_H * 0.9, sz: 2 * BAG_PIN, color: 0xc9c2b0 });
     }
     const ch = V.ch;
     if (ch && ch.zone){ const [x, z, r] = ch.zone; out.push({ kind: 'tsZone', u: Ub(x), v: Vb(z), scale: Sb(2 * r), color: GOLD }, { kind: 'tsZoneFill', u: Ub(x), v: Vb(z), scale: Sb(2 * r), color: GOLD }); }
@@ -61635,6 +61778,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     c.fillStyle = hex(CLOTH); c.fillRect(X(-LX / 2), Z(-LZ / 2), LX * k, LZ * k); c.globalAlpha = 1;
     if (m.bumper){ c.fillStyle = '#07090c'; for (const [x, z] of BP_POCK){ c.beginPath(); c.arc(X(x), Z(z), POCK * k * 0.8, 0, 7); c.fill(); }
       c.fillStyle = '#1c1c20'; for (const [x, z] of bpPostsOf(V.B)){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2, BP_BR * k), 0, 7); c.fill(); } }
+    if (m.key === 'bag'){ const L = bagLayoutOf(V.B), hex6 = n => '#' + n.toString(16).padStart(6, '0');   // (bagatelle's cups and pins)
+      for (const [x, z, v] of L.cups){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2.5, R * k * 1.1), 0, 7); c.fillStyle = '#07090c'; c.fill(); c.strokeStyle = hex6(bagCol(v)); c.lineWidth = 1.5; c.stroke(); }
+      c.fillStyle = '#c9c2b0'; for (const [x, z] of L.pins){ c.beginPath(); c.arc(X(x), Z(z), Math.max(1, BAG_PIN * k), 0, 7); c.fill(); } }
     if (!m.bare && !m.rt){ c.fillStyle = '#07090c'; for (const [x, z] of POCKETS){ c.beginPath(); c.arc(X(x), Z(z), POCK * k * 0.8, 0, 7); c.fill(); } }
     let w = null;
     V.B.forEach((b, i) => { const q = V.pos ? V.pos[i] : (b.sunk ? null : [b.x, b.z]); if (!q) return; if (b.cue) w = q;
@@ -62183,6 +62329,13 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       ctx.strokeStyle = '#d4a052'; ctx.lineWidth = Math.max(1.5, sz / 28); ctx.beginPath(); ctx.arc(sz * 0.94, sz * 0.26, sz * 0.085, 0, 7); ctx.stroke();
       for (const [x, y, c] of [[0.18, 0.62, '#f2f0ea'], [0.4, 0.5, '#2f5fd0'], [0.62, 0.56, '#e0782a'], [0.8, 0.4, '#e3c33b'], [0.5, 0.36, '#c8312b']]) dot(ctx, x * sz, y * sz, sz * 0.045, c); },
     debug: { rackCh, crowdView, chnMake, chnSeed, chnJudge, chnSoon, chnShow, chnFinish, chnSolved, chnTitle, chnTrayAt, CHN, CHN_JOBS, CHN_SHAPE, CHN_N, get chnOut(){ return chnOut; } } });
+  app.bag = matchApp(MATCH.bag, { name: 'Bagatelle', hint: 'the table tilts toward you: shoot each of nine balls up it and let it fall back through the pins into a cup; the higher cups score more',
+    level: 'How steep the table is, how many pins stand on it, how narrow the cups\' horseshoes and how far each shot is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The nine balls back in the tray, the score at nothing.',
+    icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
+      ctx.fillStyle = '#c9c2b0'; for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++){ ctx.beginPath(); ctx.arc(sz * (0.36 + i * 0.12 + (j % 2) * 0.06), sz * (0.32 + j * 0.18), sz * 0.014, 0, 7); ctx.fill(); }
+      for (const [x, y, c] of [[0.86, 0.5, '#d4a052'], [0.62, 0.32, '#e0782a'], [0.62, 0.68, '#4f86d9']]){ ctx.fillStyle = '#07090c'; ctx.beginPath(); ctx.arc(sz * x, sz * y, sz * 0.035, 0, 7); ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = Math.max(1.5, sz / 40); ctx.stroke(); }
+      dot(ctx, sz * 0.16, sz * 0.5, sz * 0.045, '#e3c33b'); },
+    debug: { rackBag, crowdView, simBag, simBagOn, bagLayout, bagLayoutOf, bagFinish, bagPlanGen, bagAuto, bagShow, bagTitle, bagPar, bagLaunch, BAG_SLOPE, BAG_PEEK, BAG_PINS, BAG_VALS, BAG_PAR, BAG_CUP, BAG_PIN, BAG_EXIT } });
   return app;
 })();
 const NINEBALL_APP = TRICK_APP.nine;   // (9-ball against the computer, on trick shots' engine and table, Nov 22)
@@ -62191,6 +62344,7 @@ const EIGHTBALL_APP = TRICK_APP.eight;   // (8-ball against the computer, on the
 const STRAIGHT_APP = TRICK_APP.straight;   // (straight pool, 14.1, against the computer, on the same engine, Nov 22)
 const ONEPOCKET_APP = TRICK_APP.one;   // (one-pocket against the computer, on the same engine, Nov 22)
 const BANKPOOL_APP = TRICK_APP.bank;   // (bank pool against the computer: only a ball off a cushion counts, Nov 23)
+const BAGATELLE_APP = TRICK_APP.bag;   // (bagatelle: nine balls up a tilted table of pins and cups, the engine's slope, Dec 6)
 const CHAIN_APP = TRICK_APP.chain;   // (domino chains: drag the tray's balls onto the cloth, then one shot sets off every ball, Dec 5)
 const CROWD_APP = TRICK_APP.crowd;   // (crowd pool: a big rack of small balls, a few shots to sink as many as you can, Nov 29)
 const BUMPER_APP = TRICK_APP.bumper;   // (bumper pool on the pool table, Nov 25)
@@ -68944,7 +69098,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, BAGATELLE_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -68953,7 +69107,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [BAGATELLE_APP, 'bagatelle'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],

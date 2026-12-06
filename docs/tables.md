@@ -1,6 +1,6 @@
 # Table and ball games
 
-Pinball, Pong, air hockey, squash, bowling, bumper pool, marble run, the tanks, trick shots, and the three taken out.
+Pinball, Pong, air hockey, squash, bowling, bumper pool, bagatelle, marble run, the tanks, trick shots, and the three taken out.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -1756,6 +1756,54 @@ Tom, in wander: "What kind of games could we create that could use lots of balls
 - **Tested** (part 5, "domino chains"): a board made at every level, a tray ball dragged onto the cloth through the pan hooks and back, a try
   with the tray full missed and put back, the board's solution three stars at the second try, a board no one plays flying its solution. Not
   tested with a real finger on the canvas.
+
+## Bagatelle (Dec 6)
+Tom: "Let's focus on the pool engine.   What games  could we do with tilt", then, of five put (bagatelle, pool on a crooked table, an
+uphill roll, a tilt war, a rolling labyrinth), "Build bagatelle". `BAGATELLE_APP` (`TRICK_APP.bag`), id `bagatelle`, an entry of `MATCH`
+('bag') after domino chains, on the shared pool engine **as it is**: nothing inside `// >>> copied from wander, unchanged: pool-engine` was
+touched; what bagatelle needs it takes from the engine's own lets for the one shot (`simBagOn`, an ON THE WORKERS TOO block, so a board's
+flight runs on a worker too: `FLY.simBagOn`).
+- **The tilt** is the engine's `SLOPE`, set to −σ along x (downhill toward the near rail) for the shot and put back after: σ 0.08, 0.09,
+  0.1, 0.12, 0.14 by level (`BAG_SLOPE`). A slope plays by the engine's tick, not its events (`eventsFit`).
+- **Pins** are the engine's noses (the round ends of a pocket's jaw, Han's cushion), pushed onto `NOSES` inside `withTable` for the shot,
+  `CUSH_ALL` rebuilt and `CUSH_BOX` set to 0 so every ball asks them wherever it is (the box is the engine's skip for a ball far from every
+  rail, true only of the rails). A pin never moves and sounds as a cushion. `BAG_PIN` 0.11.
+- **Cups** are the engine's plain holes (`pockets: [[x, z], …]`), made `BAG_CUP` 0.55 across their middle (the engine's are `POCK`). Nine a
+  board (`bagLayout`, seeded by the board's number and level, at least 2.5 apart), valued by height up the table: the three lowest 10, three
+  25, two 50, the top one 100 (`BAG_VALS`, 300 in all), the ring round each grey, blue, orange or gold (`bagCol`). The 50s and the 100 stand
+  in a horseshoe of pins open downhill, toward the player (`BAG_OPEN`, its half-opening 80° at level 1 to 60° at level 5, 3° less for each tier
+  up); the 10s and 25s are open; the rest of the table has pins scattered (`BAG_PINS` 6, 10, 14, 18, 24).
+- **What the engine had to be helped with**, each in `simBagOn`'s `TRAP`:
+  - *A ball pressed against something never stops.* The engine keeps a shot going while any ball is pulled by the slope (`pulled`), whether or
+    not something holds it, so a ball resting on a pin would fly the shot to its 45 s end. A ball that rolls back past `BAG_EXIT` (2.4 from the
+    near rail) is taken off (`gone`, lost), and one nearly still for a second and a half (`still`, 360 substeps) is lost too (`stuck`).
+  - *A ball drops into a hole at any speed.* The engine sinks a ball whose middle is over a hole, however fast, so the open cups low on the
+    table swallowed every ball on its way up and none reached the guarded ones (a grid of 126 shots on four boards a level: 10s and 25s only,
+    the 50s and the 100 none). A ball faster than `BAG_SKIM` (7, about fifteen ball radii a second) over a cup is held just above where the
+    engine would drop it (`y` 0.31 of its radius), so it skims across, as a fast ball does a hole's mouth; a ball slows to that only within
+    about 2.5 of where it turns, so a shot is played for where it dies. With the horseshoes first open uphill (the ball to come down into them)
+    the 50s and the 100 were still about never reached; open toward the player they are, with an exact shot.
+- **Nine balls** (the 1 to the 9, `rackBag`): one on the table at a time at the launch place (`bagLaunch`: 1.3 from the near rail, a little to
+  either side by its turn, so no two shots start alike), the rest in domino chains' tray on the near rail's wood. A ball in a cup scores its
+  value and is drawn lying in it (`cup`, sunk to the engine; `liveView` draws it at `BWL_SINK`); one lost is not drawn. After the ninth the
+  board is over (`bagFinish`): three stars at par or better, two at three quarters of it, one for less; best in `trickshots.best` under `bg:`.
+  A tap then plays it again.
+- **Seen ahead to the level's count of bounces** (`BAG_PEEK` 3, 2, 1, 1, 0): the shot's dots stop at the fourth thing it strikes, a pin or a
+  rail, at level 1 and at the first at level 5 (`s.peek`, worked out in `simBagOn` from the shot's own cushion hits; `pathItems` cuts every
+  way there). `see` is 4 for all, so the aim's doubt (`aimSight`) cuts nothing first.
+- **Par** (`BAG_PAR`, a share of the 900 nine balls could score at most): a steady player, the planner (`bagPlanGen`: a fan of 17 aims over
+  ±60° up the table at three powers, the best by the cup it reaches, then the 0.8° hand error of level 3), played out on 8 boards of each
+  level: means 193, 136, 116, 66, 49 (low to high: 80–300, 35–260, 30–335, 20–145, 25–80), so par 190, 135, 115, 65, 50.
+- **A board no one plays** shows its first ball's planned shot (`bagShow`, the planner at full effort), flown once and played again
+  (`crowdView`, which now flies a loop entry's shot with the entry's own flight, `m.sim` and `m.wsim`, where it was `simulate` itself).
+- **Shared drawing, three hooks** (for any game whose holes are not the six pockets): `holePts(B)` gives the holes a game's balls drop into
+  (an entry's `holes(B)`, bumper pool's two, or `POCKETS`), read by the drop animation (`sinking`) and by the gold ring the preview puts on a
+  hole a ball goes down; `pathItems` takes a shot's `peek`; `itemsOf` and the minimap draw bagatelle's cups and pins.
+- **Tested** (part 5, "bagatelle"): nine cups a board at every level, 300 points, at least 2.5 apart; a ball shot gently up rolls back and is
+  lost well within the 45 s; a pin struck is a cushion; a ball shot hard over a cup skims it and one dying on it drops in; nine balls played
+  with the planner's shots to the end, the score the cups' values, the stars, each cupped ball drawn in its cup, the title; the board again;
+  a board no one plays flying its shot; the real Space key shooting. In a probe on a 1000 × 760 window the table, its horseshoes, the tray
+  and the minimap drew and a game played to two stars with no page errors. Not tried with a real finger.
 
 ## Zero-g pool (Nov 29)
 Tom: "What about a 3d situation", then "Zero-g cube" of three offered (a cube with no gravity, a stacked rack under gravity, a bowl). `ZEROG_APP`,
