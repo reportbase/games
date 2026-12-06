@@ -2404,3 +2404,11 @@ slingshot check reads a recording's throws and finds the thrown ball's places on
 "make the white line  menu option." The white (silver) true-orbit line was on at first, the menu item only turning it off. Now it is off
 until chosen: the menu's "White line, true gravity: on/off" (kept between visits, `slingshot.orbit`) shows it on the board you aim on and on
 every board's recorded throws alike. The gold line, the ball's own way, is always shown.
+
+### The slingshot: a cue (Dec 6)
+"show a pool stick like the pool games". While a ball waits on the tee, the pool games' cue (`tsCue`, `tsTip`, CUE_LEN long, as `cueItems`
+draws it, laid flat) lies behind it along the way it will be thrown, drawn back further the harder the pull (0.03 a unit of power, power
+60 at the hardest throw, as the pool games' cue stands back with its power). Before any aim it points the way the last throw went, or
+along the table toward the far end (`slCueOf`). It goes while a ball is rolling and when the board is over. Only the board you are on shows
+it, as in the pool games. Checked: a screenshot of the cue behind the ball, along the dotted way; the smoke test's real drag finds the cue
+along the aim, drawn back, and gone once the ball is thrown.
