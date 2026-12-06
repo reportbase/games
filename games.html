@@ -71831,7 +71831,7 @@ window.__gameRing = makeRing(document.getElementById('gameBar'));
     return t.title || t.getAttribute('aria-label') || ''; };
   const say = t => { const said = nameOf(t); clearTimeout(T); const e = el(); if (!said){ e.classList.remove('on'); return; }
     e.textContent = said; const r = t.getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight;
-    e.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; e.style.top = Math.max(4, r.top - h - 8) + 'px'; e.classList.add('on'); };
+    e.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; e.style.top = Math.max(4, r.top + r.height / 2 - (t.offsetHeight || r.height) / 2 - h - 8) + 'px'; e.classList.add('on'); };   // (Dec 6: "the tool tip for the header and footer buttons should have a consistent y position": off the chip's full-size box, not its drawn one, which shrinks round the ring)
   const hush = after => { clearTimeout(T); if (!tip) return; if (after) T = setTimeout(() => tip.classList.remove('on'), after); else tip.classList.remove('on'); };
   const at = e => e.target && e.target.closest && e.target.closest('#gameBar > .chip, #boardBrowser .bb-tile');
   document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const t = at(e); if (t) say(t); });
