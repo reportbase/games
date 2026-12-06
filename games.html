@@ -899,7 +899,7 @@
   #gameBar.grabbing, #gameBar.grabbing * { cursor: grabbing; }
   /* THE RING SAYS WHAT IS AT ITS FOCUS (Nov 27): the label over the chip the ring is turned to, while it turns (makeRing). */
   /* THE NAMES ARE DRAW'S (Dec 6: "the games footer's tooltip does not work like draw.html. make the tool tip in games work like draw.html"):
-     draw's .btn-name, its chip's look and size; said for the chip pointed at or pressed, not for the ring's focus as it turns (namesOnAsk). */
+     draw's .btn-name, its chip's look and size; said for the chip pointed at or pressed (namesOnAsk), and for the ring's focus as it turns, following it (makeRing's announce). */
   #ringName { position: fixed; z-index: 92; pointer-events: none; max-width: min(320px, 90vw); padding: 3px 8px; border-radius: 6px;
               background: var(--dchip-bg); color: #e8e6df; border: 1px solid var(--dchip-line); box-shadow: var(--dchip-shadow);
               font: 12px/16px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; text-align: center;
@@ -71742,11 +71742,12 @@ function makeRing(strip){
   let tip = null, tipFor = null, tipT = 0;
   const atFocus = () => { if (!geo) return null; const btns = items(); let k = Math.round(f) % btns.length; if (k < 0) k += btns.length; return btns[k] || null; };
   const announce = () => {
-    /* (Dec 6: "make the tool tip in games work like draw.html": draw's ring says nothing of its focus as it turns; a name is said for the chip
-       pointed at or pressed, by namesOnAsk, and a press that travels takes it away. What follows is kept, not run.) */
-    if (true) return;
+    /* (Dec 6: "the tooltip should follow the current icen, like draw.html does": it does again. It was stopped earlier the same day on a
+       misreading of draw, whose ring says its focus's name every frame it moves, ring-focus there. It stands where namesOnAsk's stands, 6px
+       over the chip's full-size box, and goes 0.9 s after the ring rests, draw's numbers.) */
     const b = atFocus();
     if (!b) return;
+    if (!tip) tip = document.getElementById('ringName');   // (Dec 6: the one popup, namesOnAsk's if it made it first; a second of the same id stood unseen by it and the two parted)
     if (!tip){ tip = document.createElement('div'); tip.id = 'ringName'; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip); }
     clearTimeout(tipT);
     const said = b.title || b.getAttribute('aria-label') || '';
@@ -71755,13 +71756,13 @@ function makeRing(strip){
     tipFor = b;
     const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px';
-    tip.style.top = Math.max(4, r.top - h - 8) + 'px';
+    tip.style.top = Math.max(4, r.top + r.height / 2 - (b.offsetHeight || r.height) / 2 - h - 6) + 'px';
     tip.classList.add('on');
   };
   const rest = after => {
     if (!tip || !tipFor) return;
     clearTimeout(tipT);
-    tipT = setTimeout(() => { tip.classList.remove('on'); tipFor = null; }, after == null ? 1200 : after);
+    tipT = setTimeout(() => { tip.classList.remove('on'); tipFor = null; }, after == null ? 900 : after);
   };
   const stop = () => { if (raf){ cancelAnimationFrame(raf); raf = 0; } vel = 0; };
   const glide = v => {
@@ -71820,7 +71821,7 @@ function makeRing(strip){
     f += px / itemExtent();
     layout();
     announce();
-    rest(1200);   // the wheel has no release: it rests once its clicks stop
+    rest(900);   // the wheel has no release: it rests once its clicks stop
   }, { passive: false });
   // Re-lay whenever the strip's width changes, and whenever the game changes which chips it shows.
   window.addEventListener('resize', () => { _item = 0; layout(); });
