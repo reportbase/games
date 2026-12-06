@@ -202,6 +202,7 @@
                   background: transparent !important; border-top-color: transparent; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
                   pointer-events: none; overflow-x: clip; overflow-y: visible; }
   #boardBrowser .bb-tile, #boardBrowser button { pointer-events: auto; }
+  body.has-browser:not(.bb-collapsed) #boardBrowser { pointer-events: auto; }   /* (Dec 6, A DRAG BESIDE THE BUTTONS TURNS THE BAR: the open row takes a drag between its tiles) */
   #bbName { top: auto !important; bottom: 100%; height: 24px !important; }
   #bbQuick { display: none !important; }
   body.bb-collapsed #boardBrowser {
@@ -14834,7 +14835,7 @@ function bbAttachTile(tile){
   strip.addEventListener('pointerdown', e => {
     if (e.target.closest('.bb-tile') || e.target.closest('#bbHandle') || e.button !== 0) return;
     bbStopMomentum();
-    spin = { x: e.clientX, startAngle: bbAngle };
+    spin = { x: e.clientX, y: e.clientY, startAngle: bbAngle };
     vt.reset(e.clientX, e.timeStamp);
     strip.classList.add('spinning');
     strip.setPointerCapture(e.pointerId);
@@ -14858,7 +14859,8 @@ function bbAttachTile(tile){
     removeEventListener('pointerup', end, true);
     removeEventListener('pointercancel', end, true);
     if (!spin) return;
-    const moved = spin.moved; spin = null; strip.classList.remove('spinning');
+    const moved = spin.moved, at = spin; spin = null; strip.classList.remove('spinning');
+    if (!moved && e && e.type === 'pointerup') passTapBelow(strip, at.x, at.y);   // (A DRAG BESIDE THE BUTTONS TURNS THE BAR: a tap there is the field's)
     if (moved && !bbStartMomentum(vt.get(e && e.timeStamp))) bbSettle();      // a press that never moved picks nothing
   }
   strip.addEventListener('pointerup', end);
@@ -71659,6 +71661,19 @@ document.getElementById('bApp')?.addEventListener('click', e => { e.stopPropagat
 const RING_LINE = { x: s => s / (1 + (s < 0 ? -s : s)), s: x => x / (1 - (x < 0 ? -x : x)) };
 const RING_THROW_MS = 140, RING_FRICTION = 0.88, RING_V_MAX = 1.2, RING_V_MIN = 0.004, WHEEL_SPIN_GAIN = 0.3;
 const RING_GONE = 0.06;   // a chip is drawn down to this share of its size (it was 0.15, and the ring stopped a third short of each end: Dec 1)
+/* A DRAG BESIDE THE BUTTONS TURNS THE BAR (Dec 6: "paning the header and footer should work when a button is not hit. currently, the pan
+   event is going to main view."; draw.html, the same heading). Dec 1's "a press between the chips is the field's" sent the drag there too. A
+   ring that turns takes the press on its own ground again, so a drag begun between its chips turns it; a press there that never travels is
+   handed to what lies beneath (the field), as a press, a release and a click. A flat row has nothing to turn and still takes nothing. The row of
+   boards does the same while it is open. */
+function passTapBelow(strip, x, y){
+  const was = strip.style.pointerEvents; strip.style.pointerEvents = 'none';
+  const el = document.elementFromPoint(x, y); strip.style.pointerEvents = was;
+  if (!el || strip.contains(el)) return;
+  const o = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+  for (const [t, P, b] of [['pointerdown', PointerEvent, 1], ['mousedown', MouseEvent, 1], ['pointerup', PointerEvent, 0], ['mouseup', MouseEvent, 0], ['click', MouseEvent, 0]]){
+    try { el.dispatchEvent(new P(t, Object.assign({ buttons: b }, o))); } catch (_) {} }
+}
 function makeRing(strip){
   if (!strip) return null;
   const GAP = 16, RING_GAP_MIN = 4;
@@ -71697,6 +71712,7 @@ function makeRing(strip){
        narrow for that, or too few chips to reach, keeps the old reading. */
     { const m = n / 2, E = W / 2 - 6 - 0.2 * chipW; if (E > ITEM * 1.05 && ITEM * m > E * 1.02){ H = Math.max(0.25, m * (E - ITEM) / (ITEM * m - E)); half = E * (H + m) / m; } }
     geo = { mid, half, H, n };
+    strip.style.pointerEvents = 'auto';   // (A DRAG BESIDE THE BUTTONS TURNS THE BAR)
     const X = d => RING_LINE.x(d / H) * half;
     btns.forEach((b, k) => {
       let d = k - f; d -= Math.round(d / n) * n;               // the nearer way round: a count mod n
@@ -71744,7 +71760,7 @@ function makeRing(strip){
   strip.addEventListener('pointerdown', e => {
     stop();
     if (e.button !== 0) return;
-    spin = { x: e.clientX, i0: f + (geo ? geo.H * sAt(e.clientX) : 0), id: e.pointerId, active: false, t: performance.now(), a: f, v: 0 };
+    spin = { x: e.clientX, y: e.clientY, bare: e.target === strip, i0: f + (geo ? geo.H * sAt(e.clientX) : 0), id: e.pointerId, active: false, t: performance.now(), a: f, v: 0 };
   });
   window.addEventListener('pointermove', e => {
     if (!spin || e.pointerId !== spin.id) return;
@@ -71766,12 +71782,12 @@ function makeRing(strip){
   });
   const endSpin = (e, stale) => {
     if (!spin || (e && e.pointerId !== spin.id)) return;
-    const was = spin.active, fresh = spin.moved && (performance.now() - spin.moved) < RING_THROW_MS;
+    const was = spin.active, at = spin, fresh = spin.moved && (performance.now() - spin.moved) < RING_THROW_MS;
     const v = (stale === true && !fresh) ? 0 : spin.v;
     if (was){ try { strip.releasePointerCapture(spin.id); } catch (_) {} }
     spin = null;
     strip.classList.remove('grabbing');
-    if (!was) return;
+    if (!was){ if (at.bare && e && stale !== true) passTapBelow(strip, at.x, at.y); return; }   // never travelled: beside the chips it is the field's
     glide(v);
     if (!raf) rest();   // no throw: it is at rest now
     const kill = ev => { ev.stopPropagation(); ev.preventDefault(); };          // the click at the end of a spin is not a choice

@@ -103,7 +103,7 @@ a new game or a change keeps to them.
 - **The foot is draw's as it is now** (Dec 1, `docs/field.md`): the row has no plate, open or shut; a tile with a glyph (`statTiles`) is the glyph
   alone and a chip is an icon, each saying its name in the popup over it (`#ringName`, `namesOnAsk`), so a new tile or chip gives a name (`value`,
   `label`, `title`) and draws no word; the rings run to both ends of the foot (`RING_GONE`); and the dots in the upper left open and shut the row, or,
-  where an app has no row, put the toolbar away and bring it back (`body.bar-off`). A press between the chips or the tiles goes to the field (the bars take no pointer events themselves; a ring is turned by a drag begun on a chip).
+  where an app has no row, put the toolbar away and bring it back (`body.bar-off`). A press between the chips or the tiles goes to the field (Dec 6: "paning the header and footer should work when a button is not hit. currently, the pan event is going to main view.": a ring that turns, and the open row of boards, take a drag begun between their chips or tiles and turn; a press there that never travels is handed to the field, `passTapBelow`; a flat row takes nothing).
 - **The buttons wear draw's look** (Nov 16, `docs/field.md`): a new chip, play-pad button or row tile takes the styles under DRAW'S BUTTONS
   (`--dchip-*`, `--dgold`), not colours of its own.
 - **Never a yaw of exactly 0** on a turned item (`BOARD_KIT.yawOf`): the field leaves it
