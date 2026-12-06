@@ -60324,13 +60324,20 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     try { window.fieldWake && window.fieldWake(); } catch {}
   }
   // the finger: the press is the drag's start, the drag back from it the throw's way and strength (the other way), let go to throw
+  /* the finger: the press is the drag's start; the cue turns as the pool games' does (Dec 6: "rotating the cue stick is to fast.   see the
+     other pool games for correct speed."): from where it already points, by `TURN_GAIN` (a third) of the turn the finger makes about the ball
+     on the tee, so a finger near the ball no longer swings it round; how far the finger has gone from the press is the throw's strength. */
+  const slHeading = g => { const N = g.nine, b = g.balls[N.tee]; return N.lastAng != null ? N.lastAng : (b && b.x > 0 ? Math.PI : 0); };
   function slAim1(g, u, v, xy){
     let at = u != null ? { u, v } : null; if (!at && xy){ try { at = window.FIELD_WORLD.uvFree(xy[0], xy[1]); } catch {} } if (!at) return;
-    const N = g.nine; if (N.over || N.fly >= 0) return; const [x, z] = toTable(at.u, at.v);
-    if (!N.drag){ N.drag = { x0: x, z0: z }; N.aimV = null; return; }
-    const dx = N.drag.x0 - x, dz = N.drag.z0 - z, d = Math.hypot(dx, dz);
+    const N = g.nine; if (N.over || N.fly >= 0) return; const [x, z] = toTable(at.u, at.v), b = g.balls[N.tee]; if (!b) return;
+    const fa = Math.atan2(z - b.z, x - b.x);
+    if (!N.drag){ N.drag = { x0: x, z0: z, a0: slHeading(g), fl: fa, turn: 0 }; N.aimV = null; return; }
+    const D0 = N.drag; let df = fa - D0.fl; df -= 2 * Math.PI * Math.round(df / (2 * Math.PI)); D0.fl = fa; D0.turn += df;
+    const ang = D0.a0 + TURN_GAIN * D0.turn, d = Math.hypot(x - D0.x0, z - D0.z0);
+    N.lastAng = ang;
     if (d < 0.3){ N.aimV = null; return; }
-    const sp = SL_V * Math.min(1, d / SL_PULL); N.aimV = [dx / d * sp, dz / d * sp];
+    const sp = SL_V * Math.min(1, d / SL_PULL); N.aimV = [Math.cos(ang) * sp, Math.sin(ang) * sp];
   }
   function slLetGo(g){ const N = g.nine; if (N.aimV) slThrow(g, N.aimV[0], N.aimV[1]); N.drag = null; N.aimV = null; }
   // the dotted way ahead of the throw being aimed (worked out again only when the aim moves)
@@ -60348,7 +60355,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function slCueOf(g){
     const N = g.nine; if (N.over || N.fly >= 0) return null; const b = g.balls[N.tee]; if (!b || b.sunk) return null;
     if (N.aimV){ const sp = Math.hypot(N.aimV[0], N.aimV[1]); N.lastAng = Math.atan2(N.aimV[1], N.aimV[0]); return { x: b.x, z: b.z, ang: N.lastAng, power: 60 * sp / SL_V }; }
-    return { x: b.x, z: b.z, ang: N.lastAng != null ? N.lastAng : (b.x < 0 ? 0 : Math.PI), power: 0 };
+    return { x: b.x, z: b.z, ang: slHeading(g), power: 0 };
   }
   // the steady hand on a board with no table drawn, for the par's measuring
   function slAuto(idx, lv){
