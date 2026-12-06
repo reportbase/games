@@ -14507,6 +14507,11 @@ function bbNoteSpin(){
      walked the game to and fro, and the follow that came back from each pick
      re-centred the row while it was being dragged: the jump and stutter.
      Spinning is looking. Tapping is choosing. */
+  /* THE ROW SAYS WHAT IS AT ITS FOCUS (Dec 6: "the footer tooltip is still not working like draw.html. in games.html"). Draw's foot, turned,
+     says the name of the tile at its middle and the name follows it; the toolbar's ring here did, the row of tiles did not: it said a tile's name
+     only under the pointer or a finger. Turned by a drag, a throw or the wheel, it says the tile at its focus now, in the same popup, gone 0.9 s
+     after it rests. A tile with no name (a board, a move, a picture) says nothing, as before. */
+  try { const t = _bbLive.get(bbFocusIdx); if (t && window.__nameSay) window.__nameSay(t, 900); } catch {}
 }
 /* Bring one board to the focus — VCP.focusOn, so the angle still comes from
    the projection rather than from us. It folds into [0, π) itself, which is
@@ -71857,6 +71862,7 @@ window.__gameRing = makeRing(document.getElementById('gameBar'));
   window.addEventListener('pointermove', e => { if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4){ press = null; hush(); } }, true);
   for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e => { if (press && e.pointerId === press.id){ press = null; hush(900); } }, true);
   window.__tileName = () => tip && tip.classList.contains('on') ? tip.textContent : '';
+  window.__nameSay = (t, after) => { press = null; say(t); if (after) hush(after); };   // (the row's focus as it turns: bbNoteSpin, THE ROW SAYS WHAT IS AT ITS FOCUS)
 })();
 
 /* ═══ Image viewer wiring ═════════════════════════════════════════════════
