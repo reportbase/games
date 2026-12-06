@@ -60285,7 +60285,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function slThrow(g, vx, vz){
     const N = g.nine, b = g.balls[N.tee]; if (!b || b.sunk || N.fly >= 0 || N.over) return false;
-    Object.assign(b, { vx, vz, vy: 0, wx: vz / b.r, wy: 0, wz: -vx / b.r }); N.fly = N.tee; N.flyT = 0; N.throws++; N.drag = null; N.aimV = null; N.path = null;
+    Object.assign(b, { vx, vz, vy: 0, wx: vz / b.r, wy: 0, wz: -vx / b.r }); N.lastAng = Math.atan2(vz, vx); N.fly = N.tee; N.flyT = 0; N.throws++; N.drag = null; N.aimV = null; N.path = null;
     if (!N.started){ N.started = true; N.last = performance.now(); } try { SOUND.cue(Math.hypot(vx, vz)); } catch {} return true;
   }
   // after a throw: the next ball onto the tee, or the board's end
@@ -60332,6 +60332,15 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     N.pathKey = key; N.path = slFly(g.balls, L, N.tee, N.aimV[0], N.aimV[1], SL_PREV, 4).pts; N.truePath = b ? slTrue(L, b.x, b.z, N.aimV[0], N.aimV[1], SL_PREV, 4) : null; return N.path;
   }
   const slTruePath = g => SL_TRUE && g.nine.aimV && g.nine.fly < 0 ? (slPreview(g), g.nine.truePath) : null;
+  /* THE CUE (Dec 6: "show a pool stick like the pool games"): while a ball waits on the tee the pool games' cue lies behind it, along the way
+     it will be thrown, drawn back further the harder the pull (as the pool games' cue stands back with its power), so the drag reads as
+     drawing a cue. Before any aim it points the way the last throw went, or along the table toward the far end. Only the board you are on
+     shows it, as in the pool games (Nov 21: "only show pool stick for the default board."). */
+  function slCueOf(g){
+    const N = g.nine; if (N.over || N.fly >= 0) return null; const b = g.balls[N.tee]; if (!b || b.sunk) return null;
+    if (N.aimV){ const sp = Math.hypot(N.aimV[0], N.aimV[1]); N.lastAng = Math.atan2(N.aimV[1], N.aimV[0]); return { x: b.x, z: b.z, ang: N.lastAng, power: 60 * sp / SL_V }; }
+    return { x: b.x, z: b.z, ang: N.lastAng != null ? N.lastAng : (b.x < 0 ? 0 : Math.PI), power: 0 };
+  }
   // the steady hand on a board with no table drawn, for the par's measuring
   function slAuto(idx, lv){
     const B = rackSling(idx, lv), L = ttLayoutOf(B), g = { balls: B, lv, idx, auto: true, rot: B.map(() => [0, 0, 0, 1]), nine: Object.assign(slNew(), { kind: 'sling' }) };
@@ -61488,7 +61497,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function liveView(g){
     if (g.rp) return rpView(g);
     let pos = g.balls.map(b => b.sunk ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [b.x, b.z, b.ditch ? BWL_SINK : b.cup != null ? TT_SIT : 0]);   // (the tilt table: a ball in a hole sits in it, `cup`, Dec 6)   // (domino chains: a ball in the tray is drawn on the rail)   // (bowling: a ball in the ditch lies sunk in it)
-    if (g.nine && g.nine.rt) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, slPath: g.nine.sl ? slPreview(g) : null, slTrue: g.nine.sl ? slTruePath(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
+    if (g.nine && g.nine.rt) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, slPath: g.nine.sl ? slPreview(g) : null, slTrue: g.nine.sl ? slTruePath(g) : null, slCue: g.nine.sl ? slCueOf(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
     if (g.anim){
       const an = g.anim, fr = an.s.frames, el = (performance.now() - an.t0) / 1000, k = Math.min(fr.length - 1, Math.floor(el * 60));
       soundsTo(an, el);
@@ -61675,6 +61684,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       // (the slingshot: its tee ringed, and the throw being aimed as gold dots along the way the wells will bend it, fading as it goes)
       if ((M() || {}).key === 'sling' && ttLayoutOf(V.B).ditch) for (const [x, z, sx, sz] of [[0, -LZ / 2 + 0.05, LX, 0.1], [0, LZ / 2 - 0.05, LX, 0.1], [-LX / 2 + 0.05, 0, 0.1, LZ], [LX / 2 - 0.05, 0, 0.1, LZ]])
         out.push({ kind: 'tsBox', u: Ub(x), v: Vb(z), scale: Sb(1), sx, sy: 0.02, sz, lift: Sb(0.13), color: 0xb03a2e });   // (a puzzle's rails take the ball: a red edge)
+      if (V.slCue){ const { x, z, ang, power } = V.slCue, u = [Math.cos(ang), Math.sin(ang)], back = R + R_TIP + 0.15 + power * 0.03, T = [x - u[0] * back, z - u[1] * back];
+        out.push({ kind: 'tsCue', u: Ub(T[0] - u[0] * R_TIP), v: Vb(T[1] - u[1] * R_TIP), scale: Sb(1), sx: CUE_LEN, sy: CUE_W, sz: CUE_W, lift: Sb(R), rot: [0, Math.sin(-ang / 2), 0, Math.cos(-ang / 2)], color: 0xffffff },
+                 { kind: 'tsTip', u: Ub(T[0]), v: Vb(T[1]), scale: Sb(2 * R_TIP), lift: Sb(R), color: TIPC }); }   // (the slingshot's cue: the pool games' own, `cueItems`, laid flat)
       if ((M() || {}).key === 'sling'){ const [tx, tz] = slTee(ttLayoutOf(V.B)); out.push({ kind: 'tsRing', u: Ub(tx), v: Vb(tz), scale: Sb(2 * R + 0.5), lift: Sb(0.14), color: GOLD });
         if (V.slPath) V.slPath.forEach(([x, z], k, a) => { if (k) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(0.22 - 0.12 * k / a.length), lift: Sb(0.16), color: GOLD }); });
         if (V.slTrue) V.slTrue.forEach(([x, z], k, a) => { if (k) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(0.14 - 0.06 * k / a.length), lift: Sb(0.155), color: 0xc9d2dc }); }); }   // (the true orbit, silver)
@@ -62653,7 +62665,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       dot(ctx, sz * 0.14, sz * 0.5, sz * 0.045, '#e3c33b'); },
     menuMore: () => [{ label: () => 'White line, true gravity: ' + (SL_TRUE ? 'on' : 'off'), title: 'While you aim, a silver line beside the gold one: the way a point mass would go under true gravity (inverse square, nothing softened, no felt), to compare with the dented cloth.', on(){ SL_TRUE = !SL_TRUE; ARCADE.save('slingshot.orbit', SL_TRUE ? '1' : '0'); touch(); } },
                      { label: 'Play this board by tilting', title: 'Gravity wells: the same wells and holes, the balls rolled by tilting the table.', on(){ try { window.setFieldApp(app.wells); } catch {} } }],
-    debug: { rackSling, rackPuz, slPuzLayout, SL_PUZ, slTrue, slTruePath, ttLayout, ttLayoutOf, ttFrame, slTee, slSupply, slFly, slAim, slThrow, slNext, slLive, slAim1, slLetGo, slPreview, slAuto, slRecGen, slTitle, slNew, SL_K, SL_MU, SL_V, SL_PULL, SL_T, SL_SLACK, SL_SPARE, slPar } });
+    debug: { slCueOf, rackSling, rackPuz, slPuzLayout, SL_PUZ, slTrue, slTruePath, ttLayout, ttLayoutOf, ttFrame, slTee, slSupply, slFly, slAim, slThrow, slNext, slLive, slAim1, slLetGo, slPreview, slAuto, slRecGen, slTitle, slNew, SL_K, SL_MU, SL_V, SL_PULL, SL_T, SL_SLACK, SL_SPARE, slPar } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
     level: 'How steady the computer\'s hand is, how many shots it tries and how far your own ball is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The ten balls on their places, your shot.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
