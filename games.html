@@ -3928,7 +3928,7 @@ const turn = {
    mouse-shaped arriving within this window of a real touch is that echo. */
 const MOUSE_ECHO_MS = 700;
 let _lastTouchAt = 0;
-function mouseIsTouchEcho(){ return performance.now() - _lastTouchAt < MOUSE_ECHO_MS; }
+function mouseIsTouchEcho(){ return !window.__passTap && performance.now() - _lastTouchAt < MOUSE_ECHO_MS; }   // (a tap handed down from a bar is no echo: passTapBelow, Dec 6)
 
 let _canvas = null;
 let _camera = null;
@@ -71670,9 +71670,11 @@ function passTapBelow(strip, x, y){
   const was = strip.style.pointerEvents; strip.style.pointerEvents = 'none';
   const el = document.elementFromPoint(x, y); strip.style.pointerEvents = was;
   if (!el || strip.contains(el)) return;
+  window.__passTap = 1;   // (Dec 6: "make it work on touch": a finger's tap is handed down as a mouse's, which the field would take for a touch's echo)
   const o = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true };
   for (const [t, P, b] of [['pointerdown', PointerEvent, 1], ['mousedown', MouseEvent, 1], ['pointerup', PointerEvent, 0], ['mouseup', MouseEvent, 0], ['click', MouseEvent, 0]]){
     try { el.dispatchEvent(new P(t, Object.assign({ buttons: b }, o))); } catch (_) {} }
+  window.__passTap = 0;
 }
 function makeRing(strip){
   if (!strip) return null;
