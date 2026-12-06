@@ -61448,7 +61448,10 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     }
     if ((M() || {}).key === 'tilt' || (M() || {}).key === 'wells'){   // (the tilt table: its holes, and the way down as gold dots from the middle, longer the steeper, Dec 6)
       // (gravity wells: each well a dent, discs darker toward its middle, each a little above the last so none fight; under the holes)
-      ttLayoutOf(V.B).wells.forEach(([x, z, A, e]) => { for (let k = 0; k < 7; k++){ const f = k / 6, rr = e * (3.2 - 2.9 * f), mix = (a, b) => Math.round(a + (b - a) * f);
+      // (Dec 6: "the gravity well extend beyond the edge of the board.": a well near a cushion has its rings drawn closer together, so the
+      //  outermost stops at the nearer edge of the cloth; the middle keeps its size, and the pull itself is as it was)
+      ttLayoutOf(V.B).wells.forEach(([x, z, A, e]) => { const m = Math.min(LX / 2 - Math.abs(x), LZ / 2 - Math.abs(z)) - 0.05;
+        for (let k = 0; k < 7; k++){ const f = k / 6, rr = Math.min(e * (3.2 - 2.9 * f), e * 0.3 + Math.max(0, m - e * 0.3) * (1 - f)), mix = (a, b) => Math.round(a + (b - a) * f);
         out.push({ kind: 'tsWell', u: Ub(x), v: Vb(z), scale: Sb(2 * rr), lift: Sb(0.02 + 0.015 * k), color: (mix(0x16, 0x03) << 16) | (mix(0x51, 0x12) << 8) | mix(0x3f, 0x0c) }); } });
       // (and its cloth as a slab of its own, under the level board's own picture until the table tips: then it stands tipped over it, `tiltItems`)
       if (V.tilt && (V.tilt[0] || V.tilt[1])) out.push({ kind: 'tsBox', u: Ub(0), v: Vb(0), scale: Sb(1), sx: LX, sy: 0.04, sz: LZ, lift: Sb(-0.05), color: CLOTH });
@@ -61875,7 +61878,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     c.fillStyle = hex(CLOTH); c.fillRect(X(-LX / 2), Z(-LZ / 2), LX * k, LZ * k); c.globalAlpha = 1;
     if (m.bumper){ c.fillStyle = '#07090c'; for (const [x, z] of BP_POCK){ c.beginPath(); c.arc(X(x), Z(z), POCK * k * 0.8, 0, 7); c.fill(); }
       c.fillStyle = '#1c1c20'; for (const [x, z] of bpPostsOf(V.B)){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2, BP_BR * k), 0, 7); c.fill(); } }
-    if (m.key === 'wells'){ c.fillStyle = '#062a1f'; for (const [x, z, , e] of ttLayoutOf(V.B).wells){ c.beginPath(); c.arc(X(x), Z(z), e * 2 * k, 0, 7); c.fill(); } }   // (gravity wells' dents)
+    if (m.key === 'wells'){ c.save(); c.beginPath(); c.rect(X(-LX / 2), Z(-LZ / 2), X(LX / 2) - X(-LX / 2), Z(LZ / 2) - Z(-LZ / 2)); c.clip(); c.fillStyle = '#062a1f'; for (const [x, z, , e] of ttLayoutOf(V.B).wells){ c.beginPath(); c.arc(X(x), Z(z), e * 2 * k, 0, 7); c.fill(); } c.restore(); }   // (gravity wells' dents)
     if (m.key === 'tilt' || m.key === 'wells'){ c.fillStyle = '#07090c'; for (const [x, z, r] of ttLayoutOf(V.B).holes){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2.5, r * k), 0, 7); c.fill(); } }   // (the tilt table's holes)
     if (!m.bare && !m.rt){ c.fillStyle = '#07090c'; for (const [x, z] of POCKETS){ c.beginPath(); c.arc(X(x), Z(z), POCK * k * 0.8, 0, 7); c.fill(); } }
     let w = null;

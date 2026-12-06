@@ -2319,3 +2319,9 @@ the ball's reach, though the corner holes reach into that box (0.10 of a hole's 
 pool's half-size balls). So a ball could cross a pocket's edge without falling. Fixed in wander (Tom: "Yes fix it and
 merge") and copied here verbatim. The fifteen challenges and the scale test are unchanged on both integrators. Crowds
 past 40 balls play on the tick, which never had the gap.
+
+### Gravity wells: the dents stay on the cloth (Dec 6)
+"the gravity well extend beyond the edge of the board." A well sits as near as 2.4 from a cushion, but its dent was drawn out to 3.2ε (4.5), so it
+spilled over the rail. Now a well near an edge draws its rings closer together, so the outermost stops 0.05 inside the nearer edge of the cloth. The
+middle keeps its size, and the pull is unchanged (it only looks shallower toward the edge). The minimap's dents are clipped to the table. Checked:
+over 20,000 well places no ring reaches past the cloth and the rings keep their order; the page loads with no errors and the screenshot shows the dents inside.
