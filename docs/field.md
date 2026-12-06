@@ -909,3 +909,17 @@ pointer whenever it had chips, so the 60px band across the foot swallowed every 
 band keeps the `pointer-events: none` of its style, a chip has `auto`, and a drag begun on a chip still turns the ring.
 Probed in Air raid on a 1280 window: the canvas is what is under the band at a tenth and nine tenths of the width, a chip
 under its own middle. No smoke part run.
+
+**The rings, again (Dec 5).** "there is an extra 0.00 that moves across the screen when I pan the rotation / move the tilt UI so it is
+vertical on the left side of the scree / Show degrees in rotation / Hide tooltip, long press shows description / Don't pass the events to
+the main view from the sliders / Remove double click". The 0.00 was trick shots' and the pool games' cut slope beside the target ball
+(`cutSync`, `#tsCut`, Nov 28), which slid across the screen as the view turned; it is no longer shown (`CTL.cutSlope`, `CTL.cutDeg` are
+still worked out for the checks). The tilt ring (`#tiltZone`) stands up the left edge, centred, `min(360px, 60vh)` tall: its marks laid down
+it on the line chart as the turn ring's are across (`yawRingGeo(z, true)` measures its height), a larger tilt below, a drag up or down
+(`sy`, the tilt under the finger staying under it). The turn ring's marks are degrees, 0° … 345° (N, E, S, W gone). Neither ring has a
+`title`: each has a `data-desc`, said in the names' popup (#ringName) when a press is held still on it half a second (`ringDesc`: `arm` on
+press, `cancel` once a drag engages, `lift` hides it 1.5 s after). Every pointer, mouse, touch, click, double click, context menu and wheel
+event on a ring stops there (`ringDesc`'s set-up), so nothing reaches the field: a drag never pans and two quick presses are never the
+field's double click to full screen. Checked with a probe on a phone viewport: a held press says the description, a drag up from 55° tilts
+to 67.7° with the camera unmoved, a double tap and a double click on the turn ring leave full screen off; no page errors. The smoke test
+was not run.
