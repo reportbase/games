@@ -60025,7 +60025,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     }
     const L = { idx: idx || 0, lv, kind, holes, wells }; TT_LAYS.set(key, L); if (TT_LAYS.size > 400) TT_LAYS.delete(TT_LAYS.keys().next().value); return L;
   }
-  const ttLayoutOf = B => { const b = B && B.find(q => q.lay != null); return ttLayout(b ? b.lay : 0, b ? b.tlv : 1, b && b.tk === 'w' ? 'wells' : 'tilt'); };
+  const ttLayoutOf = B => { const b = B && B.find(q => q.lay != null); if (b && b.puz != null) return slPuzLayout(b.puz); return ttLayout(b ? b.lay : 0, b ? b.tlv : 1, b && b.tk === 'w' ? 'wells' : 'tilt'); };
   // the pull of a board's wells on a ball at (x, z), as a slope: −∇h, toward each well's middle (a share, as `SLOPE`'s)
   const gwPull = (L, x, z) => { let px = 0, pz = 0; for (const [wx, wz, A, e] of L.wells || []){ const dx = x - wx, dz = z - wz, q = dx * dx + dz * dz + e * e, f = A / (q * Math.sqrt(q)); px -= f * dx; pz -= f * dz; } return [px, pz]; };
   // (a board's rack worked out once and kept, `TT_RACKS`: a board waiting for its recording is drawn at its rack every frame, Dec 6; each caller is
@@ -60063,7 +60063,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         if (L.wells && L.wells.length) for (const b of B){ if (b.sunk || b.fixed) continue; const [px, pz] = gwPull(L, b.x, b.z); b.vx += wk * G * px * h; b.vz += wk * G * pz * h; }   // (the wells' pull, as a slope's on the centre)
         own(B, h, (b, k) => { const i = open[k], o = L.holes[i]; HOLES[k].r = 0;
           Object.assign(b, { sunk: false, fixed: true, cup: i, x: o[0], z: o[1], hx: o[0], hz: o[1], y: 0, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0 }); if (onDown) onDown(b); },
-          b => { if (onHit) onHit('rail', Math.hypot(b.vx, b.vz)); });
+          b => { if (onHit) onHit('rail', Math.hypot(b.vx, b.vz)); if (L.ditch && !b.fixed){ b.sunk = true; b.vx = b.vz = b.vy = 0; } });   // (a slingshot puzzle's rails take the ball)
         pairs(B, (A, Bb) => { if (onHit) onHit('ball', Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz)); });
       }
     }); } finally { SLOPE = s0; MU = mu0; TRAP = null; }
@@ -60177,6 +60177,48 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      round the tee and takes one that drops, else the one that comes nearest an open hole) fills nearly a hole a throw, so PAR is the board's
      holes and a few throws more (`SL_SLACK`, `slPar`; docs/tables.md). A board no one plays shows that hand throwing (`slRecGen`). Each game's menu switches to the other on the same board. */
   const SL_K = 3, SL_MU = 0.08, SL_V = 14, SL_PULL = 4, SL_T = 10, SL_PREV = 3, SL_STOP = 0.06, SL_SLACK = [3, 3, 3, 2, 2], SL_SPARE = [6, 6, 5, 5, 4], SL_REC_T = 45;
+  /* SLINGSHOT PUZZLES (Dec 6, of five ways on, "2 3": the third, "Hand-made boards with one throw each"): the first boards (`SL_PUZ`, the innermost,
+     as trick shots' challenges are) are made by hand, not from their number: wells, holes, a tee, black balls fixed to the cloth that block the
+     straight way (`block`: held where they stand, as a ball in a hole is), and a few balls to throw. Each has a way the wells' bend is needed for,
+     the rails taking any ball that touches them (`ditch`, drawn red), so no bank off a cushion stands in for the bend. A way is
+     found by searching every throw from its tee in the page's own physics and kept as its solution (`sol`, the throws a board no one plays shows);
+     the search's share of throws that drop (`win`) is how narrow it is (docs/tables.md). Par is a throw a hole; three stars at par, two at one more. */
+  const SL_PUZ = [
+    { name: 'Three in three', text: 'three holes, three wells, three balls', tee: [-8.8, 0], wells: [[-3, 2.5, 0.8], [1.5, -2.5, 0.8], [5.5, 2, 0.8]], holes: [[-3, -3.8], [1.5, 3.8], [8.6, -3.8]], block: [[-3, 1.2], [1.5, -1.2]], throws: 3, win: 9.1, sol: [[9.7007, 4.0182], [6.069, -5.4646], [11.5345, -5.6258]] },
+    { name: 'Between two', text: 'two wells either side of the way, and posts across it: bend round the posts', tee: [-8.8, 0], wells: [[-0.5, -2.6, 0.85], [-0.5, 2.6, 0.85]], holes: [[8, 0]], block: [[4, 0], [4, 0.9], [4, -0.9]], throws: 3, win: 1.35, sol: [[3.7754, 2.743]] },
+    { name: 'Over the wall', text: 'a wall with a gap at the top; the well past it pulls the ball down', tee: [-8.8, -3], wells: [[6, -1.5, 0.85]], holes: [[8.4, -3.8]], block: [[3, -4.55], [3, -3.65], [3, -2.75], [3, -1.85], [3, -0.95], [3, -0.05], [3, 0.85], [3, 1.75]], throws: 3, win: 0.39, sol: [[0.1321, 1.1592]] },
+    { name: 'Round the post', text: 'a post on the well and two more before the hole: bend round them', tee: [-8.8, 0], wells: [[0, 0, 0.7]], holes: [[7, 0]], block: [[0, 0], [3.4, 0.9], [3.4, -0.9]], throws: 3, win: 0.30, sol: [[3.2824, 2.4289]] },
+    { name: 'Come back', text: 'round the well and back over the wall to the hole beside you', tee: [-8.8, -2], wells: [[-4, 2.5, 0.8]], holes: [[-7.2, 2.6]], block: [[-8.8, 0.2], [-7.9, 0.2], [-7, 0.2], [-6.1, 0.2], [-5.2, 0.2]], throws: 3, win: 0.05, sol: [[4.399, 1.5578]] },
+  ];
+  const SL_PUZ_LAYS = new Map();
+  function slPuzLayout(k){
+    let L = SL_PUZ_LAYS.get(k); if (L) return L; const P = SL_PUZ[k], r = TT_R[0];
+    L = { idx: -1 - k, lv: 1, kind: 'wells', puz: k, ditch: true, tee: P.tee, holes: P.holes.map(([x, z]) => [x, z, r]), wells: P.wells.map(([x, z, q]) => [x, z, GW_A(q), GW_EPS]) };
+    SL_PUZ_LAYS.set(k, L); return L;
+  }
+  /* THE TRUE ORBIT BESIDE THE THROW (Dec 6, the second of five ways on: "the true orbit beside the dent"): while a throw is aimed, a second, silver
+     line beside the gold one shows the way a point mass would go about masses that pull as gravity does, GM/r² with nothing softened, no felt and
+     no rolling, from the same place at the speed the ball rolls on with (5/7 of the throw: its slide is spent on the cloth at once) and with the
+     same far pull as the dents give a rolling ball (GM = (5/7)·SL_K·G·A, as A/r² is a dent's pull far from its middle). Near a well the two part:
+     the dent's pull falls to nothing at its middle (softened, ε), the true one grows without bound, so a close pass is swung much harder, and
+     the true orbit closes on itself with no felt to slow it, where the ball's loop shrinks. It goes off the cushions as the ball does and stops at
+     a mass it comes within `SL_TRUE_IN` of. In the menu, kept between visits (`slingshot.orbit`). */
+  const SL_TRUE_IN = 0.25; let SL_TRUE = ARCADE.load('slingshot.orbit', '1') === '1';
+  function slTrue(L, x, z, vx, vz, T, every){
+    const f = 5 / 7, ms = L.wells.map(([wx, wz, A]) => [wx, wz, f * SL_K * G * A]), dt = FRAME / 4, pts = [], xs = LX / 2 - R, zs = LZ / 2 - R;
+    vx *= f; vz *= f;
+    const acc = (x, z) => { let ax = 0, az = 0, near = Infinity; for (const [wx, wz, gm] of ms){ const dx = wx - x, dz = wz - z, d2 = dx * dx + dz * dz, d = Math.sqrt(d2); near = Math.min(near, d); ax += gm * dx / (d2 * d); az += gm * dz / (d2 * d); } return [ax, az, near]; };
+    let [ax, az] = acc(x, z);
+    for (let n = 1; n * dt <= T; n++){
+      vx += ax * dt / 2; vz += az * dt / 2; x += vx * dt; z += vz * dt;
+      if (x > xs){ x = 2 * xs - x; vx = -vx; } else if (x < -xs){ x = -2 * xs - x; vx = -vx; }
+      if (z > zs){ z = 2 * zs - z; vz = -vz; } else if (z < -zs){ z = -2 * zs - z; vz = -vz; }
+      let near; [ax, az, near] = acc(x, z); vx += ax * dt / 2; vz += az * dt / 2;
+      if (n % (4 * every) === 0) pts.push([x, z]);
+      if (near < SL_TRUE_IN){ pts.push([x, z]); break; }
+    }
+    return pts;
+  }
   // where the tee stands: at one end of the table, as far as it can be from the wells and holes
   function slTee(L){
     if (L.tee) return L.tee; let best = null, bs = -1;
@@ -60185,12 +60227,22 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (s > bs){ bs = s; best = [x, z]; } }
     L.tee = best; return best;
   }
-  const slPar = g => ttLayoutOf(g.balls).holes.length + SL_SLACK[ttLv(g.lv) - 1];   // (a hole a throw, as the steady hand mostly does, and a few throws more)
+  const slPuzOf = B => { const b = B && B.find(q => q.puz != null); return b ? b.puz : null; };
+  const slPar = g => ttLayoutOf(g.balls).holes.length + (slPuzOf(g.balls) != null ? 0 : SL_SLACK[ttLv(g.lv) - 1]);   // (a hole a throw, as the steady hand mostly does, and a few throws more)
   const slSupply = L => Math.min(15, L.holes.length + SL_SPARE[ttLv(L.lv) - 1]);
   function rackSling(idx, lvIn){
+    if ((idx || 0) < SL_PUZ.length && lvIn == null) return rackPuz(idx || 0);
     const lv = ttLv(lvIn || levelAt(idx || 0)), L = ttLayout(idx, lv, 'wells'), tee = slTee(L), B = [];
     for (let k = 0; k < slSupply(L); k++){ const face = k % 15 + 1, [tx, tz] = chnTrayAt(k);
       B.push({ ...ballOf(k + 1, k ? tx : tee[0], k ? tz : tee[1]), face, col: COLS[face], stripe: face >= 9, cue: false, lay: idx || 0, tlv: lv, tk: 'w', sunk: k > 0, tray: k > 0 }); }
+    return B;
+  }
+  // a puzzle's rack: its balls to throw (the first on the tee, the rest in the tray), and its black blocking balls, fixed where they stand
+  function rackPuz(k){
+    const P = SL_PUZ[k], L = slPuzLayout(k), B = [];
+    for (let i = 0; i < P.throws; i++){ const face = [1, 2, 3, 5, 6, 7][i % 6], [tx, tz] = chnTrayAt(i);
+      B.push({ ...ballOf(i + 1, i ? tx : L.tee[0], i ? tz : L.tee[1]), face, col: COLS[face], stripe: false, cue: false, lay: -1 - k, tlv: 1, tk: 'w', puz: k, sunk: i > 0, tray: i > 0 }); }
+    P.block.forEach(([x, z], i) => B.push({ ...ballOf(20 + i, x, z), face: 8, col: COLS[8], stripe: false, cue: false, lay: -1 - k, tlv: 1, tk: 'w', puz: k, fixed: true, hx: x, hz: z }));
     return B;
   }
   const slNew = () => Object.assign(ttNew(), { sl: true, throws: 0, drag: null, aimV: null, fly: -1, flyT: 0, tee: 0, path: null, pathKey: '' });
@@ -60233,7 +60285,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function slDone(g){
     const N = g.nine, par = slPar(g); N.over = 1; N.said = 'all ' + ttLayoutOf(g.balls).holes.length + ' holes filled in ' + N.throws + ' throws';
-    if (!g.auto){ N.stars = N.throws <= par ? 3 : N.throws <= par + 2 ? 2 : 1; const k = slKey(g); if (!(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } touch(); }
+    if (!g.auto){ N.stars = N.throws <= par ? 3 : N.throws <= par + (slPuzOf(g.balls) != null ? 1 : 2) ? 2 : 1; const k = slKey(g); if (!(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } touch(); }
   }
   function slLive(g){
     const N = g.nine, now = performance.now(); if (N.over) return;
@@ -60262,8 +60314,10 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function slPreview(g){
     const N = g.nine; if (!N.aimV || N.fly >= 0) return null;
     const key = N.aimV[0].toFixed(2) + ',' + N.aimV[1].toFixed(2); if (key === N.pathKey) return N.path;
-    N.pathKey = key; N.path = slFly(g.balls, ttLayoutOf(g.balls), N.tee, N.aimV[0], N.aimV[1], SL_PREV, 4).pts; return N.path;
+    const L = ttLayoutOf(g.balls), b = g.balls[N.tee];
+    N.pathKey = key; N.path = slFly(g.balls, L, N.tee, N.aimV[0], N.aimV[1], SL_PREV, 4).pts; N.truePath = b ? slTrue(L, b.x, b.z, N.aimV[0], N.aimV[1], SL_PREV, 4) : null; return N.path;
   }
+  const slTruePath = g => SL_TRUE && g.nine.aimV && g.nine.fly < 0 ? (slPreview(g), g.nine.truePath) : null;
   // the steady hand on a board with no table drawn, for the par's measuring
   function slAuto(idx, lv){
     const B = rackSling(idx, lv), L = ttLayoutOf(B), g = { balls: B, lv, idx, auto: true, rot: B.map(() => [0, 0, 0, 1]), nine: Object.assign(slNew(), { kind: 'sling' }) };
@@ -60273,13 +60327,14 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     return { throws: g.nine.throws, filled: B.filter(b => b.cup != null).length, holes: L.holes.length, ok: !ttOpen(B, L).length };
   }
   function* slRecGen(idx){
-    const lv = ttLv(levelAt(idx)), B0 = rackSling(idx, lv), B = B0.map(b => ({ ...b })), L = ttLayoutOf(B), n = B.length, frames = [], heights = [], zero = new Float32Array(n);
+    const lv = ttLv(levelAt(idx)), B0 = idx < SL_PUZ.length ? rackPuz(idx) : rackSling(idx, lv), B = B0.map(b => ({ ...b })), L = ttLayoutOf(B), n = B.length, frames = [], heights = [], zero = new Float32Array(n);
     const g = { balls: B, lv, idx, auto: true, rot: B.map(() => [0, 0, 0, 1]), nine: Object.assign(slNew(), { kind: 'sling' }) };
     const snap = () => { const f = new Float32Array(2 * n); B.forEach((b, k) => { const gone = b.sunk && !b.tray; f[2 * k] = gone ? NaN : b.x; f[2 * k + 1] = gone ? NaN : b.z; }); return f; };
     const hold = s => { for (let k = 0; k < s * 60; k++){ frames.push(snap()); heights.push(zero); } };
     hold(0.6);
     while (!g.nine.over && frames.length < SL_REC_T * 60){
-      const it = slAim(B, L, g.nine.tee, idx + 7 * g.nine.throws); let s; do { s = it.next(); if (!s.done) yield; } while (!s.done);
+      const pz = slPuzOf(B), sol = pz != null && SL_PUZ[pz].sol ? SL_PUZ[pz].sol[g.nine.throws] : null;
+      let s = { value: sol ? { vx: sol[0], vz: sol[1] } : null }; if (!sol){ const it = slAim(B, L, g.nine.tee, idx + 7 * g.nine.throws); do { s = it.next(); if (!s.done) yield; } while (!s.done); }
       slThrow(g, s.value.vx, s.value.vz);
       for (let f = 0; g.nine.fly >= 0 && frames.length < SL_REC_T * 60; f++){ g.nine.flyT += FRAME; ttFrame(B, L, [0, 0], null, null, true); frames.push(snap()); heights.push(zero);
         const b = B[g.nine.fly]; if (b.fixed || b.sunk || g.nine.flyT > SL_T || (g.nine.flyT > 0.5 && Math.hypot(b.vx, b.vz) < SL_STOP)) slNext(g); if (f % 30 === 29) yield; }
@@ -60289,8 +60344,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function slTitle(g){
     const N = g.nine, b = BEST[slKey(g)], L = ttLayoutOf(g.balls), n = L.holes.length, left = g.balls.filter(q => q.tray).length + (N.fly < 0 && !N.over ? 1 : 0);
-    return 'Slingshot — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.said + ', tap to play again'
-      : !N.started ? 'drag back from anywhere and let go to throw the ball on the tee; the dark dents bend its way: drop a ball in every hole, a hole takes one'
+    const pz = slPuzOf(g.balls), P = pz != null ? SL_PUZ[pz] : null;
+    return (P ? 'Slingshot puzzle ' + (pz + 1) + ' of ' + SL_PUZ.length + ': ' + P.name + ' · ' : 'Slingshot — level ' + g.lv + ' · ') + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.said + ', tap to play again'
+      : !N.started ? (P ? P.text + '; drag back and let go to throw' : 'drag back from anywhere and let go to throw the ball on the tee; the dark dents bend its way: drop a ball in every hole, a hole takes one')
       : N.down + ' of ' + n + ' holes filled · ' + N.throws + ' throws · ' + left + ' balls left')
       + ' · par ' + slPar(g) + ' throws' + (b ? ' · best ' + starStr(b) : '');
   }
@@ -61418,7 +61474,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function liveView(g){
     if (g.rp) return rpView(g);
     let pos = g.balls.map(b => b.sunk ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [b.x, b.z, b.ditch ? BWL_SINK : b.cup != null ? TT_SIT : 0]);   // (the tilt table: a ball in a hole sits in it, `cup`, Dec 6)   // (domino chains: a ball in the tray is drawn on the rail)   // (bowling: a ball in the ditch lies sunk in it)
-    if (g.nine && g.nine.rt) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, slPath: g.nine.sl ? slPreview(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
+    if (g.nine && g.nine.rt) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, slPath: g.nine.sl ? slPreview(g) : null, slTrue: g.nine.sl ? slTruePath(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
     if (g.anim){
       const an = g.anim, fr = an.s.frames, el = (performance.now() - an.t0) / 1000, k = Math.min(fr.length - 1, Math.floor(el * 60));
       soundsTo(an, el);
@@ -61591,8 +61647,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       const t = V.tilt, m = t ? Math.hypot(t[0], t[1]) : 0;
       if (m > 0){ const len = 1 + 5 * m / TT_MAX, n = Math.round(len / 0.45); for (let k = 1; k <= n; k++){ const f = k * 0.45; out.push({ kind: 'tsDot', u: Ub(t[0] / m * f), v: Vb(t[1] / m * f), scale: Sb(0.16 + 0.1 * k / n), lift: Sb(0.16), color: GOLD }); } }
       // (the slingshot: its tee ringed, and the throw being aimed as gold dots along the way the wells will bend it, fading as it goes)
+      if ((M() || {}).key === 'sling' && ttLayoutOf(V.B).ditch) for (const [x, z, sx, sz] of [[0, -LZ / 2 + 0.05, LX, 0.1], [0, LZ / 2 - 0.05, LX, 0.1], [-LX / 2 + 0.05, 0, 0.1, LZ], [LX / 2 - 0.05, 0, 0.1, LZ]])
+        out.push({ kind: 'tsBox', u: Ub(x), v: Vb(z), scale: Sb(1), sx, sy: 0.02, sz, lift: Sb(0.13), color: 0xb03a2e });   // (a puzzle's rails take the ball: a red edge)
       if ((M() || {}).key === 'sling'){ const [tx, tz] = slTee(ttLayoutOf(V.B)); out.push({ kind: 'tsRing', u: Ub(tx), v: Vb(tz), scale: Sb(2 * R + 0.5), lift: Sb(0.14), color: GOLD });
-        if (V.slPath) V.slPath.forEach(([x, z], k, a) => { if (k) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(0.22 - 0.12 * k / a.length), lift: Sb(0.16), color: GOLD }); }); }
+        if (V.slPath) V.slPath.forEach(([x, z], k, a) => { if (k) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(0.22 - 0.12 * k / a.length), lift: Sb(0.16), color: GOLD }); });
+        if (V.slTrue) V.slTrue.forEach(([x, z], k, a) => { if (k) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(0.14 - 0.06 * k / a.length), lift: Sb(0.155), color: 0xc9d2dc }); }); }   // (the true orbit, silver)
     }
     const ch = V.ch;
     if (ch && ch.zone){ const [x, z, r] = ch.zone; out.push({ kind: 'tsZone', u: Ub(x), v: Vb(z), scale: Sb(2 * r), color: GOLD }, { kind: 'tsZoneFill', u: Ub(x), v: Vb(z), scale: Sb(2 * r), color: GOLD }); }
@@ -62566,8 +62625,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (const [x, y] of [[0.56, 0.48]]) for (let k = 0; k < 4; k++){ ctx.fillStyle = ['#1d6b52', '#14503d', '#0c3628', '#051c14'][k]; ctx.beginPath(); ctx.arc(sz * x, sz * y, sz * (0.18 - 0.04 * k), 0, 7); ctx.fill(); }
       ctx.strokeStyle = 'rgba(227,195,59,0.9)'; ctx.lineWidth = Math.max(1, sz / 36); ctx.setLineDash([sz / 30, sz / 30]); ctx.beginPath(); ctx.moveTo(sz * 0.14, sz * 0.5); ctx.bezierCurveTo(sz * 0.5, sz * 0.15, sz * 0.85, sz * 0.5, sz * 0.56, sz * 0.72); ctx.bezierCurveTo(sz * 0.35, sz * 0.85, sz * 0.3, sz * 0.55, sz * 0.5, sz * 0.4); ctx.stroke(); ctx.setLineDash([]);
       dot(ctx, sz * 0.14, sz * 0.5, sz * 0.045, '#e3c33b'); },
-    menuMore: () => [{ label: 'Play this board by tilting', title: 'Gravity wells: the same wells and holes, the balls rolled by tilting the table.', on(){ try { window.setFieldApp(app.wells); } catch {} } }],
-    debug: { rackSling, ttLayout, ttLayoutOf, ttFrame, slTee, slSupply, slFly, slAim, slThrow, slNext, slLive, slAim1, slLetGo, slPreview, slAuto, slRecGen, slTitle, slNew, SL_K, SL_MU, SL_V, SL_PULL, SL_T, SL_SLACK, SL_SPARE, slPar } });
+    menuMore: () => [{ label: () => 'True orbit beside the throw: ' + (SL_TRUE ? 'on' : 'off'), title: 'While you aim, a silver line beside the gold one: the way a point mass would go under true gravity (inverse square, nothing softened, no felt), to compare with the dented cloth.', on(){ SL_TRUE = !SL_TRUE; ARCADE.save('slingshot.orbit', SL_TRUE ? '1' : '0'); touch(); } },
+                     { label: 'Play this board by tilting', title: 'Gravity wells: the same wells and holes, the balls rolled by tilting the table.', on(){ try { window.setFieldApp(app.wells); } catch {} } }],
+    debug: { rackSling, rackPuz, slPuzLayout, SL_PUZ, slTrue, slTruePath, ttLayout, ttLayoutOf, ttFrame, slTee, slSupply, slFly, slAim, slThrow, slNext, slLive, slAim1, slLetGo, slPreview, slAuto, slRecGen, slTitle, slNew, SL_K, SL_MU, SL_V, SL_PULL, SL_T, SL_SLACK, SL_SPARE, slPar } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
     level: 'How steady the computer\'s hand is, how many shots it tries and how far your own ball is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The ten balls on their places, your shot.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);

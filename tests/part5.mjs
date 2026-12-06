@@ -1892,6 +1892,18 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       out.orbit = Math.abs(turn) > 2 * Math.PI;
       out.auto = [1, 3, 5].map(lv => { const a = D.slAuto(70 + lv, lv); return a.ok && a.throws <= a.holes + 2; }).join();
       out.menu = [A.menu && JSON.stringify(A.menu.length), !!window.FIELD_APPS.find(a => a.id === 'gravitywells')].join();
+      // (Dec 6, "2 3": the true orbit beside the throw: a point mass started at the circle's speed about one mass stays on its circle, and the
+      //  ball on the dented felt thrown the same way spirals in)
+      const one = { ...L, holes: [], wells: [w] }, r0 = 3, gm = 5 / 7 * D.SL_K * 154 * w[2], v0 = Math.sqrt(gm / r0) / (5 / 7);
+      const tp = D.slTrue(one, w[0] + r0, w[1], 0, v0, 3, 1), rs = tp.map(([x, z]) => Math.hypot(x - w[0], z - w[1]));
+      const bp = D.slFly([{ ...B[0], x: w[0] + r0, z: w[1], sunk: false, tray: false, fixed: false }], one, 0, 0, v0, 6, 4).pts, rb = bp.map(([x, z]) => Math.hypot(x - w[0], z - w[1]));
+      out.trueOrbit = [tp.length > 30, Math.max(...rs) < 3.15 && Math.min(...rs) > 2.85, rb[rb.length - 1] < 2.6].join();
+      // (the puzzles: each one's kept solution drops a ball a throw on a fresh rack, and with the wells taken away its first throw does not)
+      out.puz = D.SL_PUZ.map((P, k) => { const play = off => { const B2 = D.rackPuz(k), L2 = { ...D.ttLayoutOf(B2), ...(off ? { wells: [] } : {}) }; let n = 0;
+        for (const sv of P.sol || []){ const t = B2.findIndex(b => !b.sunk && !b.fixed), r = D.slFly(B2, L2, t, sv[0], sv[1], D.SL_T, 0); if (r.cup == null) break; n++; const hl = L2.holes[r.cup];
+          Object.assign(B2[t], { fixed: true, cup: r.cup, x: hl[0], z: hl[1], hx: hl[0], hz: hl[1] }); const nx = B2.findIndex(b => b.tray); if (nx >= 0) Object.assign(B2[nx], { sunk: false, tray: false, x: L2.tee[0], z: L2.tee[1] }); if (off) break; }
+        return n; };
+        return (play(false) === P.holes.length) + ':' + (k === 0 || play(true) === 0); }).join(' ');   // (the first, the warm-up, can be done straight)
       return out; });
     const gS = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); if (!g) return null; const N = g.nine;
       return { throws: N.throws, fly: N.fly, tee: N.tee, aim: N.aimV && N.aimV.slice(), path: (D.slPreview(g) || []).length, title: window.getFieldApp().cellTitle(L.c, L.r) }; });
@@ -1907,11 +1919,11 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const sThr = await gS();
     let sNext = null; for (let k = 0; k < 80; k++){ sNext = await gS(); if (sNext && sNext.fly < 0 && sNext.tee !== sThr.tee) break; await frame(page, 250); }
     const srec = await page.evaluate(() => { const D = window.getFieldApp()._debug, R = D.nineRecSoon(9, true), V = R && D.shownOf(R); return [!!R, R && R.S.kind, !!V && V.pos.filter(Boolean).length > 3].join(); });
-    const ok = sl && sl.app && sl.rack === 'true,true,true,true' && sl.bend && sl.orbit && sl.auto === 'true,true,true' && s0 && s0.throws === 0 && sTap && sTap.throws === 0
+    const ok = sl && sl.app && sl.rack === 'true,true,true,true' && sl.bend && sl.orbit && sl.auto === 'true,true,true' && sl.trueOrbit === 'true,true,true' && /^(true:true ?)+$/.test(sl.puz) && s0 && s0.throws === 0 && sTap && sTap.throws === 0
       && sAim && sAim.aim && sAim.aim[0] > 3 && Math.abs(sAim.aim[1]) < 0.5 * sAim.aim[0] && sAim.path > 5 && sThr && sThr.throws === 1 && sThr.fly >= 0
       && sNext && sNext.fly < 0 && sNext.tee !== sThr.tee && /^Slingshot — level \d · \d+ of \d+ holes filled · 1 throws/.test(sNext.title) && srec === 'true,sling,true';
     if (!ok) failures.push('[slingshot] ' + JSON.stringify({ sl, s0, sTap, sAim, sThr, sNext, srec }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} slingshot: the rack on the tee and in the tray, a throw past a well bent and a slow one carried round it, the steady hand fills every hole at levels 1, 3, 5, a press let go throws nothing, a real drag back aims the other way with its way dotted and letting go throws, the next ball onto the tee, a board no one plays is a recording`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} slingshot: the rack on the tee and in the tray, a throw past a well bent and a slow one carried round it, the steady hand fills every hole at levels 1, 3, 5, a press let go throws nothing, a real drag back aims the other way with its way dotted and letting go throws, the next ball onto the tee, a board no one plays is a recording; the true orbit on its circle while the ball spirals in; every puzzle solved by its kept throws, and not with the wells taken away (${sl && sl.puz})`);
   }
 
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the

@@ -2349,3 +2349,28 @@ game's menu switches to the other on the board you are on ("Play this board as a
   game's `aimEnd` is called when the finger lets go (`onPanEnd`) and after a tap. The smoke test's part 5 checks it ("slingshot"): the rack, a throw
   bent past a well and a slow one carried round it, the steady hand at levels 1, 3, 5, a real drag back aimed the other way with its way dotted, the
   let-go throwing, the next ball onto the tee, the recording.
+
+### The slingshot: the true orbit beside the throw, and puzzles (Dec 6)
+Offered five ways on after the slingshot, the owner chose "2 3": the true orbit beside the dent, and hand-made puzzles.
+- **The true orbit** (`slTrue`, `slTruePath`; menu "True orbit beside the throw: on/off", kept as `slingshot.orbit`, on at first). While a throw
+  is aimed, a silver dotted line runs beside the gold one. It is the way a point mass would go under true gravity: GM/r² from each well, nothing
+  softened, no felt, no rolling, stepped by leapfrog at a quarter of the table's tick. It starts at the ball's rolling speed (5/7 of the throw:
+  the slide is spent on the cloth at once), and GM = (5/7)·SL_K·G·A, so far from a well the two pull alike. It goes off the cushions as the ball
+  does and stops within 0.25 of a mass. What it shows: near a well the dent's pull falls to nothing at the middle (softened by ε) where the true
+  pull grows without bound, so a close pass is swung far harder; and a true orbit keeps its size, where the ball's loop shrinks on the felt.
+  Checked: started at the circle's speed 3 units from a well, the true orbit stays between 2.85 and 3.15 for 3 s, while the ball thrown the
+  same way spirals in (under 2.6 within 6 s).
+- **Puzzles** (`SL_PUZ`, `rackPuz`, `slPuzLayout`): the first five boards (the innermost, as trick shots' challenges are) are made by hand:
+  wells, holes, a tee, black balls fixed to the cloth that block the straight way (`block`), three balls to throw. Par is a throw a hole; three
+  stars at par, two at one more. The title names the puzzle and says what to do.
+- **The rails take the ball** in a puzzle (`ditch`, drawn as a red edge): a ball that touches a rail is gone. First built without it, every
+  puzzle could be solved about as often with the wells taken away as with them, by banking off a cushion (e.g. "Over the wall" 6.3% of all
+  throws with the wells, 0.8% without). With the rails taking the ball, four of the six first designs could not be solved at all without the
+  wells. "Come back" (round the well and back over a wall to a hole beside the tee) had no solution until its well was moved to (−4, 2.5).
+  "Slalom" went as often without the wells as with them however its posts were placed, so it was left out.
+- Each puzzle's solution (`sol`) was found by trying 720 directions × 24 strengths from its tee in the page's own physics, hole by hole. It
+  takes the throw with the most neighbouring throws that also drop into the same hole, so it sits in the middle of its window, not on an edge.
+  A board no one plays shows these throws. The share of all throws that drop is how narrow each puzzle is (below).
+  Shares of all throws that drop, first hole: Three in three 9.1%, Between two 1.35%, Over the wall 0.39%, Round the post 0.30%, Come back
+  0.05% (`win`); each kept solution replays to a ball a hole on a fresh rack. The first, Three in three, is the warm-up: its first hole
+  can be reached with no well (the smoke test's "not without the wells" covers the other four).
