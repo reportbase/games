@@ -60061,6 +60061,38 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (m > 1){ tx /= m; tz /= m; }
     N.tilt = [tx * TT_MAX, tz * TT_MAX]; N.aimAt = [x, z];
   }
+  /* THE DEVICE'S OWN TILT (Dec 6: "Add the option to use the devices tilt if available."): on a phone or tablet with a tilt sensor, the menu's
+     "Tilt with the device" reads it (`deviceorientation`; on iOS it asks leave first, from the press on the menu item). The way the device is held
+     when it is turned on is level (`TTD.zero`, and again by "Level the device here"); tipped from there, the table tips the same way on the
+     screen: the screen's right and up made the table's by the camera's facing, so the balls roll toward the low edge of the device whichever way
+     the view is turned; steeper as it is tipped further, the most at `TTD_FULL` degrees. A press on the table still tilts it until the device
+     moves again. Kept between visits (`tilttable.device`). */
+  const TTD = { on: false, listening: false, zero: null, last: null, asked: false }, TTD_FULL = 20;
+  const ttdCan = () => typeof window !== 'undefined' && 'DeviceOrientationEvent' in window && (('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0);
+  function ttdRead(e){
+    if (e.beta == null || e.gamma == null) return;
+    TTD.last = [e.beta, e.gamma]; if (!TTD.on) return;
+    if (!TTD.zero) TTD.zero = TTD.last.slice();
+    let g = null; try { g = liveGame(); } catch {} if (!g || !g.nine || g.nine.kind !== 'tilt' || g.nine.over) return;
+    const rad = Math.PI / 180, dx = Math.sin((e.gamma - TTD.zero[1]) * rad), dy = -Math.sin((e.beta - TTD.zero[0]) * rad);
+    const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) * rad, c = Math.cos(ang), s = Math.sin(ang);
+    const sx = dx * c - dy * s, sy = dx * s + dy * c, mag = Math.hypot(sx, sy), N = g.nine;
+    if (mag < Math.sin(1.5 * rad)){ N.tilt = [0, 0]; N.aimAt = null; return; }
+    let gx = sx, gz = sy;
+    try { const W = window.FIELD_WORLD, me = W.camera.matrixWorld.elements, rx = me[0], rz = me[2], fx = -me[8], fz = -me[10], rl = Math.hypot(rx, rz) || 1, fl = Math.hypot(fx, fz) || 1;
+      gx = (rx / rl) * sx + (fx / fl) * sy; gz = (rz / rl) * sx + (fz / fl) * sy; } catch {}
+    const k = Math.min(1, mag / Math.sin(TTD_FULL * rad)) * TT_MAX, gl = Math.hypot(gx, gz) || 1;
+    N.tilt = [-gx / gl * k, -gz / gl * k]; N.aimAt = null;   // (the world's x and z run to the table's −x and −z: Ub, Vb)
+    if (!N.started){ N.started = true; N.last = performance.now(); }
+  }
+  async function ttdSet(on){
+    if (on && !TTD.asked && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+      TTD.asked = true; try { if ((await DeviceOrientationEvent.requestPermission()) !== 'granted') on = false; } catch { on = false; } }
+    TTD.on = !!on; TTD.zero = TTD.last ? TTD.last.slice() : null; ARCADE.save('tilttable.device', TTD.on ? '1' : '0');
+    if (TTD.on && !TTD.listening){ TTD.listening = true; addEventListener('deviceorientation', ttdRead); }
+    touch();
+  }
+  if (ttdCan() && ARCADE.load('tilttable.device', '0') === '1' && !(typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function')) setTimeout(() => ttdSet(true), 0);   // (after the page's start: iOS asks leave again each visit, from a press)
   // the steady hand on a board with no table drawn, for the par's measuring: its time to clear, or null
   function ttAuto(idx, lv, maxT = 240){
     const B = rackTilt(idx, lv), L = ttLayoutOf(B), N = ttNew();
@@ -61362,6 +61394,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (const [x, z] of bpPostsOf(V.B)) out.push({ kind: 'tsPost', u: Ub(x), v: Vb(z), scale: Sb(1), sx: 2 * BP_BR, sy: CUSH_H * 1.1, sz: 2 * BP_BR, color: 0x1c1c20 });
     }
     if ((M() || {}).key === 'tilt'){   // (the tilt table: its holes, and the way down as gold dots from the middle, longer the steeper, Dec 6)
+      // (and its cloth as a slab of its own, under the level board's own picture until the table tips: then it stands tipped over it, `tiltItems`)
+      if (V.tilt && (V.tilt[0] || V.tilt[1])) out.push({ kind: 'tsBox', u: Ub(0), v: Vb(0), scale: Sb(1), sx: LX, sy: 0.04, sz: LZ, lift: Sb(-0.05), color: CLOTH });
       for (const [x, z, r] of ttLayoutOf(V.B).holes) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * r), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * r + 0.3), color: 0x9aa4ae });
       const t = V.tilt, m = t ? Math.hypot(t[0], t[1]) : 0;
       if (m > 0){ const len = 1 + 5 * m / TT_MAX, n = Math.round(len / 0.45); for (let k = 1; k <= n; k++){ const f = k * 0.45; out.push({ kind: 'tsDot', u: Ub(t[0] / m * f), v: Vb(t[1] / m * f), scale: Sb(0.16 + 0.1 * k / n), color: GOLD }); } }
@@ -61388,7 +61422,28 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       out.push({ kind, u: Ub(V.pos[i][0]), v: Vb(V.pos[i][1]), scale: Sb(2 * R + 0.36), color: col });
     }
     if (V.cue) cueItems(out, V);
+    if ((M() || {}).key === 'tilt' && V.tilt) tiltItems(out, V.tilt);
     return out;
+  }
+  /* THE TABLE TIPPED AS YOU TILT IT (Dec 6: "Can you change the table itself to show the tilt?"): every piece the tilt table draws (its cloth slab,
+     its cushions and frame, its holes, its balls, the downhill dots) is raised and turned as one tabletop turned about the line across the way
+     down: a piece at p from the middle stands (d·p)·sin θ lower, d the way down, and a flat piece is turned by the same turn (a ball only raised:
+     its own turn is its roll). Drawn `TT_SHOW` times as steep as it is played (at full tilt about 8.5° against 3.4°), so a few degrees can be seen;
+     the whole tabletop raised by what its low edge drops, so it rests on the board's own level picture at its lowest edge and rises from there. */
+  const TT_SHOW = 2.5;
+  function tiltItems(out, t){
+    const m = Math.hypot(t[0], t[1]); if (!(m > 1e-6)) return;
+    const du = t[0] / m, dv = t[1] / m, th = Math.atan(m * TT_SHOW), si = Math.sin(th), sn = Math.sin(th / 2), cs = Math.cos(th / 2);
+    const q = [dv * sn, 0, -du * sn, cs], h0 = (Math.abs(du) * BW / 2 + Math.abs(dv) * BH / 2) * si;
+    const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+                           a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+    for (const it of out){
+      const x = (it.u == null ? 0.5 : it.u) * BW - BW / 2, z = (it.v == null ? 0.5 : it.v) * BH - BH / 2;
+      it.lift = (it.lift || 0) + Sb(h0 - (du * x + dv * z) * si);
+      if (/^tsB\d/.test(it.kind)) continue;
+      const q0 = it.rot || (it.yaw ? [0, Math.sin(-it.yaw / 2), 0, Math.cos(-it.yaw / 2)] : null);
+      it.rot = q0 ? mul(q, q0) : q; delete it.yaw;
+    }
   }
   /* A SHORT TRAIL behind each moving ball (Oct 22, "1,2,5"): where it was 40, 80 … 200 ms ago, each a little smaller, in its
      colour, left out where it has hardly moved. */
@@ -62221,6 +62276,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         { label: DL.item.label, title: o.level, on(){ DL.item.on(); m.games.clear(); RECS.clear(); RECS_N.clear(); NREC.clear(); touch(); } },
         SND.item,
         ...rpMenu(),
+        ...(o.menuMore ? o.menuMore() : []),
         { label: () => 'Paths: ' + SET.paths, title: 'The shot seen ahead: every ball\'s way, the white\'s alone, or only the aim to the first ball.', on(){ SET.paths = { all: 'cue', cue: 'off', off: 'all' }[SET.paths]; ARCADE.save('trickshots.paths', SET.paths); GAMES.forEach(g => { g.dirty = true; }); touch(); } },
       ]}],
       cellTitle(c, r){
@@ -62295,7 +62351,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       ctx.fillStyle = '#07090c'; for (const [x, y] of [[0.3, 0.32], [0.62, 0.66], [0.82, 0.34]]){ ctx.beginPath(); ctx.arc(sz * x, sz * y, sz * 0.05, 0, 7); ctx.fill(); }
       const cols = ['#e3c33b', '#2f5fd0', '#d23a2f', '#6b3fa0', '#e0782a', '#2e8b57', '#7a2f2a'];
       [[0.2, 0.6], [0.42, 0.44], [0.5, 0.7], [0.66, 0.42], [0.76, 0.6], [0.36, 0.7], [0.56, 0.3]].forEach(([x, y], k) => dot(ctx, sz * x, sz * y, sz * 0.035, cols[k])); },
-    debug: { rackTilt, ttLayout, ttLayoutOf, ttFrame, ttBot, ttLive, ttAim, ttAuto, ttRecGen, ttTitle, ttDone, ttNew, TT_N, TT_H, TT_R, TT_MAX, TT_PAR } });
+    menuMore: () => ttdCan() ? [{ label: () => 'Tilt with the device: ' + (TTD.on ? 'on' : 'off'), title: 'Tip the phone or tablet to tilt the table; the way you hold it when you turn this on is level.', on(){ ttdSet(!TTD.on); } },
+                                { label: 'Level the device here', title: 'Take the way you hold the device now as level.', on(){ if (TTD.last) TTD.zero = TTD.last.slice(); } }] : [],
+    debug: { rackTilt, ttLayout, ttLayoutOf, ttFrame, ttBot, ttLive, ttAim, ttAuto, ttRecGen, ttTitle, ttDone, ttNew, tiltItems, ttdRead, ttdSet, TTD, TT_N, TT_H, TT_R, TT_MAX, TT_PAR, TT_SHOW } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
     level: 'How steady the computer\'s hand is, how many shots it tries and how far your own ball is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The ten balls on their places, your shot.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);

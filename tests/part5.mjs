@@ -1788,7 +1788,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     current = 'tilttable';
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'tilttable')));
     await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
-    const tt = await page.evaluate(() => {
+    const tt = await page.evaluate(async () => {
       const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Tilt table' && A.id === 'tilttable' };
       out.lays = [1, 2, 3, 4, 5].map(lv => { const B = D.rackTilt(80 + lv, lv), L = D.ttLayoutOf(B); let md = 99, bd = 99;
         for (let i = 0; i < L.holes.length; i++) for (let j = i + 1; j < L.holes.length; j++) md = Math.min(md, Math.hypot(L.holes[i][0] - L.holes[j][0], L.holes[i][1] - L.holes[j][1]));
@@ -1805,6 +1805,18 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       out.auto = [1, 3, 5].map(lv => { const a = D.ttAuto(90 + lv, lv); return a.t != null && a.down === a.n; }).join();
       const g = { idx: 1, lv: 2, auto: false, balls: D.rackTilt(1, 2), nine: D.ttNew() }; g.nine.t = 12; g.balls.forEach(b => { b.sunk = true; });
       D.ttDone(g); out.done = [g.nine.over, g.nine.stars].join();
+      // (Dec 6: "Can you change the table itself to show the tilt?"): tipped toward +x, the far end's pieces stand lower than the near end's and
+      // a flat piece is turned, a ball only raised
+      const its = [{ kind: 'tsDot', u: D.Ub(-8), v: D.Vb(0), scale: 0.01 }, { kind: 'tsDot', u: D.Ub(8), v: D.Vb(0), scale: 0.01 }, { kind: 'tsB3', u: D.Ub(0), v: D.Vb(0), scale: 0.01, lift: 0.02 }];
+      D.tiltItems(its, [D.TT_MAX, 0]); out.tipped = [its[0].lift > its[1].lift + 0.01, its[1].lift >= -1e-9, !!its[0].rot && its[0].rot[2] < 0, !its[2].rot, its[2].lift > 0.02].join();
+      // (Dec 6: "Add the option to use the devices tilt if available."): the device's tilt, leave given, level where it is held when turned on, then
+      // its right edge down tilts the table toward the screen's right
+      const T = D.TTD, wasOn = T.on, L2 = D.LIVE, g2 = L2 && D.gameAt(L2.c, L2.r);
+      if (g2){ DeviceOrientationEvent.requestPermission = async () => 'granted'; const ev = (beta, gamma) => window.dispatchEvent(Object.assign(new Event('deviceorientation'), { beta, gamma, alpha: 0 }));
+        ev(40, 0); await D.ttdSet(true); ev(40, 0); const lv0 = g2.nine.tilt.join(); ev(40, 15); const tl = g2.nine.tilt.slice();
+        const me = window.FIELD_WORLD.camera.matrixWorld.elements, want = [-me[0], -me[2]];   // (the screen's right on the table: the world's right turned to the table's axes)
+        out.device = [lv0 === '0,0', (tl[0] * want[0] + tl[1] * want[1]) > 0.03, g2.nine.started].join();
+        await D.ttdSet(wasOn); g2.nine.tilt = [0, 0]; g2.nine.started = false; }
       return out; });
     const gT = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { started: g.nine.started, t: g.nine.t, tilt: g.nine.tilt.slice(), title: window.getFieldApp().cellTitle(L.c, L.r) } : null; });
     const tp = await page.evaluate(() => { const D = window.getFieldApp()._debug, W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), L = window.LAB;
@@ -1816,9 +1828,9 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     await page.mouse.up();
     const rec = await page.evaluate(() => { const D = window.getFieldApp()._debug, R = D.nineRecSoon(9, true), V = R && D.shownOf(R); return [!!R, R && R.S.kind, !!V && V.pos.length > 9].join(); });
     const ok = tt && tt.app && /^8:10:true 7:14:true 6:18:true 6:24:true 5:30:true$/.test(tt.lays) && tt.downhill && tt.rest && tt.drop === 'true,true,true' && tt.auto === 'true,true,true'
-      && tt.done === '1,3' && t0 && !t0.started && t1 && t1.started && t1.t > 0.5 && t1.tilt[0] > 0.02 && Math.abs(t1.tilt[1]) < t1.tilt[0] && /^Tilt table — level \d · \d+ of \d+ down/.test(t1.title) && /^true,tilt,true$/.test(rec);
+      && tt.done === '1,3' && tt.tipped === 'true,true,true,true,true' && tt.device === 'true,true,true' && t0 && !t0.started && t1 && t1.started && t1.t > 0.5 && t1.tilt[0] > 0.02 && Math.abs(t1.tilt[1]) < t1.tilt[0] && /^Tilt table — level \d · \d+ of \d+ down/.test(t1.title) && /^true,tilt,true$/.test(rec);
     if (!ok) failures.push('[tilttable] ' + JSON.stringify({ tt, t0, t1, rec }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} tilt table: holes and balls by level (holes:balls:apart ${tt && tt.lays}), the tilt rolls the balls downhill and a level table lets them stop, a ball over a hole drops into it, the steady hand clears boards at levels 1, 3, 5, all down three stars inside par, a real drag tilts the board toward the finger and starts the clock, a board no one plays is a recording`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} tilt table: holes and balls by level (holes:balls:apart ${tt && tt.lays}), the tilt rolls the balls downhill and a level table lets them stop, a ball over a hole drops into it, the steady hand clears boards at levels 1, 3, 5, all down three stars inside par, the table drawn tipped, the device's tilt read, a real drag tilts the board toward the finger and starts the clock, a board no one plays is a recording`);
   }
 
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the

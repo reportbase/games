@@ -1795,6 +1795,27 @@ hold, on a table with the board's holes (`withTable({ pockets: … })`, each hol
   probe on a 1000 × 760 window the balls ran to the low corner under the gold dots and lay in their holes. Not tried with a real finger. Part 5 run whole: the tilt table's check passed; the one failure was
   "pool: the shot seen as far as the aim reaches", which fails alike on `main` (see bagatelle's note above in this file's history, #374).
 
+**The table tipped, and the device's own tilt** (Dec 6: "Add the option to use the devices tilt if available.    Can you change the table itself to
+show the tilt?").
+- *The table drawn tipped* (`tiltItems`, at the end of `itemsOf` while the board you are on is tilted): a cloth slab of its own (a `tsBox`
+  LX × LZ, under the board's own level picture until the table tips) and every piece on it, cushions, frame, holes, balls, the downhill dots,
+  are raised and turned as one tabletop turned about the line across the way down: a piece at p from the middle stands (d·p)·sin θ lower, d the
+  way down; a flat piece turned by the same turn (composed with its own `rot`, or its `yaw` made one), a ball only raised (its turn is its roll).
+  The whole raised by what its low edge drops, so it rests on the level picture at its lowest edge and rises from there. Drawn `TT_SHOW` (2.5)
+  times as steep as it is played: at full tilt 8.5° against 3.4°, which would hardly show. The items' `lift` and `rot` are the field's own (Oct 9,
+  Oct 22), so nothing in the field changed. A board no one plays is drawn level.
+- *The device* (`TTD`, `ttdRead`, `ttdSet`): on a touch device with `DeviceOrientationEvent` the menu has "Tilt with the device: on/off" and
+  "Level the device here". On, it asks leave where the browser wants it (`DeviceOrientationEvent.requestPermission`, iOS, from the press on the
+  menu item; refused, it stays off), takes the way the device is held as level, and from each reading: its tip from level (gamma across, beta
+  up the screen, turned by `screen.orientation.angle` for landscape) is a way on the screen, made the table's by the camera's right and facing
+  (`camera.matrixWorld`, the world's x and z running to the table's −x and −z), as steep as `TT_MAX` at 20° (`TTD_FULL`), level within 1.5°. The
+  first reading starts the clock as a first press does; a press on the table still tilts it until the device moves again. Kept between visits
+  (`tilttable.device`), turned on again at load where no leave is needed. In a probe (a phone's window, readings sent as events): level at the
+  zero, the right edge 15° down tilting the table 0.045 toward the screen's right, the top raised 15° tilting it 0.045 toward the player.
+- *Tested* (part 5, "tilt table"): the far end of a table tipped toward it stands lower and its flat pieces turned, a ball only raised; the
+  device's tilt (leave given) level at the zero and its right edge down tilting the table toward the screen's right, starting the clock. In a
+  probe on a phone's window the slab stood tipped, its near edge up and the balls in the low far corner. Not tried on a real phone.
+
 ## Zero-g pool (Nov 29)
 Tom: "What about a 3d situation", then "Zero-g cube" of three offered (a cube with no gravity, a stacked rack under gravity, a bowl). `ZEROG_APP`,
 id `zerogpool`, an app of its own (not an entry of trick shots' `MATCH`: its table, its view and its aiming are all three-dimensional), before
