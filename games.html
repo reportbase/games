@@ -60264,7 +60264,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // one throw played out on a copy of the table (the thrown ball and the balls in holes only): where it ends, and the way it goes
   function slFly(B, L, i, vx, vz, maxT, every){
     const C = [], pts = every ? [] : null; let me = null;
-    B.forEach((b, k) => { if (k === i){ me = { ...b, vx, vz, vy: 0, wx: vz / b.r, wy: 0, wz: -vx / b.r }; C.push(me); } else if (b.fixed) C.push({ ...b }); });
+    B.forEach((b, k) => { if (k === i){ me = { ...b, vx, vz, vy: 0, wx: vz / b.r, wy: 0, wz: -vx / b.r }; C.push(me); } else if (!b.sunk) C.push({ ...b }); });   // (the balls in holes, the posts and the balls left on the board)
     const open = ttOpen(B, L).map(k => L.holes[k]); let t = 0, near = Infinity, n = 0;
     for (; t < maxT && !me.fixed && !me.sunk; n++){ t += FRAME; ttFrame(C, L, [0, 0], null, null, true);
       for (const h of open) near = Math.min(near, Math.hypot(h[0] - me.x, h[1] - me.z) - h[2]);
@@ -60288,14 +60288,23 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     Object.assign(b, { vx, vz, vy: 0, wx: vz / b.r, wy: 0, wz: -vx / b.r }); N.lastAng = Math.atan2(vz, vx); N.fly = N.tee; N.flyT = 0; N.throws++; N.drag = null; N.aimV = null; N.path = null;
     if (!N.started){ N.started = true; N.last = performance.now(); } try { SOUND.cue(Math.hypot(vx, vz)); } catch {} return true;
   }
+  // a throw is over once the thrown ball has dropped, gone or stopped and every ball it set rolling has settled; or at `SL_T`
+  const slFlyOver = (B, N) => { if (N.flyT > SL_T) return true; const b = B[N.fly], slow = q => Math.hypot(q.vx, q.vz) < SL_STOP;
+    return (b.fixed || b.sunk || (N.flyT > 0.5 && slow(b))) && B.every(q => q.sunk || q.fixed || slow(q)); };
   // after a throw: the next ball onto the tee, or the board's end
   function slNext(g){
     const N = g.nine, L = ttLayoutOf(g.balls), b = g.balls[N.fly];
-    if (b && !b.fixed){ b.sunk = true; b.tray = false; b.vx = b.vz = 0; }
+    /* A MISSED BALL STAYS ON THE BOARD (Dec 6: "leave the missed balls on the board"): it was taken off; now it is left where it came to
+       rest, a ball like any other: in the way of later throws, knocked by them, and dropping into a hole it is knocked into (which fills it).
+       The wells pull harder than the felt holds a ball nearly everywhere, so a missed ball rests at the bottom of a well. One that a rail took
+       (a puzzle's) is gone, and one still rolling when the throw's time runs out is held where it is. */
+    if (b && !b.fixed && !b.sunk){ b.vx = b.vz = 0; b.wx = b.wy = b.wz = 0; }
+    for (const q of g.balls) if (!q.sunk && !q.fixed){ q.vx = q.vz = 0; q.wx = q.wy = q.wz = 0; }
     N.fly = -1;
     if (!ttOpen(g.balls, L).length) return slDone(g);
     const k = g.balls.findIndex(q => q.tray); if (k < 0){ N.over = 1; N.stars = 0; N.said = 'the tray empty with ' + ttOpen(g.balls, L).length + ' holes still open'; return; }
-    const tee = slTee(L); Object.assign(g.balls[k], { sunk: false, tray: false, x: tee[0], z: tee[1], vx: 0, vz: 0 }); N.tee = k;
+    const tee = slTee(L); for (const q of g.balls) if (!q.sunk && !q.fixed && q !== g.balls[k] && Math.hypot(q.x - tee[0], q.z - tee[1]) < 2 * R + 0.02) q.sunk = true;   // (one left on the tee itself is cleared off)
+    Object.assign(g.balls[k], { sunk: false, tray: false, x: tee[0], z: tee[1], vx: 0, vz: 0 }); N.tee = k;
   }
   function slDone(g){
     const N = g.nine, par = slPar(g); N.over = 1; N.said = 'all ' + ttLayoutOf(g.balls).holes.length + ' holes filled in ' + N.throws + ' throws';
@@ -60310,7 +60319,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       const was = g.balls.map(b => [b.x, b.z]);
       ttFrame(g.balls, L, [0, 0], hit, () => { N.down++; try { SOUND.pocket(); } catch {} }, true);
       g.balls.forEach((b, i) => { if (!b.sunk && !b.fixed) g.rot[i] = roll(g.rot[i], (b.x - was[i][0]) * R / b.r, (b.z - was[i][1]) * R / b.r); });
-      const b = g.balls[N.fly]; if (b.fixed || b.sunk || N.flyT > SL_T || (N.flyT > 0.5 && Math.hypot(b.vx, b.vz) < SL_STOP)) slNext(g);
+      if (slFlyOver(g.balls, N)) slNext(g);
     }
     try { window.fieldWake && window.fieldWake(); } catch {}
   }
@@ -60346,7 +60355,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const B = rackSling(idx, lv), L = ttLayoutOf(B), g = { balls: B, lv, idx, auto: true, rot: B.map(() => [0, 0, 0, 1]), nine: Object.assign(slNew(), { kind: 'sling' }) };
     while (!g.nine.over){ const it = slAim(B, L, g.nine.tee, idx + 7 * g.nine.throws); let s; do { s = it.next(); } while (!s.done);
       slThrow(g, s.value.vx, s.value.vz); for (let f = 0; g.nine.fly >= 0; f++){ g.nine.flyT += FRAME; ttFrame(B, L, [0, 0], null, null, true); const b = B[g.nine.fly];
-        if (b.fixed || b.sunk || g.nine.flyT > SL_T || (g.nine.flyT > 0.5 && Math.hypot(b.vx, b.vz) < SL_STOP)) slNext(g); } }
+        if (slFlyOver(B, g.nine)) slNext(g); } }
     return { throws: g.nine.throws, filled: B.filter(b => b.cup != null).length, holes: L.holes.length, ok: !ttOpen(B, L).length };
   }
   function* slRecGen(idx){
@@ -60360,7 +60369,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       let s = { value: sol ? { vx: sol[0], vz: sol[1] } : null }; if (!sol){ const it = slAim(B, L, g.nine.tee, idx + 7 * g.nine.throws); do { s = it.next(); if (!s.done) yield; } while (!s.done); }
       const tb = B[g.nine.tee], th = { i: g.nine.tee, f0: frames.length, f1: 0, x0: tb.x, z0: tb.z, vx: s.value.vx, vz: s.value.vz }; slThrow(g, s.value.vx, s.value.vz);
       for (let f = 0; g.nine.fly >= 0 && frames.length < SL_REC_T * 60; f++){ g.nine.flyT += FRAME; ttFrame(B, L, [0, 0], null, null, true); frames.push(snap()); heights.push(zero);
-        const b = B[g.nine.fly]; if (b.fixed || b.sunk || g.nine.flyT > SL_T || (g.nine.flyT > 0.5 && Math.hypot(b.vx, b.vz) < SL_STOP)) slNext(g); if (f % 30 === 29) yield; }
+        if (slFlyOver(B, g.nine)) slNext(g); if (f % 30 === 29) yield; }
       th.f1 = frames.length; throws.push(th); hold(1.2);
     }
     return { S: { ch: null, name: 'sling', B: B0, nine: true, kind: 'sling', lv, slThrows: throws }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: B }, shots: g.nine.throws, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
