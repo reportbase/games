@@ -59341,8 +59341,16 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function nineRecSoon(idx0, force){
     const m = M() || MATCH.nine, idx = m.pre + idx0;      // (each game's are kept under its own keys)
-    let R = RECS_N.get(idx); if (R){ RECS_N.delete(idx); RECS_N.set(idx, R); return R; }
+    let R = RECS_N.get(idx); if (R){ RECS_N.delete(idx); RECS_N.set(idx, R); R.used = performance.now(); return R; }
     const now = performance.now(); if (now - nrAt > 12){ nrAt = now; nrUsed = 0; }
+    /* NONE PUSHED OUT WHILE IT IS SHOWN (Dec 6, the tilt table: "the current board and immediate boards around the current board work great, every
+       other board in the horizon is flashing and not drawing smoothly"): with more boards in view than recordings kept (`NINE_REC_CAP`, an entry's
+       own `recCap`), each new recording pushed out the oldest, a board still on the screen, which went back to its rack, was recorded again and
+       pushed another out: the boards past the cap flashed between their rack and their game, and every frame went on making recordings. Now a
+       recording used in the last second is never pushed out: while every one kept is in view, a board past them holds still at its rack (no new
+       recording begun) until one is left behind. */
+    const cap = m.recCap || NINE_REC_CAP;
+    if (!force && !NREC.has(idx) && RECS_N.size >= cap){ const old = RECS_N.values().next().value; if (old && now - (old.used || 0) < 1000) return null; }
     /* A BOARD STILL PLAYING OUT ITS RACK KEEPS THE FIELD AWAKE (Nov 27: "The background boards are not being played"): its rack is played out only
        in the moments the board is asked for its pieces, NINE_REC_MS at a time, and a resting field (RESTING, _restDecide) asks once in half a second
        while nothing on the boards changes, which a rack at rest does not: the boards stood at their racks for minutes. Each ask that leaves the
@@ -59361,7 +59369,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     R = { idx: idx0, S: d.S, shot: { a: d.first.a / D, p: d.first.p, el: 0, tip: d.first.tip }, s, see: 3, play: (s.frames.length - 1) / s.hz, rots: rotsOf(s, d.S.B, idx), shots: d.shots, over: d.over };
     R.cycle = AIM_T + R.play + HOLD_T;
     if (m.onRec) m.onRec(idx0, d);
-    RECS_N.set(idx, R); if (RECS_N.size > NINE_REC_CAP) RECS_N.delete(RECS_N.keys().next().value);
+    R.used = now; RECS_N.set(idx, R); if (RECS_N.size > cap) RECS_N.delete(RECS_N.keys().next().value);
     return R;
   }
   /* A BOARD NO ONE PLAYS PLAYS ITS GAME LIVE (Nov 27: "Don't record the background games,  they should be light weight.", then "I'd like to see the
@@ -59599,7 +59607,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     hockey:   { key: 'hockey', pre: 'h', best: 'ph:', games: new Map(), rack: i => rackH(i), cue: CUE0, fresh: () => hkNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => hkTitle(g),
                 sim: (...a) => simC(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => hkRecGen(i), app: null },
     tilt:     { key: 'tilt', pre: 'q', best: 'tt:', games: new Map(), rack: i => rackTilt(i), cue: CUE0, fresh: () => ttNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => ttTitle(g),
-                sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => ttRecGen(i), live: g => ttLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy),
+                sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => ttRecGen(i), recCap: 120, live: g => ttLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy),
                 holes: B => ttLayoutOf(B).holes, app: null },   // (the tilt table: you tilt it, lots of balls roll into holes, Dec 6)
     one:      { key: 'one', pre: 'o', best: 'o1:', games: new Map(), rack: i => rackS(i), cue: CUE0, fresh: () => oneNew(), see: () => NINE_SEE, finish: (g, s) => oneFinish(g, s),
                 planGen: (g, lv) => onePlanGen(g, lv), title: g => oneTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
@@ -59984,7 +59992,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        boards of each level (`TT_PAR`, docs/tables.md).
      - A board no one plays shows that steady hand clearing it (`ttRecGen`, `TT_REC_T` seconds at most), played again. */
   const TT_SIT = -0.35 * R;   // (how far a ball in its hole sits below the cloth's ball: drawn only; to the others it is a whole ball)
-  const TT_N = [10, 14, 18, 24, 30], TT_H = [6, 8, 10, 12, 14], TT_R = [0.46, 0.42, 0.38, 0.35, 0.32], TT_MAX = 0.06, TT_PAR = [15, 20, 20, 20, 25], TT_REC_T = 40;
+  const TT_N = [10, 14, 18, 24, 30], TT_H = [6, 8, 10, 12, 14], TT_R = [0.46, 0.42, 0.38, 0.35, 0.32], TT_MAX = 0.06, TT_PAR = [15, 20, 20, 20, 25], TT_REC_T = 24;
   const TT_LAYS = new Map(), ttLv = lv => Math.max(1, Math.min(5, lv || 1));
   function ttLayout(idx, lv){
     lv = ttLv(lv); const key = pkey(idx || 0, lv); if (TT_LAYS.has(key)) return TT_LAYS.get(key);
@@ -59996,8 +60004,16 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const L = { idx: idx || 0, lv, holes }; TT_LAYS.set(key, L); if (TT_LAYS.size > 400) TT_LAYS.delete(TT_LAYS.keys().next().value); return L;
   }
   const ttLayoutOf = B => { const b = B && B.find(q => q.lay != null); return ttLayout(b ? b.lay : 0, b ? b.tlv : 1); };
+  // (a board's rack worked out once and kept, `TT_RACKS`: a board waiting for its recording is drawn at its rack every frame, Dec 6; each caller is
+  //  handed its own copy, as a game moves its balls)
+  const TT_RACKS = new Map();
   function rackTilt(idx, lvIn){
-    const lv = ttLv(lvIn || levelAt(idx || 0)), L = ttLayout(idx, lv), rnd = rng((idx || 0) * 7919 + 717 + 13 * lv), B = [];
+    const lv = ttLv(lvIn || levelAt(idx || 0)), key = pkey(idx || 0, lv);
+    let B0 = TT_RACKS.get(key); if (!B0){ B0 = rackTiltMake(idx, lv); TT_RACKS.set(key, B0); if (TT_RACKS.size > 400) TT_RACKS.delete(TT_RACKS.keys().next().value); }
+    return B0.map(b => ({ ...b }));
+  }
+  function rackTiltMake(idx, lv){
+    const L = ttLayout(idx, lv), rnd = rng((idx || 0) * 7919 + 717 + 13 * lv), B = [];
     for (let k = 0, tries = 0; k < TT_N[lv - 1] && tries < 20000; tries++){
       const x = (rnd() * 2 - 1) * (LX / 2 - R - 0.15), z = (rnd() * 2 - 1) * (LZ / 2 - R - 0.15);
       if (L.holes.some(h => Math.hypot(h[0] - x, h[1] - z) < h[2] + R + 0.5) || B.some(b => Math.hypot(b.x - x, b.z - z) < 2 * R + 0.06)) continue;
