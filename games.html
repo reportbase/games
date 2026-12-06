@@ -60184,12 +60184,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      found by searching every throw from its tee in the page's own physics and kept as its solution (`sol`, the throws a board no one plays shows);
      the search's share of throws that drop (`win`) is how narrow it is (docs/tables.md). Par is a throw a hole; three stars at par, two at one more. */
   const SL_PUZ = [
-    { name: 'Round the post', text: 'a post on the well blocks the straight way: bend round it', tee: [-8.8, 0], wells: [[0, 0, 0.7]], holes: [[7, 0]], block: [[0, 0], [3.4, 0.9], [3.4, -0.9]], throws: 3 },
-    { name: 'Come back', text: 'throw it round the well and back to the hole beside you', tee: [-8.8, -2], wells: [[1, 0, 0.8]], holes: [[-7.2, 2.6]], block: [[-8.8, 0.2], [-7.9, 0.2], [-7, 0.2], [-6.1, 0.2], [-5.2, 0.2]], throws: 3 },
-    { name: 'Between two', text: 'two wells either side of the way: thread between them', tee: [-8.8, 0], wells: [[-0.5, -2.6, 0.85], [-0.5, 2.6, 0.85]], holes: [[8, 0]], block: [[4, 0], [4, 0.9], [4, -0.9]], throws: 3 },
-    { name: 'Over the wall', text: 'a wall with a gap at the top; the well past it pulls the ball down', tee: [-8.8, -3], wells: [[6, -1.5, 0.85]], holes: [[8.4, -3.8]], block: [[3, -4.55], [3, -3.65], [3, -2.75], [3, -1.85], [3, -0.95], [3, -0.05], [3, 0.85], [3, 1.75]], throws: 3 },
-    { name: 'Slalom', text: 'three wells in a row, the hole past the last', tee: [-8.8, 3.5], wells: [[-4.5, 1.5, 0.75], [0, -1.5, 0.75], [4.5, 1.5, 0.75]], holes: [[8.6, -3.6]], block: [[2.2, -3.1], [2.2, -4.0], [6.6, 3.4], [6.6, 4.3]], throws: 3 },
     { name: 'Three in three', text: 'three holes, three wells, three balls', tee: [-8.8, 0], wells: [[-3, 2.5, 0.8], [1.5, -2.5, 0.8], [5.5, 2, 0.8]], holes: [[-3, -3.8], [1.5, 3.8], [8.6, -3.8]], block: [[-3, 1.2], [1.5, -1.2]], throws: 3 },
+    { name: 'Between two', text: 'two wells either side of the way, and posts across it: bend round the posts', tee: [-8.8, 0], wells: [[-0.5, -2.6, 0.85], [-0.5, 2.6, 0.85]], holes: [[8, 0]], block: [[4, 0], [4, 0.9], [4, -0.9]], throws: 3 },
+    { name: 'Over the wall', text: 'a wall with a gap at the top; the well past it pulls the ball down', tee: [-8.8, -3], wells: [[6, -1.5, 0.85]], holes: [[8.4, -3.8]], block: [[3, -4.55], [3, -3.65], [3, -2.75], [3, -1.85], [3, -0.95], [3, -0.05], [3, 0.85], [3, 1.75]], throws: 3 },
+    { name: 'Round the post', text: 'a post on the well and two more before the hole: bend round them', tee: [-8.8, 0], wells: [[0, 0, 0.7]], holes: [[7, 0]], block: [[0, 0], [3.4, 0.9], [3.4, -0.9]], throws: 3 },
+    { name: 'Come back', text: 'round the well and back over the wall to the hole beside you', tee: [-8.8, -2], wells: [[-4, 2.5, 0.8]], holes: [[-7.2, 2.6]], block: [[-8.8, 0.2], [-7.9, 0.2], [-7, 0.2], [-6.1, 0.2], [-5.2, 0.2]], throws: 3 },
   ];
   const SL_PUZ_LAYS = new Map();
   function slPuzLayout(k){
