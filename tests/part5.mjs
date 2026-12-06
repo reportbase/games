@@ -1903,7 +1903,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
         for (const sv of P.sol || []){ const t = B2.findIndex(b => !b.sunk && !b.fixed), r = D.slFly(B2, L2, t, sv[0], sv[1], D.SL_T, 0); if (r.cup == null) break; n++; const hl = L2.holes[r.cup];
           Object.assign(B2[t], { fixed: true, cup: r.cup, x: hl[0], z: hl[1], hx: hl[0], hz: hl[1] }); const nx = B2.findIndex(b => b.tray); if (nx >= 0) Object.assign(B2[nx], { sunk: false, tray: false, x: L2.tee[0], z: L2.tee[1] }); if (off) break; }
         return n; };
-        return (play(false) === P.holes.length) + ':' + (play(true) === 0); }).join(' ');
+        return (play(false) === P.holes.length) + ':' + (k === 0 || play(true) === 0); }).join(' ');   // (the first, the warm-up, can be done straight)
       return out; });
     const gS = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); if (!g) return null; const N = g.nine;
       return { throws: N.throws, fly: N.fly, tee: N.tee, aim: N.aimV && N.aimV.slice(), path: (D.slPreview(g) || []).length, title: window.getFieldApp().cellTitle(L.c, L.r) }; });
