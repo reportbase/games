@@ -1817,7 +1817,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       return { ran: !!(V && V.trail) }; });
     const gB = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? g.shots : null; });
     const before = await gB(); await page.keyboard.press('Space'); await drawn(page, 300); const after = await gB();
-    const ok = bt && !bt.none && bt.app && /^(9:300:true:\d+ ?){5}$/.test(bt.lays) && bt.back && bt.pin && bt.skim === 'true,true' && bt.rack === '9,8,1'
+    const ok = bt && !bt.none && bt.app && /^(9:305:true:\d+ ?){5}$/.test(bt.lays) && bt.back && bt.pin && bt.skim === 'true,true' && bt.rack === '9,8,1'
       && /^9,1,true,true,true$/.test(bt.game) && bt.title && bt.again && btBg.ran && after === before + 1;
     if (!ok) failures.push('[bagatelle] ' + JSON.stringify({ bt, btBg, before, after }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} bagatelle: nine cups a board at every level (cups:points:apart:pins ${bt && bt.lays}), a ball shot gently up rolls back and is lost, a pin is a cushion, a fast ball skims a cup and a slow one drops, nine balls to stars, the board again, a board no one plays flies its shot, Space shoots`);

@@ -1770,7 +1770,7 @@ flight runs on a worker too: `FLY.simBagOn`).
   rail, true only of the rails). A pin never moves and sounds as a cushion. `BAG_PIN` 0.11.
 - **Cups** are the engine's plain holes (`pockets: [[x, z], …]`), made `BAG_CUP` 0.55 across their middle (the engine's are `POCK`). Nine a
   board (`bagLayout`, seeded by the board's number and level, at least 2.5 apart), valued by height up the table: the three lowest 10, three
-  25, two 50, the top one 100 (`BAG_VALS`, 300 in all), the ring round each grey, blue, orange or gold (`bagCol`). The 50s and the 100 stand
+  25, two 50, the top one 100 (`BAG_VALS`, 305 in all), the ring round each grey, blue, orange or gold (`bagCol`). The 50s and the 100 stand
   in a horseshoe of pins open downhill, toward the player (`BAG_OPEN`, its half-opening 80° at level 1 to 60° at level 5, 3° less for each tier
   up); the 10s and 25s are open; the rest of the table has pins scattered (`BAG_PINS` 6, 10, 14, 18, 24).
 - **What the engine had to be helped with**, each in `simBagOn`'s `TRAP`:
@@ -1799,11 +1799,14 @@ flight runs on a worker too: `FLY.simBagOn`).
 - **Shared drawing, three hooks** (for any game whose holes are not the six pockets): `holePts(B)` gives the holes a game's balls drop into
   (an entry's `holes(B)`, bumper pool's two, or `POCKETS`), read by the drop animation (`sinking`) and by the gold ring the preview puts on a
   hole a ball goes down; `pathItems` takes a shot's `peek`; `itemsOf` and the minimap draw bagatelle's cups and pins.
-- **Tested** (part 5, "bagatelle"): nine cups a board at every level, 300 points, at least 2.5 apart; a ball shot gently up rolls back and is
+- **Tested** (part 5, "bagatelle"): nine cups a board at every level, 305 points, at least 2.5 apart; a ball shot gently up rolls back and is
   lost well within the 45 s; a pin struck is a cushion; a ball shot hard over a cup skims it and one dying on it drops in; nine balls played
   with the planner's shots to the end, the score the cups' values, the stars, each cupped ball drawn in its cup, the title; the board again;
   a board no one plays flying its shot; the real Space key shooting. In a probe on a 1000 × 760 window the table, its horseshoes, the tray
   and the minimap drew and a game played to two stars with no page errors. Not tried with a real finger.
+  Part 5 run once: the bagatelle check passed but for its own count of the cups' points (written 300; they are 305), corrected after.
+  The same run failed "pool: the shot seen as far as the aim reaches" (three balls in a line: 2 contacts in sight at 0.1°, the check
+  wants 3); it fails alike on `main` as it stood (a probe of that page: 3,1,2,2), so it is not bagatelle's; left for its own fix.
 
 ## Zero-g pool (Nov 29)
 Tom: "What about a 3d situation", then "Zero-g cube" of three offered (a cube with no gravity, a stacked rack under gravity, a bowl). `ZEROG_APP`,
