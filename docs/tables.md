@@ -1836,6 +1836,20 @@ passed on near doubled. It now reads from the last frame at or before the touch 
 contacts in sight at 1°, 0.3°, 0.1° (the tick's had been 3, 1, 2, 3 already; the cuts each a little later). `useEvents` is in the pool apps'
 debug for the checks.
 
+**The far boards still** (Dec 6: "the current board and immediate boards around the current board work great, every other board in the
+horizon is flashing and not drawing smoothly"). A tilt table no one plays shows a recording of the steady hand (`nineRecSoon`, as pool hockey's
+boards do), and only `NINE_REC_CAP` (30) were kept: with more boards in view, each new recording pushed out the oldest, a board still on the
+screen, which fell back to its rack, was recorded again (24 to 40 s of thirty balls) and pushed another out, so the boards past the thirty
+flashed between rack and game and the page spent every frame recording; each frame a board waited it also scattered its balls afresh
+(`rackTilt`, up to 20,000 tries). Now:
+- a recording used in the last second is never pushed out: with all those kept in view, a board past them holds still at its rack and begins
+  no recording until one is left behind (`nineRecSoon`, `R.used`; pool hockey's boards too);
+- an entry may keep more (`recCap`): the tilt table 120; its recordings 24 s at most (were 40);
+- a board's rack is worked out once and kept (`TT_RACKS`, 400), each caller handed a copy.
+In a probe zoomed out over the field (1000 × 700, 20 s): before, 109 recordings made and 79 pushed out while in view; after, 100 made and none
+pushed out. The software renderer's frame times were alike (its frames take a second or more either way); on a phone's GPU the saving is
+the recordings no longer made over and over. The smoke test was not run.
+
 ## Zero-g pool (Nov 29)
 Tom: "What about a 3d situation", then "Zero-g cube" of three offered (a cube with no gravity, a stacked rack under gravity, a bowl). `ZEROG_APP`,
 id `zerogpool`, an app of its own (not an entry of trick shots' `MATCH`: its table, its view and its aiming are all three-dimensional), before
