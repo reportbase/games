@@ -2399,3 +2399,8 @@ slingshot check reads a recording's throws and finds the thrown ball's places on
   a ball barely moving falls toward it, round it and down to the hole. Gravity doing the work is the point, so it stays.
 - The puzzles now take the first nine boards, so a board that was a generated one is now a puzzle and some puzzles moved to other boards.
   A best kept for a board stays with that board.
+
+### The slingshot: the white line is a menu option (Dec 6)
+"make the white line  menu option." The white (silver) true-orbit line was on at first, the menu item only turning it off. Now it is off
+until chosen: the menu's "White line, true gravity: on/off" (kept between visits, `slingshot.orbit`) shows it on the board you aim on and on
+every board's recorded throws alike. The gold line, the ball's own way, is always shown.

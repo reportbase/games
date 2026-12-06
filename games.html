@@ -60215,8 +60215,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      same far pull as the dents give a rolling ball (GM = (5/7)·SL_K·G·A, as A/r² is a dent's pull far from its middle). Near a well the two part:
      the dent's pull falls to nothing at its middle (softened, ε), the true one grows without bound, so a close pass is swung much harder, and
      the true orbit closes on itself with no felt to slow it, where the ball's loop shrinks. It goes off the cushions as the ball does and stops at
-     a mass it comes within `SL_TRUE_IN` of. In the menu, kept between visits (`slingshot.orbit`). */
-  const SL_TRUE_IN = 0.25; let SL_TRUE = ARCADE.load('slingshot.orbit', '1') === '1';
+     a mass it comes within `SL_TRUE_IN` of. In the menu, kept between visits (`slingshot.orbit`); off until chosen there (Dec 6: "make the white
+     line  menu option.": it had been on at first, the menu item only turning it off). */
+  const SL_TRUE_IN = 0.25; let SL_TRUE = ARCADE.load('slingshot.orbit', '0') === '1';
   function slTrue(L, x, z, vx, vz, T, every){
     const f = 5 / 7, ms = L.wells.map(([wx, wz, A]) => [wx, wz, f * SL_K * G * A]), dt = FRAME / 4, pts = [], xs = LX / 2 - R, zs = LZ / 2 - R;
     vx *= f; vz *= f;
@@ -62650,7 +62651,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (const [x, y] of [[0.56, 0.48]]) for (let k = 0; k < 4; k++){ ctx.fillStyle = ['#1d6b52', '#14503d', '#0c3628', '#051c14'][k]; ctx.beginPath(); ctx.arc(sz * x, sz * y, sz * (0.18 - 0.04 * k), 0, 7); ctx.fill(); }
       ctx.strokeStyle = 'rgba(227,195,59,0.9)'; ctx.lineWidth = Math.max(1, sz / 36); ctx.setLineDash([sz / 30, sz / 30]); ctx.beginPath(); ctx.moveTo(sz * 0.14, sz * 0.5); ctx.bezierCurveTo(sz * 0.5, sz * 0.15, sz * 0.85, sz * 0.5, sz * 0.56, sz * 0.72); ctx.bezierCurveTo(sz * 0.35, sz * 0.85, sz * 0.3, sz * 0.55, sz * 0.5, sz * 0.4); ctx.stroke(); ctx.setLineDash([]);
       dot(ctx, sz * 0.14, sz * 0.5, sz * 0.045, '#e3c33b'); },
-    menuMore: () => [{ label: () => 'True orbit beside the throw: ' + (SL_TRUE ? 'on' : 'off'), title: 'While you aim, a silver line beside the gold one: the way a point mass would go under true gravity (inverse square, nothing softened, no felt), to compare with the dented cloth.', on(){ SL_TRUE = !SL_TRUE; ARCADE.save('slingshot.orbit', SL_TRUE ? '1' : '0'); touch(); } },
+    menuMore: () => [{ label: () => 'White line, true gravity: ' + (SL_TRUE ? 'on' : 'off'), title: 'While you aim, a silver line beside the gold one: the way a point mass would go under true gravity (inverse square, nothing softened, no felt), to compare with the dented cloth.', on(){ SL_TRUE = !SL_TRUE; ARCADE.save('slingshot.orbit', SL_TRUE ? '1' : '0'); touch(); } },
                      { label: 'Play this board by tilting', title: 'Gravity wells: the same wells and holes, the balls rolled by tilting the table.', on(){ try { window.setFieldApp(app.wells); } catch {} } }],
     debug: { rackSling, rackPuz, slPuzLayout, SL_PUZ, slTrue, slTruePath, ttLayout, ttLayoutOf, ttFrame, slTee, slSupply, slFly, slAim, slThrow, slNext, slLive, slAim1, slLetGo, slPreview, slAuto, slRecGen, slTitle, slNew, SL_K, SL_MU, SL_V, SL_PULL, SL_T, SL_SLACK, SL_SPARE, slPar } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
