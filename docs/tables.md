@@ -2374,3 +2374,12 @@ Offered five ways on after the slingshot, the owner chose "2 3": the true orbit 
   Shares of all throws that drop, first hole: Three in three 9.1%, Between two 1.35%, Over the wall 0.39%, Round the post 0.30%, Come back
   0.05% (`win`); each kept solution replays to a ball a hole on a fresh rack. The first, Three in three, is the warm-up: its first hole
   can be reached with no well (the smoke test's "not without the wells" covers the other four).
+
+### The slingshot: every board shows the throw's way (Dec 6)
+"show the path the ball will take on all boards, not just the selected board." A board no one plays now shows, gold dotted as the board you
+aim on does, the way of the throw it is about to make, and then what is left of that way while the ball is on it. The way is read from the
+recording itself: `slRecGen` keeps each throw's ball and first and last frames (`S.slThrows`, at 60 a second), and `shownOf` draws that ball's
+places from now to the throw's end (every other kept frame; the recording is kept at `s.hz`, 20). The pause before each throw is longer, 1.2 s
+(it was 0.6 s before the first and 0.5 s between), so the way is seen before the ball goes. These boards no longer draw the trail behind the
+balls, the way ahead standing in for it. Checked: a screenshot with the dotted ways on the boards beside the one brought in; the smoke test's
+slingshot check reads a recording's throws and finds the thrown ball's places on the cloth through its first throw.

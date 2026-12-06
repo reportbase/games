@@ -60333,16 +60333,16 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const g = { balls: B, lv, idx, auto: true, rot: B.map(() => [0, 0, 0, 1]), nine: Object.assign(slNew(), { kind: 'sling' }) };
     const snap = () => { const f = new Float32Array(2 * n); B.forEach((b, k) => { const gone = b.sunk && !b.tray; f[2 * k] = gone ? NaN : b.x; f[2 * k + 1] = gone ? NaN : b.z; }); return f; };
     const hold = s => { for (let k = 0; k < s * 60; k++){ frames.push(snap()); heights.push(zero); } };
-    hold(0.6);
+    hold(1.2); const throws = [];
     while (!g.nine.over && frames.length < SL_REC_T * 60){
       const pz = slPuzOf(B), sol = pz != null && SL_PUZ[pz].sol ? SL_PUZ[pz].sol[g.nine.throws] : null;
       let s = { value: sol ? { vx: sol[0], vz: sol[1] } : null }; if (!sol){ const it = slAim(B, L, g.nine.tee, idx + 7 * g.nine.throws); do { s = it.next(); if (!s.done) yield; } while (!s.done); }
-      slThrow(g, s.value.vx, s.value.vz);
+      const th = { i: g.nine.tee, f0: frames.length, f1: 0 }; slThrow(g, s.value.vx, s.value.vz);
       for (let f = 0; g.nine.fly >= 0 && frames.length < SL_REC_T * 60; f++){ g.nine.flyT += FRAME; ttFrame(B, L, [0, 0], null, null, true); frames.push(snap()); heights.push(zero);
         const b = B[g.nine.fly]; if (b.fixed || b.sunk || g.nine.flyT > SL_T || (g.nine.flyT > 0.5 && Math.hypot(b.vx, b.vz) < SL_STOP)) slNext(g); if (f % 30 === 29) yield; }
-      hold(0.5);
+      th.f1 = frames.length; throws.push(th); hold(1.2);
     }
-    return { S: { ch: null, name: 'sling', B: B0, nine: true, kind: 'sling', lv }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: B }, shots: g.nine.throws, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
+    return { S: { ch: null, name: 'sling', B: B0, nine: true, kind: 'sling', lv, slThrows: throws }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: B }, shots: g.nine.throws, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
   }
   function slTitle(g){
     const N = g.nine, b = BEST[slKey(g)], L = ttLayoutOf(g.balls), n = L.holes.length, left = g.balls.filter(q => q.tray).length + (N.fly < 0 && !N.over ? 1 : 0);
@@ -61491,7 +61491,15 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function shownOf(R){
     const t = (pageT() + phaseOf(R.idx) * R.cycle) % R.cycle, s = R.s, B = R.S.B;
     if (R.S.kind && MATCH[R.S.kind].rt){ const k = Math.min(s.frames.length - 1, Math.floor(t * s.hz)), f = s.frames[k];
-      return { B, pos: B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], 0]), ch: null, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: { fr: s.frames, k, hz: s.hz } }; }
+      /* EVERY BOARD SHOWS THE THROW'S WAY (Dec 6, the slingshot: "show the path the ball will take on all boards, not just the selected board."):
+         a board no one plays shows, gold dotted, where the throw it is about to make will go, from the pause before it, and what is left of
+         that way while the ball is on it, as the board you are on shows a throw you aim. Read from the recording itself (`slThrows`, each
+         throw's ball and its first and last frames, at 60 a second; the recording is kept at `s.hz`), so the dots are the ball's own way. */
+      const TH = R.S.slThrows; let slPath = null;
+      if (TH){ const ko = k * 60 / s.hz, th = TH.find(q => q.f1 > ko);
+        if (th){ slPath = []; for (let j = Math.max(Math.ceil(Math.max(ko, th.f0) * s.hz / 60), 0), j1 = Math.min(s.frames.length - 1, Math.floor(th.f1 * s.hz / 60)); j <= j1; j += 2){
+          const x = s.frames[j][2 * th.i], z = s.frames[j][2 * th.i + 1]; if (!isNaN(x)) slPath.push([x, z]); } } }
+      return { B, pos: B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], 0]), ch: null, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: TH ? null : { fr: s.frames, k, hz: s.hz }, slPath }; }
     if (t < AIM_T){ const o = R.shot, tip = { x: o.tip[0], y: o.tip[1] };
       return { B, pos: B.map(b => [b.x, b.z, 0]), ch: R.S.ch, lv: R.S.lv, rot: B.map((_, i) => R.rots[0].subarray(4 * i, 4 * i + 4)), sim: s, hz: s.hz, see: R.see, cue: { ang: o.a * D, power: o.p, elev: o.el, tip, chalk: true }, paths: 'all' }; }
     const k = Math.min(s.frames.length - 1, Math.floor((t - AIM_T) * s.hz)), f = s.frames[k], h = s.heights[k];
