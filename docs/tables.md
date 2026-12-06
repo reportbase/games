@@ -1792,7 +1792,8 @@ hold, on a table with the board's holes (`withTable({ pockets: … })`, each hol
 - **Tested** (part 5, "tilt table"): the holes and balls by level, apart; the full tilt rolls the balls downhill and a level table lets them stop;
   a ball rolled over a hole drops and lies in it; the steady hand clears boards at levels 1, 3 and 5; all down inside par is three stars; a real
   mouse drag on the board, from the middle toward the far rail, starts the clock and tilts it that way; a board no one plays is a recording. In a
-  probe on a 1000 × 760 window the balls ran to the low corner under the gold dots and lay in their holes. Not tried with a real finger.
+  probe on a 1000 × 760 window the balls ran to the low corner under the gold dots and lay in their holes. Not tried with a real finger. Part 5 run whole: the tilt table's check passed; the one failure was
+  "pool: the shot seen as far as the aim reaches", which fails alike on `main` (see bagatelle's note above in this file's history, #374).
 
 ## Zero-g pool (Nov 29)
 Tom: "What about a 3d situation", then "Zero-g cube" of three offered (a cube with no gravity, a stacked rack under gravity, a bowl). `ZEROG_APP`,
