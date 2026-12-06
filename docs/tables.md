@@ -1850,6 +1850,35 @@ In a probe zoomed out over the field (1000 × 700, 20 s): before, 109 recordings
 pushed out. The software renderer's frame times were alike (its frames take a second or more either way); on a phone's GPU the saving is
 the recordings no longer made over and over. The smoke test was not run.
 
+## Gravity wells (Dec 6)
+Tom, of the tilt table: "Seems like we could use this to explore gravity", then, of three ways put (wells under the cloth, balls pulling on one
+another, a physics test in wander), "build gravity wells as its own game". `GRAVITYWELLS_APP` (`TRICK_APP.wells`), id `gravitywells`, an entry of
+`MATCH` ('wells', `rt: true`) on the tilt table's own machinery, not a copy: its layout, rack, frame, steady hand, clock, recordings, tipped
+drawing and device tilt all take a kind (`ttLayout(idx, lv, kind)`, `rackTilt(idx, lv, kind)`, a ball's `tk: 'w'`, `ttRecGen(idx, kind)`,
+`ttAuto(…, kind)`), with best scores under `gw:`.
+- **The wells** (`ttLayout`, `GW_W` 1, 2, 2, 3, 3 by level, at least 6 apart, 3 in from the ends and 2.4 from the sides): masses under the
+  cloth, the rubber sheet's picture: the cloth about a well h = −A/√(r² + ε²), ε = `GW_EPS` 1.4. Each tick (`ttFrame`) a ball's centre is
+  kicked by G·(−∇h) (`gwPull`), a softened inverse square (Plummer's); the cloth's grip turns the kick into rolling as it does the tilt's, so a
+  rolling ball feels 5/7 of it. A is set so the deepest pull, 2A/(3√3 ε²) at r = ε/√2, is `GW_K` (0.55 to 0.92 by level) of the steepest tilt
+  (`GW_A`): the tilt can always carry a ball out, only just on the farthest boards. The engine copy is untouched.
+- **The goal** is the tilt table's: every hole filled, a hole takes one ball; holes 5 to 9 (`GW_H`), at least 2.4 from a well's middle;
+  balls 10 to 18 (`GW_N`), none started within 2 of a well's middle.
+- **Drawn** as dents: seven discs about each well's middle, from 3.2 ε across to 0.3 ε, darker toward the middle (`tsWell`, a disc of its
+  own: the dots' `tsDot` is a 12-sided disc as thick as 2% of its size, so a large one stood taller than the smaller darker ones on it and hid
+  them, and the outline showed its sides); the holes and the downhill dots drawn over them. The minimap shows the dents.
+- **The steady hand** leans against the wells' pull at the ball it steers (`ttBotNow` subtracts `gwPull`); it filled six boards a level in
+  10 3 5 5 7 4 s, 7 7 5 6 6 10, 8 9 9 8 10 9, 9 12 8 8 11 9, 5 8 12 11 13 10: par twice its mean, rounded up to 5 s, 15, 15, 20, 20, 20 s
+  (`GW_PAR`).
+- **Measured in a probe**: the steepest pull at level 5 0.92 of the steepest tilt; a ball let go 3 from a well's middle with 1.5 across swung
+  through it, its distance 3, 2.9, 2.2, 1.3, 1.9, 1.4, 2.3, 0.6, 2.4, 0.6 a second apart; the full tilt away carried a ball at the middle 12.5
+  out, to the rail.
+- **What it shows and does not**: balls curve round the dents, swing through them, settle at their bottoms. It is the analogy as it is: the
+  pull of a dented sheet on a rolling ball is not quite the inverse square (the 5/7, the softening, the sheet's slope not small near the middle),
+  so its orbits precess and are not Kepler's ellipses; nothing here claims they are.
+- **Tested** (part 5, "gravity wells"): wells and holes by level, the holes clear of the wells; the steepest pull under the steepest tilt; a
+  ball swinging through a well; the full tilt carrying one out; the steady hand filling every hole at levels 1, 3 and 5; a real drag starting
+  the clock; a board no one plays a recording. Not tried with a real finger or phone.
+
 ## Zero-g pool (Nov 29)
 Tom: "What about a 3d situation", then "Zero-g cube" of three offered (a cube with no gravity, a stacked rack under gravity, a bowl). `ZEROG_APP`,
 id `zerogpool`, an app of its own (not an entry of trick shots' `MATCH`: its table, its view and its aiming are all three-dimensional), before

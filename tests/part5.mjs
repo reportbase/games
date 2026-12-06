@@ -1838,6 +1838,40 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} tilt table: holes and balls by level (holes:balls:apart ${tt && tt.lays}), the tilt rolls the balls downhill and a level table lets them stop, a ball over a hole drops into it and fills it, a second ball meets it and stays up, the steady hand fills every hole at levels 1, 3, 5, all down three stars inside par, the table drawn tipped, the device's tilt read, a real drag tilts the board toward the finger and starts the clock, a board no one plays is a recording`);
   }
 
+  // GRAVITY WELLS (Dec 6: "build gravity wells as its own game"): the tilt table with masses denting the cloth. The wells and holes by level, the
+  // holes clear of the wells; the steepest pull under the steepest tilt; a ball let go beside a well with a little speed swings through it; the
+  // full tilt carries a ball out of a well's middle; the steady hand fills every hole; a real drag starts the clock; a board no one plays is a recording.
+  {
+    current = 'gravitywells';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'gravitywells')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const gw = await page.evaluate(() => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Gravity wells' && A.id === 'gravitywells' };
+      out.lays = [1, 2, 3, 4, 5].map(lv => { const L = D.ttLayout(60 + lv, lv, 'wells');
+        return L.wells.length + ':' + L.holes.length + ':' + L.holes.every(h => L.wells.every(w => Math.hypot(h[0] - w[0], h[1] - w[1]) >= 2.4)); }).join(' ');
+      const L = D.ttLayout(65, 5, 'wells'), w = L.wells[0]; let mx = 0; for (let x = 0; x < 4; x += 0.01){ const p = D.gwPull({ wells: [w] }, w[0] + x, w[1]); mx = Math.max(mx, Math.hypot(p[0], p[1])); }
+      out.steep = mx < D.TT_MAX && mx > 0.85 * D.TT_MAX;
+      const B = D.rackTilt(65, 5, 'wells'), open = { ...L, holes: [] }, one = [{ ...B[0], x: w[0] + 3, z: w[1], vx: 0, vz: 1.5, wx: 1.5 / B[0].r, wz: 0, cup: null, fixed: false }], ds = [];
+      for (let f = 0; f < 600; f++){ D.ttFrame(one, open, [0, 0], null, null); ds.push(Math.hypot(one[0].x - w[0], one[0].z - w[1])); }
+      const near = ds.findIndex(d => d < 1.5); out.swing = near > 0 && ds.slice(near).some(d => d > 1.8);
+      const two = [{ ...B[0], x: w[0], z: w[1], vx: 0, vz: 0, wx: 0, wz: 0, cup: null, fixed: false }];
+      for (let f = 0; f < 300; f++) D.ttFrame(two, open, [D.TT_MAX, 0], null, null); out.out = two[0].x - w[0] > 3;
+      out.auto = [1, 3, 5].map(lv => { const a = D.ttAuto(70 + lv, lv, 240, 'wells'); return a.t != null && a.filled === a.holes; }).join();
+      return out; });
+    const gG = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { started: g.nine.started, t: g.nine.t, title: window.getFieldApp().cellTitle(L.c, L.r) } : null; });
+    const gp = await page.evaluate(() => { const D = window.getFieldApp()._debug, W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), L = window.LAB;
+      const P = (x, z) => { const pv = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(x)) * bW * (L.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(z)) * bW * (L.cellH || 1)).project(W.camera); return [(pv.x + 1) / 2 * innerWidth, (1 - pv.y) / 2 * innerHeight]; };
+      return { a: P(2, 0), b: P(8, 0) }; });
+    await page.mouse.move(gp.a[0], gp.a[1]); await page.mouse.down(); await page.mouse.move(gp.b[0], gp.b[1], { steps: 6 });
+    let g1 = null; for (let k = 0; k < 40; k++){ g1 = await gG(); if (g1 && g1.started && g1.t > 0.5) break; await frame(page, 250); }
+    await page.mouse.up();
+    const grec = await page.evaluate(() => { const D = window.getFieldApp()._debug, R = D.nineRecSoon(9, true); return [!!R, R && R.S.kind].join(); });
+    const ok = gw && gw.app && /^1:5:true 2:6:true 2:7:true 3:8:true 3:9:true$/.test(gw.lays) && gw.steep && gw.swing && gw.out && gw.auto === 'true,true,true'
+      && g1 && g1.started && g1.t > 0.5 && /^Gravity wells — level \d · \d+ of \d+ holes filled/.test(g1.title) && grec === 'true,wells';
+    if (!ok) failures.push('[gravitywells] ' + JSON.stringify({ gw, g1, grec }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} gravity wells: wells and holes by level (wells:holes:clear ${gw && gw.lays}), the steepest pull under the steepest tilt, a ball swings through a well, the full tilt carries one out, the steady hand fills every hole at levels 1, 3, 5, a real drag starts the clock, a board no one plays is a recording`);
+  }
+
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the
   // player watch the games."): pool in a glass cube, no gravity, the eight corners the pockets, every board played by the computer. The racks by
   // level (a pyramid, no two balls overlapping, inside the cube); a head-on hit hands on the white's speed, a glancing one meets the ball first, a
