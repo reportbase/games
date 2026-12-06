@@ -902,6 +902,8 @@ dots where there is no row but a chip.
 
 ### Dec 1: a press between the tool ring's chips is the field's
 
+**Dec 6: a drag beside the buttons turns the bar** ("paning the header and footer should work when a button is not hit. currently, the pan event is going to main view."). Dec 1's change sent the drag between the chips to the field with the press. Now a ring that turns takes the press on its own ground again (`makeRing`'s `layout()` sets `pointer-events: auto` while there is a ring), and so does the row of boards while it is open (`body.has-browser:not(.bb-collapsed) #boardBrowser`): a drag begun there turns it. A press there that never travels is handed to what lies beneath as a press, a release and a click (`passTapBelow`, pointer and mouse events; a synthetic touch is not sent). A flat row has nothing to turn and still takes nothing. Probed at 400 px wide: the row and the tool ring each turned under a 90 px drag begun between their tiles, and a tap between the chips reached the canvas. No smoke part run.
+
 "the mouse events are not being passed to the main canvas if not interacting with the buttons", said of draw, then "do the
 same for 3d and games". The board row already let a press between its tiles through (the row takes none, a tile its own).
 The tool ring (`#gameBar`) did not: since Nov 28 it is always a ring, and `makeRing`'s `layout()` set the band to take the
