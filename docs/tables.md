@@ -1816,6 +1816,26 @@ show the tilt?").
   device's tilt (leave given) level at the zero and its right edge down tilting the table toward the screen's right, starting the clock. In a
   probe on a phone's window the slab stood tipped, its near edge up and the balls in the low far corner. Not tried on a real phone.
 
+**A hole takes one ball** (Dec 6: "Once a ball falls in a hole,  no more balls can fall in that hole."). The ball that drops sits in the hole and
+fills it: it is no longer sunk to the engine but a fixed ball (`fixed`, `hx`, `hz`; the engine's `TRAP` puts it back on the hole each tick and
+stills it, as bumper pool's bumpers are held), so the others knock against it; the hole is left out of the table the engine is given
+(`ttOpen`, the holes no ball sits in), and within a tick its radius is set to 0 the moment a ball drops, so no second ball drops into it in the
+same tick. Drawn sitting low in its hole (`TT_SIT`, 0.35 of a radius; to the others it is a whole ball), the hole's ring gold. So the goal is
+every hole filled, more balls than holes: holes 6, 8, 10, 12, 14 by level (were 8, 7, 6, 6, 5), at least 2.6 apart, smaller farther out (a
+ball's middle dropping within 0.46 down to 0.32). The steady hand now fills them in 7 5 7 8 7 7 s at level 1, 6 11 7 8 9 5, 10 8 10 5 8 7,
+5 8 8 8 8 10, 15 11 10 8 11 8 at level 5 (with the first hole counts, 5 to 9, it took 2 to 9 s at every level: a table of balls finds a few holes
+by itself), so par, twice its mean rounded up to 5 s, is 15, 20, 20, 20, 25 s. Part 5's check adds a second ball rolled at a filled hole: it
+meets the ball in it, stays up, and the ball in the hole does not move. Part 5 run: the aim check passed (3, 1, 2, 3) and every clause of the tilt table's
+but its own spacing (written 3 apart; the holes are 2.6 apart now), corrected after.
+
+**The aim's sight read from before the touch** (Dec 6: "Fix the failing aim."). Part 5's "pool: the shot seen as far as the aim reaches" had
+failed since the event engine became the default (Dec 5): three balls in a line, the aim of 0.1° saw two contacts, not three. At each contact
+`aimSightAt` read the way the balls came together from frame `k`, the nearest the touch, and the one before; the event engine's frames fell
+just after the touch (0.42 of a frame), the struck ball already moving, and a near-full hit (its true cosine 0.99) read as 0.64, the doubt
+passed on near doubled. It now reads from the last frame at or before the touch (`floor(t·hz)`) and the one before: on both engines 3, 1, 2, 3
+contacts in sight at 1°, 0.3°, 0.1° (the tick's had been 3, 1, 2, 3 already; the cuts each a little later). `useEvents` is in the pool apps'
+debug for the checks.
+
 ## Zero-g pool (Nov 29)
 Tom: "What about a 3d situation", then "Zero-g cube" of three offered (a cube with no gravity, a stacked rack under gravity, a bowl). `ZEROG_APP`,
 id `zerogpool`, an app of its own (not an entry of trick shots' `MATCH`: its table, its view and its aiming are all three-dimensional), before
