@@ -898,10 +898,12 @@
   #gameBar > .chip { position: absolute; top: 50%; bottom: auto; left: 0; margin: -20px 0 0 -20px; pointer-events: auto; }
   #gameBar.grabbing, #gameBar.grabbing * { cursor: grabbing; }
   /* THE RING SAYS WHAT IS AT ITS FOCUS (Nov 27): the label over the chip the ring is turned to, while it turns (makeRing). */
-  #ringName { position: fixed; z-index: 92; pointer-events: none; max-width: min(320px, 90vw); padding: 4px 9px; border-radius: 6px;
-              background: var(--ui-panel, #12151c); color: #e8e6df; border: 1px solid rgba(255,255,255,.14);
-              font: 0.75rem/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; text-align: center;
-              opacity: 0; transform: translateY(3px); transition: opacity .12s ease, transform .12s ease; }
+  /* THE NAMES ARE DRAW'S (Dec 6: "the games footer's tooltip does not work like draw.html. make the tool tip in games work like draw.html"):
+     draw's .btn-name, its chip's look and size; said for the chip pointed at or pressed, not for the ring's focus as it turns (namesOnAsk). */
+  #ringName { position: fixed; z-index: 92; pointer-events: none; max-width: min(320px, 90vw); padding: 3px 8px; border-radius: 6px;
+              background: var(--dchip-bg); color: #e8e6df; border: 1px solid var(--dchip-line); box-shadow: var(--dchip-shadow);
+              font: 12px/16px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; text-align: center;
+              opacity: 0; transform: translateY(-3px); transition: opacity .12s ease, transform .12s ease; }
   #ringName.on { opacity: 1; transform: none; }
   /* THE LEFT END IS THE TURN (Sep 24), in the slot auto mode had — Tom swapped
      the two: auto went to the menu's Boards section, the turn came back to the
@@ -71740,6 +71742,9 @@ function makeRing(strip){
   let tip = null, tipFor = null, tipT = 0;
   const atFocus = () => { if (!geo) return null; const btns = items(); let k = Math.round(f) % btns.length; if (k < 0) k += btns.length; return btns[k] || null; };
   const announce = () => {
+    /* (Dec 6: "make the tool tip in games work like draw.html": draw's ring says nothing of its focus as it turns; a name is said for the chip
+       pointed at or pressed, by namesOnAsk, and a press that travels takes it away. What follows is kept, not run.) */
+    if (true) return;
     const b = atFocus();
     if (!b) return;
     if (!tip){ tip = document.createElement('div'); tip.id = 'ringName'; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip); }
@@ -71839,13 +71844,17 @@ window.__gameRing = makeRing(document.getElementById('gameBar'));
     return t.title || t.getAttribute('aria-label') || ''; };
   const say = t => { const said = nameOf(t); clearTimeout(T); const e = el(); if (!said){ e.classList.remove('on'); return; }
     e.textContent = said; const r = t.getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight;
-    e.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; e.style.top = Math.max(4, r.top + r.height / 2 - (t.offsetHeight || r.height) / 2 - h - 8) + 'px'; e.classList.add('on'); };   // (Dec 6: "the tool tip for the header and footer buttons should have a consistent y position": off the chip's full-size box, not its drawn one, which shrinks round the ring)
+    e.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; e.style.top = Math.max(4, r.top + r.height / 2 - (t.offsetHeight || r.height) / 2 - h - 6) + 'px'; e.classList.add('on'); };   // (Dec 6: "the tool tip for the header and footer buttons should have a consistent y position": off the chip's full-size box, not its drawn one, which shrinks round the ring)
   const hush = after => { clearTimeout(T); if (!tip) return; if (after) T = setTimeout(() => tip.classList.remove('on'), after); else tip.classList.remove('on'); };
   const at = e => e.target && e.target.closest && e.target.closest('#gameBar > .chip, #boardBrowser .bb-tile');
   document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const t = at(e); if (t) say(t); });
   document.addEventListener('pointerout', e => { if (e.pointerType !== 'mouse') return; const t = at(e); if (t && !(e.relatedTarget && t.contains(e.relatedTarget))) hush(); });
-  document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; const t = at(e); if (t) say(t); }, true);
-  window.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') hush(1200); });
+  // (Dec 6, as draw's: a finger's press says the name, a press that travels 4px, a turn of the ring, takes it away, and it stays 0.9 s after a tap;
+  //  a press anywhere else takes it away at once)
+  let press = null;
+  document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; const t = at(e); if (!t){ hush(); return; } press = { x: e.clientX, y: e.clientY, id: e.pointerId }; say(t); }, true);
+  window.addEventListener('pointermove', e => { if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4){ press = null; hush(); } }, true);
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e => { if (press && e.pointerId === press.id){ press = null; hush(900); } }, true);
   window.__tileName = () => tip && tip.classList.contains('on') ? tip.textContent : '';
 })();
 
