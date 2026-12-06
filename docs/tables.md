@@ -2383,3 +2383,19 @@ places from now to the throw's end (every other kept frame; the recording is kep
 (it was 0.6 s before the first and 0.5 s between), so the way is seen before the ball goes. These boards no longer draw the trail behind the
 balls, the way ahead standing in for it. Checked: a screenshot with the dotted ways on the boards beside the one brought in; the smoke test's
 slingshot check reads a recording's throws and finds the thrown ball's places on the cloth through its first throw.
+
+### The slingshot: the true orbit on every board, and four more puzzles (Dec 6)
+"2 3", of four ways on: "Show the true orbit on every board" and "More puzzles".
+- **The true orbit on every board.** A board no one plays now shows the silver true orbit beside the gold way of the throw it is making,
+  as the board you aim on does (when the menu's true orbit is on). Each recorded throw keeps where it starts and how it was thrown
+  (`slThrows`: `x0`, `z0`, `vx`, `vz`), and its true orbit is worked out once, over the throw's own time (at most 6 s), and kept with it.
+- **Four more puzzles**, nine in all, in order of how narrow they are (share of all throws that drop: Three in three 9.1%, Between two
+  1.35%, Figure eight 1.2%, The corner 0.91%, Over the wall 0.39%, Round the post 0.30%, The gate 0.09%, Come back 0.05%, Two bends
+  0.03%). Each was kept only if the search found a way with the wells and none with them taken away (rails taking the ball, as before).
+  Of eight designs tried this time, three gave nothing at all (a gate a ball and a bit wide; a hole beside the tee to be reached by a
+  whole loop round a far well, in four placings; a hole in a cup of posts between two wells), and a figure eight with the hole above a bar
+  over the middle worked.
+- "The corner" is solved by the gentlest nudge (0.58 units a second): a well 13 units off pulls harder than the slick felt holds a ball, so
+  a ball barely moving falls toward it, round it and down to the hole. Gravity doing the work is the point, so it stays.
+- The puzzles now take the first nine boards, so a board that was a generated one is now a puzzle and some puzzles moved to other boards.
+  A best kept for a board stays with that board.
