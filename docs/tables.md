@@ -2496,6 +2496,18 @@ when the cloth is empty or 45 s have run (`AV_T`), and then plays on as the tilt
 - Checked: the holes and the crowd by level, three balls rolled at a gold hole all scoring in it and one at a black costing, the steady hand
   scoring, all down over with stars, a real drag tilting the table and starting the clock, the recording; a screenshot.
 
+### Avalanche: smaller holes, the fall, and a clock (Dec 7)
+
+Asked: "make the avalance holes smaller and add an animation when they fall in the hole. add a timer to show how long it took for all the
+balls to fall in the holes." The holes are 0.36 across in half (`AV_HR`, from crowd pool's larger ones), so a ball must be steered onto one
+rather than tipped near it. A ball that drops keeps where it was and the hole's centre (`fallT`, `fx`, `fz`) and slides into the centre while
+sinking over `AV_FALL` (0.35 s; `avFallPos`, read by `liveView` in place of the sunk ball's missing place); the hole's ring flashes outward
+in its colour, gold or red, over `AV_FLASH` (0.5 s). The clock (`avClock`, m:ss.t) stands across the far end's frame in `BOARD_KIT.type`'s
+letters, each turned a quarter since the table's long way runs up the screen, white while playing and gold once all are down; it counts
+from the first tilt and the board ends only when no ball is left on the cloth (the 45 s limit is gone; `AV_T` stays only for the computer's
+recordings). The end's words say it: "all down in 1:23.4, …". Part 5's avalanche check adds the clock's form, the fall (part way along at
+half of `AV_FALL`, below the cloth, gone after) and the end's words.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still
