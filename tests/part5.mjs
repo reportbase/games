@@ -1976,7 +1976,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       // three balls rolled at a gold hole, one at a black: three gold, one black, the gold hole taking all three
       const L = D.avLayout(73, 3), gi = L.gold.indexOf(true), bi = L.gold.indexOf(false), G = L.holes[gi], K = L.holes[bi], r = D.rackAv(73, 3)[0].r, N = D.avNew();
       const mk = (x, z, vx) => ({ ...D.rackAv(73, 3)[0], x, z, vx, vz: 0, wx: 0, wy: 0, wz: -vx / r, sunk: false });
-      const B = [mk(G[0] - 1.2, G[1], 2), mk(G[0] - 2.4, G[1], 2), mk(G[0] - 3.6, G[1], 2), mk(K[0] - 1.2, K[1], 2)].map(b => ({ ...b, av: 73, tlv: 3, lay: 73 }));
+      const B = [mk(G[0] - 1.2, G[1], 3.5), mk(G[0] - 2.4, G[1], 3.5), mk(G[0] - 3.6, G[1], 3.5), mk(K[0] - 1.2, K[1], 3.5)]   // (3.5 a second: at 2 the felt stopped a ball 1.7 short).map(b => ({ ...b, av: 73, tlv: 3, lay: 73 }));
       for (let f = 0; f < 240; f++) D.avFrame(B, L, [0, 0], null, (b, k) => { if (L.gold[k]) N.gold++; else N.black++; });
       out.drop = [N.gold, N.black, B.filter(b => b.hole === gi).length].join();
       const a = D.avAuto(73, 1); out.auto = a.gold > 0 && a.gold + a.black > 0;
