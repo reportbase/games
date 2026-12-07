@@ -2461,3 +2461,13 @@ mallet) is kept inside its arc and comes off it as off a cushion, with the engin
 runs round the corner and out along the next rail. The engine itself is unchanged. The arc is drawn as 16 cushion pieces a corner, each
 reaching back from the arc to the rail behind it. Checked: the puck sent into a corner never passes the arc and comes back out; one left still
 deep in a corner is put on the arc; a screenshot of the rounded tables.
+
+### Pool hockey: gravity wells (Dec 7)
+"add gravity wells", of pool hockey. Every board's cloth now has gravity wells' dents (`hkWells`), pulling the puck and never the mallets (they
+go where the hand or the computer puts them). They come in twin pairs, a well and its twin half a turn about the middle, so the two halves of
+the table are alike for both sides: one pair on the nearer boards, two from level 4, each placed by the board's number 2.6 to 6 from the middle
+line and within 3 of the long axis (clear of the goals' mouths), at least 4 from the others, as deep as gravity wells' at that level and
+pulling `HK_WK` (3) times as hard, since a hit puck is fast. The puck curves past them, is caught, and rests in a well's middle until a mallet
+knocks it out. Drawn as gravity wells' dents are, their rings kept on the cloth. The smoke check's puck off the end rail beside the mouth now
+runs at z 2.95 (it ran at 4.2, which is the rounded corner now). Checked: the pairs, their places, a slow puck rolled past a well pulled in
+toward it, the mallets not moved, the two computers still scoring (4–3 over 30 s of a board), a screenshot.
