@@ -2452,3 +2452,12 @@ faceoff place when the check looked. Traced: the game is right (given a place, t
 scores at once from the faceoff, and after a goal both mallets wait at their places 0.9 s, so your mallet sets off at about 2.6 s of the
 game's clock. The check waited 60 frames, and in the software renderer a frame steps the game a tenth of a second at most, so it saw about
 1.6 s of play. It now waits on the game's own clock (`onClock`, up to 6 s of play), as the harness says a check should.
+
+### Pool hockey: rounded corners (Dec 7)
+"pool hocky should have rounded corners so the ball does not get stuck." In a square corner the puck could sit where no mallet reached it
+(a mallet is held to its own half and is 0.85 across its middle). Each corner is now a quarter circle of radius 2 (`HK_CORNER`; 2.2 is the
+most before the arc reaches a goal's mouth), as a rink's boards are. After each step of the engine a ball in a corner's square (the puck or a
+mallet) is kept inside its arc and comes off it as off a cushion, with the engine's own rail restitution (`hkCorners`, in `hkFrame`), so the puck
+runs round the corner and out along the next rail. The engine itself is unchanged. The arc is drawn as 16 cushion pieces a corner, each
+reaching back from the arc to the rail behind it. Checked: the puck sent into a corner never passes the arc and comes back out; one left still
+deep in a corner is put on the arc; a screenshot of the rounded tables.

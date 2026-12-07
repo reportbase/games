@@ -59918,6 +59918,20 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     A.T = T; A.at = N.t; return T;
   }
   // one frame of the table: the engine's own and pairs a tick (the pockets emptied), the mallets pulled toward their places between; the side scored on, or −1
+  /* ROUNDED CORNERS (Dec 7: "pool hocky should have rounded corners so the ball does not get stuck."): a ball in a square corner sat where no
+     mallet could reach it, held to its half and as wide as it is. Each corner is now a quarter circle of radius `HK_CORNER`, as a rink's
+     boards are: after each step of the engine a ball (the puck or a mallet) in a corner's square is kept inside its arc and comes off it as
+     off a cushion (`hkCorners`, the engine's own rail restitution `E_RAIL`), so the puck runs round the corner and out along the next rail.
+     2 is the most the corners take without reaching the goals' mouths (the ends' 10 less the 5.6 mouth, halved: 2.2). The engine is
+     unchanged; the arc is drawn as cushion pieces round each corner. */
+  const HK_CORNER = 2;
+  function hkCorners(B, onHit){
+    const rc = HK_CORNER, ax = LX / 2 - rc, az = LZ / 2 - rc;
+    for (const b of B){ if (b.sunk) continue; const sx = Math.sign(b.x) || 1, sz = Math.sign(b.z) || 1; if (sx * b.x <= ax || sz * b.z <= az) continue;
+      const cx = sx * ax, cz = sz * az, dx = b.x - cx, dz = b.z - cz, d = Math.hypot(dx, dz), lim = rc - b.r; if (d <= lim) continue;
+      const nx = dx / d, nz = dz / d; b.x = cx + nx * lim; b.z = cz + nz * lim;
+      const vn = b.vx * nx + b.vz * nz; if (vn > 0){ b.vx -= (1 + E_RAIL) * vn * nx; b.vz -= (1 + E_RAIL) * vn * nz; if (onHit && b === B[1]) onHit('rail', vn); } }
+  }
   function hkFrame(B, N, T0, T1, vs, onHit){
     return noPock(() => {
       const q = B[1], h = FRAME / SUB;
@@ -59931,6 +59945,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         if (Math.abs(nx) > LX / 2 - q.r && Math.abs(q.z) < HK_GOAL / 2 - q.r * 0.3) return nx > 0 ? 1 : 0;        // (through a mouth: scored on the side whose end it is)
         own(B, h, null, b => { if (b === q && onHit) onHit('rail', Math.hypot(b.vx, b.vz)); });
         pairs(B, (A, Bb) => { if (onHit) onHit('ball', Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz)); });
+        hkCorners(B, onHit);
         for (const [m, sg] of [[B[0], -1], [B[2], 1]]) if (sg * m.x < HK_MAL){ m.x = sg * HK_MAL; if (sg * m.vx < 0) m.vx = 0; }   // (and after the step: never over the middle)
         q.y = 0; q.vy = 0; const v = Math.hypot(q.vx, q.vz); if (v > HK_PUCK_V){ q.vx *= HK_PUCK_V / v; q.vz *= HK_PUCK_V / v; }
       }
@@ -61707,6 +61722,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const ditch = (M() || {}).ditch;   // (bowling: no cushions, a dark ditch round the table, NO CUSHIONS, A DITCH)
     const W2 = BWL_DW, DITCHES = [[-LX / 2 - W2, -LZ / 2 - W2, LX / 2 + W2, -LZ / 2], [-LX / 2 - W2, LZ / 2, LX / 2 + W2, LZ / 2 + W2], [-LX / 2 - W2, -LZ / 2, -LX / 2, LZ / 2], [LX / 2, -LZ / 2, LX / 2 + W2, LZ / 2]];
     for (const [x0, z0, x1, z1] of ditch ? DITCHES : bare ? CUSHIONS_C : CUSHIONS3) out.push({ kind: 'tsBox', u: Ub((x0 + x1) / 2), v: Vb((z0 + z1) / 2), scale: Sb(1), sx: x1 - x0, sy: ditch ? 0.02 : CUSH_H, sz: z1 - z0, color: ditch ? DITCH_C : CUSH });
+    // (pool hockey's rounded corners, `HK_CORNER`: each a quarter circle of cushion pieces, each reaching back from the arc to the rail behind it, so no cloth shows behind and none sticks out)
+    if ((M() || {}).key === 'hockey') for (const sx of [-1, 1]) for (const sz of [-1, 1]){ const rc = HK_CORNER, cx = sx * (LX / 2 - rc), cz = sz * (LZ / 2 - rc), n = 16;
+      for (let k = 0; k < n; k++){ const a = (k + 0.5) / n * Math.PI / 2, nx = sx * Math.cos(a), nz = sz * Math.sin(a), th = Math.atan2(nz, nx) + Math.PI / 2;
+        const dep = rc * Math.min(1 / Math.cos(a), 1 / Math.sin(a)) - rc + 0.04;   // (from the arc back to the rail behind it, no further)
+        out.push({ kind: 'tsBox', u: Ub(cx + nx * (rc + dep / 2)), v: Vb(cz + nz * (rc + dep / 2)), scale: Sb(1), sx: rc * Math.PI / 2 / n * 1.15, sy: CUSH_H, sz: dep, rot: [0, Math.sin(-th / 2), 0, Math.cos(-th / 2)], color: CUSH }); } }
     if ((M() || {}).key === 'hockey') for (const sg of [-1, 1]) out.push({ kind: 'tsBox', u: Ub(sg * (LX / 2 + CUSH_W / 2)), v: Vb(0), scale: Sb(1), sx: CUSH_W * 1.02, sy: CUSH_H * 1.04, sz: HK_GOAL, color: sg < 0 ? 0x2a4fb0 : 0xd23a2f });   // (pool hockey's goals: yours blue, the computer's red)
     if ((M() || {}).bumper){   // (bumper pool: its two pockets, a ring of its side's colour round each, and its bumpers)
       BP_POCK.forEach(([x, z], k) => out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK + 0.3), color: k ? 0xc8312b : 0xece4cf }));
@@ -62648,7 +62668,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
       ctx.fillStyle = '#2a4fb0'; ctx.fillRect(sz * 0.03, sz * 0.4, sz * 0.035, sz * 0.2); ctx.fillStyle = '#d23a2f'; ctx.fillRect(sz * 0.935, sz * 0.4, sz * 0.035, sz * 0.2);
       dot(ctx, sz * 0.24, sz * 0.52, sz * 0.085, '#f2f0ea'); dot(ctx, sz * 0.76, sz * 0.46, sz * 0.085, '#d23a2f'); dot(ctx, sz * 0.48, sz * 0.5, sz * 0.045, '#e3c33b'); },
-    debug: { rackH, hkFrame, hkAi, hkAuto, hkLive, hkAim, hkGoal, hkFaceoff, hkRecGen, hkTitle, hkNew, HK_TO, HK_MAL, HK_GOAL, HK_V, GRID_C } });
+    debug: { rackH, hkFrame, hkCorners, HK_CORNER, hkAi, hkAuto, hkLive, hkAim, hkGoal, hkFaceoff, hkRecGen, hkTitle, hkNew, HK_TO, HK_MAL, HK_GOAL, HK_V, GRID_C } });
   app.one = matchApp(MATCH.one, { name: 'One-pocket', hint: 'only balls in your own corner pocket score; first to ' + ONE_TO,
     level: 'How steady the computer\'s hand is, how many pots it looks at and how deep the shot is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The fifteen racked, the score at nothing, your break.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);

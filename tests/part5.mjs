@@ -1591,6 +1591,15 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       B = D.rackH(7); Object.assign(B[1], { x: 6, z: 0, vx: 20, vz: 0 }); Object.assign(B[2], { x: 8, z: 4 }); out.goal = run(B, null, [8, 4], 60);
       B = D.rackH(7); Object.assign(B[1], { x: -6, z: 0.5, vx: -20, vz: 0 }); Object.assign(B[0], { x: -8, z: -4 }); out.own = run(B, [-8, -4], null, 60);
       B = D.rackH(7); Object.assign(B[1], { x: 6, z: 4.2, vx: 20, vz: 0 }); Object.assign(B[2], { x: 8, z: -4 }); const off = run(B, null, [8, -4], 60); out.rail = [off, B[1].vx < 0].join();
+      // (Dec 7: "pool hocky should have rounded corners so the ball does not get stuck."): the puck sent into a corner never passes its arc and
+      // comes back out along the rail; one left still deep in a corner's square is put on the arc, where a mallet reaches it
+      { const ax = D.LX / 2 - D.HK_CORNER, az = D.LZ / 2 - D.HK_CORNER; let worst = -9;
+        B = D.rackH(7); Object.assign(B[0], { x: -8, z: 0 }); Object.assign(B[2], { x: 8, z: -4 }); Object.assign(B[1], { x: 6, z: 2, vx: 8, vz: 5, wx: 0, wz: 0 });
+        const N = D.hkNew(); let on = -1; for (let f = 0; f < 90 && on < 0; f++){ N.t += 1 / 60; on = D.hkFrame(B, N, null, null, [26, 26], null); const q = B[1];
+          if (Math.abs(q.x) > ax && Math.abs(q.z) > az) worst = Math.max(worst, Math.hypot(Math.abs(q.x) - ax, Math.abs(q.z) - az) - (D.HK_CORNER - q.r)); }
+        const out1 = !(Math.abs(B[1].x) > ax && Math.abs(B[1].z) > az) || Math.hypot(B[1].vx, B[1].vz) > 0.5;
+        const S = D.rackH(7); Object.assign(S[1], { x: 9.5, z: -4.5, vx: 0, vz: 0 }); D.hkCorners(S, null);
+        out.corner = [on, worst < 1e-9, out1, Math.abs(Math.hypot(S[1].x - ax, S[1].z + az) - (D.HK_CORNER - S[1].r)) < 1e-9].join(); }
       // the two computers at it: the ball and the mallets on the table throughout
       const a = D.hkAuto(7, 3, 3, 30); out.auto = [a.pts.every(v => v >= 0), Math.abs(a.puck[0]) <= D.LX / 2 && Math.abs(a.puck[1]) <= D.LZ / 2].join();
       // the game: a goal counted, the third wins
@@ -1617,11 +1626,11 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
         up to 6 s of play for the mallet to be at the finger) */
     const dragged = await onClock(page, gH, there, 6); await page.mouse.up();
     await page.keyboard.press('Space'); await drawn(page, 300); const spaced = await gH();
-    const ok = hk && !hk.none && hk.app && hk.rack === '3,true,true,true' && hk.moves === 'true,true' && hk.half && hk.hit === 'true,true,6' && hk.goal === 1 && hk.own === 0 && hk.rail === '-1,true' && hk.auto === 'true,true'
+    const ok = hk && !hk.none && hk.app && hk.rack === '3,true,true,true' && hk.moves === 'true,true' && hk.half && hk.hit === 'true,true,6' && hk.goal === 1 && hk.own === 0 && hk.rail === '-1,true' && hk.corner === '-1,true,true,true' && hk.auto === 'true,true'
       && hk.start === 'hockey,true,false,0-0,true' && hk.scored === '1-0,0,0,true' && hk.won === '3-0,1,3' && hk.title && hk.rec === 'true,hockey,true'
       && hp.near && dragged.started && dragged.t > 0 && there(dragged) && Math.abs(dragged.tg[0] + 4) < 1.5 && Math.abs(dragged.tg[1] - 2.5) < 1.5 && spaced.shots === 0;
     if (!ok) failures.push('[poolhockey] ' + JSON.stringify({ hk, hp, dragged, spaced }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} pool hockey: the engine stepped a frame at a time (a mallet goes to its place and keeps its half, driven through the ball it sends it on, a ball through a mouth scores and one beside it comes off the cushion), the two computers at it stay on the table, a goal counted and the third wins, a real drag starts play and moves your mallet at the near end, a board no one plays is a recording with no shot seen ahead`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} pool hockey: the engine stepped a frame at a time (a mallet goes to its place and keeps its half, driven through the ball it sends it on, a ball through a mouth scores and one beside it comes off the cushion, the corners rounded), the two computers at it stay on the table, a goal counted and the third wins, a real drag starts play and moves your mallet at the near end, a board no one plays is a recording with no shot seen ahead`);
   }
 
   // A GAME PLAYED AGAIN (Nov 23: "Can you replay a game?", "Yes"): every shot of a match is kept as it is struck; the menu's one item Replay (Nov 25:
