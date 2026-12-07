@@ -59910,20 +59910,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
                          t: 0, acc: 0, last: 0, wait: 0, started: false, tg: [null, null], ai: [{ at: -1, T: null }, { at: -1, T: null }], heardAt: 0 });
   const hkKey = g => 'ph:' + g.idx + '@' + g.lv, hkHome = k => [(k ? 1 : -1) * (LX / 2 - 2.4), 0];
   function rackH(idx){ const rnd = rng(idx * 7919 + 55); return [{ ...ballOf(0, ...hkHome(0)), r: HK_MAL }, { ...ballOf(1, 0, (rnd() - 0.5) * 3), hl: idx || 0 }, { ...ballOf(3, ...hkHome(1)), r: HK_MAL }]; }
-  /* GRAVITY WELLS IN POOL HOCKEY (Dec 7: "add gravity wells", of pool hockey): every board has dents in its cloth, gravity wells' wells, that
-     pull the puck (never the mallets, which go where the hand or the computer puts them): the puck curves past them, is caught by them, and
-     sits in one's middle until a mallet knocks it out. They come in pairs, a well and its twin half a turn about the middle, so the two halves
-     of the table are alike for both sides; one pair on the nearer boards, two from level 4. Each is placed by the board's number on its own
-     half, clear of the middle line, the goals' mouths and the other wells, and pulls `HK_WK` times as hard as gravity wells' (a hit puck is
-     fast). `hkWells` gives a board's wells, kept by its number (`hl` on the puck). */
-  const HK_WK = 3, HK_WELLS = new Map();
-  function hkWells(B){
-    const idx = B && B[1] && B[1].hl != null ? B[1].hl : 0; let W = HK_WELLS.get(idx); if (W) return W;
-    const lv = ttLv(levelAt(idx)), rnd = rng(idx * 7919 + 4243), A = GW_A(GW_K[lv - 1]); W = [];
-    for (let k = 0; k < 4000 && W.length < (lv >= 4 ? 4 : 2); k++){ const x = 2.6 + rnd() * 3.4, z = (rnd() * 2 - 1) * 3;
-      if (W.every(w => Math.hypot(w[0] - x, w[1] - z) >= 4 && Math.hypot(w[0] + x, w[1] + z) >= 4)) W.push([x, z, A, GW_EPS], [-x, -z, A, GW_EPS]); }
-    HK_WELLS.set(idx, W); if (HK_WELLS.size > 400) HK_WELLS.delete(HK_WELLS.keys().next().value); return W;
-  }
+  /* (Dec 7, "add gravity wells" gave pool hockey twin pairs of wells pulling the puck; the same day, "remove the gravity wells from the pool
+     hockey": they are gone, the table flat again. `hl`, the board's number on the puck, stays harmless.) */
   // where a side's computer wants its mallet: behind the ball and through it toward the other goal when the ball is its to play, else home on the ball's side
   function hkAi(B, k, lv, N){
     const A = N.ai[k]; if (A.T && N.t - A.at < HK_LAG[lv - 1]) return A.T;
@@ -59960,7 +59948,6 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
           const lim = sg * HK_MAL; if (sg * m.x < HK_MAL){ m.x = lim; if (sg * m.vx < 0) m.vx = 0; } });           // (kept to its own half)
         const nx = q.x + q.vx * h;
         if (Math.abs(nx) > LX / 2 - q.r && Math.abs(q.z) < HK_GOAL / 2 - q.r * 0.3) return nx > 0 ? 1 : 0;        // (through a mouth: scored on the side whose end it is)
-        { const [px, pz] = gwPull({ wells: hkWells(B) }, q.x, q.z); q.vx += HK_WK * G * px * h; q.vz += HK_WK * G * pz * h; }   // (the wells' pull on the puck)
         own(B, h, null, b => { if (b === q && onHit) onHit('rail', Math.hypot(b.vx, b.vz)); });
         pairs(B, (A, Bb) => { if (onHit) onHit('ball', Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz)); });
         hkCorners(B, onHit);
@@ -61836,10 +61823,6 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const ditch = (M() || {}).ditch;   // (bowling: no cushions, a dark ditch round the table, NO CUSHIONS, A DITCH)
     const W2 = BWL_DW, DITCHES = [[-LX / 2 - W2, -LZ / 2 - W2, LX / 2 + W2, -LZ / 2], [-LX / 2 - W2, LZ / 2, LX / 2 + W2, LZ / 2 + W2], [-LX / 2 - W2, -LZ / 2, -LX / 2, LZ / 2], [LX / 2, -LZ / 2, LX / 2 + W2, LZ / 2]];
     for (const [x0, z0, x1, z1] of ditch ? DITCHES : bare ? CUSHIONS_C : CUSHIONS3) out.push({ kind: 'tsBox', u: Ub((x0 + x1) / 2), v: Vb((z0 + z1) / 2), scale: Sb(1), sx: x1 - x0, sy: ditch ? 0.02 : CUSH_H, sz: z1 - z0, color: ditch ? DITCH_C : CUSH });
-    // (pool hockey's wells, as gravity wells' dents are drawn: discs darker toward the middle)
-    if ((M() || {}).key === 'hockey' && V.B && V.B[1]) hkWells(V.B).forEach(([x, z, A, e]) => { const m = Math.min(LX / 2 - Math.abs(x), LZ / 2 - Math.abs(z)) - 0.05;   // (the rings kept on the cloth, as gravity wells' are)
-      for (let k = 0; k < 7; k++){ const f = k / 6, rr = Math.min(e * (3.2 - 2.9 * f), e * 0.3 + Math.max(0, m - e * 0.3) * (1 - f)), mix = (a, b) => Math.round(a + (b - a) * f);
-      out.push({ kind: 'tsWell', u: Ub(x), v: Vb(z), scale: Sb(2 * rr), lift: Sb(0.02 + 0.015 * k), color: (mix(0x16, 0x03) << 16) | (mix(0x51, 0x12) << 8) | mix(0x3f, 0x0c) }); } });
     // (pool hockey's rounded corners, `HK_CORNER`: each a quarter circle of cushion pieces, each reaching back from the arc to the rail behind it, so no cloth shows behind and none sticks out)
     if ((M() || {}).key === 'hockey') for (const sx of [-1, 1]) for (const sz of [-1, 1]){ const rc = HK_CORNER, cx = sx * (LX / 2 - rc), cz = sz * (LZ / 2 - rc), n = 16;
       for (let k = 0; k < n; k++){ const a = (k + 0.5) / n * Math.PI / 2, nx = sx * Math.cos(a), nz = sz * Math.sin(a), th = Math.atan2(nz, nx) + Math.PI / 2;
@@ -62649,6 +62632,12 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     // a press and a drag aims, the preview following; in free play a press on a ball moves it (wander's: set up any trick shot)
     // (`keepsPress` taken off, Nov 28: "Restore the standard long press behavior in the pool games.": a still finger held is the field's long press
     //  again, not the game's; the spin dial is the round button above the power bar, `CTL.spinBtn`)
+    /* A FINGER HELD ON A REAL-TIME TABLE STAYS THE GAME'S (Dec 7: "fix player, it is hard to move the pieces", of pool hockey): a finger that
+       rested still for half a second while it held the mallet was the field's long press (Nov 28's rule for the pool games), which took the press
+       away, so the mallet stopped following the finger until it was lifted and pressed again (measured with a real mouse: the mallet held at the
+       first place for 20 s while the pointer went round). While a real-time game's drag is under way (pool hockey's mallet, the tilt table's,
+       gravity wells' and avalanche's tilt, the slingshot's pull) the press is kept; every other press is the field's as Nov 28 asked. */
+    get keepsPress(){ return !!(DRAG && DRAG.rt); },
     claimsPan(u, v, xy){
       if (ED.on) return u != null && edDragStart(u, v);
       const g = liveGame(); if (!g || g.anim) return false;
@@ -62787,7 +62776,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
       ctx.fillStyle = '#2a4fb0'; ctx.fillRect(sz * 0.03, sz * 0.4, sz * 0.035, sz * 0.2); ctx.fillStyle = '#d23a2f'; ctx.fillRect(sz * 0.935, sz * 0.4, sz * 0.035, sz * 0.2);
       dot(ctx, sz * 0.24, sz * 0.52, sz * 0.085, '#f2f0ea'); dot(ctx, sz * 0.76, sz * 0.46, sz * 0.085, '#d23a2f'); dot(ctx, sz * 0.48, sz * 0.5, sz * 0.045, '#e3c33b'); },
-    debug: { rackH, hkFrame, hkCorners, HK_CORNER, hkWells, HK_WK, hkAi, hkAuto, hkLive, hkAim, hkGoal, hkFaceoff, hkRecGen, hkTitle, hkNew, HK_TO, HK_MAL, HK_GOAL, HK_V, GRID_C } });
+    debug: { rackH, hkFrame, hkCorners, HK_CORNER, hkAi, hkAuto, hkLive, hkAim, hkGoal, hkFaceoff, hkRecGen, hkTitle, hkNew, HK_TO, HK_MAL, HK_GOAL, HK_V, GRID_C } });
   app.one = matchApp(MATCH.one, { name: 'One-pocket', hint: 'only balls in your own corner pocket score; first to ' + ONE_TO,
     level: 'How steady the computer\'s hand is, how many pots it looks at and how deep the shot is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The fifteen racked, the score at nothing, your break.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
