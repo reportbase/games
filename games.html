@@ -60450,7 +60450,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      when the cloth is empty or `AV_T` seconds have run, and then plays on as the tilt table does (`playOn`). Three stars at par or better, two
      at three fifths of it, one for anything above nothing. PAR is a steady hand's score on the board (`avBot`: it tilts the crowd's middle toward
      the gold hole nearest it, leaning away from black holes near the crowd), never under a fifth of the balls (`avPar`). */
-  const AV_N = [60, 80, 100, 120, 140], AV_GOLD = [3, 3, 3, 2, 2], AV_BLACK = [1, 2, 3, 3, 4], AV_HR = 0.36, AV_T = 60, AV_REC_T = 20, AV_FALL = 0.35, AV_FLASH = 0.5;
+  // (Dec 7: "the difficulty level should adjust the number of balls and size of the holes."): the level (the ring's and the Difficulty's,
+  // BOARD_KIT.levelAt) sets both, more balls and smaller holes each step: 40 balls and holes 0.5 across in half at level 1, 160 and 0.26 at 5
+  const AV_N = [40, 70, 100, 130, 160], AV_GOLD = [3, 3, 3, 2, 2], AV_BLACK = [1, 2, 3, 3, 4], AV_HRS = [0.5, 0.43, 0.36, 0.31, 0.26], AV_HR = AV_HRS[2], AV_T = 60, AV_REC_T = 20, AV_FALL = 0.35, AV_FLASH = 0.5;
   /* (Dec 7: "make the avalance holes smaller and add an animation when they fall in the hole.     add a timer to show how long it took for all
      the balls to fall in the holes.": the holes 0.36 across their middle, not 0.5 (a ball is 0.225); a ball that drops slides to the hole's middle
      and sinks into it over `AV_FALL` seconds (`avFallPos`, drawn by `liveView`), the hole's ring flashing out in its colour, gold or red
@@ -60466,7 +60468,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     lv = ttLv(lv); const key = pkey(idx || 0, lv); if (AV_LAYS.has(key)) return AV_LAYS.get(key);
     const rnd = rng((idx || 0) * 7919 + 2027 + 31 * lv), holes = [], gold = [], want = AV_GOLD[lv - 1] + AV_BLACK[lv - 1];
     for (let k = 0; k < 6000 && holes.length < want; k++){ const x = -3.5 + rnd() * (LX / 2 - 1 + 3.5), z = (rnd() * 2 - 1) * (LZ / 2 - 1);
-      if (holes.every(h => Math.hypot(h[0] - x, h[1] - z) >= 2.2)) holes.push([x, z, AV_HR]); }
+      if (holes.every(h => Math.hypot(h[0] - x, h[1] - z) >= 2.2)) holes.push([x, z, AV_HRS[lv - 1]]); }
     const order = holes.map((_, i) => i); for (let i = order.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     holes.forEach((_, i) => gold.push(order.indexOf(i) < AV_GOLD[lv - 1]));   // (which are gold, by the board's number)
     const L = { idx: idx || 0, lv, kind: 'avalanche', holes, gold, wells: [] }; AV_LAYS.set(key, L); if (AV_LAYS.size > 400) AV_LAYS.delete(AV_LAYS.keys().next().value); return L;
@@ -62863,7 +62865,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) dot(ctx, sz * (0.14 + i * 0.045), sz * (0.3 + j * 0.065), sz * 0.022, cols[(i * 7 + j) % cols.length]); },
     menuMore: () => ttdCan() ? [{ label: () => 'Tilt with the device: ' + (TTD.on ? 'on' : 'off'), title: 'Tip the phone or tablet to tilt the table; the way you hold it when you turn this on is level.', on(){ ttdSet(!TTD.on); } },
                                 { label: 'Level the device here', title: 'Take the way you hold the device now as level.', on(){ if (TTD.last) TTD.zero = TTD.last.slice(); } }] : [],
-    debug: { rackAv, avLayout, avFrame, avBot, avLive, avAuto, avRecGen, avTitle, avDone, avNew, avPar, avClock, avFallPos, AV_HR, AV_FALL, ttAim, ttLayoutOf, AV_N, AV_GOLD, AV_BLACK, AV_T, TT_MAX } });
+    debug: { rackAv, avLayout, avFrame, avBot, avLive, avAuto, avRecGen, avTitle, avDone, avNew, avPar, avClock, avFallPos, AV_HR, AV_HRS, AV_FALL, ttAim, ttLayoutOf, AV_N, AV_GOLD, AV_BLACK, AV_T, TT_MAX } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
     level: 'How steady the computer\'s hand is, how many shots it tries and how far your own ball is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The ten balls on their places, your shot.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
