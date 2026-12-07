@@ -60264,7 +60264,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // one throw played out on a copy of the table (the thrown ball and the balls in holes only): where it ends, and the way it goes
   function slFly(B, L, i, vx, vz, maxT, every){
     const C = [], pts = every ? [] : null; let me = null;
-    B.forEach((b, k) => { if (k === i){ me = { ...b, vx, vz, vy: 0, wx: vz / b.r, wy: 0, wz: -vx / b.r }; C.push(me); } else if (!b.sunk) C.push({ ...b }); });   // (the balls in holes, the posts and the balls left on the board)
+    B.forEach((b, k) => { if (k === i){ me = { ...b, fixed: false, onTee: false, vx, vz, vy: 0, wx: vz / b.r, wy: 0, wz: -vx / b.r }; C.push(me); } else if (!b.sunk) C.push({ ...b }); });   // (the balls in holes, the posts and the balls left on the board)
     const open = ttOpen(B, L).map(k => L.holes[k]); let t = 0, near = Infinity, n = 0;
     for (; t < maxT && !me.fixed && !me.sunk; n++){ t += FRAME; ttFrame(C, L, [0, 0], null, null, true);
       for (const h of open) near = Math.min(near, Math.hypot(h[0] - me.x, h[1] - me.z) - h[2]);
@@ -60310,16 +60310,40 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const N = g.nine, par = slPar(g); N.over = 1; N.said = 'all ' + ttLayoutOf(g.balls).holes.length + ' holes filled in ' + N.throws + ' throws';
     if (!g.auto){ N.stars = N.throws <= par ? 3 : N.throws <= par + (slPuzOf(g.balls) != null ? 1 : 2) ? 2 : 1; const k = slKey(g); if (!(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } touch(); }
   }
+  /* QUICK SHOTS (Dec 7: "Slingshot should keep the balls on the board and auto reload balls for quick shots"): the board you play no longer
+     waits for the table to be still between throws. A ball on the tee is held there (`onTee`, fixed, so a rolling ball knocks against it as
+     against a post); thrown, the next comes from the tray onto the tee `SL_RELOAD` later, as soon as no ball is on the tee's spot, and can
+     be thrown at once, the others still rolling. Every ball stays on the board where it comes to rest (but one a puzzle's rail takes); the
+     table is stepped until every ball has settled. All holes filled ends it at once; the tray and the tee empty with the table still and a
+     hole open ends it with no stars. A board no one plays still throws a ball at a time (`slRecGen`), so its ways read one by one. */
+  const SL_RELOAD = 0.25;
+  function slHold(g){ const N = g.nine, b = N.tee >= 0 ? g.balls[N.tee] : null; if (b && !b.onTee && !b.sunk) Object.assign(b, { fixed: true, onTee: true, hx: b.x, hz: b.z, vx: 0, vz: 0 }); }
+  function slShoot(g, vx, vz){
+    const N = g.nine; slHold(g); const b = N.tee >= 0 ? g.balls[N.tee] : null; if (!b || N.over) return false;
+    Object.assign(b, { fixed: false, onTee: false, vx, vz, vy: 0, wx: vz / b.r, wy: 0, wz: -vx / b.r }); N.lastAng = Math.atan2(vz, vx); N.tee = -1;
+    N.reloadAt = N.t + SL_RELOAD; N.rolling = true; N.throws++; N.drag = null; N.aimV = null; N.path = null; N.pathKey = '';
+    if (!N.started){ N.started = true; N.last = performance.now(); } try { SOUND.cue(Math.hypot(vx, vz)); } catch {} return true;
+  }
+  function slReload(g){
+    const N = g.nine, L = ttLayoutOf(g.balls), tee = slTee(L), k = g.balls.findIndex(q => q.tray); if (k < 0) return false;
+    if (g.balls.some(q => !q.sunk && !q.tray && Math.hypot(q.x - tee[0], q.z - tee[1]) < 2 * R + 0.05)) return false;   // (the tee's spot taken: wait)
+    Object.assign(g.balls[k], { sunk: false, tray: false, x: tee[0], z: tee[1], hx: tee[0], hz: tee[1], vx: 0, vz: 0, fixed: true, onTee: true }); N.tee = k; return true;
+  }
   function slLive(g){
     const N = g.nine, now = performance.now(); if (N.over) return;
-    if (N.fly < 0){ N.last = now; N.acc = 0; return; }
+    if (!N.started){ N.last = now; return; }
     N.acc += Math.min(0.1, N.last ? (now - N.last) / 1000 : 0); N.last = now;
     const L = ttLayoutOf(g.balls), hit = (kind, w) => { if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
-    while (N.acc >= FRAME && N.fly >= 0 && !N.over){ N.acc -= FRAME; N.t += FRAME; N.flyT += FRAME;
+    while (N.acc >= FRAME && !N.over){
+      if (!N.rolling && N.tee >= 0){ N.acc = 0; break; }   // (all still, a ball waiting on the tee: nothing to step)
+      N.acc -= FRAME; N.t += FRAME;
       const was = g.balls.map(b => [b.x, b.z]);
       ttFrame(g.balls, L, [0, 0], hit, () => { N.down++; try { SOUND.pocket(); } catch {} }, true);
       g.balls.forEach((b, i) => { if (!b.sunk && !b.fixed) g.rot[i] = roll(g.rot[i], (b.x - was[i][0]) * R / b.r, (b.z - was[i][1]) * R / b.r); });
-      if (slFlyOver(g.balls, N)) slNext(g);
+      if (!g.balls.some(q => !q.sunk && !q.fixed && Math.hypot(q.vx, q.vz) >= SL_STOP)){ for (const q of g.balls) if (!q.sunk && !q.fixed){ q.vx = q.vz = 0; q.wx = q.wy = q.wz = 0; } N.rolling = false; }
+      if (!ttOpen(g.balls, L).length){ slDone(g); break; }
+      if (N.tee < 0 && N.t >= (N.reloadAt || 0)) slReload(g);
+      if (N.tee < 0 && !N.rolling && !g.balls.some(q => q.tray)){ N.over = 1; N.stars = 0; N.said = 'the tray empty with ' + ttOpen(g.balls, L).length + ' holes still open'; break; }
     }
     try { window.fieldWake && window.fieldWake(); } catch {}
   }
@@ -60330,7 +60354,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const slHeading = g => { const N = g.nine, b = g.balls[N.tee]; return N.lastAng != null ? N.lastAng : (b && b.x > 0 ? Math.PI : 0); };
   function slAim1(g, u, v, xy){
     let at = u != null ? { u, v } : null; if (!at && xy){ try { at = window.FIELD_WORLD.uvFree(xy[0], xy[1]); } catch {} } if (!at) return;
-    const N = g.nine; if (N.over || N.fly >= 0) return; const [x, z] = toTable(at.u, at.v), b = g.balls[N.tee]; if (!b) return;
+    const N = g.nine; if (N.over || N.tee < 0) return; slHold(g); const [x, z] = toTable(at.u, at.v), b = g.balls[N.tee]; if (!b) return;
     const fa = Math.atan2(z - b.z, x - b.x);
     if (!N.drag){ N.drag = { x0: x, z0: z, a0: slHeading(g), fl: fa, turn: 0 }; N.aimV = null; return; }
     const D0 = N.drag; let df = fa - D0.fl; df -= 2 * Math.PI * Math.round(df / (2 * Math.PI)); D0.fl = fa; D0.turn += df;
@@ -60339,21 +60363,21 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (d < 0.3){ N.aimV = null; return; }
     const sp = SL_V * Math.min(1, d / SL_PULL); N.aimV = [Math.cos(ang) * sp, Math.sin(ang) * sp];
   }
-  function slLetGo(g){ const N = g.nine; if (N.aimV) slThrow(g, N.aimV[0], N.aimV[1]); N.drag = null; N.aimV = null; }
+  function slLetGo(g){ const N = g.nine; if (N.aimV) slShoot(g, N.aimV[0], N.aimV[1]); N.drag = null; N.aimV = null; }
   // the dotted way ahead of the throw being aimed (worked out again only when the aim moves)
   function slPreview(g){
-    const N = g.nine; if (!N.aimV || N.fly >= 0) return null;
+    const N = g.nine; if (!N.aimV || N.tee < 0) return null;
     const key = N.aimV[0].toFixed(2) + ',' + N.aimV[1].toFixed(2); if (key === N.pathKey) return N.path;
     const L = ttLayoutOf(g.balls), b = g.balls[N.tee];
     N.pathKey = key; N.path = slFly(g.balls, L, N.tee, N.aimV[0], N.aimV[1], SL_PREV, 4).pts; N.truePath = b ? slTrue(L, b.x, b.z, N.aimV[0], N.aimV[1], SL_PREV, 4) : null; return N.path;
   }
-  const slTruePath = g => SL_TRUE && g.nine.aimV && g.nine.fly < 0 ? (slPreview(g), g.nine.truePath) : null;
+  const slTruePath = g => SL_TRUE && g.nine.aimV && g.nine.tee >= 0 ? (slPreview(g), g.nine.truePath) : null;
   /* THE CUE (Dec 6: "show a pool stick like the pool games"): while a ball waits on the tee the pool games' cue lies behind it, along the way
      it will be thrown, drawn back further the harder the pull (as the pool games' cue stands back with its power), so the drag reads as
      drawing a cue. Before any aim it points the way the last throw went, or along the table toward the far end. Only the board you are on
      shows it, as in the pool games (Nov 21: "only show pool stick for the default board."). */
   function slCueOf(g){
-    const N = g.nine; if (N.over || N.fly >= 0) return null; const b = g.balls[N.tee]; if (!b || b.sunk) return null;
+    const N = g.nine; if (N.over || N.tee < 0) return null; const b = g.balls[N.tee]; if (!b || b.sunk) return null;
     if (N.aimV){ const sp = Math.hypot(N.aimV[0], N.aimV[1]); N.lastAng = Math.atan2(N.aimV[1], N.aimV[0]); return { x: b.x, z: b.z, ang: N.lastAng, power: 60 * sp / SL_V }; }
     return { x: b.x, z: b.z, ang: slHeading(g), power: 0 };
   }
@@ -60382,7 +60406,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     return { S: { ch: null, name: 'sling', B: B0, nine: true, kind: 'sling', lv, slThrows: throws }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: B }, shots: g.nine.throws, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
   }
   function slTitle(g){
-    const N = g.nine, b = BEST[slKey(g)], L = ttLayoutOf(g.balls), n = L.holes.length, left = g.balls.filter(q => q.tray).length + (N.fly < 0 && !N.over ? 1 : 0);
+    const N = g.nine, b = BEST[slKey(g)], L = ttLayoutOf(g.balls), n = L.holes.length, left = g.balls.filter(q => q.tray).length + (N.tee >= 0 && !N.over ? 1 : 0);
     const pz = slPuzOf(g.balls), P = pz != null ? SL_PUZ[pz] : null;
     return (P ? 'Slingshot puzzle ' + (pz + 1) + ' of ' + SL_PUZ.length + ': ' + P.name + ' · ' : 'Slingshot — level ' + g.lv + ' · ') + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.said + ', tap to play again'
       : !N.started ? (P ? P.text + '; drag back and let go to throw' : 'drag back from anywhere and let go to throw the ball on the tee; the dark dents bend its way: drop a ball in every hole, a hole takes one')
@@ -62681,7 +62705,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       dot(ctx, sz * 0.14, sz * 0.5, sz * 0.045, '#e3c33b'); },
     menuMore: () => [{ label: () => 'White line, true gravity: ' + (SL_TRUE ? 'on' : 'off'), title: 'While you aim, a silver line beside the gold one: the way a point mass would go under true gravity (inverse square, nothing softened, no felt), to compare with the dented cloth.', on(){ SL_TRUE = !SL_TRUE; ARCADE.save('slingshot.orbit', SL_TRUE ? '1' : '0'); touch(); } },
                      { label: 'Play this board by tilting', title: 'Gravity wells: the same wells and holes, the balls rolled by tilting the table.', on(){ try { window.setFieldApp(app.wells); } catch {} } }],
-    debug: { slCueOf, rackSling, rackPuz, slPuzLayout, SL_PUZ, slTrue, slTruePath, ttLayout, ttLayoutOf, ttFrame, slTee, slSupply, slFly, slAim, slThrow, slNext, slLive, slAim1, slLetGo, slPreview, slAuto, slRecGen, slTitle, slNew, SL_K, SL_MU, SL_V, SL_PULL, SL_T, SL_SLACK, SL_SPARE, slPar } });
+    debug: { slCueOf, slShoot, slReload, slHold, SL_RELOAD, rackSling, rackPuz, slPuzLayout, SL_PUZ, slTrue, slTruePath, ttLayout, ttLayoutOf, ttFrame, slTee, slSupply, slFly, slAim, slThrow, slNext, slLive, slAim1, slLetGo, slPreview, slAuto, slRecGen, slTitle, slNew, SL_K, SL_MU, SL_V, SL_PULL, SL_T, SL_SLACK, SL_SPARE, slPar } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
     level: 'How steady the computer\'s hand is, how many shots it tries and how far your own ball is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The ten balls on their places, your shot.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);

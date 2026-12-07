@@ -2428,3 +2428,13 @@ where it pressed, so near the press point a small move swung the cue a long way.
 `TURN_GAIN`): from the way it already points (the last throw's, or along the table), by a third of the turn the finger makes about the ball
 on the tee (`slAim1`, `slHeading`). How far the finger has gone from where it pressed is still the throw's strength, the cue drawing back
 with it.
+
+### The slingshot: quick shots (Dec 7)
+"Slingshot should keep the balls on the board and auto reload balls for quick shots". The board you play no longer waits for the table to
+be still between throws. Thrown, the next ball comes from the tray onto the tee a quarter of a second later (`SL_RELOAD`), as soon as no ball
+sits on the tee's spot, and can be thrown at once while the others still roll (`slShoot`, `slReload`, `slLive`). A ball waiting on the tee is
+held there (`onTee`, fixed) so the wells do not pull it off and a rolling ball knocks against it. Every ball stays on the board where it comes
+to rest (but one a puzzle's rail takes), and the table is stepped until all have settled. Every hole filled ends the board at once; the tray and
+tee empty, the table still and a hole open ends it with no stars. Par and stars count throws as before. The boards no one plays still throw a
+ball at a time, so their gold ways read one by one. Checked: the smoke test's real drag and let-go, then the next ball on the tee while the
+first is still rolling, the first still on the board.
