@@ -2479,3 +2479,19 @@ mallet left at home, the computer scored at 1.0 to 1.4 s on level-5 boards, 1.3 
 faceoff a goal gives (`hkFaceoff` in `hkAim`): both mallets home, the 0.9 s wait, the puck rolling gently toward you, so the first touch is
 yours. Measured the same way: no goal in the first 10 s on any of the twelve boards tried (levels 1, 3, 5), whether you reach the puck first,
 the computer does, or it comes to rest in a well. The smoke check's real drag waits up to 8 s of play now, the faceoff's wait first.
+
+### Avalanche (Dec 7)
+Of crowd pool, "what are games we could do with that?"; of six ways put, "3", the avalanche, and of three ways to play it, "Tilt to steer".
+A game of its own (`AVALANCHE_APP`, `?app=avalanche`, MATCH `avalanche`, pre `v`, best `av:`) on the tilt table's machinery: crowd pool's
+small balls (`CROWD_R`, an eighth of a ball's weight), 60 to 140 by level (`AV_N`), packed in rows against the table's left end (`rackAv`),
+and holes in the cloth (`avLayout`), gold ones that score and black ones that cost (3 gold and 1 black at level 1 to 2 gold and 4 black at
+level 5), ringed gold and red. You tilt the table as on the tilt table (`ttAim`, the device's tilt too) and the crowd pours downhill; a hole
+takes as many balls as fall in it (`avFrame`: every hole open, the ball sunk where it drops). The score is gold less black. The board ends
+when the cloth is empty or 45 s have run (`AV_T`), and then plays on as the tilt table does (`playOn`).
+- Par is the steady hand's score on that board (`avBot`: the crowd's middle tilted toward the gold hole nearest it, leaning away from black
+  holes near the crowd; `avAuto`, about 50 ms a board, worked out the first time it is asked and kept), never under a fifth of the balls.
+  Measured on four boards a level its scores swing widely (level 1: 20 to 48 of 60; level 5: −26 to 78 of 140), so the floor matters on the far
+  boards. Three stars at par or better, two at three fifths of it, one for anything above nothing.
+- A board no one plays shows the steady hand's first 20 s (`avRecGen`, `recCap` 24, a crowd's recording being large).
+- Checked: the holes and the crowd by level, three balls rolled at a gold hole all scoring in it and one at a black costing, the steady hand
+  scoring, all down over with stars, a real drag tilting the table and starting the clock, the recording; a screenshot.
