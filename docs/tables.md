@@ -2445,3 +2445,10 @@ stars are kept as before (`ttDone`, once), but the table no longer stops: it sti
 over roll on. A tap or a drag on a finished board tilts it instead of starting it again (`playOn` on the MATCH entry, read by `onCellTap` and
 `claimsPan`); the menu's "Start this board again" starts it again, and the title says so. Gravity wells, the same table, does the same.
 Checked: the smoke test's tilt table check tilts a finished board toward a press and finds its balls rolling downhill.
+
+### Pool hockey's smoke check waits on the game's clock (Dec 7)
+"yes, fix the pool hockey check". Part 5's pool hockey real-drag check had begun to fail, on `main` as well: its mallet was still at its
+faceoff place when the check looked. Traced: the game is right (given a place, the mallet is there within 0.3 s of play); the computer often
+scores at once from the faceoff, and after a goal both mallets wait at their places 0.9 s, so your mallet sets off at about 2.6 s of the
+game's clock. The check waited 60 frames, and in the software renderer a frame steps the game a tenth of a second at most, so it saw about
+1.6 s of play. It now waits on the game's own clock (`onClock`, up to 6 s of play), as the harness says a check should.
