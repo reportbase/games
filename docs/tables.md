@@ -2452,3 +2452,30 @@ faceoff place when the check looked. Traced: the game is right (given a place, t
 scores at once from the faceoff, and after a goal both mallets wait at their places 0.9 s, so your mallet sets off at about 2.6 s of the
 game's clock. The check waited 60 frames, and in the software renderer a frame steps the game a tenth of a second at most, so it saw about
 1.6 s of play. It now waits on the game's own clock (`onClock`, up to 6 s of play), as the harness says a check should.
+
+### Pool hockey: rounded corners (Dec 7)
+"pool hocky should have rounded corners so the ball does not get stuck." In a square corner the puck could sit where no mallet reached it
+(a mallet is held to its own half and is 0.85 across its middle). Each corner is now a quarter circle of radius 2 (`HK_CORNER`; 2.2 is the
+most before the arc reaches a goal's mouth), as a rink's boards are. After each step of the engine a ball in a corner's square (the puck or a
+mallet) is kept inside its arc and comes off it as off a cushion, with the engine's own rail restitution (`hkCorners`, in `hkFrame`), so the puck
+runs round the corner and out along the next rail. The engine itself is unchanged. The arc is drawn as 16 cushion pieces a corner, each
+reaching back from the arc to the rail behind it. Checked: the puck sent into a corner never passes the arc and comes back out; one left still
+deep in a corner is put on the arc; a screenshot of the rounded tables.
+
+### Pool hockey: gravity wells (Dec 7)
+"add gravity wells", of pool hockey. Every board's cloth now has gravity wells' dents (`hkWells`), pulling the puck and never the mallets (they
+go where the hand or the computer puts them). They come in twin pairs, a well and its twin half a turn about the middle, so the two halves of
+the table are alike for both sides: one pair on the nearer boards, two from level 4, each placed by the board's number 2.6 to 6 from the middle
+line and within 3 of the long axis (clear of the goals' mouths), at least 4 from the others, as deep as gravity wells' at that level and
+pulling `HK_WK` (3) times as hard, since a hit puck is fast. The puck curves past them, is caught, and rests in a well's middle until a mallet
+knocks it out. Drawn as gravity wells' dents are, their rings kept on the cloth. The smoke check's puck off the end rail beside the mouth now
+runs at z 2.95 (it ran at 4.2, which is the rounded corner now). Checked: the pairs, their places, a slow puck rolled past a well pulled in
+toward it, the mallets not moved, the two computers still scoring (4–3 over 30 s of a board), a screenshot.
+
+### Pool hockey: play begins with a faceoff (Dec 7)
+"1", of four ways on: "Fix the faceoff goal in pool hockey". A fresh game's puck lay still on the middle line, and the computer goes for a
+puck that is not on your side, so the moment your first press began play it struck while your mallet was still at home: measured with your
+mallet left at home, the computer scored at 1.0 to 1.4 s on level-5 boards, 1.3 to 7.3 s on level 3. Now your first press begins with the
+faceoff a goal gives (`hkFaceoff` in `hkAim`): both mallets home, the 0.9 s wait, the puck rolling gently toward you, so the first touch is
+yours. Measured the same way: no goal in the first 10 s on any of the twelve boards tried (levels 1, 3, 5), whether you reach the puck first,
+the computer does, or it comes to rest in a well. The smoke check's real drag waits up to 8 s of play now, the faceoff's wait first.
