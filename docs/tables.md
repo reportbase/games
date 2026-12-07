@@ -2438,3 +2438,10 @@ to rest (but one a puzzle's rail takes), and the table is stepped until all have
 tee empty, the table still and a hole open ends it with no stars. Par and stars count throws as before. The boards no one plays still throw a
 ball at a time, so their gold ways read one by one. Checked: the smoke test's real drag and let-go, then the next ball on the tee while the
 first is still rolling, the first still on the board.
+
+### The tilt table plays on when it is over (Dec 7)
+"Tilt table should  continue to let the player move the balls around when the game is over". With every hole filled the board's time and
+stars are kept as before (`ttDone`, once), but the table no longer stops: it still tilts to a press, a drag or the device, and the balls left
+over roll on. A tap or a drag on a finished board tilts it instead of starting it again (`playOn` on the MATCH entry, read by `onCellTap` and
+`claimsPan`); the menu's "Start this board again" starts it again, and the title says so. Gravity wells, the same table, does the same.
+Checked: the smoke test's tilt table check tilts a finished board toward a press and finds its balls rolling downhill.

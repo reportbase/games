@@ -59616,10 +59616,10 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     hockey:   { key: 'hockey', pre: 'h', best: 'ph:', games: new Map(), rack: i => rackH(i), cue: CUE0, fresh: () => hkNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => hkTitle(g),
                 sim: (...a) => simC(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => hkRecGen(i), app: null },
     tilt:     { key: 'tilt', pre: 'q', best: 'tt:', games: new Map(), rack: i => rackTilt(i), cue: CUE0, fresh: () => ttNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => ttTitle(g),
-                sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => ttRecGen(i), recCap: 120, live: g => ttLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy),
+                sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => ttRecGen(i), recCap: 120, live: g => ttLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy), playOn: true,
                 holes: B => ttLayoutOf(B).holes, app: null },   // (the tilt table: you tilt it, lots of balls roll into holes, Dec 6)
     wells:    { key: 'wells', pre: 'r', best: 'gw:', games: new Map(), rack: i => rackTilt(i, null, 'wells'), cue: CUE0, fresh: () => ttNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => ttTitle(g),
-                sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => ttRecGen(i, 'wells'), recCap: 120, live: g => ttLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy),
+                sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => ttRecGen(i, 'wells'), recCap: 120, live: g => ttLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy), playOn: true,
                 holes: B => ttLayoutOf(B).holes, app: null },   // (gravity wells: the tilt table with masses denting the cloth, Dec 6)
     sling:    { key: 'sling', pre: 'g', best: 'gs:', games: new Map(), rack: i => rackSling(i), cue: CUE0, fresh: () => slNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => slTitle(g),
                 sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => slRecGen(i), recCap: 60, live: g => slLive(g), aim: (g, u, v, xy) => slAim1(g, u, v, xy),
@@ -60100,23 +60100,27 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (!g.auto){ N.stars = N.t <= par ? 3 : N.t <= par * 1.5 ? 2 : 1; const k = ttKey(g); if (!(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } touch(); }
   }
   // the played board, a frame of the page: as many of the table's frames as the time since the last (never more than six), the balls turned as they roll
+  /* PLAY ON WHEN IT IS OVER (Dec 7: "Tilt table should  continue to let the player move the balls around when the game is over"): with every
+     hole filled the board's time and stars are kept (`ttDone`, once), but the table still tilts to the finger or the device and the balls
+     left over go on rolling: a tap or a drag tilts it as before, no longer starting the board again; the menu's "Start this board again"
+     does that (`playOn` on the MATCH entry). Gravity wells, the same table, the same. */
   function ttLive(g){
-    const N = g.nine, now = performance.now(); if (N.over) return;
+    const N = g.nine, now = performance.now();
     if (!N.started){ N.last = now; return; }
     N.acc += Math.min(0.1, N.last ? (now - N.last) / 1000 : 0); N.last = now;
     const L = ttLayoutOf(g.balls), hit = (kind, w) => { if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
-    while (N.acc >= FRAME && !N.over){ N.acc -= FRAME; N.t += FRAME;
+    while (N.acc >= FRAME){ N.acc -= FRAME; if (!N.over) N.t += FRAME;
       const was = g.balls.map(b => [b.x, b.z]);
       ttFrame(g.balls, L, N.tilt, hit, () => { N.down++; try { SOUND.pocket(); } catch {} });
       g.balls.forEach((b, i) => { if (!b.sunk && !b.fixed) g.rot[i] = roll(g.rot[i], (b.x - was[i][0]) * R / b.r, (b.z - was[i][1]) * R / b.r); });
-      if (!ttOpen(g.balls, L).length) ttDone(g);
+      if (!N.over && !ttOpen(g.balls, L).length) ttDone(g);
     }
     try { window.fieldWake && window.fieldWake(); } catch {}
   }
   // the tilt from a finger's place: toward it, as steep as it is far from the middle (the rail's middle the steepest); near the middle, level
   function ttAim(g, u, v, xy){
     let at = u != null ? { u, v } : null; if (!at && xy){ try { at = window.FIELD_WORLD.uvFree(xy[0], xy[1]); } catch {} } if (!at) return;
-    const [x, z] = toTable(at.u, at.v), N = g.nine; if (N.over) return;
+    const [x, z] = toTable(at.u, at.v), N = g.nine;
     if (!N.started){ N.started = true; N.last = performance.now(); }
     let tx = x / (LX / 2), tz = z / (LZ / 2); const m = Math.hypot(tx, tz);
     if (m < 0.08){ N.tilt = [0, 0]; N.aimAt = null; return; }
@@ -60135,7 +60139,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (e.beta == null || e.gamma == null) return;
     TTD.last = [e.beta, e.gamma]; if (!TTD.on) return;
     if (!TTD.zero) TTD.zero = TTD.last.slice();
-    let g = null; try { g = liveGame(); } catch {} if (!g || !g.nine || !(g.nine.kind === 'tilt' || g.nine.kind === 'wells') || g.nine.over) return;
+    let g = null; try { g = liveGame(); } catch {} if (!g || !g.nine || !(g.nine.kind === 'tilt' || g.nine.kind === 'wells')) return;
     const rad = Math.PI / 180, dx = Math.sin((e.gamma - TTD.zero[1]) * rad), dy = -Math.sin((e.beta - TTD.zero[0]) * rad);
     const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) * rad, c = Math.cos(ang), s = Math.sin(ang);
     const sx = dx * c - dy * s, sy = dx * s + dy * c, mag = Math.hypot(sx, sy), N = g.nine;
@@ -60171,7 +60175,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function ttTitle(g){
     const N = g.nine, b = BEST[ttKey(g)], n = ttLayoutOf(g.balls).holes.length;
-    return (N.kind === 'wells' ? 'Gravity wells' : 'Tilt table') + ' — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.said + ', tap to play again'
+    return (N.kind === 'wells' ? 'Gravity wells' : 'Tilt table') + ' — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.said + '; the table still tilts, the menu starts it again'
       : !N.started ? 'press on the table to tilt it toward your finger and roll a ball into every hole: a hole takes one' + (N.kind === 'wells' ? '; the dark dents pull the balls in' : '') : N.down + ' of ' + n + ' holes filled · ' + ttTime(N.t))
       + ' · par ' + ttTime(ttPar(g)) + (b ? ' · best ' + starStr(b) : '');
   }
@@ -62487,7 +62491,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       const hadSpin = CTL.spin; if (CTL.spin){ CTL.spin = false; touch(); }   // (any tap puts the spin inset away, Nov 22)
       if (g.rp){ g.rp.paused = !g.rp.paused; touch(); return true; }           // (a replay: a tap stops it on this shot and goes on)
       if (g.anim){ finish(g); behindCue(g); return true; }                    // a tap during the shot jumps to its end (wander's)
-      if (g.nine && g.nine.over) return app.onReset(c, r), true;   // (the rack over: a tap racks again)
+      if (g.nine && g.nine.over && !kindOf(g).playOn) return app.onReset(c, r), true;   // (the rack over: a tap racks again; the tilt table plays on, `playOn`)
       if (g.nine && g.nine.rt){ (kindOf(g).aim || hkAim)(g, u, v, null); if (kindOf(g).aimEnd){ g.nine.aimV = null; kindOf(g).aimEnd(g); } return true; }   // (pool hockey: a tap is where the mallet is to go; the slingshot: a tap throws nothing)
       if (g.nine && g.nine.turn) return true;                       // (the computer's shot)
       if (g.nine && g.nine.kind === 'chain' && u != null){ const [x, z] = toTable(u, v); if (g.balls.some(b => b.mov && Math.hypot(b.x - x, b.z - z) < R * 1.6)) return true; }   // (domino chains: a tap on a ball of the tray shoots nothing)
@@ -62509,7 +62513,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     claimsPan(u, v, xy){
       if (ED.on) return u != null && edDragStart(u, v);
       const g = liveGame(); if (!g || g.anim) return false;
-      if (g.nine && g.nine.rt){ if (g.nine.over) return false; (kindOf(g).aim || hkAim)(g, u, v, xy); DRAG = { g, moved: false, rt: true }; return true; }   // (pool hockey: the finger is the mallet's place)
+      if (g.nine && g.nine.rt){ if (g.nine.over && !kindOf(g).playOn) return false; (kindOf(g).aim || hkAim)(g, u, v, xy); DRAG = { g, moved: false, rt: true }; return true; }   // (pool hockey: the finger is the mallet's place)
       if (g.nine && (g.nine.turn || g.nine.over)) return false;   // (not your shot: the drag is the view's)
       pickAt(g, u, v);   // (bumper pool: a press on one of your balls makes it the one struck, and the drag then aims it)
       /* THE CUE IS TAKEN FROM ANYWHERE (Nov 22: "Should be able move the cue stick off the anywhere, doesn't restrict to the default board."): the cue
