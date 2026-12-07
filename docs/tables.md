@@ -2495,3 +2495,12 @@ when the cloth is empty or 45 s have run (`AV_T`), and then plays on as the tilt
 - A board no one plays shows the steady hand's first 20 s (`avRecGen`, `recCap` 24, a crowd's recording being large).
 - Checked: the holes and the crowd by level, three balls rolled at a gold hole all scoring in it and one at a black costing, the steady hand
   scoring, all down over with stars, a real drag tilting the table and starting the clock, the recording; a screenshot.
+
+### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
+"remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
+flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still
+for half a second while holding the mallet was the field's long press (Nov 28: "Restore the standard long press behavior in the pool games."),
+which took the press away, so the mallet stopped following the finger until it was lifted and pressed again (the mallet held at its first
+place for 20 s while the pointer went round the table). Now a press is the game's for as long as a real-time drag is under way (`keepsPress`,
+true while `DRAG.rt`: pool hockey's mallet, the tilt table's, gravity wells' and avalanche's tilt, the slingshot's pull); every other press in the
+pool games is still the field's long press. The smoke check now also rests the finger past the long press and moves it on, the mallet following.
