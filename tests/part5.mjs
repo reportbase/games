@@ -1611,8 +1611,11 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     await page.mouse.move(hp.a[0], hp.a[1]); await page.mouse.down(); await page.mouse.move(hp.b[0], hp.b[1], { steps: 6 });
     // (the finger's place on the table is read through the view, a little off the place aimed for here: the mallet is held to where the game took the finger to be)
     const there = d => d && d.tg && Math.hypot(d.m[0] - d.tg[0], d.m[1] - d.tg[1]) < 0.3 && d.tg[0] > -6.5;
-    for (let k = 0; k < 60 && !there(await gH()); k++) await frame(page, 250);
-    const dragged = await gH(); await page.mouse.up();
+    /* (Dec 7, "yes, fix the pool hockey check": it waited 60 frames, and in the software renderer a frame steps the game's clock a tenth of a
+        second at most, so it saw about 1.6 s of play; the computer often scores at once from the faceoff, and after a goal both mallets wait
+        at their places 0.9 s, so your mallet had not set off yet. It waits on the game's own clock now, as the harness says a check should:
+        up to 6 s of play for the mallet to be at the finger) */
+    const dragged = await onClock(page, gH, there, 6); await page.mouse.up();
     await page.keyboard.press('Space'); await drawn(page, 300); const spaced = await gH();
     const ok = hk && !hk.none && hk.app && hk.rack === '3,true,true,true' && hk.moves === 'true,true' && hk.half && hk.hit === 'true,true,6' && hk.goal === 1 && hk.own === 0 && hk.rail === '-1,true' && hk.auto === 'true,true'
       && hk.start === 'hockey,true,false,0-0,true' && hk.scored === '1-0,0,0,true' && hk.won === '3-0,1,3' && hk.title && hk.rec === 'true,hockey,true'
