@@ -2508,6 +2508,13 @@ from the first tilt and the board ends only when no ball is left on the cloth (t
 recordings). The end's words say it: "all down in 1:23.4, …". Part 5's avalanche check adds the clock's form, the fall (part way along at
 half of `AV_FALL`, below the cloth, gone after) and the end's words.
 
+### Avalanche: the level sets the balls and the holes (Dec 7)
+
+Asked: "the difficulty level should adjust the number of balls and size of the holes." The level (the board's ring plus the Difficulty,
+`BOARD_KIT.levelAt`) now sets both: `AV_N` 40, 70, 100, 130, 160 balls and `AV_HRS` holes 0.5, 0.43, 0.36, 0.31, 0.26 in radius, so
+Easy near the middle is few balls and wide holes and Hard far out a large crowd and narrow ones. Part 5's avalanche check reads the balls and
+the hole size at levels 1, 3 and 5.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still
