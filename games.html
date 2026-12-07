@@ -71898,6 +71898,29 @@ document.getElementById('bApp')?.addEventListener('click', e => { e.stopPropagat
 const RING_LINE = { x: s => s / (1 + (s < 0 ? -s : s)), s: x => x / (1 - (x < 0 ? -x : x)) };
 const RING_THROW_MS = 140, RING_FRICTION = 0.88, RING_V_MAX = 1.2, RING_V_MIN = 0.004, WHEEL_SPIN_GAIN = 0.3;
 const RING_GONE = 0.06;   // a chip is drawn down to this share of its size (it was 0.15, and the ring stopped a third short of each end: Dec 1)
+/* THE CAUCHY IS THE STAGE (Dec 7: "Switch to use cauchy in the toolbars in all applications, create an array of buttons.      The array
+   of buttons is the physics."). The ring goes back to the Cauchy, which it should not have left: Nov 27 put the line chart in its place
+   (wander's R1266), and that was wrong. The n chips share one turn, chip k at the turn (k − f)·π/n from the focus, and each is laid by its
+   slope s, x = P·s: the even turn read on a line is the Cauchy, 1/(1 + s²). The slopes are not a tangent a chip: one tangent a layout,
+   t = tan(π/n), and the focus's own u = tan((k₀ − f)·π/n), then out from the focus by tangent addition, s' = (s + t)/(1 − s·t) going one
+   way and (s − t)/(1 + s·t) the other, stopping at the horizon (the denominator at or below 0). A chip the steps do not reach is round
+   the back of the turn and has no slope (null). chips(s, n) reads a slope back to chips from the focus, one arctangent, for the drag.
+   P puts the focus's neighbours a pitch apart; a chip past the bar's ends is off, reached by turning. Nothing is shrunk: the lens spaces,
+   as Sep 27 had it. The stage is the Cauchy; the array of buttons (makeRing's `buttons`) is the play, what stands on it. RING_LINE stays
+   for the row of boards (layoutBoardBrowser), which this did not change. */
+const RING_CAUCHY = {
+  slopes(n, f){
+    const S = new Array(n).fill(null); if (!n) return S;
+    const t = Math.tan(Math.PI / n), k0 = Math.round(f), u = Math.tan((k0 - f) * Math.PI / n), at = k => ((k % n) + n) % n;
+    S[at(k0)] = u;
+    let s = u;
+    for (let j = 1; j <= n / 2; j++){ const den = 1 - s * t; if (den <= 0) break; s = (s + t) / den; if (S[at(k0 + j)] === null) S[at(k0 + j)] = s; }
+    s = u;
+    for (let j = 1; j <= n / 2; j++){ const den = 1 + s * t; if (den <= 0) break; s = (s - t) / den; if (S[at(k0 - j)] === null) S[at(k0 - j)] = s; }
+    return S;
+  },
+  chips(s, n){ return Math.atan(s) * n / Math.PI; }
+};
 /* A DRAG BESIDE THE BUTTONS TURNS THE BAR (Dec 6: "paning the header and footer should work when a button is not hit. currently, the pan
    event is going to main view."; draw.html, the same heading). Dec 1's "a press between the chips is the field's" sent the drag there too. A
    ring that turns takes the press on its own ground again, so a drag begun between its chips turns it; a press there that never travels is
@@ -71917,13 +71940,14 @@ function makeRing(strip){
   if (!strip) return null;
   const GAP = 16, RING_GAP_MIN = 4;
   let f = 0, raf = 0, vel = 0, spin = null, _item = 0, geo = null;
+  let chips = [];   // the array of buttons as the last layout found them: the play laid on the Cauchy's stage (RING_CAUCHY)
   const flat = () => !geo;   // laid as a row: nothing to spin to
   const items = () => Array.prototype.filter.call(strip.children, b => b.classList.contains('chip') && !b.hidden);
   const itemExtent = () => { if (_item) return _item; let w = 0; for (const b of items()) if (b.offsetWidth > w) w = b.offsetWidth; return (_item = (w || 40) + GAP); };
   const wrapF = n => { if (n > 0){ f = f % n; if (f < 0) f += n; } };
-  const sAt = px => { if (!geo) return 0; let x = (px - geo.mid) / geo.half; x = x > 0.995 ? 0.995 : x < -0.995 ? -0.995 : x; return RING_LINE.s(x); };
+  const dAt = px => geo ? RING_CAUCHY.chips((px - geo.mid) / geo.P, geo.n) : 0;   // chips from the focus at a pixel: its slope's turn, read back
   function layout(){
-    const btns = items(), n = btns.length;
+    const btns = chips = items(), n = btns.length;
     // THE BAND TAKES THE POINTER ONLY WHILE IT IS A FISHEYE (Sep 27): then a touch, drag or wheel anywhere
     // along it turns the ring and none of it reaches the view behind. A flat row — or an empty bar — has
     // nothing to turn, so between its chips the view gets its gestures as usual.
@@ -71942,23 +71966,18 @@ function makeRing(strip){
     // (Nov 28), so the field showed between the chips and could not be reached there. It takes none now; a chip takes its own, and
     // a drag begun on a chip still turns the ring, its events coming up to the band.
     wrapF(n);
-    const mid = W / 2; let half = Math.max(ITEM, W / 2 - chipW / 2), H = Math.max(1, half / ITEM - 1);   // the focus's neighbours a pitch apart: half/(H + 1) = ITEM
-    /* THE RING USES THE WHOLE BAR (Dec 1: "do the same for games", after draw's "The footer should use the full width, it is being clipped" and
-       3d's the same day). With the horizon at the bar's ends a ring of n chips never got there: the chip farthest round stood (n/2)/(H + n/2)
-       of the way out and the chips went out at 0.15 of their size before that, so a third of the bar stood empty at each end. The same line
-       from the same vantage, the horizon moved out past the ends until the far side of the ring lands on them: E is where the farthest chip
-       stands, and H is solved so it does with the focus's neighbours still a pitch apart (E(H + m)/(m(H + 1)) = ITEM, m = n/2). A bar too
-       narrow for that, or too few chips to reach, keeps the old reading. */
-    { const m = n / 2, E = W / 2 - 6 - 0.2 * chipW; if (E > ITEM * 1.05 && ITEM * m > E * 1.02){ H = Math.max(0.25, m * (E - ITEM) / (ITEM * m - E)); half = E * (H + m) / m; } }
-    geo = { mid, half, H, n };
+    const mid = W / 2;
+    /* (Dec 1's THE RING USES THE WHOLE BAR solved the line chart's H so its farthest chip stood at the bar's ends. On the Cauchy the
+       window is what P and the bar give: the focus's neighbours a pitch apart, the chips out to the ends, the rest round the turn.) */
+    const P = ITEM / Math.tan(Math.PI / Math.max(2, n)), edge = W / 2 - chipW / 2 - 2;
+    geo = { mid, P, n };
     strip.style.pointerEvents = 'auto';   // (A DRAG BESIDE THE BUTTONS TURNS THE BAR)
-    const X = d => RING_LINE.x(d / H) * half;
+    const S = RING_CAUCHY.slopes(n, f);
     btns.forEach((b, k) => {
-      let d = k - f; d -= Math.round(d / n) * n;               // the nearer way round: a count mod n
-      const x = X(d), room = Math.min(X(d + 1) - x, x - X(d - 1)), sc = Math.min(1, room / (chipW + 4));
-      if (sc < RING_GONE){ b.style.display = 'none'; b.style.scale = ''; return; }
-      b.style.display = ''; b.style.left = (mid + x) + 'px'; b.style.scale = sc < 0.999 ? String(sc) : '';
-      b.style.zIndex = String(40 + Math.round(sc * 60));
+      const x = S[k] === null ? Infinity : P * S[k];
+      b.style.scale = '';
+      if (!(x >= -edge && x <= edge)){ b.style.display = 'none'; return; }
+      b.style.display = ''; b.style.left = (mid + x) + 'px'; b.style.zIndex = '100';
     });
   }
   /* THE RING SAYS WHAT IS AT ITS FOCUS (Nov 27: "When panning the ring, show the current button description."). A spin, a
@@ -72003,7 +72022,7 @@ function makeRing(strip){
   strip.addEventListener('pointerdown', e => {
     stop();
     if (e.button !== 0) return;
-    spin = { x: e.clientX, y: e.clientY, bare: e.target === strip, i0: f + (geo ? geo.H * sAt(e.clientX) : 0), id: e.pointerId, active: false, t: performance.now(), a: f, v: 0 };
+    spin = { x: e.clientX, y: e.clientY, bare: e.target === strip, i0: f + dAt(e.clientX), id: e.pointerId, active: false, t: performance.now(), a: f, v: 0 };
   });
   window.addEventListener('pointermove', e => {
     if (!spin || e.pointerId !== spin.id) return;
@@ -72016,7 +72035,7 @@ function makeRing(strip){
       try { strip.setPointerCapture(spin.id); } catch (_) {}
       strip.classList.add('grabbing');
     }
-    if (geo){ f = spin.i0 - geo.H * sAt(e.clientX); let dv = f - spin.a; dv -= Math.round(dv / geo.n) * geo.n;
+    if (geo){ f = spin.i0 - dAt(e.clientX); let dv = f - spin.a; dv -= Math.round(dv / geo.n) * geo.n;
       const now = performance.now(), dtv = Math.max(1, now - spin.t), inst = (dv / dtv) * 16;
       spin.v = spin.v * 0.4 + inst * 0.6; spin.t = now; spin.a = f; spin.moved = now; }
     layout();
@@ -72056,7 +72075,8 @@ function makeRing(strip){
   new MutationObserver(() => { _item = 0; layout(); }).observe(strip, { subtree: false, childList: true, attributes: true, attributeFilter: ['hidden'] , attributeOldValue: false });
   for (const b of strip.children) new MutationObserver(() => { _item = 0; layout(); }).observe(b, { attributes: true, attributeFilter: ['hidden'] });
   requestAnimationFrame(() => { _item = 0; layout(); });
-  return { layout, get focus(){ return f; }, get geo(){ return geo; }, get atFocus(){ return atFocus(); },
+  return { layout, get focus(){ return f; },
+    get buttons(){ return chips.slice(); },   // the array of buttons the ring lays out, in order: the physics; the Cauchy is the stage get geo(){ return geo; }, get atFocus(){ return atFocus(); },
     get said(){ return tip && tipFor && tip.classList.contains('on') ? tip.textContent : null; }, get shown(){ return items().filter(b => b.style.display !== 'none').length; } };
 }
 window.__gameRing = makeRing(document.getElementById('gameBar'));
