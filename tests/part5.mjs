@@ -1605,9 +1605,9 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       { const Ws = [1, 40, 900].map(i => D.hkWells(D.rackH(i))), pairs = Ws.every(W => W.length >= 2 && W.length % 2 === 0 && W.every((w, k) => k % 2 || (w[0] === -W[k + 1][0] && w[1] === -W[k + 1][1]))),
           clear = Ws.every(W => W.every(w => Math.abs(w[0]) >= 2.5 && Math.abs(w[0]) <= 6.1 && Math.abs(w[1]) <= 3.01));
         const P = D.rackH(7), W = D.hkWells(P)[0]; Object.assign(P[0], { x: -8, z: 0 }); Object.assign(P[2], { x: 8, z: 0 }); Object.assign(P[1], { x: W[0] - 2.5, z: W[1] + 0.5, vx: 2, vz: 0, wx: 0, wz: 0 });
-        const m0 = [P[0].x, P[0].z, P[2].x, P[2].z], d0 = Math.hypot(P[1].x - W[0], P[1].z - W[1]);
+        const m0 = [P[0].x, P[0].z], d0 = Math.hypot(P[1].x - W[0], P[1].z - W[1]);
         const N = D.hkNew(); for (let f = 0; f < 600; f++){ N.t += 1 / 60; D.hkFrame(P, N, null, null, [26, 26], null); }
-        out.wells = [pairs, clear, Math.hypot(P[1].x - W[0], P[1].z - W[1]) < Math.min(1.6, d0), [P[0].x, P[0].z, P[2].x, P[2].z].join() === m0.join()].join(); }
+        out.wells = [pairs, clear, Math.hypot(P[1].x - W[0], P[1].z - W[1]) < Math.min(1.6, d0), [P[0].x, P[0].z].join() === m0.join()].join(); }   // (your mallet, far off: not pulled; the computer's may be knocked by the puck)
       // the two computers at it: the ball and the mallets on the table throughout
       const a = D.hkAuto(7, 3, 3, 30); out.auto = [a.pts.every(v => v >= 0), Math.abs(a.puck[0]) <= D.LX / 2 && Math.abs(a.puck[1]) <= D.LZ / 2].join();
       // the game: a goal counted, the third wins
@@ -1632,7 +1632,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
         second at most, so it saw about 1.6 s of play; the computer often scores at once from the faceoff, and after a goal both mallets wait
         at their places 0.9 s, so your mallet had not set off yet. It waits on the game's own clock now, as the harness says a check should:
         up to 6 s of play for the mallet to be at the finger) */
-    const dragged = await onClock(page, gH, there, 6); await page.mouse.up();
+    const dragged = await onClock(page, gH, there, 8);   // (8 s since Dec 7's opening faceoff: its 0.9 s wait comes first) await page.mouse.up();
     await page.keyboard.press('Space'); await drawn(page, 300); const spaced = await gH();
     const ok = hk && !hk.none && hk.app && hk.rack === '3,true,true,true' && hk.moves === 'true,true' && hk.half && hk.hit === 'true,true,6' && hk.goal === 1 && hk.own === 0 && hk.rail === '-1,true' && hk.corner === '-1,true,true,true' && hk.wells === 'true,true,true,true' && hk.auto === 'true,true'
       && hk.start === 'hockey,true,false,0-0,true' && hk.scored === '1-0,0,0,true' && hk.won === '3-0,1,3' && hk.title && hk.rec === 'true,hockey,true'

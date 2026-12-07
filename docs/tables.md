@@ -2471,3 +2471,11 @@ pulling `HK_WK` (3) times as hard, since a hit puck is fast. The puck curves pas
 knocks it out. Drawn as gravity wells' dents are, their rings kept on the cloth. The smoke check's puck off the end rail beside the mouth now
 runs at z 2.95 (it ran at 4.2, which is the rounded corner now). Checked: the pairs, their places, a slow puck rolled past a well pulled in
 toward it, the mallets not moved, the two computers still scoring (4–3 over 30 s of a board), a screenshot.
+
+### Pool hockey: play begins with a faceoff (Dec 7)
+"1", of four ways on: "Fix the faceoff goal in pool hockey". A fresh game's puck lay still on the middle line, and the computer goes for a
+puck that is not on your side, so the moment your first press began play it struck while your mallet was still at home: measured with your
+mallet left at home, the computer scored at 1.0 to 1.4 s on level-5 boards, 1.3 to 7.3 s on level 3. Now your first press begins with the
+faceoff a goal gives (`hkFaceoff` in `hkAim`): both mallets home, the 0.9 s wait, the puck rolling gently toward you, so the first touch is
+yours. Measured the same way: no goal in the first 10 s on any of the twelve boards tried (levels 1, 3, 5), whether you reach the puck first,
+the computer does, or it comes to rest in a well. The smoke check's real drag waits up to 8 s of play now, the faceoff's wait first.

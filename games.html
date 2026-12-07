@@ -59993,7 +59993,13 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // your mallet's place from a finger's: on your half, inside the cushions
   function hkAim(g, u, v, xy){
     let at = u != null ? { u, v } : null; if (!at && xy){ try { at = window.FIELD_WORLD.uvFree(xy[0], xy[1]); } catch {} } if (!at) return;
-    const [x, z] = toTable(at.u, at.v), N = g.nine; N.started = true;
+    const [x, z] = toTable(at.u, at.v), N = g.nine;
+    /* PLAY BEGINS WITH A FACEOFF (Dec 7, "1", of four ways on: "Fix the faceoff goal in pool hockey"): a fresh game's puck lay still on the
+       middle line, and the computer goes for a puck that is not on your side, so the moment your first press began play it struck while your
+       mallet was still at home, and on the farther boards scored in about a second (measured: 1.0 to 1.4 s at level 5). The first press now
+       begins with the faceoff a goal gives (`hkFaceoff`): both mallets home, the 0.9 s wait, and the puck rolling gently toward you, so the
+       first touch is yours; your mallet then comes to your finger. */
+    if (!N.started){ N.started = true; hkFaceoff(g.balls, 0); N.wait = N.t + 0.9; N.ai[0].T = N.ai[1].T = null; }
     N.tg[0] = [Math.max(-LX / 2 + HK_MAL, Math.min(-HK_MAL, x)), Math.max(-LZ / 2 + HK_MAL, Math.min(LZ / 2 - HK_MAL, z))];
   }
   // the two computers at it with no table drawn, for `secs` of the table's time: the goals, for the levels' measuring (side 0 at lvA, side 1 at lvB)
