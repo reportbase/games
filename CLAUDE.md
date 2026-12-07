@@ -16,7 +16,7 @@ part you are about to change**, and add to it when you change it:
 | --- | --- |
 | mini golf: the course, the generator, difficulty, the ground's shapes, the movers, the hole editor | `docs/minigolf.md` |
 | Board War | `docs/boardwar.md` |
-| pinball, Pong, air hockey, squash, bowling, bumper pool, crowd pool, domino chains, the tilt table, gravity wells, the slingshot, zero-g pool, Gas lab, Gravity lab, Charge lab, marble run, the tanks, trick shots, 9-ball, 8-ball, straight pool, one-pocket, bank pool, three-cushion billiards, pool hockey | `docs/tables.md` |
+| pinball, Pong, air hockey, squash, bowling, bumper pool, crowd pool, domino chains, the tilt table, gravity wells, the slingshot, avalanche, zero-g pool, Gas lab, Gravity lab, Charge lab, marble run, the tanks, trick shots, 9-ball, 8-ball, straight pool, one-pocket, bank pool, three-cushion billiards, pool hockey | `docs/tables.md` |
 | the tilt maze, Bejeweled, Simon, Lights Out, the block builder, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab | `docs/puzzles.md` |
 | Invaders, Missile Command, Asteroids, the crossing, tower defense | `docs/arcade.md` |
 | chess, the board games' position editor, share links, Levels | `docs/boards.md` |
@@ -124,7 +124,7 @@ across. `node tests/draw-sync.mjs` (also the weekly "Draw sync" workflow) fails 
 
 ## Shared with wander: the pool engine
 Trick shots and every pool game (9-ball, 8-ball, one-pocket, bank and straight pool, pool hockey, three-cushion, bowling,
-bumper pool, domino chains, the tilt table, gravity wells, the slingshot) run on wander's `pool-engine.js`, carried **verbatim** inside `TRICK_APP` between
+bumper pool, domino chains, the tilt table, gravity wells, the slingshot, avalanche) run on wander's `pool-engine.js`, carried **verbatim** inside `TRICK_APP` between
 `// >>> copied from wander, unchanged: pool-engine` and `// <<< end of pool-engine` (Dec 4 2026: "Do the correct thing because we
 will be using the pool engine as a stand alone in both repositories."). Don't edit inside it: change the engine in wander first,
 then copy the file across. `node tests/pool-sync.mjs` (also the "Pool sync" workflow, on every PR and weekly) fails when the copy

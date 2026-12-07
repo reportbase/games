@@ -1960,6 +1960,42 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} slingshot: the rack on the tee and in the tray, a throw past a well bent and a slow one carried round it, the steady hand fills every hole at levels 1, 3, 5, a press let go throws nothing, a real drag aims along the cue (turned by a third of the finger's turn about the ball, as the pool games') with its way dotted and the cue behind the ball along it, and letting go throws, the next ball onto the tee while the first still rolls (quick shots), a board no one plays is a recording showing each throw's way and its true orbit; the true orbit on its circle while the ball spirals in; every puzzle solved by its kept throws, and not with the wells taken away (${sl && sl.puz})`);
   }
 
+  // AVALANCHE (Dec 7: of crowd pool's games, "3", the avalanche, "Tilt to steer"): crowd pool's small balls packed against one end, gold holes that
+  // score and black that cost; the holes and the crowd by level; a ball over a gold hole drops and scores, over a black one costs, a hole takes
+  // many; the steady hand scores; all down is over with stars, the table playing on; a real drag tilts it and starts the clock; a board no one
+  // plays is a recording.
+  {
+    current = 'avalanche';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'avalanche')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const av = await page.evaluate(() => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Avalanche' && A.id === 'avalanche' };
+      out.lays = [1, 3, 5].map(lv => { const B = D.rackAv(70 + lv, lv), L = D.ttLayoutOf(B); let bd = 99;
+        for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) bd = Math.min(bd, Math.hypot(B[i].x - B[j].x, B[i].z - B[j].z));
+        return L.gold.filter(Boolean).length + ':' + L.gold.filter(q => !q).length + ':' + B.length + ':' + (bd >= 2 * B[0].r - 1e-9) + ':' + B.every(b => b.x < -5 && Math.abs(b.z) < 5); }).join(' ');
+      // three balls rolled at a gold hole, one at a black: three gold, one black, the gold hole taking all three
+      const L = D.avLayout(73, 3), gi = L.gold.indexOf(true), bi = L.gold.indexOf(false), G = L.holes[gi], K = L.holes[bi], r = D.rackAv(73, 3)[0].r, N = D.avNew();
+      const mk = (x, z, vx) => ({ ...D.rackAv(73, 3)[0], x, z, vx, vz: 0, wx: 0, wy: 0, wz: -vx / r, sunk: false });
+      const B = [mk(G[0] - 1.2, G[1], 2), mk(G[0] - 2.4, G[1], 2), mk(G[0] - 3.6, G[1], 2), mk(K[0] - 1.2, K[1], 2)].map(b => ({ ...b, av: 73, tlv: 3, lay: 73 }));
+      for (let f = 0; f < 240; f++) D.avFrame(B, L, [0, 0], null, (b, k) => { if (L.gold[k]) N.gold++; else N.black++; });
+      out.drop = [N.gold, N.black, B.filter(b => b.hole === gi).length].join();
+      const a = D.avAuto(73, 1); out.auto = a.gold > 0 && a.gold + a.black > 0;
+      const g = { idx: 73, lv: 1, auto: false, balls: D.rackAv(73, 1), nine: D.avNew() }; g.nine.gold = 50; g.nine.black = 2; g.nine.t = 20; g.balls.forEach(b => { b.sunk = true; });
+      D.avDone(g); out.done = [g.nine.over, g.nine.stars, D.avPar(g) >= 12].join();
+      return out; });
+    const gA = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { started: g.nine.started, t: g.nine.t, tilt: g.nine.tilt.slice(), title: window.getFieldApp().cellTitle(L.c, L.r) } : null; });
+    const ap = await page.evaluate(() => { const D = window.getFieldApp()._debug, W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), L = window.LAB;
+      const P = (x, z) => { const pv = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(x)) * bW * (L.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(z)) * bW * (L.cellH || 1)).project(W.camera); return [(pv.x + 1) / 2 * innerWidth, (1 - pv.y) / 2 * innerHeight]; };
+      return { a: P(2, 0), b: P(8, 0) }; });
+    await page.mouse.move(ap.a[0], ap.a[1]); await page.mouse.down(); await page.mouse.move(ap.b[0], ap.b[1], { steps: 6 });
+    const a1 = await onClock(page, gA, s => s && s.started && s.t > 0.5, 3); await page.mouse.up();
+    const arec = await page.evaluate(() => { const D = window.getFieldApp()._debug, R = D.nineRecSoon(9, true); return [!!R, R && R.S.kind].join(); });
+    const ok = av && av.app && /^3:1:60:true:true 3:3:100:true:true 2:4:140:true:true$/.test(av.lays) && av.drop === '3,1,3' && av.auto && av.done === '1,3,true'
+      && a1 && a1.started && a1.t > 0.5 && a1.tilt[0] > 0.02 && /^Avalanche — level \d · gold \d+ · black \d+/.test(a1.title) && arec === 'true,avalanche';
+    if (!ok) failures.push('[avalanche] ' + JSON.stringify({ av, a1, arec }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} avalanche: gold and black holes and the crowd by level (gold:black:balls:apart:at the end ${av && av.lays}), three balls at a gold hole all score in it and one at a black costs, the steady hand scores, all down is over with stars, a real drag tilts the table and starts the clock, a board no one plays is a recording`);
+  }
+
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the
   // player watch the games."): pool in a glass cube, no gravity, the eight corners the pockets, every board played by the computer. The racks by
   // level (a pyramid, no two balls overlapping, inside the cube); a head-on hit hands on the white's speed, a glancing one meets the ball first, a

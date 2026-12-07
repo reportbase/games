@@ -59621,6 +59621,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     wells:    { key: 'wells', pre: 'r', best: 'gw:', games: new Map(), rack: i => rackTilt(i, null, 'wells'), cue: CUE0, fresh: () => ttNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => ttTitle(g),
                 sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => ttRecGen(i, 'wells'), recCap: 120, live: g => ttLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy), playOn: true,
                 holes: B => ttLayoutOf(B).holes, app: null },   // (gravity wells: the tilt table with masses denting the cloth, Dec 6)
+    avalanche: { key: 'avalanche', pre: 'v', best: 'av:', games: new Map(), rack: i => rackAv(i), cue: CUE0, fresh: () => avNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => avTitle(g),
+                sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => avRecGen(i), recCap: 24, live: g => avLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy), playOn: true,
+                holes: B => ttLayoutOf(B).holes, app: null },   // (avalanche: crowd pool's balls poured into gold holes by tilting, Dec 7)
     sling:    { key: 'sling', pre: 'g', best: 'gs:', games: new Map(), rack: i => rackSling(i), cue: CUE0, fresh: () => slNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => slTitle(g),
                 sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => slRecGen(i), recCap: 60, live: g => slLive(g), aim: (g, u, v, xy) => slAim1(g, u, v, xy),
                 aimEnd: g => slLetGo(g), holes: B => ttLayoutOf(B).holes, app: null },   // (the slingshot: gravity wells' board, the balls thrown past the wells, Dec 6)
@@ -60070,7 +60073,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     }
     const L = { idx: idx || 0, lv, kind, holes, wells }; TT_LAYS.set(key, L); if (TT_LAYS.size > 400) TT_LAYS.delete(TT_LAYS.keys().next().value); return L;
   }
-  const ttLayoutOf = B => { const b = B && B.find(q => q.lay != null); if (b && b.puz != null) return slPuzLayout(b.puz); return ttLayout(b ? b.lay : 0, b ? b.tlv : 1, b && b.tk === 'w' ? 'wells' : 'tilt'); };
+  const ttLayoutOf = B => { const b = B && B.find(q => q.lay != null); if (b && b.puz != null) return slPuzLayout(b.puz); if (b && b.av != null) return avLayout(b.av, b.tlv); return ttLayout(b ? b.lay : 0, b ? b.tlv : 1, b && b.tk === 'w' ? 'wells' : 'tilt'); };
   // the pull of a board's wells on a ball at (x, z), as a slope: −∇h, toward each well's middle (a share, as `SLOPE`'s)
   const gwPull = (L, x, z) => { let px = 0, pz = 0; for (const [wx, wz, A, e] of L.wells || []){ const dx = x - wx, dz = z - wz, q = dx * dx + dz * dz + e * e, f = A / (q * Math.sqrt(q)); px -= f * dx; pz -= f * dz; } return [px, pz]; };
   // (a board's rack worked out once and kept, `TT_RACKS`: a board waiting for its recording is drawn at its rack every frame, Dec 6; each caller is
@@ -60175,7 +60178,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (e.beta == null || e.gamma == null) return;
     TTD.last = [e.beta, e.gamma]; if (!TTD.on) return;
     if (!TTD.zero) TTD.zero = TTD.last.slice();
-    let g = null; try { g = liveGame(); } catch {} if (!g || !g.nine || !(g.nine.kind === 'tilt' || g.nine.kind === 'wells')) return;
+    let g = null; try { g = liveGame(); } catch {} if (!g || !g.nine || !(g.nine.kind === 'tilt' || g.nine.kind === 'wells' || g.nine.kind === 'avalanche')) return;
     const rad = Math.PI / 180, dx = Math.sin((e.gamma - TTD.zero[1]) * rad), dy = -Math.sin((e.beta - TTD.zero[0]) * rad);
     const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) * rad, c = Math.cos(ang), s = Math.sin(ang);
     const sx = dx * c - dy * s, sy = dx * s + dy * c, mag = Math.hypot(sx, sy), N = g.nine;
@@ -60452,6 +60455,96 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       : !N.started ? (P ? P.text + '; drag back and let go to throw' : 'drag back from anywhere and let go to throw the ball on the tee; the dark dents bend its way: drop a ball in every hole, a hole takes one')
       : N.down + ' of ' + n + ' holes filled · ' + N.throws + ' throws · ' + left + ' balls left')
       + ' · par ' + slPar(g) + ' throws' + (b ? ' · best ' + starStr(b) : '');
+  }
+  /* AVALANCHE (Dec 7: of crowd pool, "what are games we could do with that?", then "3", the avalanche, steered "Tilt to steer"): a crowd of
+     crowd pool's small balls (`CROWD_R`, an eighth of a ball's weight) packed against one end of the tilt table, and holes in the cloth, gold
+     ones that score and black ones that cost. You tilt the table as on the tilt table (toward a press, or with the device) and the whole crowd
+     pours downhill; a hole takes as many balls as fall in it (unlike the tilt table's). The score is the gold less the black; the board ends
+     when the cloth is empty or `AV_T` seconds have run, and then plays on as the tilt table does (`playOn`). Three stars at par or better, two
+     at three fifths of it, one for anything above nothing. PAR is a steady hand's score on the board (`avBot`: it tilts the crowd's middle toward
+     the gold hole nearest it, leaning away from black holes near the crowd), never under a fifth of the balls (`avPar`). */
+  const AV_N = [60, 80, 100, 120, 140], AV_GOLD = [3, 3, 3, 2, 2], AV_BLACK = [1, 2, 3, 3, 4], AV_HR = 0.5, AV_T = 45, AV_REC_T = 20;
+  const AV_LAYS = new Map();
+  function avLayout(idx, lv){
+    lv = ttLv(lv); const key = pkey(idx || 0, lv); if (AV_LAYS.has(key)) return AV_LAYS.get(key);
+    const rnd = rng((idx || 0) * 7919 + 2027 + 31 * lv), holes = [], gold = [], want = AV_GOLD[lv - 1] + AV_BLACK[lv - 1];
+    for (let k = 0; k < 6000 && holes.length < want; k++){ const x = -3.5 + rnd() * (LX / 2 - 1 + 3.5), z = (rnd() * 2 - 1) * (LZ / 2 - 1);
+      if (holes.every(h => Math.hypot(h[0] - x, h[1] - z) >= 2.2)) holes.push([x, z, AV_HR]); }
+    const order = holes.map((_, i) => i); for (let i = order.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    holes.forEach((_, i) => gold.push(order.indexOf(i) < AV_GOLD[lv - 1]));   // (which are gold, by the board's number)
+    const L = { idx: idx || 0, lv, kind: 'avalanche', holes, gold, wells: [] }; AV_LAYS.set(key, L); if (AV_LAYS.size > 400) AV_LAYS.delete(AV_LAYS.keys().next().value); return L;
+  }
+  // the crowd: packed in rows across the table against its left end, as many as the level asks
+  function rackAv(idx, lvIn){
+    const lv = ttLv(lvIn || levelAt(idx || 0)), r = CROWD_R, sp = 2 * r + 0.01, n = AV_N[lv - 1], across = Math.floor((LZ - 0.2) / sp), B = [], rnd = rng((idx || 0) * 7919 + 61);
+    for (let k = 0; k < n; k++){ const c = Math.floor(k / across), j = k % across, face = 1 + Math.floor(rnd() * 15);
+      B.push({ ...ballOf(k + 1, -LX / 2 + r + 0.05 + c * sp * 0.866, -LZ / 2 + r + 0.1 + j * sp + (c % 2 ? r : 0)), r, m: 1 / 8, face, col: COLS[face], stripe: face >= 9, av: idx || 0, tlv: lv, lay: idx || 0 }); }
+    return B;
+  }
+  const avNew = () => Object.assign(ttNew(), { gold: 0, black: 0 });
+  const avKey = g => 'av:' + g.idx + '@' + g.lv, avScore = N => N.gold - N.black, AV_PARS = new Map();
+  // (the par: the steady hand's own score on this board, never under a fifth of the balls (its tilting is crude and on the farthest boards it can
+  //  score below nothing); worked out the first time it is asked, some 50 ms, and kept)
+  const avPar = g => { const k = pkey(g.idx || 0, ttLv(g.lv)); if (!AV_PARS.has(k)){ AV_PARS.set(k, Math.max(Math.ceil(0.2 * AV_N[ttLv(g.lv) - 1]), avAuto(g.idx || 0, g.lv).score)); if (AV_PARS.size > 400) AV_PARS.delete(AV_PARS.keys().next().value); } return AV_PARS.get(k); };
+  // one frame of the table: the engine's `own` and `pairs` a tick at a time, the cloth tilted, every hole open and taking any number
+  function avFrame(B, L, tilt, onHit, onDown){
+    const s0 = SLOPE; SLOPE = [tilt[0], tilt[1]];
+    try { withTable({ pockets: L.holes.map(h => [h[0], h[1]]) }, () => {
+      HOLES.forEach((h, k) => { h.r = L.holes[k][2]; });
+      const h = FRAME / SUB;
+      for (let s = 0; s < SUB; s++){
+        own(B, h, (b, k) => { b.sunk = true; b.hole = k; b.vx = b.vz = 0; if (onDown) onDown(b, k); }, b => { if (onHit) onHit('rail', Math.hypot(b.vx, b.vz)); });
+        pairs(B, (A, Bb) => { if (onHit) onHit('ball', Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz)); });
+      }
+    }); } finally { SLOPE = s0; }
+  }
+  // a steady hand: the crowd's middle tilted toward the gold hole nearest it, leaning away from any black hole near the crowd
+  function avBot(B, L, N){
+    if (N.botT && N.t - N.botAt < TT_LOOK) return N.botT; N.botAt = N.t;
+    const on = B.filter(b => !b.sunk); if (!on.length) return (N.botT = [0, 0]);
+    const cx = on.reduce((a, b) => a + b.x, 0) / on.length, cz = on.reduce((a, b) => a + b.z, 0) / on.length;
+    let H = null, dm = Infinity; L.holes.forEach((h, k) => { if (!L.gold[k]) return; const d = Math.hypot(h[0] - cx, h[1] - cz); if (d < dm){ dm = d; H = h; } });
+    let tx = H ? H[0] - cx : 0, tz = H ? H[1] - cz : 0; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+    L.holes.forEach((h, k) => { if (L.gold[k]) return; const dx = cx - h[0], dz = cz - h[1], d = Math.hypot(dx, dz); if (d < 3.5){ tx += 1.2 * dx / (d * d + 0.5); tz += 1.2 * dz / (d * d + 0.5); } });
+    const m = Math.hypot(tx, tz) || 1; return (N.botT = [tx / m * TT_MAX, tz / m * TT_MAX]);
+  }
+  const avOn = B => B.some(b => !b.sunk);
+  function avDone(g){
+    const N = g.nine, par = avPar(g), s = avScore(N); N.over = 1; N.said = s + ' (' + N.gold + ' gold, ' + N.black + ' black) in ' + ttTime(N.t);
+    if (!g.auto){ N.stars = s >= par ? 3 : s >= Math.ceil(par * 0.6) ? 2 : s > 0 ? 1 : 0; const k = avKey(g); if (N.stars && !(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } touch(); }
+  }
+  function avLive(g){
+    const N = g.nine, now = performance.now();
+    if (!N.started){ N.last = now; return; }
+    N.acc += Math.min(0.1, N.last ? (now - N.last) / 1000 : 0); N.last = now;
+    const L = ttLayoutOf(g.balls), hit = (kind, w) => { if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
+    while (N.acc >= FRAME){ N.acc -= FRAME; if (!N.over) N.t += FRAME;
+      const was = g.balls.map(b => [b.x, b.z]);
+      avFrame(g.balls, L, N.tilt, hit, (b, k) => { if (N.over) return; if (L.gold[k]) N.gold++; else N.black++; if (N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND.pocket(); } catch {} } });
+      g.balls.forEach((b, i) => { if (!b.sunk) g.rot[i] = roll(g.rot[i], (b.x - was[i][0]) * R / b.r, (b.z - was[i][1]) * R / b.r); });
+      if (!N.over && (!avOn(g.balls) || N.t >= AV_T)) avDone(g);
+    }
+    try { window.fieldWake && window.fieldWake(); } catch {}
+  }
+  // the steady hand on a board with no table drawn, for the par's measuring
+  function avAuto(idx, lv){
+    const B = rackAv(idx, lv), L = ttLayoutOf(B), N = avNew();
+    for (; N.t < AV_T && avOn(B); ){ N.t += FRAME; avFrame(B, L, avBot(B, L, N), null, (b, k) => { if (L.gold[k]) N.gold++; else N.black++; }); }
+    return { score: avScore(N), gold: N.gold, black: N.black, n: B.length, t: N.t };
+  }
+  function* avRecGen(idx){
+    const lv = ttLv(levelAt(idx)), B0 = rackAv(idx, lv), B = B0.map(b => ({ ...b })), L = ttLayoutOf(B), N = avNew(), n = B.length, frames = [], heights = [], zero = new Float32Array(n);
+    const snap = () => { const f = new Float32Array(2 * n); B.forEach((b, k) => { f[2 * k] = b.sunk ? NaN : b.x; f[2 * k + 1] = b.sunk ? NaN : b.z; }); return f; };
+    frames.push(snap()); heights.push(zero);
+    for (let f = 0; f < AV_REC_T * 60 && avOn(B); f++){ N.t += FRAME; avFrame(B, L, avBot(B, L, N), null, null); frames.push(snap()); heights.push(zero); if (f % 10 === 9) yield; }
+    return { S: { ch: null, name: 'avalanche', B: B0, nine: true, kind: 'avalanche', lv }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: B }, shots: 1, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
+  }
+  function avTitle(g){
+    const N = g.nine, b = BEST[avKey(g)];
+    return 'Avalanche — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.said + '; the table still tilts, the menu starts it again'
+      : !N.started ? 'press on the table to tilt it toward your finger: pour the crowd into the gold holes and keep it out of the black'
+      : 'gold ' + N.gold + ' · black ' + N.black + ' · ' + g.balls.filter(q => !q.sunk).length + ' left · ' + ttTime(Math.max(0, AV_T - N.t)) + ' to go')
+      + ' · par ' + avPar(g) + (b ? ' · best ' + starStr(b) : '');
   }
   const strKey = g => 's14:' + g.idx + '@' + g.lv;
   function strRerack(g){
@@ -61757,7 +61850,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       BP_POCK.forEach(([x, z], k) => out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK + 0.3), color: k ? 0xc8312b : 0xece4cf }));
       for (const [x, z] of bpPostsOf(V.B)) out.push({ kind: 'tsPost', u: Ub(x), v: Vb(z), scale: Sb(1), sx: 2 * BP_BR, sy: CUSH_H * 1.1, sz: 2 * BP_BR, color: 0x1c1c20 });
     }
-    if ((M() || {}).key === 'tilt' || (M() || {}).key === 'wells' || (M() || {}).key === 'sling'){   // (the tilt table: its holes, and the way down as gold dots from the middle, longer the steeper, Dec 6)
+    if ((M() || {}).key === 'tilt' || (M() || {}).key === 'wells' || (M() || {}).key === 'sling' || (M() || {}).key === 'avalanche'){   // (the tilt table: its holes, and the way down as gold dots from the middle, longer the steeper, Dec 6)
       // (gravity wells: each well a dent, discs darker toward its middle, each a little above the last so none fight; under the holes)
       // (Dec 6: "the gravity well extend beyond the edge of the board.": a well near a cushion has its rings drawn closer together, so the
       //  outermost stops at the nearer edge of the cloth; the middle keeps its size, and the pull itself is as it was)
@@ -61767,7 +61860,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       // (and its cloth as a slab of its own, under the level board's own picture until the table tips: then it stands tipped over it, `tiltItems`)
       if (V.tilt && (V.tilt[0] || V.tilt[1])) out.push({ kind: 'tsBox', u: Ub(0), v: Vb(0), scale: Sb(1), sx: LX, sy: 0.04, sz: LZ, lift: Sb(-0.05), color: CLOTH });
       const full = new Set(V.B.filter(b => b.cup != null).map(b => b.cup));   // (a hole filled ringed gold)
-      ttLayoutOf(V.B).holes.forEach(([x, z, r], i) => out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * r), lift: Sb(0.14), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * r + 0.3), lift: Sb(0.14), color: full.has(i) ? GOLD : 0x9aa4ae }));   // (over the wells' dents)
+      const LH = ttLayoutOf(V.B);   // (avalanche's holes: gold ringed gold, black ringed red)
+      LH.holes.forEach(([x, z, r], i) => out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * r), lift: Sb(0.14), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * r + 0.3), lift: Sb(0.14), color: LH.gold ? (LH.gold[i] ? GOLD : 0xb03a2e) : full.has(i) ? GOLD : 0x9aa4ae }));   // (over the wells' dents)
       const t = V.tilt, m = t ? Math.hypot(t[0], t[1]) : 0;
       if (m > 0){ const len = 1 + 5 * m / TT_MAX, n = Math.round(len / 0.45); for (let k = 1; k <= n; k++){ const f = k * 0.45; out.push({ kind: 'tsDot', u: Ub(t[0] / m * f), v: Vb(t[1] / m * f), scale: Sb(0.16 + 0.1 * k / n), lift: Sb(0.16), color: GOLD }); } }
       // (the slingshot: its tee ringed, and the throw being aimed as gold dots along the way the wells will bend it, fading as it goes)
@@ -61802,7 +61896,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       out.push({ kind, u: Ub(V.pos[i][0]), v: Vb(V.pos[i][1]), scale: Sb(2 * R + 0.36), color: col });
     }
     if (V.cue) cueItems(out, V);
-    if (((M() || {}).key === 'tilt' || (M() || {}).key === 'wells') && V.tilt) tiltItems(out, V.tilt);
+    if (((M() || {}).key === 'tilt' || (M() || {}).key === 'wells' || (M() || {}).key === 'avalanche') && V.tilt) tiltItems(out, V.tilt);
     return out;
   }
   /* THE TABLE TIPPED AS YOU TILT IT (Dec 6: "Can you change the table itself to show the tilt?"): every piece the tilt table draws (its cloth slab,
@@ -62199,7 +62293,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (m.bumper){ c.fillStyle = '#07090c'; for (const [x, z] of BP_POCK){ c.beginPath(); c.arc(X(x), Z(z), POCK * k * 0.8, 0, 7); c.fill(); }
       c.fillStyle = '#1c1c20'; for (const [x, z] of bpPostsOf(V.B)){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2, BP_BR * k), 0, 7); c.fill(); } }
     if (m.key === 'wells' || m.key === 'sling'){ c.save(); c.beginPath(); c.rect(X(-LX / 2), Z(-LZ / 2), X(LX / 2) - X(-LX / 2), Z(LZ / 2) - Z(-LZ / 2)); c.clip(); c.fillStyle = '#062a1f'; for (const [x, z, , e] of ttLayoutOf(V.B).wells){ c.beginPath(); c.arc(X(x), Z(z), e * 2 * k, 0, 7); c.fill(); } c.restore(); }   // (gravity wells' dents)
-    if (m.key === 'tilt' || m.key === 'wells' || m.key === 'sling'){ c.fillStyle = '#07090c'; for (const [x, z, r] of ttLayoutOf(V.B).holes){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2.5, r * k), 0, 7); c.fill(); } }   // (the tilt table's holes)
+    if (m.key === 'tilt' || m.key === 'wells' || m.key === 'sling' || m.key === 'avalanche'){ c.fillStyle = '#07090c'; for (const [x, z, r] of ttLayoutOf(V.B).holes){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2.5, r * k), 0, 7); c.fill(); } }   // (the tilt table's holes)
     if (!m.bare && !m.rt){ c.fillStyle = '#07090c'; for (const [x, z] of POCKETS){ c.beginPath(); c.arc(X(x), Z(z), POCK * k * 0.8, 0, 7); c.fill(); } }
     let w = null;
     V.B.forEach((b, i) => { const q = V.pos ? V.pos[i] : (b.sunk ? null : [b.x, b.z]); if (!q) return; if (b.cue) w = q;
@@ -62755,6 +62849,15 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     menuMore: () => [{ label: () => 'White line, true gravity: ' + (SL_TRUE ? 'on' : 'off'), title: 'While you aim, a silver line beside the gold one: the way a point mass would go under true gravity (inverse square, nothing softened, no felt), to compare with the dented cloth.', on(){ SL_TRUE = !SL_TRUE; ARCADE.save('slingshot.orbit', SL_TRUE ? '1' : '0'); touch(); } },
                      { label: 'Play this board by tilting', title: 'Gravity wells: the same wells and holes, the balls rolled by tilting the table.', on(){ try { window.setFieldApp(app.wells); } catch {} } }],
     debug: { slCueOf, slShoot, slReload, slHold, SL_RELOAD, rackSling, rackPuz, slPuzLayout, SL_PUZ, slTrue, slTruePath, ttLayout, ttLayoutOf, ttFrame, slTee, slSupply, slFly, slAim, slThrow, slNext, slLive, slAim1, slLetGo, slPreview, slAuto, slRecGen, slTitle, slNew, SL_K, SL_MU, SL_V, SL_PULL, SL_T, SL_SLACK, SL_SPARE, slPar } });
+  app.avalanche = matchApp(MATCH.avalanche, { name: 'Avalanche', hint: 'a crowd of small balls: tilt the table toward your finger to pour them into the gold holes and keep them out of the black; par or better for three stars',
+    level: 'How many balls, how many black holes and how few gold; a step harder farther out.', again: 'Start this board again', againTip: 'The crowd packed against the end again, the clock at nothing.',
+    icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
+      for (const [x, y, gold] of [[0.62, 0.36, 1], [0.8, 0.66, 1], [0.6, 0.7, 0]]){ ctx.fillStyle = '#07090c'; ctx.beginPath(); ctx.arc(sz * x, sz * y, sz * 0.05, 0, 7); ctx.fill(); ctx.strokeStyle = gold ? '#e3c33b' : '#b03a2e'; ctx.lineWidth = Math.max(1, sz / 40); ctx.beginPath(); ctx.arc(sz * x, sz * y, sz * 0.065, 0, 7); ctx.stroke(); }
+      const cols = ['#e3c33b', '#2f5fd0', '#d23a2f', '#6b3fa0', '#e0782a', '#2e8b57', '#7a2f2a'];
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) dot(ctx, sz * (0.14 + i * 0.045), sz * (0.3 + j * 0.065), sz * 0.022, cols[(i * 7 + j) % cols.length]); },
+    menuMore: () => ttdCan() ? [{ label: () => 'Tilt with the device: ' + (TTD.on ? 'on' : 'off'), title: 'Tip the phone or tablet to tilt the table; the way you hold it when you turn this on is level.', on(){ ttdSet(!TTD.on); } },
+                                { label: 'Level the device here', title: 'Take the way you hold the device now as level.', on(){ if (TTD.last) TTD.zero = TTD.last.slice(); } }] : [],
+    debug: { rackAv, avLayout, avFrame, avBot, avLive, avAuto, avRecGen, avTitle, avDone, avNew, avPar, ttAim, ttLayoutOf, AV_N, AV_GOLD, AV_BLACK, AV_T, TT_MAX } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
     level: 'How steady the computer\'s hand is, how many shots it tries and how far your own ball is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The ten balls on their places, your shot.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
@@ -62786,7 +62889,8 @@ const STRAIGHT_APP = TRICK_APP.straight;   // (straight pool, 14.1, against the 
 const ONEPOCKET_APP = TRICK_APP.one;   // (one-pocket against the computer, on the same engine, Nov 22)
 const BANKPOOL_APP = TRICK_APP.bank;   // (bank pool against the computer: only a ball off a cushion counts, Nov 23)
 const GRAVITYWELLS_APP = TRICK_APP.wells;   // (gravity wells: the tilt table with masses denting the cloth, Dec 6)
-const SLINGSHOT_APP = TRICK_APP.sling;      // (the slingshot: gravity wells' board, the balls thrown, Dec 6)
+const SLINGSHOT_APP = TRICK_APP.sling;
+const AVALANCHE_APP = TRICK_APP.avalanche;   // (avalanche: crowd pool's balls poured by tilting, Dec 7)      // (the slingshot: gravity wells' board, the balls thrown, Dec 6)
 const TILTTABLE_APP = TRICK_APP.tilt;   // (the tilt table: you tilt it, lots of balls roll into holes, Dec 6)
 const CHAIN_APP = TRICK_APP.chain;   // (domino chains: drag the tray's balls onto the cloth, then one shot sets off every ball, Dec 5)
 const CROWD_APP = TRICK_APP.crowd;   // (crowd pool: a big rack of small balls, a few shots to sink as many as you can, Nov 29)
@@ -69541,7 +69645,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -69550,7 +69654,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
