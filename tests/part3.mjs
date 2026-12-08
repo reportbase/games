@@ -923,7 +923,9 @@ try {
       const c = document.createElement('canvas').getContext('2d'); c.font = '700 17px -apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif';
       const need = Math.max(...E.TOOLS.map(t => c.measureText(t[1]).width));
       return { w: ts.length ? Math.min(...ts.map(t => parseFloat(t.style.width))) : 0, need }; });
-    if (!(wide.w >= wide.need)) failures.push(`[${current}] tool tiles ${wide.w}px wide for names needing ${wide.need.toFixed(0)}px`);
+    // (Dec 8: "make the buttons standard width and height to fit the icon": a row all of icons is square tiles, the names in the popup since Dec 1;
+    //  until then the tiles were as wide as the longest name, which none of them shows)
+    if (!(wide.w === 86)) failures.push(`[${current}] the tools' icon tiles ${wide.w}px wide, not square (86)`);
     // the editor goes where you tap (Oct 8: "i should be able to add features to any board"): a tap on another board moves
     // the editor there with the tool kept, and a tap back returns to the first hole, edited in place
     const anyB = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, E = D.editor, ED = E.ED, W = window.FIELD_WORLD, f = W.cellAt(W.target.boardX, W.target.boardZ);
