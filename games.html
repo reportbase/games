@@ -1022,7 +1022,7 @@
   body #menuBtn.chip[aria-pressed="true"], body #menuBtn.chip[aria-expanded="true"] { background: rgba(18, 21, 28, .55); color: #fff !important; border-color: rgba(232, 200, 106, .95); box-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
   #playPad.low button { font-size: 1.125rem; }
   /* (THE BOARD YOU ARE ON, FULL SCREEN, Dec 1: the page's own controls away, but the play pad and the tool bar; a dark sheet over the other boards) */
-  body.focus #menuBtn, body.focus #boardBrowser, body.focus #dials, body.focus #tiltZone, body.focus #thrustZone, body.focus #yawZone, body.focus #semiWrap,
+  body.focus #menuBtn, body.focus #boardBrowser, body.focus #dials, body.focus #thrustZone, body.focus #semiWrap,
   body.focus #heatLegend, body.focus #bbHandle, body.focus #compass, body.focus #fitBtn, body.focus #indexBtn, body.focus #openBtn, body.focus #appBtn, body.focus #eloWrap, body.focus #menu { display: none !important; }
   #focusCover { position: fixed; inset: 0; z-index: 25; background: transparent; display: none; touch-action: none; }
   /* (ONE BOARD, ALONE, FULL SCREEN, Dec 1: its close button the menu's ring, its title in the field's own words) */
@@ -1164,11 +1164,6 @@
   /* (THE TILT RING STANDS ON THE LEFT, Dec 5: "move the tilt UI so it is vertical on the left side of the scree": up the left edge, centred,
      its marks laid down it as the turn ring's are across, a larger tilt below; a drag up or down. The rule just below this one is the old
      place, kept so its history reads.) */
-  #tiltZone { top: 48px; left: 50%; width: min(360px, 80vw); margin-left: calc(min(360px, 80vw) / -2); height: 42px; z-index: 5;
-              cursor: ew-resize; touch-action: none;
-              background: transparent !important; border: none !important;
-              border-radius: 0; backdrop-filter: none !important;
-              -webkit-backdrop-filter: none !important; }
   /* THE RAIL HAS TO BE FINDABLE. It was a 3px line at 10% opacity in the
      accent colour: invisible against the dark background it was designed on,
      and worse over a field of photographs, where a faint blue line on an
@@ -1180,11 +1175,6 @@
      screen edge — so the bright line always has something dim behind it.
      That is why it reads over a photograph as well as over the night sky. */
   /* (#tiltZone's dark backing removed, Sep 25: "remove the scrollbar backgrounds" — the line and the nub alone.) */
-  #tiltZone::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0;
-              width: 6px; background: var(--acc); opacity: .42;
-              transition: opacity .15s; }
-  #tiltZone:hover::before, #tiltZone.dragging::before {
-              opacity: .95; }
     /* NO TEXT ON THE EDGES. The value was a panel of text beside each rail,
      and the rails already carried a marker riding the gauge — so the number
      was a second answer to a question the mark had already answered, in a
@@ -1223,16 +1213,6 @@
      zero tick stay hairlines below — they are scale, not state. */
   .strip-mark { position: absolute; width: 20px; height: 8px; border-radius: 4px;
                 pointer-events: none; }
-  #tiltZone .strip-mark { left: 0; background: var(--acc);
-                          box-shadow: 0 0 7px rgba(127,119,221,.9); }
-  #tiltZone #tiltMark    { background: var(--hot); box-shadow: 0 0 10px rgba(232, 200, 106,.95), 0 1px 3px rgba(0,0,0,.9); }
-  #tiltZone #tiltRead { position: absolute; left: calc(100% + 4px); transform: translateY(-50%); pointer-events: none;
-    font-size: 0.6875rem; font-weight: 700; letter-spacing: .5px; color: rgba(232,200,106,.95);
-    text-shadow: 0 1px 3px rgba(4,6,10,.85); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  #tiltZone #tiltMarkTgt { background: var(--acc); box-shadow: 0 0 7px rgba(127,119,221,.9); }
-  #tiltZone #tiltEndTop, #tiltZone #tiltEndBot {
-    background: rgba(159,182,200,.45); width: 12px !important;
-    height: 2px; border-radius: 1px; box-shadow: none; }
   #thrustZone .strip-mark { right: 0; }
   /* THE TURN RAIL (Sep 25: "a scrollbar across the top for rotation — the
      same as the tilt scrollbar, but horizontal across the top"). The tilt
@@ -1244,27 +1224,13 @@
   /* THE RAIL PACKED IN THE MIDDLE TOO (Nov 2: "the scroll bar should be similarly compressed.", after the compass's angles were): the turn rail is a
      short strip centred on the top edge, 240px or 60% of the width on a narrow screen, not the whole top. Its width is still one full turn
      (−180° at the left end, +180° at the right), so a drag turns the view faster per pixel than it did across the screen. */
-  #yawZone { top: 6px; left: 50%; width: min(360px, 80vw); margin-left: calc(min(360px, 80vw) / -2); height: 30px; z-index: 5;
-             cursor: ew-resize; touch-action: none;
-             background: transparent !important; border: none !important;
-             border-radius: 0; backdrop-filter: none !important;
-             -webkit-backdrop-filter: none !important; }
   /* (#yawZone's dark backing removed, Sep 25: "remove the scrollbar backgrounds" — the line and the nub alone.) */
-  #yawZone::before { content: ''; position: absolute; left: 0; right: 0; top: 0;
-             height: 6px; background: var(--acc); opacity: .42;
-             transition: opacity .15s; }
-  #yawZone:hover::before, #yawZone.dragging::before {
-             opacity: .95; }
-  #yawZone .strip-mark { top: 0; width: 8px; height: 20px; }
   /* THE TURN RAIL IS A RING (Nov 28: "The rotation bar on top should is the ring instead of a scroll bar"): the line and its nubs are put away; the
      headings every `YAW_STEP` degrees stand on it as the games bar's chips do (`makeRing`'s layout, read from one vantage), the one the view faces in
      the middle, gold. */
-  #yawZone::before, #yawZone .strip-mark, #tiltZone::before, #tiltZone .strip-mark, #tiltZone #tiltRead { display: none !important; }
   /* THE TILT IS A RING UNDER IT, AND BOTH SPEAK UP (Nov 28: "Increase the font size.   Move the tilt underneath the rotation and convert it to
      you", read as "to a ring"): #tiltZone stands under the turn ring, its tilts every `TILT_STEP` degrees laid as the turn's are, the one the view is
      at gold in the middle; the marks' type 0.875rem (was 0.6875). */
-  #yawZone { height: 42px; }
-  #tiltZone { top: 50%; left: 6px; width: 72px; margin-left: 0; height: min(360px, 60vh); margin-top: calc(min(360px, 60vh) / -2); cursor: ns-resize; }
   /* (Dec 5: "Hide tooltip, long press shows description": the rings carry no title; a press held still on one says what it does in the
      names' popup, #ringName, `ringDesc`) */
   /* (Nov 28: "Increase font size, when panning the ring, set the background to transparent gray": the marks 1.125rem, and a ring held by a finger
@@ -1298,22 +1264,14 @@
   body.view-moving #gameBar, body.view-moving #ringName { visibility: hidden; }
   body.bar-off #gameBar, body.bar-off #ringName { display: none !important; }   /* (THE DOTS ARE THE TOOLBAR'S TOO, Dec 1) */
   body:not(.bar-off) #bbHandle.bar svg circle { fill: rgba(232, 200, 106, .75); } body:not(.bar-off) #bbHandle.bar::before { border-color: rgba(232, 200, 106, .75); }
-  body.rings-off #yawZone, body.rings-off #tiltZone, body.rings-off #gameBar, body.rings-off #ringName { display: none !important; }
+  body.rings-off #gameBar, body.rings-off #ringName { display: none !important; }
   /* (Nov 28: "The font size of the rotate and tllt rings should match the readout on the bottom": the marks the size of #footStats's values, 1.375rem,
      and a mark's room in the ring, `yawRingGeo`'s item, 60px from 50 so they do not crowd) */
-  #yawZone .ym, #tiltZone .ym { position: absolute; top: 4px; transform-origin: 50% 0; translate: -50% 0; font: 700 1.375rem/1 var(--ui-sans, system-ui, sans-serif);
-                 color: rgba(190,208,222,.9); text-shadow: 0 1px 3px rgba(4,6,10,.9); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
-  #yawZone .ym::after, #tiltZone .ym::after { content: ''; display: block; width: 1px; height: 7px; margin: 3px auto 0; background: currentColor; opacity: .7; }
-  #yawZone .ym.on, #tiltZone .ym.on { color: var(--hot); }
   /* (the tilt ring's marks down the left edge, Dec 5: a tick on the edge side, the tilt beside it) */
-  #tiltZone .ym { top: auto; left: 0; translate: 0 -50%; transform-origin: 0 50%; display: flex; align-items: center; }
-  #tiltZone .ym::after { order: -1; width: 7px; height: 1px; margin: 0 4px 0 0; }
   /* SQUARE WHERE THEY MEET THE SCREEN (Sep 25: "the nubs should be squared
      on the screen side"): each nub sits flush against its edge, square
      there, and rounded only on the side facing into the view. */
-  #tiltZone .strip-mark   { border-radius: 0 4px 4px 0; }
   #thrustZone .strip-mark { border-radius: 4px 0 0 4px; }
-  #yawZone .strip-mark    { border-radius: 0 0 4px 4px; }
   #yawMark    { background: var(--hot); box-shadow: 0 0 10px rgba(232, 200, 106,.95), 0 1px 3px rgba(0,0,0,.9); }
   #yawMarkTgt { background: var(--acc); box-shadow: 0 0 7px rgba(127,119,221,.9); }
   #yawZero    { background: rgba(159,182,200,.45); height: 12px !important; width: 2px !important; border-radius: 1px; }
@@ -1483,11 +1441,10 @@
      list (result.js) — same job, DOM instead of canvas. Opened by the
      Bucket images button; rows load one file, the footer loads them all. -->
 
-<!-- Tilt (pitch) — drag the left edge of the screen up/down. -->
-<div id="tiltZone" class="panel" data-desc="Drag up or down to tilt the view: a larger tilt (toward bird's-eye) lies below, a smaller (toward the horizon) above. R/F keys do the same."></div>
+<!-- (The tilt and turn rings, #tiltZone and #yawZone, are gone: Dec 8 2026, "Remove the tilt and rotation bars in games.html". The
+     view still turns and tilts by a long press pulled, two fingers, and the keys.) -->
 
 <!-- Thrust (the dial, unrolled onto the right edge). -->
-<div id="yawZone" class="panel" data-desc="Drag left or right to turn the view round the point you are looking at, as far as you like. The heading in the middle, in degrees, is the one the view faces."></div>
 <div id="thrustZone" class="panel" title="Where you are along the way you are going: the top is ahead, the bottom behind. Drag to move; a press alone does nothing."></div>
 
 <!-- Bottom dial (observer A). -->
@@ -23704,7 +23661,6 @@ const GALLERY_APP = (() => {
            goes back to 0 on the short way round, with the fit. */
         st.yaw = ((((st.yaw || 0) % 360) + 540) % 360) - 180;
         target.yaw = fwdYaw(); st.yawV = 0;
-        try { if (window.__yawLever){ window.__yawLever.active = false; window.__yawLever.on = false; } } catch {}
         zoomBoardToFit();
         /* …AND IT LANDS AT ONCE (Nov 2: "it is still animating on load."): the fit a load asks for was a flight, a glide of three seconds
            while the first prints were still being read and sent to the card. The window only runs while no hand has touched the view
@@ -76071,183 +76027,11 @@ document.getElementById('bClarity')?.addEventListener('click', () => {
    stay retired; R/F keys still work; the non-sticky altitude clamp reads
    these changes as user intent like any other. */
 window.PINCH_PITCH_OFF = true;
-/* THE RINGS SAY WHAT THEY DO WHEN ASKED, AND KEEP THEIR PRESSES (Dec 5: "Hide tooltip, long press shows description", "Don't pass the events
-   to the main view from the sliders", "Remove double click"). The turn and tilt rings had a title, a tooltip the mouse raised by resting on
-   them; now a press held still on one for half a second says its description (`data-desc`) in the names' popup, #ringName, beside the ring,
-   gone a moment after the finger lifts; a drag before then says nothing. And every press, touch, click, double click and wheel on a ring stops
-   there: none reaches the field, so a ring's two quick presses are never the field's double click (full screen) and a drag on one never pans. */
-const ringDesc = (() => {
-  let T = 0, H = 0, tip = null;
-  const el = () => tip || (tip = document.getElementById('ringName')) || (() => { tip = document.createElement('div'); tip.id = 'ringName'; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip); return tip; })();
-  const show = z => { const said = z.dataset.desc; if (!said) return; const e = el(); e.textContent = said; const r = z.getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight;
-    const side = r.height > r.width;   // the tilt ring stands up the left: say it to its right; the turn ring across the top: under it
-    e.style.left = Math.max(4, Math.min(innerWidth - w - 4, side ? r.right + 8 : r.left + r.width / 2 - w / 2)) + 'px';
-    e.style.top = Math.max(4, Math.min(innerHeight - h - 4, side ? r.top + r.height / 2 - h / 2 : r.bottom + 8)) + 'px'; e.classList.add('on'); };
-  for (const id of ['yawZone', 'tiltZone']){ const z = document.getElementById(id); if (!z) continue; z.removeAttribute('title');
-    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart', 'touchmove', 'touchend', 'touchcancel'])
-      z.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'dblclick' || ev === 'contextmenu') e.preventDefault(); });
-    z.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }); }
-  return {
-    arm(z){ clearTimeout(T); clearTimeout(H); T = setTimeout(() => show(z), 500); },
-    cancel(){ clearTimeout(T); if (tip) tip.classList.remove('on'); },
-    lift(){ clearTimeout(T); if (tip && tip.classList.contains('on')){ clearTimeout(H); H = setTimeout(() => tip.classList.remove('on'), 1500); } },
-  };
-})();
-{
-  const z = document.getElementById('tiltZone');
-  // (no readout: the nub on the rail is the display — see the frame loop)
-  /* The strip IS the gauge, same grammar as the thrust strip: a fixed axis,
-     tilt floor at the top, PITCH_MAX (bird's-eye) at the bottom. The finger is an
-     absolute lever — blue marks where it points, amber (the current tilt)
-     eases toward it, and stays where you leave it. */
-  const _tiltLever = window.__tiltLever = { on: false, active: false, held: 0, target: 55 };
-  let pid = null;
-  if (z){
-    let startY = 0, startX = 0, startPitch = 0, engaged = false;                 // only a PAN adjusts — not a press
-    z.addEventListener('pointerdown', e => {
-      // A second finger is never a tilt: leave it to the two-finger orbit.
-      if (e.pointerType === 'touch' && !e.isPrimary) return;
-      pid = e.pointerId; startY = e.clientY; startX = e.clientX; engaged = false;
-      try { z.setPointerCapture(pid); } catch {}
-      ringDesc.arm(z);
-      z.classList.add('dragging');
-      e.preventDefault(); e.stopPropagation();
-    });
-    /* The moment a SECOND finger lands anywhere, this is a two-finger
-       gesture (orbit/pinch) — the strip lets go of the first finger
-       entirely: no tilt from its moves, no tap on its release. */
-    const abort = () => {
-      if (pid === null) return;
-      try { z.releasePointerCapture(pid); } catch {}
-      pid = null; engaged = false; ringDesc.cancel();
-      _tiltLever.on = false;
-      _tiltLever.active = false;                 // an aborted gesture travels nowhere
-      z.classList.remove('dragging');
-    };
-    addEventListener('touchstart', e => {
-      if (pid !== null && e.touches.length >= 2) abort();
-    }, { capture: true, passive: true });
-    const end = e => {
-      if (pid === null || (e && e.pointerId !== undefined && e.pointerId !== pid)) return;
-      pid = null; z.classList.remove('dragging'); ringDesc.lift();
-      _tiltLever.on = false;                     // finger off — stop right here,
-      _tiltLever.active = false;                 // exactly where the tilt reached
-      /* …and this tilt is now the default. Saved on RELEASE, not per frame:
-         a drag passes through fifty angles on its way to the one you meant,
-         and only the one you stopped at is a preference. */
-      /* (The save moved to ARRIVAL, in the frame loop: a drag released while
-         the tilt is still travelling meant st.pitch at the moment of release
-         was not the angle asked for, and a pressed angle has no release to
-         save at. Where the travel STOPS is the preference, by the same
-         reasoning that kept it off the per-frame path.) */
-      /* (Oct 31: "scroll bars - don't support taps, only support panning"): a press that never panned used to be a choice of
-         angle, travelled to after the finger had gone. Now it does nothing: only a drag moves the tilt.) */
-    };
-    z.addEventListener('pointermove', e => {
-      if (pid === null || e.pointerId !== pid) return;
-      /* The mouse's pointerId never changes, so a release this element
-         missed (capture refused, button let go off-window) would leave the
-         drag stuck — and every HOVER move after that would slide the tilt.
-         No button down = that missed release: end the drag, adjust nothing. */
-      if (!e.buttons){ end(e); return; }
-      if (!engaged){
-        if (Math.abs(e.clientY - startY) < 5) return;  // jitter is not a pan (down, since the ring stood on the left: Dec 5)
-        startY = e.clientY; startPitch = st.pitch; ringDesc.cancel();
-        engaged = true;
-        _tiltLever.on = true;
-        _tiltLever.active = true;
-        _tiltLever.held = 0;               // the tangent ramp starts from rest
-        /* (Flying used to put the strip away — tilting, thrusting and panning
-           being the same statement, that you are moving through the field
-           rather than reading a game. That went with every other automatic
-           hide when the bar became permanent: the dots open and shut the row,
-           and nothing else touches it.) */
-      }
-      // (the ring, Nov 28: the tilt under the finger stays under it, a larger tilt to the right; the lever keeps it within the floor and PITCH_MAX)
-      const R = yawRingGeo(z, true, TILT_N), cy = py => R.cAt(py - z.getBoundingClientRect().top - R.mid);
-      _tiltLever.target = Math.min(PITCH_MAX, Math.max(_pitchFloor(), startPitch + TILT_STEP * (cy(startY) - cy(e.clientY))));
-      e.preventDefault();
-    });
-    z.addEventListener('pointerup', end);
-    z.addEventListener('pointercancel', end);
-    addEventListener('pointerup', end);                // the wider net: a release
-    addEventListener('pointercancel', end);            // anywhere ends the drag
-    addEventListener('blur', () => end());
-  }
-}
-
-/* THE TURN RAIL — the tilt rail's handler, turned on its side. A pan is an
-   absolute lever (blue marks where the finger points, amber the heading,
-   easing toward it on the same tangent ramp); a press that never panned is
-   a choice of heading, travelled to after the finger has gone. The view
-   turns ROUND THE POINT IT IS LOOKING AT, so the board in the middle of the
-   screen stays in the middle — see _turnViewTo. */
-{
-  const z = document.getElementById('yawZone');
-  const _yawLever = window.__yawLever = { on: false, active: false, held: 0, target: 0 };
-  let pid = null;
-  if (z){
-    let startX = 0, startYaw = 0, engaged = false;
-    z.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'touch' && !e.isPrimary) return;
-      pid = e.pointerId; startX = e.clientX; engaged = false;
-      try { z.setPointerCapture(pid); } catch {}
-      ringDesc.arm(z);
-      z.classList.add('dragging');
-      e.preventDefault(); e.stopPropagation();
-    });
-    const abort = () => {
-      if (pid === null) return;
-      try { z.releasePointerCapture(pid); } catch {}
-      pid = null; engaged = false; ringDesc.cancel();
-      _yawLever.on = false; _yawLever.active = false;
-      z.classList.remove('dragging');
-    };
-    addEventListener('touchstart', e => { if (pid !== null && e.touches.length >= 2) abort(); }, { capture: true, passive: true });
-    const end = e => {
-      if (pid === null || (e && e.pointerId !== undefined && e.pointerId !== pid)) return;
-      pid = null; z.classList.remove('dragging'); ringDesc.lift();
-      _yawLever.on = false; _yawLever.active = false;
-    };
-    z.addEventListener('pointermove', e => {
-      if (pid === null || e.pointerId !== pid) return;
-      if (!e.buttons){ end(e); return; }
-      /* A DRAG TURNS BY HOW FAR IT MOVES, with no end stop (Sep 30: "why does the rotation
-         bar clamp my rotation — it stops rotating about half way"). The rail was an absolute
-         lever from −180° to +180°, so from facing forward a drag had only half a turn to give,
-         and the heading chasing the finger stopped dead wherever it was on release. Now the
-         heading follows the finger at once — the rail's width is one full turn — and keeps
-         going for as long as the finger does; the nub wraps round the rail. */
-      if (!engaged){
-        if (Math.abs(e.clientX - startX) < 5) return;       // jitter is not a pan
-        engaged = true; startYaw = st.yaw || 0; startX = e.clientX; ringDesc.cancel();
-        _yawLever.on = false; _yawLever.active = false;
-      }
-      // (the ring, Nov 28: the heading under the finger stays under it, f = i₀ + H·s(x), f the view's heading in marks; one way round
-      //  the ring, as the rail did, without an end)
-      const R = yawRingGeo(z, false, YAW_N), cx = px => R.cAt(px - z.getBoundingClientRect().left - R.mid);
-      const y = YAW_STEP * (startYaw / YAW_STEP - cx(startX) + cx(e.clientX));
-      _turnViewTo(((y % 360) + 540) % 360 - 180);
-      e.preventDefault();
-    });
-    z.addEventListener('pointerup', end);
-    z.addEventListener('pointercancel', end);
-    addEventListener('pointerup', end);
-    addEventListener('pointercancel', end);
-    addEventListener('blur', () => end());
-  }
-}
-/* THE TURN RING'S MEASURES (Nov 28): a mark every YAW_STEP degrees; `item` the room a mark wants; H, the thumb, set so the marks either side of
-   the middle are an item apart, half/(H + 1) = item, as the games bar's ring sets its own. */
-const YAW_STEP = 15, TILT_STEP = 5;
-/* THE HEADING AND THE TILT ON THE CAUCHY (Dec 8: "Replace the remaining toolbars that are not cauchy"): Nov 28's line chart (x = s/(1 + |s|)
-   of the half bar, a mark shrunk with its room) is gone. The n marks share one turn, mark k at the turn (k − f)·π/n from the view's own value f,
-   laid by its slope at P·s, P = item/tan(π/n) so the marks either side of the middle are an item apart; the slopes by RING_CAUCHY's tangent
-   addition (the heading round the ring, the tilt `open`, its two ends not joined); a mark wholly past the bar's end is not drawn, none shrunk.
-   A drag reads its pixel back to marks, cAt(px), one arctangent: the value under the finger stays under it. */
-function yawRingGeo(z, down, n){ const W = (down ? z.clientHeight : z.clientWidth) || 360, item = 60, P = item / Math.tan(Math.PI / n);
-  return { mid: W / 2, item, n, P, edge: W / 2 + item / 2, cAt: d => RING_CAUCHY.chips(d / P, n) }; }
-const YAW_N = 360 / YAW_STEP, TILT_N = 90 / TILT_STEP + 1;
+/* THE TILT AND TURN RINGS ARE GONE (Dec 8 2026: "Remove the tilt and rotation bars in games.html"). #tiltZone, up the left edge, and
+   #yawZone, across the top, were rings of angles a drag turned (Nov 28, on the Cauchy since Dec 8), with their levers (__tiltLever,
+   __yawLever), their measures (YAW_STEP, TILT_STEP, yawRingGeo) and the long press that said what each did (ringDesc). All of it went
+   with them. A long press pulled still turns and tilts the view, two fingers still twist and raise it, the keys still do, and
+   #ringValue still says the heading, tilt and height while they do. _turnViewTo stays: the view's own turns use it. */
 // Turn the view to a heading, round the ground point the camera is looking at.
 function _turnViewTo(yawDeg){
   const back = camGeom().back, y0 = (st.yaw || 0) * Math.PI / 180;
@@ -76337,120 +76121,35 @@ function railMoveTo(f){
    the same travel the pan uses. Amber crawls as β accumulates and stays
    put when you let go (the speed you keep); blue is the lever. */
 function updateStripMarkers(dt){
-  const tz = document.getElementById('tiltZone');
   const hz = document.getElementById('thrustZone');
-  if (!tz || !hz) return;
+  if (!hz) return;
   if (!updateStripMarkers._init){
     updateStripMarkers._init = true;
-    const mk = (id, parent) => {
-      const el = document.createElement('div');
-      el.id = id; el.className = 'strip-mark';
-      parent.appendChild(el);
-      return el;
-    };
-    updateStripMarkers.tilt    = mk('tiltMark', tz);
-    updateStripMarkers.tiltTgt = mk('tiltMarkTgt', tz);
-    updateStripMarkers.tiltT   = mk('tiltEndTop', tz);
-    updateStripMarkers.tiltB   = mk('tiltEndBot', tz);
-    { const el = document.createElement('div'); el.id = 'tiltRead'; tz.appendChild(el); updateStripMarkers.tiltTxt = el; }   // (the tilt's readout, Nov 2)
-    updateStripMarkers.cur  = mk('railThumb', hz);
+    const el = document.createElement('div');
+    el.id = 'railThumb'; el.className = 'strip-mark';
+    hz.appendChild(el);
+    updateStripMarkers.cur = el;
   }
   const M = updateStripMarkers;
-  // turn: the heading rides the top rail; the lever pulls it on the tangent ramp.
-  const yz = document.getElementById('yawZone');
-  if (yz){
-    if (!M.yaw){
-      const mk = id => { const el = document.createElement('div'); el.id = id; el.className = 'strip-mark'; yz.appendChild(el); return el; };
-      M.yawZero = mk('yawZero'); M.yaw = mk('yawMark'); M.yawTgt = mk('yawMarkTgt');
-    }
-    const yl = window.__yawLever, norm = a => ((((a || 0) % 360) + 540) % 360) - 180;
-    if (yl && yl.active){
-      const _s = (dt || 16) / 1000;
-      yl.held = Math.min(1.45, (yl.held || 0) + _s);
-      const speed = 45 * Math.tan(Math.min(yl.held * 0.85, 1.23));    // °/s, tangent ramp
-      const cur = norm(st.yaw), gap = yl.target - cur;                 // along the rail, not round the back
-      const step = Math.min(Math.abs(gap), speed * _s);
-      _turnViewTo(cur + Math.sign(gap) * step);
-      if (Math.abs(yl.target - norm(st.yaw)) < 0.05){ _turnViewTo(yl.target); if (!yl.on) yl.active = false; }
-    }
-    // the ring: heading k·YAW_STEP at the turn (k − f)·π/n from the view's heading f (in marks), laid at x = −P·s (a larger heading to the
-    // left, as the compass tape and the view have it); on the Cauchy since Dec 8 (yawRingGeo)
-    if (!M.ym){ M.ym = []; for (let a = 0; a < 360; a += YAW_STEP){ const el = document.createElement('div'); el.className = 'ym'; el.dataset.a = a;
-      el.textContent = a + '\u00b0'; yz.appendChild(el); M.ym.push(el); } }
-    const n = M.ym.length, R = yawRingGeo(yz, false, n), f = ((((st.yaw || 0) / YAW_STEP) % n) + n) % n, S = RING_CAUCHY.slopes(n, f);
-    for (let k = 0; k < n; k++){ const el = M.ym[k];
-      let d = (+el.dataset.a - (st.yaw || 0)) / YAW_STEP; d -= Math.round(d / n) * n;
-      const x = S[k] === null ? NaN : -R.P * S[k];
-      if (!(x > -R.edge && x < R.edge)){ el.style.display = 'none'; continue; }
-      el.style.display = ''; el.style.left = (R.mid + x).toFixed(1) + 'px'; el.style.scale = ''; el.style.opacity = '';
-      el.classList.toggle('on', Math.abs(d) < 0.5);
-    }
-  }
-  // tilt: floor at the top, 60° at the bottom (a downward pan raises pitch).
-  // The travel is the dial's tangent curve, not an exponential ease: speed
-  // follows tan(t) from rest — slow to leave, then accelerating — and keeps
-  // advancing to the destination after the finger lets go.
-  const lv = window.__tiltLever;
-  if (lv && lv.active){
-    const _s = (dt || 16) / 1000;
-    lv.held = Math.min(1.45, (lv.held || 0) + _s);
-    const speed = 16 * Math.tan(Math.min(lv.held * 0.85, 1.23));   // °/s, tangent ramp
-    const tgt = Math.min(PITCH_MAX, Math.max(lv.target, _pitchFloor()));   // never under the floor
-    const gap = tgt - st.pitch;
-    /* THE NUB IS GRABBED, NOT CHASED (Nov 4: "I can't grab the tilt nub on the left scroll bar for tilt."): while a finger is down the
-       tilt goes to where the finger is at once, so the nub stays under it. The tangent ramp (16°/s from rest) let the nub trail the
-       finger by seconds on the packed 240 px rail, which feels like a nub that cannot be held; it still eases for a lever left
-       travelling (an aborted or keyed gesture never reaches here with `on` true). */
-    const step = lv.on ? Math.abs(gap) : Math.min(Math.abs(gap), speed * _s);
-    st.pitch += Math.sign(gap) * step;
-    if (Math.abs(tgt - st.pitch) < 0.05){
-      st.pitch = tgt;
-      if (!lv.on){
-        lv.active = false;                       // arrived after release: done
-        try { _saveTilt(); } catch {}            // ...and THIS is the angle meant
-      }
-    }
-  }
-  // The inverse of what the finger does — the same pair, so the nub is always
-  // exactly where the thumb put it.
-  const yTilt = p => (EdgeGauge.tiltToFrac(p) * (tz.clientHeight - 2)).toFixed(1) + 'px';
-  M.tilt.style.top = yTilt(st.pitch);
-  { const deg = Math.round(st.pitch) + '\u00b0';                       // the readout rides beside the nub, in degrees
-    if (M.tiltTxt._t !== deg){ M.tiltTxt._t = deg; M.tiltTxt.textContent = deg; }
-    M.tiltTxt.style.top = (parseFloat(yTilt(st.pitch)) + 4).toFixed(1) + 'px'; }
-  M.tiltT.style.top = '0px';
-  M.tiltB.style.top = (tz.clientHeight - 1) + 'px';
-  // the value at the foot while a ring is held (Nov 28), in place of the bottom row
-  /* (and a long press pulled, which turns and tilts the view, and a pinch, which raises and lowers it, Nov 28: "Long press pan should show the
+  // (the turn and tilt rings' marks and levers went with the rings, Dec 8 2026: THE TILT AND TURN RINGS ARE GONE)
+  // the value at the foot while the view is moved by hand (Nov 28), in place of the bottom row
+  /* (a long press pulled, which turns and tilts the view, and a pinch, which raises and lowers it, Nov 28: "Long press pan should show the
      values on bottom, the same as panning the rings.    Pinch should show the zoom height value on bottom as well": the heading and the tilt side
      by side for the hold, the height for the pinch, in board widths, while two fingers are down and 1.2 s after a trackpad's pinch) */
-  { const yH = yz && yz.classList.contains('dragging'), tH = tz.classList.contains('dragging'), lp = !!(turn.active && turn.longPressed),
-          pz = pinchD !== null || performance.now() - _zoomShownAt < 1200, held = yH || tH || lp || pz;
+  { const lp = !!(turn.active && turn.longPressed),
+          pz = pinchD !== null || performance.now() - _zoomShownAt < 1200, held = lp || pz;
     document.body.classList.toggle('ring-held', held);
     document.body.classList.toggle('view-moving', lp || pz || !!(turn.active && turn.panned));
     if (held){ if (!M.rv){ M.rv = document.createElement('div'); M.rv.id = 'ringValue'; document.body.appendChild(M.rv); }
       const head = () => ['Heading', Math.round((((st.yaw || 0) % 360) + 360) % 360) % 360 + '\u00b0'], tilt = () => ['Tilt', Math.round(st.pitch) + '\u00b0'];
       const height = () => { const g = camGeom(), bW = SPACING * st.gridScale * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize)); return ['Height', (g.h / bW).toFixed(2)]; };   // (no unit word, Nov 28: "Remove boards text on second line when pinching")
       // (Nov 28: "Two finger also rotates, add it to the bottom readout.": two fingers twist the view as they pinch, so the heading beside the height)
-      const pairs = yH ? [head()] : tH ? [tilt()] : lp ? [head(), tilt()] : [head(), height()];
+      const pairs = lp ? [head(), tilt()] : [head(), height()];
       const key = pairs.map(p => p.join(':')).join('|');
       if (M.rv._t !== key){ M.rv._t = key; M.rv.innerHTML = '';
         for (const [name, val] of pairs){ const w = document.createElement('span'); w.className = 'rvPair';
           const a = document.createElement('span'); a.className = 'rvName'; a.textContent = name;
           const b = document.createElement('span'); b.className = 'rvVal'; b.textContent = val; w.append(a, b); M.rv.appendChild(w); } } } }
-  // the tilt ring (Nov 28): tilt a, mark k = a/TILT_STEP, at the turn (k − f)·π/n from the view's tilt f (in marks), laid at x = P·s, a larger
-  // tilt below; only the tilts the view can take (the floor to PITCH_MAX), no wrap (`open`); on the Cauchy since Dec 8 (yawRingGeo)
-  if (!M.tm){ M.tm = []; for (let a = 0; a <= 90; a += TILT_STEP){ const el = document.createElement('div'); el.className = 'ym'; el.dataset.a = a; el.textContent = a + '\u00b0'; tz.appendChild(el); M.tm.push(el); } }
-  { const n = M.tm.length, R = yawRingGeo(tz, true, n), lo = _pitchFloor() - 0.01, hi = PITCH_MAX + 0.01;   // (down the left edge since Dec 5, a larger tilt below)
-    const S = RING_CAUCHY.slopes(n, st.pitch / TILT_STEP, true);
-    for (let k = 0; k < n; k++){ const el = M.tm[k];
-      const a = +el.dataset.a, d = (a - st.pitch) / TILT_STEP, x = S[k] === null ? NaN : R.P * S[k];
-      if (a < lo - TILT_STEP + 0.02 || a > hi || !(x > -R.edge && x < R.edge)){ el.style.display = 'none'; continue; }
-      el.style.display = ''; el.style.top = (R.mid + x).toFixed(1) + 'px'; el.style.scale = ''; el.style.opacity = '';
-      el.classList.toggle('on', Math.abs(d) < 0.5);
-    } }
-  M.tiltTgt.style.display = (lv && lv.active) ? '' : 'none';
-  if (lv && lv.active) M.tiltTgt.style.top = yTilt(Math.max(lv.target, _pitchFloor()));
   // the position rail: the thumb where you are in the window, centred again off either end or when the way you go turns
   if (!RAIL.drag){
     const d = railDir();
