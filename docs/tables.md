@@ -2508,6 +2508,18 @@ from the first tilt and the board ends only when no ball is left on the cloth (t
 recordings). The end's words say it: "all down in 1:23.4, …". Part 5's avalanche check adds the clock's form, the fall (part way along at
 half of `AV_FALL`, below the cloth, gone after) and the end's words.
 
+### Avalanche: the clock on the cloth, and its own row (Dec 8)
+
+Asked: "move the timer in avalance to on the board near the center", "in avalance, replace the existing buttons in the footer with buttons
+that are specific to the game. also, make the buttons standard width and height to fit the icon." The clock stands across the middle of the
+cloth, larger (0.8 a letter), moved toward an end only where a hole lies under it (`avClockX`). The row was the trick shot's (Shoot, aim,
+power, spin, the cue, Undo), which does nothing on a table poured by tilting; it is avalanche's own now (`avTiles`, `avTile`): ↻ start this
+board again, ⊙ level the table (a press's tilt stays until the next press), ⏸/⏵ pause and go on (`N.paused`: nothing moves and the clock
+waits), 📱 tilt with the device where there is a sensor, ⏭ the next board. And for every game: a row all of icons is square tiles that fit the
+icon (`bbStatWidth` returns `BB_ICO`); since Dec 1 an icon's name is in its popup, but the width still measured those unseen words and took
+the board's shape, so trick shots' icons were wider than tall. In a row of words and icons an icon asks only its glyph's room. Part 5's
+avalanche check reads the row, the square width, pause holding the clock and level stopping the tilt.
+
 ### Avalanche: the level sets the balls and the holes (Dec 7)
 
 Asked: "the difficulty level should adjust the number of balls and size of the holes." The level (the board's ring plus the Difficulty,

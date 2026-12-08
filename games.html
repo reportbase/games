@@ -13153,13 +13153,18 @@ function bbStatWidth(list){
   const F = UI_SANS;
   const c = (bbStatWidth._c || (bbStatWidth._c = document.createElement('canvas'))).getContext('2d');
   if (!c) return base;
+  /* AN ICON'S TILE IS A SQUARE THAT FITS THE ICON (Dec 8: "make the buttons standard width and height to fit the icon."): since Dec 1 a tile
+     with a glyph shows the glyph alone, its name and label in the popup, yet the width still measured those unseen words and took the board's
+     shape, so a row of icons came out as wide as the board or its longest name. A row all of icons is square tiles, BB_ICO a side; in a row
+     that mixes words and icons an icon's tile asks only the room its glyph needs. */
+  if ((list || []).length && list.every(s => s && s.glyph)) return h;
   let need = 0;
   const m = (font, t) => { if (t == null || t === '') return; c.font = font; need = Math.max(need, c.measureText(String(t)).width); };
   for (const s of list || []){
     if (!s) continue;
+    if (s.glyph){ m(Math.round(h * 0.46) + 'px ' + F, s.glyph); continue; }
     m('600 ' + Math.round(h * 0.13) + 'px ' + F, s.label);
-    if (s.glyph){ m(Math.round(h * 0.34) + 'px ' + F, s.glyph); m('700 ' + Math.round(h * 0.2) + 'px ' + F, s.value); }
-    else { m('700 ' + Math.round(h * (String(s.value).length > 5 ? 0.22 : 0.32)) + 'px ' + F, s.value); m('600 ' + Math.round(h * 0.12) + 'px ' + F, s.sub); }
+    m('700 ' + Math.round(h * (String(s.value).length > 5 ? 0.22 : 0.32)) + 'px ' + F, s.value); m('600 ' + Math.round(h * 0.12) + 'px ' + F, s.sub);
   }
   return Math.max(base, Math.min(150, Math.ceil(need + 14)));   // (a long hole name is pressed to fit rather than widen every tile)
 }
@@ -60104,7 +60109,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      does that (`playOn` on the MATCH entry). Gravity wells, the same table, the same. */
   function ttLive(g){
     const N = g.nine, now = performance.now();
-    if (!N.started){ N.last = now; return; }
+    if (!N.started || N.paused){ N.last = now; return; }   // (paused from the row: nothing moves and the clock waits)
     N.acc += Math.min(0.1, N.last ? (now - N.last) / 1000 : 0); N.last = now;
     const L = ttLayoutOf(g.balls), hit = (kind, w) => { if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
     while (N.acc >= FRAME){ N.acc -= FRAME; if (!N.over) N.t += FRAME;
@@ -60333,7 +60338,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function slLive(g){
     const N = g.nine, now = performance.now(); if (N.over) return;
-    if (!N.started){ N.last = now; return; }
+    if (!N.started || N.paused){ N.last = now; return; }   // (paused from the row: nothing moves and the clock waits)
     N.acc += Math.min(0.1, N.last ? (now - N.last) / 1000 : 0); N.last = now;
     const L = ttLayoutOf(g.balls), hit = (kind, w) => { if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
     while (N.acc >= FRAME && !N.over){
@@ -60433,6 +60438,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      steady hand is still given `AV_T`, 60 s, for the par's measuring.) */
   const AV_TXT_Q = [0, Math.SQRT1_2, 0, Math.SQRT1_2];   // (a letter turned a quarter about the up axis)
   const avClock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') + '.' + Math.floor((t * 10) % 10);
+  // the clock's place across the table: its middle, or the nearest place to it clear of every hole by a hole and a letter's height
+  const avClockX = L => { for (const d of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4]) if (L.holes.every(h => Math.abs(h[0] - d) > h[2] + 0.55 || Math.abs(h[1]) > 2.2)) return d; return 0; };
   function avFallPos(b, t){ if (!b.sunk || b.fallT == null || t - b.fallT >= AV_FALL) return null; const f = Math.max(0, t - b.fallT) / AV_FALL;
     return [b.x + (b.fx - b.x) * f, b.z + (b.fz - b.z) * f, -2.2 * b.r * f * f]; }
   const AV_LAYS = new Map();
@@ -60486,7 +60493,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function avLive(g){
     const N = g.nine, now = performance.now();
-    if (!N.started){ N.last = now; return; }
+    if (!N.started || N.paused){ N.last = now; return; }   // (paused from the row: nothing moves and the clock waits)
     N.acc += Math.min(0.1, N.last ? (now - N.last) / 1000 : 0); N.last = now;
     const L = ttLayoutOf(g.balls), hit = (kind, w) => { if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
     while (N.acc >= FRAME){ N.acc -= FRAME; if (!N.over) N.t += FRAME;
@@ -60515,7 +60522,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const N = g.nine, b = BEST[avKey(g)];
     return 'Avalanche — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.said + '; the table still tilts, the menu starts it again'
       : !N.started ? 'press on the table to tilt it toward your finger: pour the crowd into the gold holes and keep it out of the black'
-      : 'gold ' + N.gold + ' · black ' + N.black + ' · ' + g.balls.filter(q => !q.sunk).length + ' left · ' + avClock(N.t))
+      : 'gold ' + N.gold + ' · black ' + N.black + ' · ' + g.balls.filter(q => !q.sunk).length + ' left · ' + avClock(N.t) + (N.paused ? ' · paused' : ''))
       + ' · par ' + avPar(g) + (b ? ' · best ' + starStr(b) : '');
   }
   const strKey = g => 's14:' + g.idx + '@' + g.lv;
@@ -61832,8 +61839,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       const LH = ttLayoutOf(V.B);   // (avalanche's holes: gold ringed gold, black ringed red)
       if (V.av){ for (const q of V.av.flash){ const f = (V.av.t - q.t) / AV_FLASH; if (f < 0 || f >= 1) continue; const [x, z, r] = LH.holes[q.k];   // (a hole a ball fell in rings out in its colour)
           out.push({ kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * r + 0.3 + 1.4 * f), lift: Sb(0.15), color: LH.gold[q.k] ? GOLD : 0xb03a2e }); }
-        { const TY = BOARD_KIT.type, txt = avClock(V.av.t), h = 0.55, ws = [...txt].map(ch => TY.metrics(ch).w * h), W = ws.reduce((a, b) => a + b, 0); let z = -W / 2;   // (the clock, across the far end's frame, read from the board's own side: the table's long way runs up the screen, so its letters go along z, each turned a quarter)
-          [...txt].forEach((ch, i) => { out.push({ kind: TY.kind(ch), u: Ub(LX / 2 + CUSH_W + 0.32), v: Vb(z + ws[i] / 2), scale: Sb(h), lift: Sb(0.2), rot: AV_TXT_Q, color: V.av.over ? GOLD : 0xf2f0ea }); z += ws[i]; }); } }
+        /* THE CLOCK ON THE CLOTH (Dec 8: "move the timer in avalance to on the board near the center."): across the table at its middle, read
+           from the board's own side (the table's long way runs up the screen, so its letters go along z, each turned a quarter); it sat on the
+           far end's frame for a day. Nearer the end than the middle where a hole lies under it (`avClockX`), so a hole's flash is not hidden. */
+        { const TY = BOARD_KIT.type, txt = avClock(V.av.t), h = 0.8, ws = [...txt].map(ch => TY.metrics(ch).w * h), W = ws.reduce((a, b) => a + b, 0), cx = avClockX(LH); let z = -W / 2;
+          [...txt].forEach((ch, i) => { out.push({ kind: TY.kind(ch), u: Ub(cx), v: Vb(z + ws[i] / 2), scale: Sb(h), lift: Sb(0.25), rot: AV_TXT_Q, color: V.av.over ? GOLD : 0xf2f0ea }); z += ws[i]; }); } }
       LH.holes.forEach(([x, z, r], i) => out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * r), lift: Sb(0.14), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * r + 0.3), lift: Sb(0.14), color: LH.gold ? (LH.gold[i] ? GOLD : 0xb03a2e) : full.has(i) ? GOLD : 0x9aa4ae }));   // (over the wells' dents)
       const t = V.tilt, m = t ? Math.hypot(t[0], t[1]) : 0;
       if (m > 0){ const len = 1 + 5 * m / TT_MAX, n = Math.round(len / 0.45); for (let k = 1; k <= n; k++){ const f = k * 0.45; out.push({ kind: 'tsDot', u: Ub(t[0] / m * f), v: Vb(t[1] / m * f), scale: Sb(0.16 + 0.1 * k / n), lift: Sb(0.16), color: GOLD }); } }
@@ -62039,6 +62049,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      raised, how far the preview sees (free play only: a challenge fixes it), the paths, the tip's chalk, then Undo in free play
      or Next ▸ once a challenge is solved. */
   function tilesOf(g){
+    if (g.nine && g.nine.kind === 'avalanche') return avTiles(g);
     const busy = !!g.anim;
     const out = [{ glyph: '🎱', value: 'Shoot', label: 'power ' + g.power, bg: busy ? null : '#2f5e3a', dim: busy },
       { glyph: '◀', value: 'Aim', label: degOf(g.ang) + '°', dim: busy }, { glyph: '▶', value: 'Aim', label: degOf(g.ang) + '°', dim: busy },
@@ -62053,7 +62064,31 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     return out;
   }
   const nextChallenge = g => nextBoardOf(g);
+  /* AVALANCHE'S OWN ROW (Dec 8: "in avalance, replace the existing buttons in the footer with buttons that are specific to the game."): the
+     trick shot's row (Shoot, aim, power, spin, the cue, Undo) has nothing to do on a table poured by tilting. Its own icons: start this board
+     again, level the table (the tilt a press leaves stays until another press, so the crowd can be brought to rest), pause and go on (the clock
+     waits with the table), tilt with the device where there is one to tilt (the menu's item, at hand), and the next board along. Icons alone,
+     each saying its name in the popup over it. */
+  function avTiles(g){
+    const N = g.nine, still = !N.tilt || (!N.tilt[0] && !N.tilt[1]);
+    const out = [{ glyph: '↻', value: 'Start this board again', label: 'again' },
+      { glyph: '⊙', value: 'Level the table', label: 'level', dim: still },
+      { glyph: N.paused ? '⏵' : '⏸', value: N.paused ? 'Go on' : 'Pause', label: N.paused ? 'go on' : 'pause', dim: !N.started || !!N.over, bg: N.paused ? '#7a5a1e' : null }];
+    if (ttdCan()) out.push({ glyph: '📱', value: TTD.on ? 'Tilt with the device: on' : 'Tilt with the device: off', label: 'device', bg: TTD.on ? '#2f5e3a' : null });
+    out.push({ glyph: '⏭', value: 'The next board', label: 'next' });
+    return out;
+  }
+  function avTile(g, i){
+    const N = g.nine, k = avTiles(g)[i]; if (!k) return false;
+    if (k.label === 'again'){ if (LIVE) restart(LIVE.c, LIVE.r); else return false; }
+    else if (k.label === 'level'){ N.tilt = [0, 0]; N.aimAt = null; }
+    else if (k.label === 'pause' || k.label === 'go on'){ if (!N.started || N.over) return false; N.paused = !N.paused; N.last = performance.now(); }
+    else if (k.label === 'device') ttdSet(!TTD.on);
+    else if (k.label === 'next') return nextBoardOf(g);
+    touch(); try { window.fieldWake && window.fieldWake(); } catch {} return true;
+  }
   function onTile(g, i){
+    if (g.nine && g.nine.kind === 'avalanche') return avTile(g, i);
     if (g.nine && (g.nine.turn || g.nine.over)) return true;
     if (i !== 0 && i !== 9 && i !== 11 && g.anim) return false;
     switch (i){
@@ -62837,7 +62872,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) dot(ctx, sz * (0.14 + i * 0.045), sz * (0.3 + j * 0.065), sz * 0.022, cols[(i * 7 + j) % cols.length]); },
     menuMore: () => ttdCan() ? [{ label: () => 'Tilt with the device: ' + (TTD.on ? 'on' : 'off'), title: 'Tip the phone or tablet to tilt the table; the way you hold it when you turn this on is level.', on(){ ttdSet(!TTD.on); } },
                                 { label: 'Level the device here', title: 'Take the way you hold the device now as level.', on(){ if (TTD.last) TTD.zero = TTD.last.slice(); } }] : [],
-    debug: { rackAv, avLayout, avFrame, avBot, avLive, avAuto, avRecGen, avTitle, avDone, avNew, avPar, avClock, avFallPos, AV_HR, AV_HRS, AV_FALL, ttAim, ttLayoutOf, AV_N, AV_GOLD, AV_BLACK, AV_T, TT_MAX } });
+    debug: { rackAv, avLayout, avFrame, avBot, avLive, avAuto, avRecGen, avTitle, avDone, avNew, avPar, avClock, avClockX, avTiles, avTile, avFallPos, AV_HR, AV_HRS, AV_FALL, ttAim, ttLayoutOf, AV_N, AV_GOLD, AV_BLACK, AV_T, TT_MAX } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
     level: 'How steady the computer\'s hand is, how many shots it tries and how far your own ball is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The ten balls on their places, your shot.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
@@ -76398,7 +76433,7 @@ window.tvf = {
         sidePanelSafeAt, sidePanelSwallows, userButtonAt, eloSliderTap,
         actionButtonAt, boardActionsShown, actArmed, resignGame, gameIsFinished,
         hintDoubleTapPlays,
-        toggleBoardBrowser, syncBrowserVisibility,
+        toggleBoardBrowser, syncBrowserVisibility, bbStatWidth,
         coachStartButtonAt, coachStartFromBoard, coachBadgeShown, badgeUAt,
         capturedByColour, panelTimeU, panelUToPly, rungFor, rungLevelFor,
         sqRC, rcToSquare, handlePlayClick,
