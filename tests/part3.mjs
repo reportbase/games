@@ -309,7 +309,7 @@ try {
   // The bottom row is a ring, its middle tile larger (Nov 28: "The bottom browser icons should use the same fish eye effect as the ring, with the
   // center icon larger than the other icons"; it was one even row when every tile fitted, Oct 8, which that replaced): the largest tile stands at the
   // row's middle, its two neighbours as far either side, and the tiles shrink away from it.
-  current = 'bottom row a ring';
+  current = 'bottom row, even when it fits';
   const before6 = failures.length;
   // (mini golf's row is the editor's since Oct 10, "remove the game mode", so four stand-in tiles are lent it for this)
   await page.evaluate(() => { const A = window.getFieldApp(); A._statTiles0 = A.statTiles; A.statTiles = () => [1, 2, 3, 4].map(n => ({ label: 'T' + n, value: n }));
@@ -327,8 +327,11 @@ try {
   else {
     const f = row.ss.indexOf(Math.max(...row.ss)), x0 = row.xs[f], dl = f > 0 ? x0 - row.xs[f - 1] : null, dr = f + 1 < row.xs.length ? row.xs[f + 1] - x0 : null;
     const shrink = row.ss.every((s, i) => i === f || s < row.ss[f]) && row.ss.every((s, i) => i < f ? (i === 0 || s >= row.ss[i - 1]) : i > f ? (i === row.ss.length - 1 || s >= row.ss[i + 1]) : true);
-    const even = dl == null || dr == null || Math.abs(dl - dr) <= 1;
-    if (Math.abs(x0 - row.W / 2) > 1 || !even || !shrink) failures.push(`[${current}] tiles at ${row.xs.map(x => x.toFixed(0)).join(', ')} (sizes ${row.ss.join(', ')}) in ${row.W}: not a ring with its largest tile in the middle`);
+    // (Dec 8, the row on the Cauchy: four tiles that fit side by side stand as one even row, centred, as draw's and 3d's bars do; the tile at
+    //  the focus is still the largest. On a turn of four the fourth would stand at the quarter turn, with no slope.)
+    const gaps = row.xs.slice(1).map((x, i) => x - row.xs[i]), mean = row.xs.reduce((a, b) => a + b, 0) / row.xs.length;
+    const evenRow = gaps.every(g => Math.abs(g - gaps[0]) <= 1) && Math.abs(mean - row.W / 2) <= 1;
+    if (!evenRow || !shrink) failures.push(`[${current}] tiles at ${row.xs.map(x => x.toFixed(0)).join(', ')} (sizes ${row.ss.join(', ')}) in ${row.W}: not one even row, centred, its focus the largest`);
   }
   await page.evaluate(() => { const A = window.getFieldApp(); A.statTiles = A._statTiles0; delete A._statTiles0; try { window.refreshFieldBrowser && window.refreshFieldBrowser(); } catch {} });
   console.log(`${failures.length === before6 ? 'ok  ' : 'FAIL'} ${current}`);

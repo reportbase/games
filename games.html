@@ -13606,6 +13606,12 @@ function bbPixelsToAngle(px){ return (px / bbVirtualWidth()) * Math.PI; }
    Away from the focus the row moves faster than the finger — the tangent —
    exactly as it already does under the wheel. Nothing saturates, at any n. */
 function bbDragAngle(dx){ return dx * Math.PI / (Math.max(1, bbKeys.length) * BB_ITEM_W * BB_RING_PITCH); }   // (a pitch an item at the focus: the ring's, Nov 28)
+/* A DRAG KEEPS THE BOARD UNDER THE FINGER (Dec 8, the row on the Cauchy): a pixel is read back to its turn by one arctangent,
+   atan((x − mid)/P), and the angle moves by the turn the finger crossed. bbDragAngle stays for the coast, which is near the focus,
+   where the two agree (a pitch an item). */
+let _bbGeo = null;
+function bbDragAt(x0, x){ const g = _bbGeo; if (!g) return bbDragAngle(x - x0);
+  const a = px => Math.atan((px - g.left - g.mid) / g.P); return a(x) - a(x0); }
 /* NO LONGER USED BY THE DRAG (see bbDragAngle above): kept as the inverse
    for anything that wants the angle placing item `u` at offset `x`, and as
    the record of why the drag could not be built on it.
@@ -13654,21 +13660,28 @@ function layoutBoardBrowser(){
      s = d/H, H set so the focus's neighbours are a pitch apart (`BB_RING_PITCH` items, so the drag still moves one item a pitch: `bbDragAngle`);
      each tile shrinks with the room it has toward the ends, and the one at the focus is drawn `BB_RING_MAG` times as large, easing back to one
      size a step either side. Supersedes the VCP placement (one size, a tangent's spread) and Oct 8's even row for a row that fits. */
+  /* THE ROW OF BOARDS IS ON THE CAUCHY TOO (Dec 8: "Replace the remaining toolbars that are not cauchy"). Nov 28's line chart
+     (x = s/(1 + |s|) of the half row, each tile shrunk with its room) is gone, as it went from the toolbar's ring on Dec 7: the n boards
+     share one turn, board k at the turn (k − f)·π/n from the focus, laid by its slope, x = P·s, P = pitch/tan(π/n) so the focus's
+     neighbours are a pitch apart. The slopes come by tangent addition from one tan(π/n) a layout (RING_CAUCHY's way, written here
+     because the ring is declared further down), and stop once a slope is past the row's end: the tangent only grows, so nothing
+     beyond is on screen. A tile wholly past the end is not drawn; nothing is shrunk (the lens spaces). The one at the focus keeps
+     its larger size (BB_RING_MAG, Nov 28's "the center icon larger"): that is the play, not the stage. */
   const _sc = {};
   { const fC = ((-bbAngle * n / Math.PI) % n + n) % n, pitch = BB_ITEM_W * BB_RING_PITCH;
-    let half = Math.max(pitch, halfWidth - pitch / 2), H = Math.max(1, half / pitch - 1);
-    // (THE RING USES THE WHOLE BAR, Dec 1, as the games toolbar's does: the horizon moved out until the tile farthest round stands at the row's end)
-    { const m = n / 2, E = halfWidth - 6 - 0.2 * BB_ITEM_W; if (E > pitch * 1.05 && pitch * m > E * 1.02){ H = Math.max(0.25, m * (E - pitch) / (pitch * m - E)); half = E * (H + m) / m; } }
-    const X = d => { const t = d / H; return t / (1 + Math.abs(t)) * half; };   // (RING_LINE.x, written here: the ring is declared further down)
-    const near = Math.round(fC), reach = Math.min(Math.floor((n - 1) / 2) + 1, 400);
-    for (let j = -reach; j <= reach; j++){
-      const idx = (((near + j) % n) + n) % n; if (idx in best) continue;
-      let d = idx - fC; d -= Math.round(d / n) * n;
-      // (a tile is far wider than a ring's chip, so it shrinks as the square root of its room: the ring's own rate left three tiles a side, the outer ones specks)
-      const x = X(d), room = Math.min(X(d + 1) - x, x - X(d - 1)), shrink = Math.min(1, Math.sqrt(Math.max(0, room / pitch)));
-      if (shrink < 0.22) continue;   // (it was 0.3: the row stopped short of its ends, Dec 1)
-      best[idx] = x; _sc[idx] = shrink * (1 + (BB_RING_MAG - 1) * Math.max(0, 1 - Math.abs(d)));
-    }
+    // (a row whose tiles all fit side by side stands as one even row, centred, as draw's and 3d's bars do: on a turn of four the fourth stands
+    //  at the quarter turn, with no slope, and a short row, mini golf's four numbers, would lose a tile round the back)
+    if (n * pitch <= W){ for (let k = 0; k < n; k++){ best[k] = (k - (n - 1) / 2) * pitch;
+      _sc[k] = 1 + (BB_RING_MAG - 1) * Math.max(0, 1 - Math.abs(k - fC)); } _bbGeo = null; }
+    else {
+    const t = Math.tan(Math.PI / n), P = pitch / t, edge = halfWidth + BB_ITEM_W / 2;
+    _bbGeo = { left: strip.getBoundingClientRect().left, mid: halfWidth, P };
+    const k0 = Math.round(fC), at = k => ((k % n) + n) % n;
+    const put = (k, s) => { const idx = at(k); if (idx in best) return; const x = P * s; if (!(x > -edge && x < edge)) return;
+      const d = k - fC; best[idx] = x; _sc[idx] = 1 + (BB_RING_MAG - 1) * Math.max(0, 1 - Math.abs(d)); };
+    const u = Math.tan((k0 - fC) * Math.PI / n); put(k0, u);
+    for (const dir of [1, -1]){ let s = u;
+      for (let j = 1; j <= n / 2; j++){ const den = 1 - dir * s * t; if (den <= 0) break; s = (s + dir * t) / den; if (Math.abs(P * s) > edge) break; put(k0 + dir * j, s); } }}
   }
   // Off-screen ones drop here, which is also how the singularity item leaves.
   const show = [];
@@ -14691,7 +14704,7 @@ function bbAttachTile(tile){
       document.getElementById('boardBrowser')?.classList.add('spinning');
     }
     if (!down.dragging || bbKeys.length <= 1) return;
-    bbAngle = VCP.foldFocus(down.startAngle + bbDragAngle(e.clientX - down.x));
+    bbAngle = VCP.foldFocus(down.startAngle + bbDragAt(down.x, e.clientX));
     layoutBoardBrowser();
     bbNoteSpin();
   }
@@ -14856,7 +14869,7 @@ function bbAttachTile(tile){
     if (!spin) return;
     if (bbKeys.length <= 1) return;
     if (Math.abs(e.clientX - spin.x) > 2){ spin.moved = true; _bbInMotion = true; }
-    bbAngle = VCP.foldFocus(spin.startAngle + bbDragAngle(e.clientX - spin.x));
+    bbAngle = VCP.foldFocus(spin.startAngle + bbDragAt(spin.x, e.clientX));
     vt.sample(e.clientX, e.timeStamp);
     layoutBoardBrowser();
     bbNoteSpin();
@@ -71895,7 +71908,6 @@ document.getElementById('bApp')?.addEventListener('click', e => { e.stopPropagat
    room they have (supersedes Sep 27's "the lens spaces; it does not scale": a chip with a pixel of room cannot keep its
    size). A drag keeps the chip under the finger under it, f = i₀ − H·s(x); the wheel moves the focus by its pixels over
    the pitch. The demo: wander's ring.html; written up in wander's Reads and Writes §6 and essay 16 §10. */
-const RING_LINE = { x: s => s / (1 + (s < 0 ? -s : s)), s: x => x / (1 - (x < 0 ? -x : x)) };
 const RING_THROW_MS = 140, RING_FRICTION = 0.88, RING_V_MAX = 1.2, RING_V_MIN = 0.004, WHEEL_SPIN_GAIN = 0.3;
 const RING_GONE = 0.06;   // a chip is drawn down to this share of its size (it was 0.15, and the ring stopped a third short of each end: Dec 1)
 /* THE CAUCHY IS THE STAGE (Dec 7: "Switch to use cauchy in the toolbars in all applications, create an array of buttons.      The array
@@ -71906,17 +71918,19 @@ const RING_GONE = 0.06;   // a chip is drawn down to this share of its size (it 
    way and (s − t)/(1 + s·t) the other, stopping at the horizon (the denominator at or below 0). A chip the steps do not reach is round
    the back of the turn and has no slope (null). chips(s, n) reads a slope back to chips from the focus, one arctangent, for the drag.
    P puts the focus's neighbours a pitch apart; a chip past the bar's ends is off, reached by turning. Nothing is shrunk: the lens spaces,
-   as Sep 27 had it. The stage is the Cauchy; the array of buttons (makeRing's `buttons`) is the play, what stands on it. RING_LINE stays
-   for the row of boards (layoutBoardBrowser), which this did not change. */
+   as Sep 27 had it. The stage is the Cauchy; the array of buttons (makeRing's `buttons`) is the play, what stands on it. (Dec 8: "Replace
+   the remaining toolbars that are not cauchy": the row of boards, the heading ring and the tilt ring followed, and RING_LINE went.) */
 const RING_CAUCHY = {
-  slopes(n, f){
+  slopes(n, f, open){
+    // (open, Dec 8: a row with two ends, the tilt's, where a mark is not reached round the back: an index off the row is skipped, not wrapped)
     const S = new Array(n).fill(null); if (!n) return S;
-    const t = Math.tan(Math.PI / n), k0 = Math.round(f), u = Math.tan((k0 - f) * Math.PI / n), at = k => ((k % n) + n) % n;
-    S[at(k0)] = u;
+    const t = Math.tan(Math.PI / n), k0 = Math.round(f), u = Math.tan((k0 - f) * Math.PI / n), at = k => open ? (k >= 0 && k < n ? k : -1) : ((k % n) + n) % n;
+    const set = (k, v) => { const i = at(k); if (i >= 0 && S[i] === null) S[i] = v; };
+    set(k0, u);
     let s = u;
-    for (let j = 1; j <= n / 2; j++){ const den = 1 - s * t; if (den <= 0) break; s = (s + t) / den; if (S[at(k0 + j)] === null) S[at(k0 + j)] = s; }
+    for (let j = 1; j <= n / 2; j++){ const den = 1 - s * t; if (den <= 0) break; s = (s + t) / den; set(k0 + j, s); }
     s = u;
-    for (let j = 1; j <= n / 2; j++){ const den = 1 + s * t; if (den <= 0) break; s = (s - t) / den; if (S[at(k0 - j)] === null) S[at(k0 - j)] = s; }
+    for (let j = 1; j <= n / 2; j++){ const den = 1 + s * t; if (den <= 0) break; s = (s - t) / den; set(k0 - j, s); }
     return S;
   },
   chips(s, n){ return Math.atan(s) * n / Math.PI; }
@@ -76150,8 +76164,8 @@ const ringDesc = (() => {
            and nothing else touches it.) */
       }
       // (the ring, Nov 28: the tilt under the finger stays under it, a larger tilt to the right; the lever keeps it within the floor and PITCH_MAX)
-      const R = yawRingGeo(z, true), sy = py => { let t = (py - z.getBoundingClientRect().top - R.mid) / R.half; t = t > 0.995 ? 0.995 : t < -0.995 ? -0.995 : t; return RING_LINE.s(t); };
-      _tiltLever.target = Math.min(PITCH_MAX, Math.max(_pitchFloor(), startPitch + TILT_STEP * R.H * (sy(startY) - sy(e.clientY))));
+      const R = yawRingGeo(z, true, TILT_N), cy = py => R.cAt(py - z.getBoundingClientRect().top - R.mid);
+      _tiltLever.target = Math.min(PITCH_MAX, Math.max(_pitchFloor(), startPitch + TILT_STEP * (cy(startY) - cy(e.clientY))));
       e.preventDefault();
     });
     z.addEventListener('pointerup', end);
@@ -76211,8 +76225,8 @@ const ringDesc = (() => {
       }
       // (the ring, Nov 28: the heading under the finger stays under it, f = i₀ + H·s(x), f the view's heading in marks; one way round
       //  the ring, as the rail did, without an end)
-      const R = yawRingGeo(z), sx = px => { let t = (px - z.getBoundingClientRect().left - R.mid) / R.half; t = t > 0.995 ? 0.995 : t < -0.995 ? -0.995 : t; return RING_LINE.s(t); };
-      const y = YAW_STEP * (startYaw / YAW_STEP - R.H * sx(startX) + R.H * sx(e.clientX));
+      const R = yawRingGeo(z, false, YAW_N), cx = px => R.cAt(px - z.getBoundingClientRect().left - R.mid);
+      const y = YAW_STEP * (startYaw / YAW_STEP - cx(startX) + cx(e.clientX));
       _turnViewTo(((y % 360) + 540) % 360 - 180);
       e.preventDefault();
     });
@@ -76226,7 +76240,14 @@ const ringDesc = (() => {
 /* THE TURN RING'S MEASURES (Nov 28): a mark every YAW_STEP degrees; `item` the room a mark wants; H, the thumb, set so the marks either side of
    the middle are an item apart, half/(H + 1) = item, as the games bar's ring sets its own. */
 const YAW_STEP = 15, TILT_STEP = 5;
-function yawRingGeo(z, down){ const W = (down ? z.clientHeight : z.clientWidth) || 360, item = 60, half = Math.max(item, W / 2 - item / 2); return { mid: W / 2, half, item, H: Math.max(1, half / item - 1) }; }
+/* THE HEADING AND THE TILT ON THE CAUCHY (Dec 8: "Replace the remaining toolbars that are not cauchy"): Nov 28's line chart (x = s/(1 + |s|)
+   of the half bar, a mark shrunk with its room) is gone. The n marks share one turn, mark k at the turn (k − f)·π/n from the view's own value f,
+   laid by its slope at P·s, P = item/tan(π/n) so the marks either side of the middle are an item apart; the slopes by RING_CAUCHY's tangent
+   addition (the heading round the ring, the tilt `open`, its two ends not joined); a mark wholly past the bar's end is not drawn, none shrunk.
+   A drag reads its pixel back to marks, cAt(px), one arctangent: the value under the finger stays under it. */
+function yawRingGeo(z, down, n){ const W = (down ? z.clientHeight : z.clientWidth) || 360, item = 60, P = item / Math.tan(Math.PI / n);
+  return { mid: W / 2, item, n, P, edge: W / 2 + item / 2, cAt: d => RING_CAUCHY.chips(d / P, n) }; }
+const YAW_N = 360 / YAW_STEP, TILT_N = 90 / TILT_STEP + 1;
 // Turn the view to a heading, round the ground point the camera is looking at.
 function _turnViewTo(yawDeg){
   const back = camGeom().back, y0 = (st.yaw || 0) * Math.PI / 180;
@@ -76352,16 +76373,16 @@ function updateStripMarkers(dt){
       _turnViewTo(cur + Math.sign(gap) * step);
       if (Math.abs(yl.target - norm(st.yaw)) < 0.05){ _turnViewTo(yl.target); if (!yl.on) yl.active = false; }
     }
-    // the ring: heading k·YAW_STEP at d = (its heading − the view's)/YAW_STEP marks from the middle, the nearer way round, laid at
-    // x = −s/(1 + |s|) of the half bar, s = d/H (a larger heading to the left, as the compass tape and the view have it)
+    // the ring: heading k·YAW_STEP at the turn (k − f)·π/n from the view's heading f (in marks), laid at x = −P·s (a larger heading to the
+    // left, as the compass tape and the view have it); on the Cauchy since Dec 8 (yawRingGeo)
     if (!M.ym){ M.ym = []; for (let a = 0; a < 360; a += YAW_STEP){ const el = document.createElement('div'); el.className = 'ym'; el.dataset.a = a;
       el.textContent = a + '\u00b0'; yz.appendChild(el); M.ym.push(el); } }
-    const R = yawRingGeo(yz), n = M.ym.length;
-    for (const el of M.ym){
+    const n = M.ym.length, R = yawRingGeo(yz, false, n), f = ((((st.yaw || 0) / YAW_STEP) % n) + n) % n, S = RING_CAUCHY.slopes(n, f);
+    for (let k = 0; k < n; k++){ const el = M.ym[k];
       let d = (+el.dataset.a - (st.yaw || 0)) / YAW_STEP; d -= Math.round(d / n) * n;
-      const X = t => RING_LINE.x(t / R.H) * R.half, x = -X(d), room = Math.min(Math.abs(X(d + 1) - X(d)), Math.abs(X(d) - X(d - 1))), sc = Math.min(1, room / R.item);
-      if (sc < 0.2){ el.style.display = 'none'; continue; }
-      el.style.display = ''; el.style.left = (R.mid + x).toFixed(1) + 'px'; el.style.scale = sc < 0.999 ? sc.toFixed(3) : ''; el.style.opacity = (0.35 + 0.65 * sc).toFixed(2);
+      const x = S[k] === null ? NaN : -R.P * S[k];
+      if (!(x > -R.edge && x < R.edge)){ el.style.display = 'none'; continue; }
+      el.style.display = ''; el.style.left = (R.mid + x).toFixed(1) + 'px'; el.style.scale = ''; el.style.opacity = '';
       el.classList.toggle('on', Math.abs(d) < 0.5);
     }
   }
@@ -76417,15 +76438,15 @@ function updateStripMarkers(dt){
         for (const [name, val] of pairs){ const w = document.createElement('span'); w.className = 'rvPair';
           const a = document.createElement('span'); a.className = 'rvName'; a.textContent = name;
           const b = document.createElement('span'); b.className = 'rvVal'; b.textContent = val; w.append(a, b); M.rv.appendChild(w); } } } }
-  // the tilt ring (Nov 28): tilt a at d = (a − the view's)/TILT_STEP marks from the middle, at x = s/(1 + |s|) of the half bar, s = d/H, a larger
-  // tilt to the right; only the tilts the view can take (the floor to PITCH_MAX), no wrap
+  // the tilt ring (Nov 28): tilt a, mark k = a/TILT_STEP, at the turn (k − f)·π/n from the view's tilt f (in marks), laid at x = P·s, a larger
+  // tilt below; only the tilts the view can take (the floor to PITCH_MAX), no wrap (`open`); on the Cauchy since Dec 8 (yawRingGeo)
   if (!M.tm){ M.tm = []; for (let a = 0; a <= 90; a += TILT_STEP){ const el = document.createElement('div'); el.className = 'ym'; el.dataset.a = a; el.textContent = a + '\u00b0'; tz.appendChild(el); M.tm.push(el); } }
-  { const R = yawRingGeo(tz, true), lo = _pitchFloor() - 0.01, hi = PITCH_MAX + 0.01;   // (down the left edge since Dec 5, a larger tilt below)
-    for (const el of M.tm){
-      const a = +el.dataset.a, d = (a - st.pitch) / TILT_STEP;
-      const X = t => RING_LINE.x(t / R.H) * R.half, x = X(d), room = Math.min(Math.abs(X(d + 1) - X(d)), Math.abs(X(d) - X(d - 1))), sc = Math.min(1, room / R.item);
-      if (a < lo - TILT_STEP + 0.02 || a > hi || sc < 0.2){ el.style.display = 'none'; continue; }
-      el.style.display = ''; el.style.top = (R.mid + x).toFixed(1) + 'px'; el.style.scale = sc < 0.999 ? sc.toFixed(3) : ''; el.style.opacity = (0.35 + 0.65 * sc).toFixed(2);
+  { const n = M.tm.length, R = yawRingGeo(tz, true, n), lo = _pitchFloor() - 0.01, hi = PITCH_MAX + 0.01;   // (down the left edge since Dec 5, a larger tilt below)
+    const S = RING_CAUCHY.slopes(n, st.pitch / TILT_STEP, true);
+    for (let k = 0; k < n; k++){ const el = M.tm[k];
+      const a = +el.dataset.a, d = (a - st.pitch) / TILT_STEP, x = S[k] === null ? NaN : R.P * S[k];
+      if (a < lo - TILT_STEP + 0.02 || a > hi || !(x > -R.edge && x < R.edge)){ el.style.display = 'none'; continue; }
+      el.style.display = ''; el.style.top = (R.mid + x).toFixed(1) + 'px'; el.style.scale = ''; el.style.opacity = '';
       el.classList.toggle('on', Math.abs(d) < 0.5);
     } }
   M.tiltTgt.style.display = (lv && lv.active) ? '' : 'none';
