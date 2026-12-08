@@ -969,27 +969,8 @@ try {
       if (bd.length) failures.push('[swipe auto move] ' + bd.join('; '));
       console.log(`${bd.length ? 'FAIL' : 'ok  '} swipe auto move: speeds ${sw.slow.toFixed(2)} → ${sw.fast.toFixed(2)} → ${sw.slowAgain.toFixed(2)} screens a second by the swipe, a tap stopped it`);
     }
-    // THE TILT IS GRABBED, NOT CHASED (Nov 4, a ring since Nov 28: "I can't grab the tilt nub on the left scroll bar for tilt."): a real press on the nub and a
-    // real drag down the rail must leave the nub under the finger as it goes (it trailed by seconds on the tangent ramp), and let go it stays.
-    {
-      await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => (a.id || a.name) === 'checkers')));
-      await drawn(page, SETTLE_MS);
-      /* (Nov 28: "Increase the font size.   Move the tilt underneath the rotation and convert it to you": the tilt is a ring under the turn ring,
-         its nub put away; the ring is grabbed in its middle and dragged across by the real mouse, and the tilt follows the finger) */
-      const ring = () => page.evaluate(() => { const r = document.getElementById('tiltZone').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, pitch: window.FIELD_WORLD.st.pitch }; });
-      const n0 = await ring();
-      const hit = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e && (e.id || (e.parentElement && e.parentElement.id)); }, [n0.x, n0.y]);
-      await page.mouse.move(n0.x, n0.y); await page.mouse.down();
-      for (let i = 1; i <= 8; i++){ await page.mouse.move(n0.x - i * 10, n0.y); await page.waitForTimeout(30); }
-      await page.waitForTimeout(150);
-      const n1 = await ring();
-      await page.mouse.up();
-      const bd = [];
-      if (hit !== 'tiltZone') bd.push('the tilt ring is covered by ' + hit);
-      if (!(Math.abs(n1.pitch - n0.pitch) >= 3)) bd.push(`the tilt did not follow the drag: ${n0.pitch.toFixed(1)}° to ${n1.pitch.toFixed(1)}°`);
-      if (bd.length) failures.push('[tilt ring grab] ' + bd.join('; '));
-      console.log(`${bd.length ? 'FAIL' : 'ok  '} tilt ring grab: dragged 80 px across, the tilt went from ${n0.pitch.toFixed(1)}° to ${n1.pitch.toFixed(1)}°`);
-    }
+    // (THE TILT IS GRABBED, NOT CHASED, Nov 4, checked the tilt ring by a real drag until Dec 8 2026, when the ring went: "Remove the tilt and
+    //  rotation bars in games.html"; part 1's rails check sees that it is gone)
   }
   // (Dec 1: "the footer … should be transparent. also remove the small icons on top of the footer. the height of the footer should be sized to fit
   // the buttons. pass the events of the footer to the main canvas if the user is not interacting with the buttons."): the open row has no tint or

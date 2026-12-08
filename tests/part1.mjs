@@ -31,17 +31,11 @@ try {
     console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} ${id}`);
   }
 
-  // THE TURN AND THE TILT ARE RINGS AT THE TOP (Nov 28: "The rotation bar on top should is the ring instead of a scroll bar", "Move the tilt
-  // underneath the rotation and convert it to you", "Increase font size", "Move the rings down 6  px."; docs/field.md): the two rings the same,
-  // min(360px, 80vw) wide and 42 px tall, centred across the top, the turn ring 6 px down and the tilt ring under it at 48 px. (These checks
-  // looked for the old rails, a strip across the top as tall as the side rails were wide, until Nov 29.)
+  // THE TURN AND THE TILT RINGS ARE GONE (Dec 8 2026: "Remove the tilt and rotation bars in games.html"; docs/field.md): neither #yawZone nor
+  // #tiltZone is in the page. (Until then this checked the two rings, min(360px, 80vw) by 42 px, at the top and up the left edge.)
   {
-    const rr = await page.evaluate(() => { const g = id => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return { w: b.width, h: b.height, top: b.top, mid: b.left + b.width / 2 }; };
-      return { yaw: g('yawZone'), tilt: g('tiltZone'), vw: innerWidth }; });
-    const want = Math.min(360, rr.vw * 0.8), Y = rr.yaw, Tl = rr.tilt;
-    if (!Y || !Tl || Math.abs(Y.w - want) > 1 || Math.abs(Tl.w - want) > 1 || Math.abs(Y.h - Tl.h) > 0.5 || Math.abs(Y.mid - rr.vw / 2) > 1 || Math.abs(Tl.mid - rr.vw / 2) > 1
-        || Math.abs(Y.top - 6) > 1 || Math.abs(Tl.top - 48) > 1)
-      failures.push(`[rails] the turn and tilt rings across the top: ${JSON.stringify(rr)}`);
+    const rr = await page.evaluate(() => ({ yaw: !!document.getElementById('yawZone'), tilt: !!document.getElementById('tiltZone'), marks: document.querySelectorAll('.ym').length }));
+    if (rr.yaw || rr.tilt || rr.marks) failures.push(`[rails] the turn and tilt rings should be gone: ${JSON.stringify(rr)}`);
     // THE COMPASS'S ANGLES PACKED IN THE MIDDLE (Nov 2: "the top rotation angles should be show just in the center, not spread over the complete
     // screen. I want the angles to be tighly packed in the center."): every heading mark on show sits in the middle third of the screen.
     { await drawn(page, 600);

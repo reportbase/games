@@ -945,3 +945,12 @@ or tilt under the finger stays under it (`bbDragAt`, `yawRingGeo(z, down, n).cAt
 `RING_LINE` is gone. Measured in headless Chromium: at 1280 px thirty tiles stand 130, 132, 139, 148 px apart outward from the focus, four stand
 in one even row centred at 640; on a phone the heading's marks are 60 to 62 px apart at the middle and a 60 px drag moved the heading a mark; no
 page errors. The smoke check "bottom row a ring" is now "bottom row, even when it fits" (part 3).
+
+**The tilt and turn rings are gone** (Dec 8 2026: "Remove the tilt and rotation bars in games.html"). `#yawZone`, the ring of headings across
+the top, and `#tiltZone`, the ring of tilts up the left edge, are taken out of the page with everything that was theirs: their handlers and
+levers (`__yawLever`, `__tiltLever`), their measures (`YAW_STEP`, `TILT_STEP`, `yawRingGeo`), the marks `updateStripMarkers` laid on them
+each frame, the long press that said what each did (`ringDesc`), and their styles. What moved the view by other ways stays: a long press
+pulled turns and tilts it, two fingers twist and raise it, the keys still do, and `#ringValue` still stands at the foot saying the heading,
+the tilt or the height while they do (`body.ring-held`, kept under its old name). `_turnViewTo` stays, the view's own turns use it. The
+smoke test's rails check (part 1) now wants both rings gone; part 6's real drag of the tilt ring went with it. Measured in a probe: no page
+error, no ring in the page, and a long press pulled 150 px turned the view from 0° to 45° and tilted it from 55° to 66°, the readout saying both.
