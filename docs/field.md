@@ -954,3 +954,7 @@ pulled turns and tilts it, two fingers twist and raise it, the keys still do, an
 the tilt or the height while they do (`body.ring-held`, kept under its old name). `_turnViewTo` stays, the view's own turns use it. The
 smoke test's rails check (part 1) now wants both rings gone; part 6's real drag of the tilt ring went with it. Measured in a probe: no page
 error, no ring in the page, and a long press pulled 150 px turned the view from 0° to 45° and tilted it from 55° to 66°, the readout saying both.
+
+**The board you are on has a bright red border** (Dec 8 2026: "The selected board uses dark maroon and does not contrast the background color
+of black"). `SELECT_MARGIN`, the border round the framed board, was 0x7a1a14, a maroon that sank into the black ground; it is 0xff3b30 now, a clear
+red, still apart from the picked board's gold (`PICK_MARGIN`). Seen in a probe on checkers: the border reads plainly against the ground.
