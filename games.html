@@ -71969,14 +71969,16 @@ function makeRing(strip){
     const mid = W / 2;
     /* (Dec 1's THE RING USES THE WHOLE BAR solved the line chart's H so its farthest chip stood at the bar's ends. On the Cauchy the
        window is what P and the bar give: the focus's neighbours a pitch apart, the chips out to the ends, the rest round the turn.) */
-    const P = ITEM / Math.tan(Math.PI / Math.max(2, n)), edge = W / 2 - chipW / 2 - 2;
+    // A CHIP PART SHOWN IS SHOWN (Dec 8: "The buttons are being hidden if they are not fully visible"): a chip is off only once the
+    // whole of it is past the bar's end; one standing across the end shows the part that is in.
+    const P = ITEM / Math.tan(Math.PI / Math.max(2, n)), edge = W / 2 + chipW / 2;
     geo = { mid, P, n };
     strip.style.pointerEvents = 'auto';   // (A DRAG BESIDE THE BUTTONS TURNS THE BAR)
     const S = RING_CAUCHY.slopes(n, f);
     btns.forEach((b, k) => {
       const x = S[k] === null ? Infinity : P * S[k];
       b.style.scale = '';
-      if (!(x >= -edge && x <= edge)){ b.style.display = 'none'; return; }
+      if (!(x > -edge && x < edge)){ b.style.display = 'none'; return; }
       b.style.display = ''; b.style.left = (mid + x) + 'px'; b.style.zIndex = '100';
     });
   }
