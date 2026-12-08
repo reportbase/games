@@ -1993,10 +1993,15 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       return { a: P(2, 0), b: P(8, 0) }; });
     await page.mouse.move(ap.a[0], ap.a[1]); await page.mouse.down(); await page.mouse.move(ap.b[0], ap.b[1], { steps: 6 });
     const a1 = await onClock(page, gA, s => s && s.started && s.t > 0.5, 3); await page.mouse.up();
+    // (Dec 8: "replace the existing buttons in the footer with buttons that are specific to the game", "standard width and height to fit the icon"):
+    // the row is avalanche's own (start again, level, pause, the next board), square tiles; pause holds the clock, level stops the tilt
+    const atl = await page.evaluate(async () => { const A = window.getFieldApp(), D = A._debug, L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r), T = A.statTiles(L.c, L.r);
+      const gl = T.map(s => s.glyph).filter(x => x !== '📱').join(' '); A.onStatTap(L.c, L.r, 2); const t0 = g.nine.t; await new Promise(o => setTimeout(o, 600)); const held = g.nine.paused && g.nine.t === t0;
+      A.onStatTap(L.c, L.r, 1); A.onStatTap(L.c, L.r, 2); return [gl, held, g.nine.tilt.join(), g.nine.paused, window.tvf.fn.bbStatWidth(T), D.avClockX({ holes: [] })].join('|'); });
     const arec = await page.evaluate(() => { const D = window.getFieldApp()._debug, R = D.nineRecSoon(9, true); return [!!R, R && R.S.kind].join(); });
     const ok = av && av.app && /^3:1:40:true:true:0\.5 3:3:100:true:true:0\.36 2:4:160:true:true:0\.26$/.test(av.lays) && av.drop === '3,1,3' && av.auto && av.done === '1,3,true' && av.said && av.clock === '1:23.4 0:05.0' && av.fall
-      && a1 && a1.started && a1.t > 0.5 && a1.tilt[0] > 0.02 && /^Avalanche — level \d · gold \d+ · black \d+/.test(a1.title) && arec === 'true,avalanche';
-    if (!ok) failures.push('[avalanche] ' + JSON.stringify({ av, a1, arec }));
+      && a1 && a1.started && a1.t > 0.5 && a1.tilt[0] > 0.02 && /^Avalanche — level \d · gold \d+ · black \d+/.test(a1.title) && arec === 'true,avalanche' && atl === '↻ ⊙ ⏸ ⏭|true|0,0|false|86|0';
+    if (!ok) failures.push('[avalanche] ' + JSON.stringify({ av, a1, arec, atl }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} avalanche: gold and black holes and the crowd by level (gold:black:balls:apart:at the end ${av && av.lays}), three balls at a gold hole all score in it and one at a black costs, the steady hand scores, all down is over with stars, a real drag tilts the table and starts the clock, a board no one plays is a recording`);
   }
 
