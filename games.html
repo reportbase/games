@@ -8386,7 +8386,10 @@ function updateBoardLabels(){
 const LIGHT          = new THREE.Color(0x4a6d8c);   // = CELL_FILL — solid cells
 const DARK           = new THREE.Color(0x4a6d8c);   // = CELL_FILL — solid cells
 const BOARD_MID      = new THREE.Color(0xd0c1a0);
-const SELECT_MARGIN  = new THREE.Color(0x7a1a14);    // dark red border around the click-target board
+/* THE BORDER OF THE BOARD YOU ARE ON IS A BRIGHT RED (Dec 8 2026: "The selected board uses dark maroon and does not contrast the background
+   color of black"): it was 0x7a1a14, a maroon that sank into the black ground between the boards; now a clear red that stands off it and is
+   still not the picked board's gold. */
+const SELECT_MARGIN  = new THREE.Color(0xff3b30);    // bright red border around the click-target board
 const PICK_MARGIN    = new THREE.Color(0xc9a227);    // gold border round a board selected by a click and not yet brought in (PICKED, Nov 21)
 /* Live-play square highlights (override tile color on the focused board). */
 const SEL_SQUARE     = new THREE.Color(0x3a6ea8);    // picked piece's square
