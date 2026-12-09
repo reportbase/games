@@ -132,6 +132,13 @@ differs from wander's `main` (`POOL_ENGINE=../wander/pool-engine.js` compares wi
 asks the engine for it (`withTable({ pockets: 'none' | [[x, z], …], out }, f)`), never by editing `POCKETS` or `CUSHIONS`. The
 engine keeps one top (R, G): a new constant is a ratio in its `RATIO`.
 
+## Shared with wander: the swarm engine
+Shepherd's pair arithmetic is wander's `swarm-engine.js`, carried **verbatim** inside `SHEEP_APP` between
+`// >>> copied from wander, unchanged: swarm-engine` and `// <<< end of swarm-engine` (Dec 9 2026: "Proceed"). Don't edit
+inside it: change the engine in wander first, then copy the file across. `node tests/swarm-sync.mjs` (also the "Swarm sync"
+workflow, on every PR and weekly) fails when the copy differs from wander's `main` (`SWARM_ENGINE=../wander/swarm-engine.js`
+compares with a local copy). The flock's board, walls, dog and fold stay in the app.
+
 ## Conventions
 - Comments explain *why*, at length, and often quote the owner's request with a
   date, e.g. `(Sep 22: "…")`. There are hundreds of these. Keep the voice: when a
