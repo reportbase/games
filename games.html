@@ -54521,6 +54521,322 @@ const MOLE_APP = (() => {
   };
   return app;
 })();
+/* ═══ SHEPHERD ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   (Dec 9: "Make a game that uses the swarm and  trig free swarm engine", after wander's VSK run.) A flock on a meadow and a
+   fold at its edge; you are the dog. Drag on the board and the dog runs toward your finger; a sheep within the dog's reach turns
+   away from it, and every sheep turns with the sheep it can see, with a little wander of its own. Pen the whole flock in the
+   fold. Farther out the flock is bigger, starts in more bunches, wanders more and moves faster, and the fold is smaller.
+   - THE SWARM is wander's: Vicsek's flock (1995) held as pairs, as VSK ran it (below, SWARM). No sine, cosine or arctangent is
+     asked for by the flock, the dog, the steady shepherd or where a sheep is drawn facing (its face set ahead along its pair);
+     the round pieces themselves are the field's discs and rings, made once by its kit.
+   - EVERY BOARD ITS OWN FLOCK: the meadow, the fold and the flock come from the board's number and its level (BOARD_KIT), and
+     a board is kept only if the steady shepherd pens the whole flock in the round's two minutes (else the next seed is tried).
+     Its time is the board's par: penned within par ★★★, within one and a half times par ★★, any penned ★. The best is the
+     quickest whole flock on each board.
+   - A board no one plays shows the steady shepherd's round, recorded a little at a time (BOARD_KIT.budget) and played round
+     and round, each board at its own phase. */
+const SHEEP_APP = (() => {
+  /* ─── THE SWARM, HELD AS PAIRS ─── (wander's VSK, 9 Dec 2026: the Vicsek flock with each heading a pair and the noise a turn
+     composed by tangent addition; there it ran the same model as the paper's angles to 3 × 10⁻¹⁶ a step, with no trigonometric
+     call.) A sheep is a place (x, y) on the board, 0 to 1, and a heading held as a unit pair (c, s). Each step every sheep not
+     yet in the fold sums the pairs of the free sheep within its sight, itself included; a sheep within the dog's reach adds a
+     push, the pair away from the dog weighted by that count; the sum is divided once by its length, then turned by a noise pair
+     (p, q) as (cp − sq, cq + sp), and the sheep moves by its heading at the step's start (Vicsek's eq. 1). The noise is uniform
+     in its turn up to a bound the level writes as a slope k (the turn's rise over its run), so the bound pair is (1, k)/√(1 + k²)
+     and no cosine is asked for: a point is drawn in the bound's box, kept if it lies in the unit disc on the near side of the
+     bound (one cross product), and divided by its length; a point uniform in a sector has its turn uniform. The walls turn a
+     sheep back by its pair's sign (a reflection), and a sheep whose place falls in the fold is in and stays. */
+  const SWARM = (() => {
+    function noise(R, k){
+      const l = Math.sqrt(1 + k * k), ca = 1 / l, sa = k / l;
+      for (;;){
+        const x = R(), y = (2 * R() - 1) * sa;
+        if (x * x + y * y <= 1 && ca * Math.abs(y) - sa * x <= 0 && (x || y)){ const m = Math.sqrt(x * x + y * y); return [x / m, y / m]; }
+      }
+    }
+    // a flock: n sheep in `groups` bunches at seeded places away from the fold, headings drawn from the whole disc (a pair
+    // uniform in its turn, no angle drawn)
+    function make(D, R){
+      const n = D.n, x = new Float64Array(n), y = new Float64Array(n), c = new Float64Array(n), s = new Float64Array(n), inn = new Uint8Array(n);
+      const centres = [];
+      for (let g = 0; g < D.groups; g++){
+        let cx, cy, k = 0;
+        do { cx = 0.18 + 0.64 * R(); cy = 0.18 + 0.64 * R(); } while ((cx - D.fold[0]) ** 2 + (cy - D.fold[1]) ** 2 < 0.45 ** 2 && ++k < 200);
+        centres.push([cx, cy]);
+      }
+      for (let i = 0; i < n; i++){
+        const [cx, cy] = centres[i % D.groups];
+        x[i] = Math.min(0.97, Math.max(0.03, cx + (R() - 0.5) * D.spread));
+        y[i] = Math.min(0.97, Math.max(0.03, cy + (R() - 0.5) * D.spread));
+        let a, b; do { a = 2 * R() - 1; b = 2 * R() - 1; } while (a * a + b * b > 1 || (!a && !b));
+        const m = Math.sqrt(a * a + b * b); c[i] = a / m; s[i] = b / m;
+      }
+      return { n, x, y, c, s, inn, home: 0, dog: [D.fold[0], D.fold[1]] };
+    }
+    function step(F, D, R){
+      const { n, x, y, c, s, inn } = F, r2 = D.sight * D.sight, G = F.dog, reach2 = D.reach * D.reach;
+      const nc = new Float64Array(n), ns = new Float64Array(n);
+      let got = 0;
+      for (let i = 0; i < n; i++){
+        if (inn[i]) continue;
+        let C = c[i], S = s[i], m = 1;
+        for (let j = 0; j < n; j++){
+          if (j === i || inn[j]) continue;
+          const dx = x[j] - x[i], dy = y[j] - y[i];
+          if (dx * dx + dy * dy <= r2){ C += c[j]; S += s[j]; m++; }
+        }
+        const dx = G[0] - x[i], dy = G[1] - y[i], d2 = dx * dx + dy * dy;
+        if (d2 <= reach2 && d2 > 1e-12){ const w = D.push * m / Math.sqrt(d2); C -= w * dx; S -= w * dy; }
+        const l = Math.sqrt(C * C + S * S);
+        const c0 = l ? C / l : c[i], s0 = l ? S / l : s[i];
+        const [p, q] = noise(R, D.k);
+        nc[i] = c0 * p - s0 * q; ns[i] = c0 * q + s0 * p;
+      }
+      for (let i = 0; i < n; i++){
+        if (inn[i]) continue;
+        let X = x[i] + D.v * c[i], Y = y[i] + D.v * s[i], C = nc[i], S = ns[i];
+        if (X < 0.01){ X = 0.02 - X; if (C < 0) C = -C; } else if (X > 0.99){ X = 1.98 - X; if (C > 0) C = -C; }
+        if (Y < 0.01){ Y = 0.02 - Y; if (S < 0) S = -S; } else if (Y > 0.99){ Y = 1.98 - Y; if (S > 0) S = -S; }
+        x[i] = X; y[i] = Y; c[i] = C; s[i] = S;
+        const fx = X - D.fold[0], fy = Y - D.fold[1];
+        if (fx * fx + fy * fy <= D.foldR * D.foldR){ inn[i] = 1; F.home++; got++; }
+      }
+      return got;
+    }
+    // the dog runs toward its aim (a finger, or the steady shepherd's place) at most `dogV` a step
+    function dogTo(F, D, at){
+      if (!at) return;
+      const G = F.dog, dx = at[0] - G[0], dy = at[1] - G[1], d = Math.sqrt(dx * dx + dy * dy);
+      if (d <= D.dogV){ G[0] = at[0]; G[1] = at[1]; } else { G[0] += dx * D.dogV / d; G[1] += dy * D.dogV / d; }
+      G[0] = Math.min(0.99, Math.max(0.01, G[0])); G[1] = Math.min(0.99, Math.max(0.01, G[1]));
+    }
+    /* the steady shepherd, whose round is a board's par: Strömbom's rule (Strömbom et al. 2014, J. R. Soc. Interface 11,
+       20140719), in pairs and square roots. With the free flock's middle M: if the free sheep farthest from M is farther than
+       `gather` √(free sheep) (the flock is fraying), the dog goes `behind` past that stray on the line from M (collect);
+       otherwise `behind` past the flock's edge on the line from the fold through M (drive). */
+    function steadyAim(F, D){
+      const { n, x, y, inn } = F;
+      let mx = 0, my = 0, k = 0;
+      for (let i = 0; i < n; i++) if (!inn[i]){ mx += x[i]; my += y[i]; k++; }
+      if (!k) return null;
+      mx /= k; my /= k;
+      let far = -1, fd = 0;
+      for (let i = 0; i < n; i++) if (!inn[i]){ const d = (x[i] - mx) ** 2 + (y[i] - my) ** 2; if (d > fd){ fd = d; far = i; } }
+      fd = Math.sqrt(fd);
+      if (fd > D.gather * Math.sqrt(k)){ const ux = (x[far] - mx) / fd, uy = (y[far] - my) / fd; return [x[far] + ux * D.behind, y[far] + uy * D.behind]; }
+      const dx = mx - D.fold[0], dy = my - D.fold[1], d = Math.sqrt(dx * dx + dy * dy) || 1;
+      return [mx + dx / d * (fd + D.behind), my + dy / d * (fd + D.behind)];
+    }
+    return { noise, make, step, dogTo, steadyAim };
+  })();
+
+  const MEADOW = 0x5b9a3c, MEADOW2 = 0x64a343, FOLD_C = 0x8a6a42, FOLD_IN = 0x4f7f31, WOOL = 0xf4f1e8, WOOL_IN = 0xd9d2bd, FACE = 0x2b2622,
+        DOG_C = 0x3a2a1c, REACH_C = 0x7fb35a, BAR_BG = 0x2c4f1f;
+  const HZ = 30, REC_EVERY = 2, REC_HZ = HZ / REC_EVERY, ROUND_T = 120, GRACE = 0.8, TRIES = 8;
+  const SHEEP_R = 0.016, FACE_AHEAD = 0.012, DOG_R = 0.022;
+  /* The levels. n sheep in `groups` bunches; k the wander's bound as a slope (0.25: a sheep may stray up to a rise of a
+     quarter of its run either way each step; 0.9: nearly as much rise as run); v a sheep's step (board widths a step, 30 steps a second); sight and the dog's reach in
+     board widths; push the dog's weight against a sheep's neighbours; foldR the fold's radius; dogV the dog's top step.
+     Measured in the page with the steady shepherd on 30 boards a level (`docs/tables.md`, Dec 9): every board kept (within its
+     eight seeds), median pars 33.0, 49.5, 47.2, 30.9 and 38.3 s, the slowest tenth past 78, 83, 93, 76 and 75 s; 5 to 9 ms a
+     board's round and recording. The steady shepherd's time is not the whole of a level's hardness: farther out the sheep are
+     quicker and wander more, which a hand on a phone feels more than it does. */
+  const LV = [
+    { n: 12, groups: 1, spread: 0.16, k: 0.25, v: 0.003,  sight: 0.1,   reach: 0.16, push: 0.5, foldR: 0.09,  dogV: 0.012, gather: 0.03, behind: 0.06 },
+    { n: 16, groups: 1, spread: 0.18, k: 0.4,  v: 0.003,  sight: 0.1,   reach: 0.16, push: 0.5, foldR: 0.085, dogV: 0.012, gather: 0.03, behind: 0.06 },
+    { n: 20, groups: 2, spread: 0.16, k: 0.55, v: 0.0033, sight: 0.09,  reach: 0.15, push: 0.5, foldR: 0.08,  dogV: 0.012, gather: 0.03, behind: 0.06 },
+    { n: 24, groups: 2, spread: 0.16, k: 0.7,  v: 0.0036, sight: 0.09,  reach: 0.15, push: 0.5, foldR: 0.075, dogV: 0.012, gather: 0.03, behind: 0.06 },
+    { n: 30, groups: 3, spread: 0.14, k: 0.9,  v: 0.004,  sight: 0.085, reach: 0.14, push: 0.5, foldR: 0.07,  dogV: 0.012, gather: 0.03, behind: 0.06 },
+  ];
+  const DL = ARCADE.difficulty('shepherd.level', 'Every board has its own flock, harder the farther it is from the corner: more sheep, in more bunches, wandering more, and a smaller fold. Easy, Normal and Hard move every board a level up.', true);
+  const SND = ARCADE.sounds('shepherd.sound', 'A note as each sheep comes into the fold, and a fanfare for the whole flock.');
+  const gkey = BOARD_KIT.gkey, boardIdx = BOARD_KIT.boardIdx;
+  const levelAt = idx => BOARD_KIT.levelAt(idx, DL);
+  const rngOf = BOARD_KIT.rng;
+
+  /* A board's meadow: the fold against one of the four edges at a seeded place along it, and the seed of its flock and its
+     wander. `play(B, aim)` runs a round from the start, the dog led by `aim(F)` each step; the steady shepherd's round is
+     run once, as a board comes into view, for its par and the recording a board no one plays shows (the sheep's places and
+     the dog's, every second step). */
+  function meadow(idx, lv, tryNo){
+    const R = rngOf((idx * 2654435761) ^ (lv * 40503) ^ (tryNo * 97531) ^ 0x5eef), along = 0.15 + 0.7 * R(), edge = Math.floor(R() * 4);
+    const D = Object.assign({}, LV[lv - 1]), off = D.foldR + 0.02;
+    D.fold = edge === 0 ? [off, along] : edge === 1 ? [1 - off, along] : edge === 2 ? [along, off] : [along, 1 - off];
+    return { D, seed: (R() * 4294967296) >>> 0 };
+  }
+  function steadyRound(B){
+    const R = rngOf(B.seed), F = SWARM.make(B.D, R), n = B.D.n, rec = [];
+    const keep = () => { const fr = new Float32Array(2 * n + 2); for (let i = 0; i < n; i++){ fr[2 * i] = F.x[i]; fr[2 * i + 1] = F.y[i]; } fr[2 * n] = F.dog[0]; fr[2 * n + 1] = F.dog[1]; rec.push(fr); };
+    keep();
+    let t = 0;
+    for (; t < ROUND_T * HZ && F.home < n; t++){ SWARM.dogTo(F, B.D, SWARM.steadyAim(F, B.D)); SWARM.step(F, B.D, R); if ((t + 1) % REC_EVERY === 0) keep(); }
+    keep();
+    return { done: F.home === n, t: t / HZ, rec };
+  }
+  const BOARDS = new Map(), CAP = 60;
+  function boardAt(idx, lv){
+    const key = idx * 8 + lv;
+    let B = BOARDS.get(key);
+    if (B){ BOARDS.delete(key); BOARDS.set(key, B); return B; }
+    let run = null, M = null;
+    for (let k = 0; k < TRIES; k++){ M = meadow(idx, lv, k); run = steadyRound(M); if (run.done) break; }
+    B = Object.assign(M, { idx, lv, par: run.done ? Math.max(1, Math.round(run.t * 10) / 10) : null, rec: run.rec, phase: BOARD_KIT.phase(idx) });
+    BOARDS.set(key, B); if (BOARDS.size > CAP) BOARDS.delete(BOARDS.keys().next().value);
+    return B;
+  }
+  const SOON = BOARD_KIT.budget(8);
+  // (a board only looked at gets its flock a few at a time; until then its meadow and fold alone)
+  function boardSoon(idx, lv){ const B = BOARDS.get(idx * 8 + lv); return B || SOON.take(() => boardAt(idx, lv)) || null; }
+  const starsOf = (g, par) => !g.done ? (g.F.home > 0 ? 1 : 0) : !par ? 3 : g.t <= par ? 3 : g.t <= 1.5 * par ? 2 : 1;
+
+  /* ─── PLAYING ─── state 'ready', 'play', 'over'. The flock steps on the page's clock, thirty steps a second from the round's
+     start, so a slow frame catches up (at most half a second of steps at once) and a frame missed never moves the dog. */
+  const GAMES = new Map();
+  let LIVE = null, AIM = null;
+  const { BEST, saveBest } = BOARD_KIT.best('shepherd.best');
+  const bestKey = B => B.idx + '@' + B.lv;
+  const clock = () => performance.now() / 1000;
+  function fresh(c, r){
+    const idx = boardIdx(c, r), B = boardAt(idx, levelAt(idx));
+    return { B, c, r, state: 'ready', F: SWARM.make(B.D, rngOf(B.seed)), R: rngOf(B.seed ^ 0x9e37), t0: 0, steps: 0, t: 0, done: false, endAt: 0 };
+  }
+  const gameAt = BOARD_KIT.gameAt(GAMES, (c, r) => fresh(c, r));
+  const liveGame = BOARD_KIT.liveGame(() => app, () => LIVE, gameAt);
+  function begin(g, at){ const f = fresh(g.c, g.r); Object.assign(g, f, { state: 'play', t0: clock() }); AIM = at || null; }
+  function stepGame(g){
+    if (g.state !== 'play') return;
+    const want = Math.min(Math.floor((clock() - g.t0) * HZ), ROUND_T * HZ), most = g.steps + HZ / 2;
+    if (want > most) g.t0 += (want - most) / HZ;
+    while (g.steps < Math.min(want, most)){
+      SWARM.dogTo(g.F, g.B.D, AIM);
+      if (SWARM.step(g.F, g.B.D, g.R) && SND.on) try { if (ARCADE.audio()) ARCADE.tone(660 + 20 * g.F.home, 990, 0.08, 'triangle', 0.04); } catch {}
+      g.steps++;
+      if (g.F.home === g.F.n){ g.done = true; break; }
+    }
+    g.t = g.steps / HZ;
+    if (g.done || g.steps >= ROUND_T * HZ) over(g);
+  }
+  function over(g){
+    g.state = 'over'; g.endAt = clock(); AIM = null;
+    if (g.done){ const k = bestKey(g.B), was = BEST.get(k), t = Math.round(g.t * 10) / 10; if (was == null || t < was){ BEST.delete(k); BEST.set(k, t); saveBest(); } }
+    SND.play(g.done ? 'win' : 'lose');
+  }
+
+  /* ─── DRAWING ─── a sheep is a body and a face set ahead of it along its heading: in play the heading pair itself, in a
+     recording the step between two frames (a sheep moves by its heading, so the step is the pair times the speed). A sheep in the
+     fold is drawn in the fold's shade, facing as it came in. */
+  function itemsOf(B, P, g){
+    const D = B.D, out = [];
+    out.push({ kind: 'shFoldIn', u: D.fold[0], v: D.fold[1], scale: 2 * D.foldR, color: FOLD_IN },
+             { kind: 'shFence', u: D.fold[0], v: D.fold[1], scale: 2 * D.foldR, color: FOLD_C });
+    if (P){
+      const n = D.n;
+      for (let i = 0; i < n; i++){
+        const x = P.x[i], y = P.y[i], inn = P.inn ? P.inn[i] : (x - D.fold[0]) ** 2 + (y - D.fold[1]) ** 2 <= D.foldR * D.foldR;
+        let hx = P.c ? P.c[i] : P.dx[i], hy = P.c ? P.s[i] : P.dy[i];
+        const l = Math.sqrt(hx * hx + hy * hy); if (l > 0){ hx /= l; hy /= l; } else { hx = 0; hy = -1; }
+        out.push({ kind: 'shWool', u: x, v: y, scale: 2 * SHEEP_R, color: inn ? WOOL_IN : WOOL },
+                 { kind: 'shFace', u: x + hx * FACE_AHEAD, v: y + hy * FACE_AHEAD, scale: SHEEP_R, lift: 0.002, color: FACE });
+      }
+      out.push({ kind: 'shDog', u: P.dog[0], v: P.dog[1], scale: 2 * DOG_R, lift: 0.002, color: DOG_C });
+      if (g && g.state === 'play') out.push({ kind: 'shReach', u: P.dog[0], v: P.dog[1], scale: 2 * D.reach, color: REACH_C });
+    }
+    if (g && g.state === 'play'){
+      const f = Math.max(0, Math.min(1, 1 - g.t / ROUND_T));
+      out.push({ kind: 'shBar', u: 0.5, v: 0.993, scale: 1, sx: 0.96, color: BAR_BG });
+      if (f > 0) out.push({ kind: 'shBar', u: 0.02 + 0.48 * f, v: 0.993, scale: 1, sx: 0.96 * f, lift: 0.001, color: f > 0.2 ? 0xf2e6a0 : 0xf26a4b });
+    }
+    return out;
+  }
+  // a board no one is playing: the steady shepherd's round, round and round, at the board's own phase
+  function shown(B){
+    const R = B.rec, n = B.D.n, { i, j, f } = BOARD_KIT.frameAt(R.length, REC_HZ, 2, B.phase), a = R[i], b = R[j];
+    const x = new Float64Array(n), y = new Float64Array(n), dx = new Float64Array(n), dy = new Float64Array(n);
+    const k = Math.max(0, Math.min(R.length - 2, i)), A = R[k], Bn = R[k + 1];
+    for (let q = 0; q < n; q++){
+      x[q] = a[2 * q] + (b[2 * q] - a[2 * q]) * f; y[q] = a[2 * q + 1] + (b[2 * q + 1] - a[2 * q + 1]) * f;
+      dx[q] = Bn[2 * q] - A[2 * q]; dy[q] = Bn[2 * q + 1] - A[2 * q + 1];
+    }
+    return { x, y, dx, dy, dog: [a[2 * n] + (b[2 * n] - a[2 * n]) * f, a[2 * n + 1] + (b[2 * n + 1] - a[2 * n + 1]) * f] };
+  }
+  const livePose = g => ({ x: g.F.x, y: g.F.y, c: g.F.c, s: g.F.s, inn: g.F.inn, dog: g.F.dog });
+
+  const app = {
+    name: 'shepherd',
+    menu: [{ head: 'Shepherd', items: [
+      { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); try { fieldItemsChanged(); } catch {} } },
+      SND.item,
+    ]}],
+    cellFar: { light: MEADOW, dark: MEADOW },
+    itemMinPx: 10,
+    itemGeometries: {
+      shFoldIn: T => FieldKit.disc(T, 0.5, 0.002),
+      shFence: T => FieldKit.ring(T, 0.45, 0.5, 0.02),
+      shWool: T => FieldKit.disc(T, 0.5, 0.016, 14),
+      shFace: T => FieldKit.disc(T, 0.5, 0.02, 10),
+      shDog: T => FieldKit.disc(T, 0.5, 0.024, 16),
+      shReach: T => FieldKit.ring(T, 0.485, 0.5, 0.003),
+      shBar: T => { const g = new T.BoxGeometry(1, 0.004, 0.009); g.translate(0, 0.002, 0); return g; },
+    },
+    cellGrid(c, r){ return { n: 6, colors: Array.from({ length: 36 }, (_, k) => ((k % 6) + ((k / 6) | 0)) % 2 ? MEADOW2 : MEADOW) }; },
+    cellItems(c, r){
+      const g = GAMES.get(gkey(c, r));
+      if (g && g.state !== 'ready'){
+        if (LIVE && LIVE.c === c && LIVE.r === r) stepGame(g);
+        return itemsOf(g.B, livePose(g), g);
+      }
+      const idx = boardIdx(c, r), B = boardSoon(idx, levelAt(idx));
+      if (!B){ const M = meadow(idx, levelAt(idx), 0); return itemsOf(M, null, null); }
+      return itemsOf(B, shown(B), null);
+    },
+    cellTitle(c, r){
+      const idx = boardIdx(c, r), lv = levelAt(idx), B = BOARDS.get(idx * 8 + lv), g = GAMES.get(gkey(c, r)), D = LV[lv - 1];
+      const best = B ? BEST.get(bestKey(B)) : null;
+      let s = 'Shepherd — level ' + lv + ', ' + D.n + ' sheep' + (B && B.par ? ' · par ' + B.par.toFixed(1) + ' s' : '') + (best != null ? ' · best ' + best.toFixed(1) + ' s' : '');
+      if (g && g.state === 'play') s += ' · ' + g.F.home + ' of ' + g.F.n + ' in, ' + Math.max(0, Math.ceil(ROUND_T - g.t)) + ' s left';
+      else if (g && g.state === 'over') s += g.done ? ' · all in, ' + g.t.toFixed(1) + ' s ' + BOARD_KIT.stars(starsOf(g, g.B.par)) : ' · ' + g.F.home + ' of ' + g.F.n + ' in ' + BOARD_KIT.stars(starsOf(g, g.B.par));
+      return s;
+    },
+    onReset(c, r){ GAMES.set(gkey(c, r), fresh(c, r)); LIVE = { c, r }; AIM = null; return true; },
+    onSelect(c, r){ return true; },
+    onFramed(c, r){ LIVE = c == null ? null : { c, r }; },
+    // (real-time play, as Whack-a-mole: two quick taps while the flock runs are two calls of the dog, not a double tap)
+    noDoubleTap(){ const g = liveGame(); return !!g && g.state === 'play'; },
+    startOnDouble(c, r){ const g = gameAt(c, r); if (g.state === 'ready' || g.state === 'over') app.onCellTap(c, r, null, null); return true; },
+    onCellTap(c, r, u, v){
+      LIVE = { c, r };
+      const g = gameAt(c, r);
+      stepGame(g);
+      if (g.state === 'ready'){ begin(g, u != null ? [u, v] : null); return true; }
+      if (g.state === 'over'){ if (clock() - g.endAt < GRACE) return true; app.onReset(c, r); return true; }
+      if (u != null) AIM = [u, v];
+      return true;
+    },
+    // a drag on the board you are playing is the dog's: it runs toward the finger as it moves
+    claimsPan(u, v){
+      const g = liveGame();
+      if (!g || u == null) return false;
+      if (g.state === 'ready'){ begin(g, [u, v]); return true; }
+      if (g.state !== 'play') return false;
+      AIM = [u, v]; return true;
+    },
+    onPan(dx, dy, at){ const g = liveGame(); if (!g || g.state !== 'play') return false; if (at) AIM = [at.u, at.v]; return true; },
+    claimMargin: 0.05,   // (a finger chasing a sheep along the edge lands just past it as often as not: read at the edge)
+    onCellHold(c, r){ const g = fresh(c, r); GAMES.set(gkey(c, r), g); LIVE = { c, r }; begin(g, null); return true; },
+    drawIcon(ctx, sz){
+      ctx.fillStyle = '#5b9a3c'; ctx.fillRect(0, 0, sz, sz);
+      ctx.strokeStyle = '#8a6a42'; ctx.lineWidth = sz * 0.04; ctx.beginPath(); ctx.arc(sz * 0.2, sz * 0.5, sz * 0.16, 0, 2 * Math.PI); ctx.stroke();
+      const sheep = [[0.55, 0.35], [0.65, 0.5], [0.58, 0.64], [0.75, 0.38], [0.78, 0.6]];
+      for (const [x, y] of sheep){ ctx.fillStyle = '#f4f1e8'; ctx.beginPath(); ctx.arc(x * sz, y * sz, sz * 0.06, 0, 2 * Math.PI); ctx.fill();
+        ctx.fillStyle = '#2b2622'; ctx.beginPath(); ctx.arc((x - 0.05) * sz, y * sz, sz * 0.025, 0, 2 * Math.PI); ctx.fill(); }
+      ctx.fillStyle = '#3a2a1c'; ctx.beginPath(); ctx.arc(sz * 0.9, sz * 0.5, sz * 0.05, 0, 2 * Math.PI); ctx.fill();
+    },
+    _debug: { SWARM, LV, meadow, steadyRound, boardAt, boardSoon, BOARDS, GAMES, BEST, gameAt, fresh, begin, stepGame, over, starsOf, shown, itemsOf,
+              levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get AIM(){ return AIM; }, set AIM(v){ AIM = v; },
+              ROUND_T, HZ },
+  };
+  return app;
+})();
 /* ═══ NONOGRAMS ══════════════════════════════════════════════════════════════════════════════════════════════════════════
    (Oct 16: "what other simple games could we do", then "lights out, nonograms and whack a mole".) Picross, the paint-by-
    numbers puzzle: a grid with numbers along the top of each column and the left of each row, each the runs of filled
@@ -69676,7 +69992,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -69685,7 +70001,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
