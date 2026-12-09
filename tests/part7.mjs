@@ -197,7 +197,7 @@ try {
     //  vantage: the chips shrink toward the ends, so one line is their centres, and they are not all one size)
     const vp = page.viewportSize(); await page.setViewportSize({ width: 150, height: vp.height }); await drawn(page, 400);
     const wrap = await page.evaluate(() => { const g = document.getElementById('gameBar'), C = [...g.querySelectorAll(':scope > .tchip')].filter(c => c.style.display !== 'none'), rs = C.map(c => c.getBoundingClientRect());
-      return g.style.pointerEvents === 'auto' && C.length < 4 && C.length > 0 && rs.every(r => r.left >= -24 && r.right <= innerWidth + 24) && rs.every(r => Math.abs((r.top + r.bottom) / 2 - (rs[0].top + rs[0].bottom) / 2) < 2); });   // (no chip shrunk since Dec 7's Cauchy ring: "Nothing is shrunk: the lens spaces")
+      return g.style.pointerEvents === 'auto' && C.length < 4 && C.length > 0 && rs.every(r => r.right > 0 && r.left < innerWidth) && rs.every(r => Math.abs((r.top + r.bottom) / 2 - (rs[0].top + rs[0].bottom) / 2) < 2); });   // (no chip shrunk since Dec 7's Cauchy ring: "Nothing is shrunk: the lens spaces"; one standing across the bar's end is shown, Dec 8, #403)
     await page.setViewportSize(vp); await drawn(page, 400); await page.evaluate(() => window.__settle && window.__settle());
     await tile('Set blue'); await drawn(page, 300);
     const t1 = await gs(), row1 = await row();
