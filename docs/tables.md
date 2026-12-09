@@ -2303,6 +2303,17 @@ says). `POOL_GAMES` baked again on it (`node tools/bake-pool.mjs`, 5.5 minutes):
 from the next table 0–1.7% (nine 3 of 380, eight 23 of 2,038, one 36 of 3,271, bank 8 of 1,314, straight 41 of 3,634, carom 6 of 360,
 bowling 3 of 1,020, bumper 0 of 365), where `main`'s bake, aimed on an older engine, had 6–62% off. Not checked: the smoke test's parts.
 
+**A shot's direction held as a pair** (Dec 9; wander's R1604, Tom: "Ok, let's move back to the pool engine.  That is shv in code.", then
+"Yes, proceed"). Wander's `pool-engine.js` (PSV, its `plans/psv-plan.md`) no longer passes a shot through angles: `strikeOf` returns the
+white's direction as a unit pair `u` (its `dir` and `turn` kept as getters, worked out only when read), and `simulate`, `simulateEvents` and
+`firstStop` take a pair or an angle. The copy here follows it, and the 22 places that flew a strike (`simulate(…, st.dir, …)`, a game's
+`m.sim`) pass `st.u`; trick shots' preview and aim line (`shotOf`, the dots to the ghost ball) read `u`; the four planners' `firstStop`
+takes the pair `[dx, dz]` they already had (their aims stay angles, as their hand error is drawn in angle). A shot so given makes no
+trigonometric call where it made 13. Probed in headless Chromium against `main`: `bakedCheck('nine')` the same (380 balls, median 0,
+p99 0.0007, 3 over 0.1), all 15 challenges' reference shots solve, no page error. `POOL_GAMES` not baked again: shots moved by a few units
+in the last place (wander's 15 reference shots at most 3 × 10⁻¹⁵ of a table, its break 7 × 10⁻¹¹), and each board sets the next table
+written. Not checked: the smoke test's parts.
+
 ### A board left plays itself again (5 Dec 2026)
 Tom, of Domino chains: "When I move to another board, the old board does not reset to auto play", then "All pool games do this". A board with a
 game (`GAMES`) showed that game for as long as it was kept, so a board you had played stood still where you left it, the cue held, the tray half
