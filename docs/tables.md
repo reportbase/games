@@ -2575,3 +2575,13 @@ after Whack-a-mole.
 - **Measured** in the page, 30 boards a level: every board kept. Median pars were 33.0, 49.5, 47.2, 30.9 and 38.3 s, and
   5 to 9 ms went to a board's round and recording. A round driven by the steady rule through `AIM` on the page's clock
   penned 16 of 16 in 25.1 s against par 43.6, with no page error. No smoke check was added (a probe only, Nov 21's rule).
+
+**The engine is wander's (Dec 9).** Tom: "Proceed", to sharing the flock held as pairs as the pool engine is shared. The pair
+arithmetic (the bound from a slope, the noise drawn as a pair, a pair divided by its length, the turn, a heading drawn from
+the disc) is wander's `swarm-engine.js`, carried verbatim inside SHEEP_APP between `// >>> copied from wander, unchanged:
+swarm-engine` and `// <<< end of swarm-engine`; the board, its walls, the dog, the fold and the steady shepherd stay in
+SHEEP_APP's `SWARM`. `tests/swarm-sync.mjs` (and the "Swarm sync" workflow, on every PR and weekly) fails when the copy
+drifts from wander's main. Wander checked the engine against its Python Vicsek model (VSK run 3: the same model to
+1.3 × 10⁻¹⁴ after 200 steps, no trigonometric call). Measured here: Shepherd before and after, 200 rounds and 301,694 steps
+in Node from the same seeds, every place, heading, dog and count bit for bit the same; in the page the five levels' median
+pars unchanged (33.0, 49.5, 47.2, 30.9, 38.3 s), a played round penned 16 of 16, no trigonometric call, no page error.
