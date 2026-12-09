@@ -71979,6 +71979,12 @@ function makeRing(strip){
        window is what P and the bar give: the focus's neighbours a pitch apart, the chips out to the ends, the rest round the turn.) */
     // A CHIP PART SHOWN IS SHOWN (Dec 8: "The buttons are being hidden if they are not fully visible"): a chip is off only once the
     // whole of it is past the bar's end; one standing across the end shows the part that is in.
+    /* A FEW CHIPS STAND IN A ROW (Dec 8: "proceed with your recommendations", after part 7 found block builder's Remove gone): on a turn of n
+       chips the one opposite the focus sits at the horizon, with no slope, so a bar of four lost one round the back (the board row's rule
+       of the same day, which stands its tiles as one even row when they fit, did not reach this ring). While the chips fit side by side they
+       stand as one even row, centred, nothing to turn, as draw's and 3d's bars and the row of boards do; past that the Cauchy's ring. */
+    if (n * ITEM <= W){ const x0 = mid - (n - 1) * ITEM / 2;
+      btns.forEach((b, k) => { b.style.display = ''; b.style.left = (x0 + k * ITEM) + 'px'; b.style.zIndex = '100'; }); return; }
     const P = ITEM / Math.tan(Math.PI / Math.max(2, n)), edge = W / 2 + chipW / 2;
     geo = { mid, P, n };
     strip.style.pointerEvents = 'auto';   // (A DRAG BESIDE THE BUTTONS TURNS THE BAR)

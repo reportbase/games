@@ -191,12 +191,13 @@ try {
     const bar = await page.evaluate(() => { const C = [...document.querySelectorAll('#gameBar > .tchip')], rs = C.map(c => c.getBoundingClientRect()), lo = Math.max(...rs.map(r => r.bottom));
       return { shut: document.body.classList.contains('bb-collapsed'), shown: C.length > 0 && rs.every(r => r.height > 0), atBottom: innerHeight - lo <= 24, words: C.some(c => /[A-Za-z]/.test(c.innerText)), n: C.length, oneRow: rs.every(r => Math.abs((r.top + r.bottom) / 2 - (rs[0].top + rs[0].bottom) / 2) < 2) }; });   // (centres: always a ring since Nov 28, the chips shrinking toward the ends)   // (the dots are away when the row has nothing: the block builder puts nothing there now)
     const row0 = await row(), padKeys = await page.evaluate(() => [...document.querySelectorAll('#playPad button')].map(b => b.dataset.key).join());
+    // (Dec 8: four chips fit side by side at full width, so they stand in an even row there, none lost round the back of the turn)
     // (Nov 26: "It should still use the fisheye wrap around.": on a screen 150px wide the games toolbar's ring takes over: the chips on one line,
     //  fewer of them shown at once, the strip taking the drag that turns it; since Nov 27, "Use this in the games bar", the ring read from one
     //  vantage: the chips shrink toward the ends, so one line is their centres, and they are not all one size)
     const vp = page.viewportSize(); await page.setViewportSize({ width: 150, height: vp.height }); await drawn(page, 400);
     const wrap = await page.evaluate(() => { const g = document.getElementById('gameBar'), C = [...g.querySelectorAll(':scope > .tchip')].filter(c => c.style.display !== 'none'), rs = C.map(c => c.getBoundingClientRect());
-      return g.style.pointerEvents === 'auto' && C.length < 4 && C.length > 0 && rs.every(r => r.left >= -24 && r.right <= innerWidth + 24) && rs.every(r => Math.abs((r.top + r.bottom) / 2 - (rs[0].top + rs[0].bottom) / 2) < 2) && rs.some(r => r.width < rs[0].width - 1 || r.width > rs[0].width + 1); });
+      return g.style.pointerEvents === 'auto' && C.length < 4 && C.length > 0 && rs.every(r => r.right > 0 && r.left < innerWidth) && rs.every(r => Math.abs((r.top + r.bottom) / 2 - (rs[0].top + rs[0].bottom) / 2) < 2); });   // (no chip shrunk since Dec 7's Cauchy ring: "Nothing is shrunk: the lens spaces"; one standing across the bar's end is shown, Dec 8, #403)
     await page.setViewportSize(vp); await drawn(page, 400); await page.evaluate(() => window.__settle && window.__settle());
     await tile('Set blue'); await drawn(page, 300);
     const t1 = await gs(), row1 = await row();

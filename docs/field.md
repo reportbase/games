@@ -946,6 +946,13 @@ or tilt under the finger stays under it (`bbDragAt`, `yawRingGeo(z, down, n).cAt
 in one even row centred at 640; on a phone the heading's marks are 60 to 62 px apart at the middle and a 60 px drag moved the heading a mark; no
 page errors. The smoke check "bottom row a ring" is now "bottom row, even when it fits" (part 3).
 
+**A few chips stand in a row** (Dec 8 2026: "proceed with your recommendations", after part 7's block builder check found its Remove chip gone,
+on main as well). On the Cauchy a ring of n chips lays chip k at the turn (k − f)·π/n, so the chip opposite the focus stands at the horizon with
+no slope and is not drawn: block builder's four tools showed three, Remove round the back. The row of boards had been given the rule for this the
+same day (its tiles stand in one even row when they fit); `makeRing` had not. Now it does: while the chips fit side by side (n × the item's
+extent within the bar) they stand in one even row, centred, the band taking no press, nothing to turn; past that the Cauchy's ring as before.
+Measured in a probe: block builder's four chips at 504, 576, 648, 720 px, all shown, at 1280 px.
+
 **The tilt and turn rings are gone** (Dec 8 2026: "Remove the tilt and rotation bars in games.html"). `#yawZone`, the ring of headings across
 the top, and `#tiltZone`, the ring of tilts up the left edge, are taken out of the page with everything that was theirs: their handlers and
 levers (`__yawLever`, `__tiltLever`), their measures (`YAW_STEP`, `TILT_STEP`, `yawRingGeo`), the marks `updateStripMarkers` laid on them
