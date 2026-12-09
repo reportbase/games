@@ -2546,3 +2546,32 @@ which took the press away, so the mallet stopped following the finger until it w
 place for 20 s while the pointer went round the table). Now a press is the game's for as long as a real-time drag is under way (`keepsPress`,
 true while `DRAG.rt`: pool hockey's mallet, the tilt table's, gravity wells' and avalanche's tilt, the slingshot's pull); every other press in the
 pool games is still the field's long press. The smoke check now also rests the finger past the long press and moves it on, the mallet following.
+
+## Shepherd: the swarm, held as pairs (Dec 9)
+
+Tom, Dec 9: "Make a game that uses the swarm and  trig free swarm engine", after wander's VSK run (`plans/vsk-plan.md` there:
+the Vicsek flock with each heading held as a pair and the noise a turn composed by tangent addition, the same model as the
+paper's angles to 3 × 10⁻¹⁶ a step and no trigonometric call in 3.65 × 10⁹ particle-steps). `SHEEP_APP` (`?app=shepherd`),
+after Whack-a-mole.
+
+- **The game.** A meadow, a fold against one edge, a flock; you are the dog. A press or a drag on the board you are playing
+  sends the dog toward the finger (`claimsPan`, `onPan`, `AIM`; `claimMargin` 0.05), at most `dogV` a step. A sheep within
+  the dog's reach turns away from it, and every sheep turns with the free sheep it can see and wanders a little. Pen the whole
+  flock in two minutes (`ROUND_T`). Within par ★★★, within 1.5 × par ★★, any sheep in ★. Best: the quickest whole flock on
+  each board (`shepherd.best`).
+- **The swarm** (`SWARM` inside the app): Vicsek's rule in pairs. The neighbours' pairs are summed with the sheep's own, the
+  dog's push added (the pair away from the dog times the neighbour count over the distance), the sum divided once by its
+  length, and the noise pair composed as (cp − sq, cq + sp). The noise's bound is written by the level as a slope `k`, so its
+  pair is (1, k)/√(1 + k²) and no cosine is asked for. The noise is drawn uniform in its sector by rejection from the bound's
+  box, with one cross product. Walls reflect a sheep by its pair's sign. The drawing sets a sheep's face ahead of the body
+  along its pair; in a recording, along the step between two frames, which is the pair times the speed. A probe that
+  wrapped Math's functions counted no sin, cos, tan, atan, atan2, asin or acos through a level-5 round, its recording and
+  its drawing.
+- **The steady shepherd** is Strömbom's rule (Strömbom et al. 2014): collect the farthest stray when it is farther than
+  `gather` √(free sheep) from the flock's middle, otherwise drive from behind the flock on the line from the fold. A board
+  is kept only if it pens the whole flock in the round; else the next of eight seeds is tried (`meadow(idx, lv, try)`). Its
+  time is par, and its round, recorded every second step, is what a board no one plays shows (`shown`, `BOARD_KIT.frameAt`),
+  computed in the boards' share of time (`boardSoon`, `BOARD_KIT.budget(8)`).
+- **Measured** in the page, 30 boards a level: every board kept. Median pars were 33.0, 49.5, 47.2, 30.9 and 38.3 s, and
+  5 to 9 ms went to a board's round and recording. A round driven by the steady rule through `AIM` on the page's clock
+  penned 16 of 16 in 25.1 s against par 43.6, with no page error. No smoke check was added (a probe only, Nov 21's rule).
