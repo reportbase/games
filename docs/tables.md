@@ -2538,6 +2538,33 @@ Asked: "the difficulty level should adjust the number of balls and size of the h
 Easy near the middle is few balls and wide holes and Hard far out a large crowd and narrow ones. Part 5's avalanche check reads the balls and
 the hole size at levels 1, 3 and 5.
 
+### Demolition (Dec 11)
+Of the physics engines wander could write as it wrote pool, "what about explosions", "how about destruction", then "what would create a game
+application" and "yes, build demolition". A game of its own (`DEMOLITION_APP`, `?app=demolition`, MATCH `demolition`, pre `x`, best `dm:`) on
+two additions to wander's `pool-engine.js` made for it (wander's DEM run, `plans/dem-plan.md`; copied here verbatim): the split rule
+(`breakUp`: a ball marked `brk` and jolted past `RATIO.breakV`·√(GR) by one contact or by a blast splits into two to five pieces whose volumes add
+to its own, a few big and many small, flying apart with its momentum) and the blast ring (`charge`, `blastStep`: a ring growing as t^(2/5), each
+ball it reaches pushed outward along its own direction from the charge).
+- The building (`rackDm`): blocks a ball across, packed in offset rows a little right of the table's middle, 3×3 at level 1 to 5×5 at level 5
+  (`DM_DIMS`), each block's colour from the board's number; from level 3 one to three are steel (`DM_STEEL`: the black, `fixed`, never breaking, the
+  blocks behind them sheltered). The table has no pockets (`withTable({ pockets: 'none' })`, the carom table's look, `bare`).
+- A tap on the cloth sets a charge off there (`dmAim` marks the place, `dmFire` sets it off on the tap's end or a held press's lift, so a drag lays
+  one charge, not a string); its ring is drawn orange as it grows, a dark mark where it went off, the place a held press will use gold. Every
+  charge counts.
+- The game's own rules (`dmFrame`), so a board never holds hundreds of pieces: a piece under `DM_RUB` (0.7) of a ball's radius is rubble and breaks no
+  more; one under `DM_DUST` (0.4) is dust and leaves the table. A piece wears its block's colour (`face`, from the engine's `from`). The board is
+  down when nothing of rubble's size or more stands (`dmStanding`, steel aside); the end says how many charges and how long.
+- Par is the steady hand's count on that board (`dmBot`: when everything is still, a charge on the standing block with the most standing mass
+  within three radii; `dmPlay`, `dmAuto`, 56 ms at level 1 and 260 ms at level 5 in the probe), taken from the board's recording when that is made
+  (`dmRecGen`) or worked out when the board is finished first. Measured on four boards a level in Node first: 2 to 6 charges at level 1, 5 to 6 at
+  level 3, 6 to 9 at level 5. Three stars at par or fewer, two within two of it, one for bringing it down.
+- A board no one plays shows the steady hand's first 20 s (`dmRecGen`, `recCap` 12): the frames are as long as the last ball list, a piece's
+  place NaN before it is made, and no trails. Its own row: build again, pause and go on, the next board.
+- Checked with a probe (not added to the smoke test): the three racks by level (9, 16 with one steel, 25 with two: a draw of steel can land on one
+  already steel), the steady hand bringing levels 1 and 5 down, a real click on the building setting a charge off (12 blocks to 94 entries, 7 still
+  standing after 2.6 s), the ring drawn mid-blast, the row, a recording made, and no page error; screenshots. The engine copy checked with
+  `tests/pool-sync.mjs` against wander's `main`.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still
