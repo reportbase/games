@@ -2314,6 +2314,16 @@ p99 0.0007, 3 over 0.1), all 15 challenges' reference shots solve, no page error
 in the last place (wander's 15 reference shots at most 3 × 10⁻¹⁵ of a table, its break 7 × 10⁻¹¹), and each board sets the next table
 written. Not checked: the smoke test's parts.
 
+**One path per pair at the tick's edge** (Dec 11; wander's EOS run 1, its E1, and Tom: "yes, do the engine fix"). Each ball of a pair finds
+the moment of contact in its own frame; where it falls on the tick's edge (τ = tick) the two roundings could fall either side, one ball met
+exactly and the other as an overlap, pushed along two lines (in wander's densest hard-disc fluid, one contact in 2.7 million lost 2.8e−5 of
+its pair's energy). Wander's `respond` now takes a `want`, the pair's first ball's path, which the second takes only where its own rounding
+would differ; every other contact is as before. The copy here follows it (`node tests/pool-sync.mjs` passes against wander's `main`).
+In wander the reference shots' records are identical and the scale test bit for bit. `tools/bake-pool.mjs` was run again, as an engine
+change asks: on the old engine and the new one it bakes the same 80 games, so the fix moves none of them. 23 of the 80 differed from those
+in `main`, and the old engine baked the same 23, so they had been stale since PSV's change of Dec 9 (not baked again then); the new bake is
+kept. Not checked: the smoke test's parts.
+
 ### A board left plays itself again (5 Dec 2026)
 Tom, of Domino chains: "When I move to another board, the old board does not reset to auto play", then "All pool games do this". A board with a
 game (`GAMES`) showed that game for as long as it was kept, so a board you had played stood still where you left it, the cue held, the tray half
