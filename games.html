@@ -58342,6 +58342,11 @@ const RATIO = {
     pock: 0.85 / TOP0.R, sideOff: 0.2 / TOP0.R,
     // games' crowded tables (Nov 29): the grid's cell past the widest pair's reach, of the widest ball
     cellPad: 0.05 / TOP0.R,
+    // breaking and blasting (11 Dec 2026, DEM, plans/dem-plan.md): a breakable ball splits when one contact changes its speed by more
+    // than `breakV` of √(GR); a piece under `minFrag` of R is dust and leaves the table; the pieces fly apart at `splitV` of the speed
+    // change; a charge's ring has the reach `blastA` R at one time unit √(R/G) for a charge of size 1, the gas behind it moving at
+    // `blastFlow` of the ring's speed (2/(γ + 1), γ = 1.4), no ball pushed faster than `blastMax` √(GR); the ring stops past `blastEnd` R
+    breakV: 2.2, minFrag: 0.22, splitV: 0.35, blastA: 4, blastFlow: 0.833, blastMax: 7, blastEnd: 14,
 };
 let R, G, R_TIP, LX, LZ, FRAME, SUB, MU, MU_S, MU_SP, E_BALL, E_TABLE, MU_TIP, CUSH_H, EPS, BOUNCE, HEAD, E_RAIL, MU_RAIL, POCK;
 let ABS_SLIP = false;   // X1b: the slip threshold left an absolute amount (10⁻¹² units a second), for the scale test only
@@ -58523,6 +58528,9 @@ function meet(A, Bb, log, touch) {   // touch: the event integrator (EVT) calls 
             A.wx += ft.ua[0]; A.wz += ft.ua[2]; Bb.wx += ft.ub[0]; Bb.wz += ft.ub[2];
             A.x += ft.ax * ra.tau; A.z += ft.az * ra.tau; Bb.x += ft.bx * rb.tau; Bb.z += ft.bz * rb.tau;   // moved with it since contact
         }
+        // a breakable ball (DEM) keeps the largest change one contact made to its speed, for `breakUp` to read between ticks
+        if (A.brk && ra.hit) A.jolt = Math.max(A.jolt || 0, Math.hypot(ra.du[0], ra.du[1]) * A.r);
+        if (Bb.brk && rb.hit) Bb.jolt = Math.max(Bb.jolt || 0, Math.hypot(rb.du[0], rb.du[1]) * Bb.r);
     }
 }
 // ══ a contact with a ball off the cloth (a jump): the pair reads h + v = (r_a + r_b)/d with d through the air, height
@@ -58647,6 +58655,64 @@ function own(B, h, onSink, onRail) {
             b.x += b.vx * tau; b.z += b.vz * tau;
         }
     }
+}
+
+/* ══ BREAKING AND BLASTING (11 Dec 2026, DEM, plans/dem-plan.md; Tom: "yes, build demolition", for the games page's Demolition).
+   Two additions, each read from the pair, with no angle and no trigonometric call, and each a ratio of the top (RATIO), so a
+   table scaled by k breaks and blasts the same.
+   The split rule: a ball marked `brk` keeps the largest speed change a contact gave it (`jolt`, set in meet). `breakUp(B, rnd)`,
+   called between ticks, splits each one jolted past RATIO.breakV·√(GR) into pieces whose volumes add to its own (Σr³ = r³),
+   the shares drawn heavy-tailed (u^(1/b), b = 0.53, the belt's exponent, CAS run 1: a few big pieces and many small), a piece
+   under RATIO.minFrag·R dust that leaves the table (its share of the mass with it). Each piece leaves along an even direction,
+   drawn as a pair (a point of the square inside the unit circle, scaled to length 1: no angle), at RATIO.splitV of the jolt,
+   less the mass-weighted mean of those kicks, so the pieces carry the ball's own momentum and no more. A piece is `brk` too if
+   it is still larger than two dust grains, so rubble breaks again.
+   The blast ring: `charge(x, z, e)` makes a charge of size e (a pure number); `blastStep(B, c, h)` grows its ring by
+   Sedov–Taylor, ρ = RATIO.blastA·R·e^(1/5)·(t/√(R/G))^(2/5) (TAY run 1: R ∝ t^(2/5) found in Taylor's own frames to −4.75%
+   in the constant), and a ball the ring reaches for the first time is pushed out along its pair from the charge at the gas's
+   speed behind the front, RATIO.blastFlow·dρ/dt (dρ/dt = (2/5)·ρ/t), times R/r (a push on its face, its mass as r³), capped at
+   RATIO.blastMax·√(GR), and jolted by it. The ring ends past RATIO.blastEnd·R. ══ */
+const DUST_B = 0.53;
+function evenPair(rnd) { for (;;) { const x = 2 * rnd() - 1, z = 2 * rnd() - 1, q = x * x + z * z; if (q > 1e-6 && q <= 1) { const l = Math.sqrt(q); return [x / l, z / l]; } } }
+function breakUp(B, rnd, onBreak) {
+    const lim = RATIO.breakV * Math.sqrt(G * R), dust = RATIO.minFrag * R, made = [];
+    for (const b of B) {
+        if (!b.brk || b.sunk || !(b.jolt > lim)) { b.jolt = 0; continue; }
+        const k = 2 + Math.floor(rnd() * 4), w = []; let sw = 0;
+        for (let i = 0; i < k; i++) { const x = Math.pow(1 - rnd(), 1 / DUST_B) + 1e-3; w.push(x); sw += x; }
+        const P = [];
+        for (let i = 0; i < k; i++) { const r = b.r * Math.cbrt(w[i] / sw); if (r >= dust) P.push({ r, m: b.m * (r / b.r) ** 3, u: evenPair(rnd) }); }
+        const vx0 = b.vx, vz0 = b.vz; b.sunk = true; b.broke = true; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0;
+        if (!P.length) { onBreak && onBreak(b, []); continue; }
+        const kick = RATIO.splitV * b.jolt; let M = 0, mx = 0, mz = 0;
+        for (const p of P) { M += p.m; mx += p.m * p.u[0] * kick; mz += p.m * p.u[1] * kick; }
+        mx /= M; mz /= M;
+        const pieces = P.map(p => {
+            const q = { ...ballOf(b.n, b.x + p.u[0] * (b.r - p.r), b.z + p.u[1] * (b.r - p.r)), r: p.r, m: p.m, col: b.col, brk: p.r >= 2 * dust, jolt: 0, piece: true, from: b.from || b };
+            q.vx = vx0 + p.u[0] * kick - mx; q.vz = vz0 + p.u[1] * kick - mz; return q;
+        });
+        made.push(...pieces); onBreak && onBreak(b, pieces);
+    }
+    for (const q of made) B.push(q);
+    return made;
+}
+const charge = (x, z, e = 1) => ({ x, z, e, t: 0, rho: 0, done: false, hit: new Set() });
+function blastStep(B, c, h) {
+    if (c.done) return c;
+    const T = Math.sqrt(R / G); c.t += h;
+    c.rho = RATIO.blastA * R * Math.pow(c.e, 0.2) * Math.pow(c.t / T, 0.4);
+    const front = 0.4 * c.rho / c.t, cap = RATIO.blastMax * Math.sqrt(G * R);
+    for (const b of B) {
+        if (b.sunk || b.fixed || c.hit.has(b) || (b.from && c.hit.has(b.from))) continue;   // a piece of a ball the ring has passed is behind it
+        const dx = b.x - c.x, dz = b.z - c.z, d = Math.sqrt(dx * dx + dz * dz);
+        if (d > c.rho + b.r) continue;
+        c.hit.add(b);
+        const v = Math.min(cap, RATIO.blastFlow * front * R / b.r), u = d > 0 ? [dx / d, dz / d] : [1, 0];
+        b.vx += v * u[0]; b.vz += v * u[1];
+        if (b.brk) b.jolt = Math.max(b.jolt || 0, v);
+    }
+    if (c.rho > RATIO.blastEnd * R) c.done = true;
+    return c;
 }
 
 /* ══ EVENTS: the same physics placed at its moments (4 Dec 2026, EVT, plans/evt-plan.md; Tom: "proceed", after PEB found the
@@ -59997,6 +60063,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     avalanche: { key: 'avalanche', pre: 'v', best: 'av:', games: new Map(), rack: i => rackAv(i), cue: CUE0, fresh: () => avNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => avTitle(g),
                 sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => avRecGen(i), recCap: 24, live: g => avLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy), playOn: true,
                 holes: B => ttLayoutOf(B).holes, app: null },   // (avalanche: crowd pool's balls poured into gold holes by tilting, Dec 7)
+    demolition: { key: 'demolition', pre: 'x', best: 'dm:', games: new Map(), rack: i => rackDm(i), cue: CUE0, fresh: () => dmNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => dmTitle(g),
+                sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => dmRecGen(i), recCap: 12, live: g => dmLive(g), aim: (g, u, v, xy) => dmAim(g, u, v, xy),
+                aimEnd: g => dmFire(g), holes: () => [], app: null },   // (demolition: a building brought down by charges, the engine's split rule and blast ring, Dec 11)
     sling:    { key: 'sling', pre: 'g', best: 'gs:', games: new Map(), rack: i => rackSling(i), cue: CUE0, fresh: () => slNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => slTitle(g),
                 sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => slRecGen(i), recCap: 60, live: g => slLive(g), aim: (g, u, v, xy) => slAim1(g, u, v, xy),
                 aimEnd: g => slLetGo(g), holes: B => ttLayoutOf(B).holes, app: null },   // (the slingshot: gravity wells' board, the balls thrown past the wells, Dec 6)
@@ -60920,6 +60989,134 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       : !N.started ? 'press on the table to tilt it toward your finger: pour the crowd into the gold holes and keep it out of the black'
       : 'gold ' + N.gold + ' · black ' + N.black + ' · ' + g.balls.filter(q => !q.sunk).length + ' left · ' + avClock(N.t) + (N.paused ? ' · paused' : ''))
       + ' · par ' + avPar(g) + (b ? ' · best ' + starStr(b) : '');
+  }
+  /* DEMOLITION (Dec 11: of the physics engines wander could write as it wrote pool, "what about explosions", "how about destruction", then
+     "what would create a game application" and "yes, build demolition"): a building of blocks stands on a table with no pockets, and you bring
+     it down with charges. A tap on the cloth sets a charge off there; a press held and moved places it where it is let go. Its ring grows as a
+     strong blast's does (the engine's `charge` and `blastStep`: the reach as t^(2/5), Sedov and Taylor, the gas behind it pushing each block it
+     passes outward), and a block jolted hard enough by the ring or by another block breaks (`breakUp`: pieces whose volumes add to its own, a few
+     big and many small, flying apart with its momentum). Breaking and blasting are wander's, carried here in the engine's verbatim copy; the
+     game's own rules are three: a piece under `DM_RUB` of a ball's radius is rubble and breaks no more, one under `DM_DUST` is dust and leaves
+     the table (so a board never holds hundreds of pieces), and steel blocks (from level 3, the black ones) neither break nor move, sheltering
+     what stands behind them. The board is down when no block or piece of rubble's size or more is left standing; the score is the charges it
+     took. PAR is a steady hand's count on the board (`dmBot`: when everything is still, a charge where the most standing mass lies within three
+     radii), worked out as its recording is made (`dmRecGen`, `onRec`), or, if the board is finished first, then. Three stars at par or fewer,
+     two within two of it, one for bringing it down at all. The level (the ring's and the Difficulty's) sets the building's size and its steel. */
+  const DM_DIMS = [[3, 3], [3, 4], [4, 4], [4, 5], [5, 5]], DM_STEEL = [0, 0, 1, 2, 3], DM_E = 2, DM_RUB = 0.7, DM_DUST = 0.4, DM_STILL = 0.3,
+        DM_REC_T = 20, DM_AUTO_T = 120, DM_PARS = new Map();
+  // the building: blocks packed in offset rows a little right of the table's middle, each its colour by the board's number; from level 3 some steel
+  function rackDm(idx, lvIn){
+    const lv = ttLv(lvIn || levelAt(idx || 0)), [a, b] = DM_DIMS[lv - 1], sp = 2 * R + 0.002, B = [], rnd = rng((idx || 0) * 7919 + 4099);
+    for (let i = 0; i < a; i++) for (let j = 0; j < b; j++){ let face = 1 + Math.floor(rnd() * 14); if (face >= 8) face++;   // (8, the black, is steel's)
+      B.push({ ...ballOf(B.length + 1, (i - (a - 1) / 2) * sp * 0.866 + 2, (j - (b - 1) / 2) * sp + (i % 2 ? R : 0) - R / 2), brk: true, face, col: COLS[face], stripe: face >= 9, dm: idx || 0, tlv: lv }); }
+    for (let k = 0; k < DM_STEEL[lv - 1]; k++){ const q = B[Math.floor(rnd() * B.length)]; if (q.steel) continue; Object.assign(q, { brk: false, fixed: true, steel: true, face: 8, col: COLS[8], stripe: false }); }
+    return B;
+  }
+  const dmNew = () => Object.assign(ttNew(), { C: [], charges: 0, pend: null, rnd: null });
+  const dmKey = g => 'dm:' + g.idx + '@' + g.lv;
+  const dmStanding = B => B.filter(b => !b.sunk && !b.steel && b.r >= DM_RUB * R);
+  const dmStill = (B, C) => C.every(c => c.done) && B.every(b => b.sunk || b.vx * b.vx + b.vz * b.vz < DM_STILL * DM_STILL);
+  // one frame: every ring grown, the engine's `own` and `pairs` a tick at a time on a table with no pockets, then the blocks jolted past
+  // breaking broken; a new piece is rubble (breaks no more) or dust (gone) by its size
+  function dmFrame(B, C, rnd, onHit){
+    const s0 = SLOPE; SLOPE = [0, 0]; let made = [];
+    try { withTable({ pockets: 'none' }, () => {
+      const h = FRAME / SUB;
+      for (let s = 0; s < SUB; s++){
+        for (const c of C) blastStep(B, c, h);
+        own(B, h, null, b => { if (onHit) onHit('rail', Math.hypot(b.vx, b.vz)); });
+        pairs(B, (A, Bb) => { if (onHit) onHit('ball', Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz)); });
+      }
+      made = breakUp(B, rnd);
+      for (const q of made){ q.face = q.from.face; q.stripe = q.from.stripe;   // (a piece wears its block's colour: the engine's pieces carry only `col`)
+        if (q.r < DM_DUST * R){ q.sunk = true; q.dust = true; } else if (q.r < DM_RUB * R) q.brk = false; }
+    }); } finally { SLOPE = s0; }
+    return made;
+  }
+  // the steady hand: a charge on the standing block with the most standing mass within three radii of it, nearer counting more
+  function dmBot(B){
+    const S = dmStanding(B); let best = null, bs = -1;
+    for (const p of S){ let sc = 0; for (const q of S){ const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 3 * R) sc += (q.r / R) ** 3 * (1 - d / (3 * R)); } if (sc > bs){ bs = sc; best = p; } }
+    return best ? [best.x, best.z] : null;
+  }
+  // the steady hand's whole game, a generator a frame at a time (`rec`: the frames kept for a board no one plays, the first DM_REC_T seconds)
+  function* dmPlay(idx, lv, rec){
+    const B0 = rackDm(idx, lv), B = B0.map(b => ({ ...b })), C = [], rnd = rng((idx || 0) * 31 + 7), frames = [];
+    let charges = 0, f = 0; const snap = () => { const a = new Array(2 * B.length); B.forEach((b, k) => { a[2 * k] = b.sunk ? NaN : b.x; a[2 * k + 1] = b.sunk ? NaN : b.z; }); return a; };
+    if (rec) frames.push(snap());
+    while (dmStanding(B).length && f < DM_AUTO_T * 60){
+      if (dmStill(B, C)){ const p = dmBot(B); if (!p) break; C.push(charge(p[0], p[1], DM_E)); charges++; }
+      dmFrame(B, C, rnd, null); f++;
+      if (rec && f <= DM_REC_T * 60) frames.push(snap());
+      if (f % 6 === 5) yield;
+    }
+    return { B0, B, charges, frames, done: !dmStanding(B).length };
+  }
+  function dmAuto(idx, lv){ const it = dmPlay(idx, lv, false); let s; do { s = it.next(); } while (!s.done); return s.value; }
+  const dmParSet = (idx, lv, n) => { DM_PARS.set(pkey(idx || 0, ttLv(lv)), Math.max(1, n)); if (DM_PARS.size > 400) DM_PARS.delete(DM_PARS.keys().next().value); };
+  const dmParKnown = g => DM_PARS.get(pkey(g.idx || 0, ttLv(g.lv)));
+  const dmPar = g => { let p = dmParKnown(g); if (p == null){ dmParSet(g.idx, g.lv, dmAuto(g.idx || 0, ttLv(g.lv)).charges); p = dmParKnown(g); } return p; };
+  // a board no one plays: the steady hand's game, its first seconds kept (the pieces it makes are drawn from where they break; before, not at all)
+  function* dmRecGen(idx){
+    const lv = ttLv(levelAt(idx)), d = yield* dmPlay(idx, lv, true);
+    if (d.done) dmParSet(idx, lv, d.charges);
+    const n = d.B.length, frames = d.frames.map(a => { const f = new Float32Array(2 * n).fill(NaN); for (let k = 0; k < a.length; k++) f[k] = a[k]; return f; }), heights = frames.map(() => new Float32Array(n));
+    const S = d.B.map(b => ({ ...b, sunk: false }));   // (every block and piece the game made, in the order made)
+    return { S: { ch: null, name: 'demolition', B: S, nine: true, kind: 'demolition', lv }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: d.B }, shots: d.charges, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
+  }
+  function dmDone(g){
+    const N = g.nine; N.over = 1; const par = dmPar(g);
+    N.said = 'down with ' + N.charges + (N.charges === 1 ? ' charge' : ' charges') + ' in ' + avClock(N.t);
+    if (!g.auto){ N.stars = N.charges <= par ? 3 : N.charges <= par + 2 ? 2 : 1; const k = dmKey(g); if (!(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } touch(); }
+  }
+  const dmBoom = e => { try { knock(Math.min(1, 0.6 + 0.1 * e), { f: 140, q: 0.6, nd: 0.4, tone: 48, td: 0.45, mix: 0.75 }); knock(0.35, { f: 1800, q: 1.2, nd: 0.08 }, 0.02); } catch {} };
+  function dmLive(g){
+    const N = g.nine, now = performance.now();
+    if (!N.started || N.paused){ N.last = now; return; }
+    N.acc += Math.min(0.1, N.last ? (now - N.last) / 1000 : 0); N.last = now;
+    if (!N.rnd) N.rnd = rng((g.idx || 0) * 31 + 7 + 977 * (N.game || 0));
+    const hit = (kind, w) => { if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
+    while (N.acc >= FRAME){ N.acc -= FRAME; if (!N.over) N.t += FRAME;
+      const was = g.balls.map(b => [b.x, b.z]);
+      const made = dmFrame(g.balls, N.C, N.rnd, hit);
+      g.balls.forEach((b, i) => { if (i < was.length && !b.sunk) g.rot[i] = roll(g.rot[i], (b.x - was[i][0]) * R / b.r, (b.z - was[i][1]) * R / b.r); });
+      for (const q of made) g.rot.push(rotStart(g.idx || 0, q.face || q.n));
+      N.C = N.C.filter(c => !c.done || N.t - c.at < 0.4);
+      if (!N.over && !dmStanding(g.balls).length) dmDone(g);
+    }
+    try { window.fieldWake && window.fieldWake(); } catch {}
+  }
+  // a press puts the charge's mark under the finger; let go (or a tap), it goes off there
+  function dmAim(g, u, v, xy){
+    let at = u != null ? { u, v } : null; if (!at && xy){ try { at = window.FIELD_WORLD.uvFree(xy[0], xy[1]); } catch {} } if (!at) return;
+    const [x, z] = toTable(at.u, at.v); if (Math.abs(x) > LX / 2 || Math.abs(z) > LZ / 2) return;
+    g.nine.pend = [x, z]; touch();
+  }
+  function dmFire(g){
+    const N = g.nine, p = N.pend; N.pend = null; if (!p || N.over || N.paused) return touch();
+    if (!N.started){ N.started = true; N.last = performance.now(); }
+    const c = charge(p[0], p[1], DM_E); c.at = N.t; N.C.push(c); N.charges++; dmBoom(DM_E); touch();
+  }
+  function dmTitle(g){
+    const N = g.nine, b = BEST[dmKey(g)], par = dmParKnown(g), up = dmStanding(g.balls).length;
+    return 'Demolition — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.said + '; the menu or ↻ builds it again'
+      : !N.started ? 'tap the cloth to set a charge off there: bring the building down with as few as you can; the black blocks are steel'
+      : N.charges + (N.charges === 1 ? ' charge' : ' charges') + ' · ' + up + ' still standing' + (N.paused ? ' · paused' : ''))
+      + (par != null ? ' · par ' + par : '') + (b ? ' · best ' + starStr(b) : '');
+  }
+  // its own row: build this board again, pause and go on, the next board along
+  function dmTiles(g){
+    const N = g.nine;
+    return [{ glyph: '↻', value: 'Build this board again', label: 'again' },
+      { glyph: N.paused ? '⏵' : '⏸', value: N.paused ? 'Go on' : 'Pause', label: N.paused ? 'go on' : 'pause', dim: !N.started || !!N.over, bg: N.paused ? '#7a5a1e' : null },
+      { glyph: '⏭', value: 'The next board', label: 'next' }];
+  }
+  function dmTile(g, i){
+    const N = g.nine, k = dmTiles(g)[i]; if (!k) return false;
+    if (k.label === 'again'){ if (LIVE) restart(LIVE.c, LIVE.r); else return false; }
+    else if (k.label === 'pause' || k.label === 'go on'){ if (!N.started || N.over) return false; N.paused = !N.paused; N.last = performance.now(); }
+    else if (k.label === 'next') return nextBoardOf(g);
+    touch(); try { window.fieldWake && window.fieldWake(); } catch {} return true;
   }
   const strKey = g => 's14:' + g.idx + '@' + g.lv;
   function strRerack(g){
@@ -62046,7 +62243,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (g.rp) return rpView(g);
     let pos = g.balls.map(b => b.sunk ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [b.x, b.z, b.ditch ? BWL_SINK : b.cup != null ? TT_SIT : 0]);   // (the tilt table: a ball in a hole sits in it, `cup`, Dec 6)   // (domino chains: a ball in the tray is drawn on the rail)   // (bowling: a ball in the ditch lies sunk in it)
     if (g.nine && g.nine.kind === 'avalanche') pos = pos.map((p, i) => p || avFallPos(g.balls[i], g.nine.t));   // (avalanche: a ball falling into its hole)
-    if (g.nine && g.nine.rt) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, av: g.nine.kind === 'avalanche' ? { t: g.nine.t, flash: g.nine.flash || [], over: g.nine.over, started: g.nine.started } : null, slPath: g.nine.sl ? slPreview(g) : null, slTrue: g.nine.sl ? slTruePath(g) : null, slCue: g.nine.sl ? slCueOf(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
+    if (g.nine && g.nine.rt) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, av: g.nine.kind === 'avalanche' ? { t: g.nine.t, flash: g.nine.flash || [], over: g.nine.over, started: g.nine.started } : null, dm: g.nine.kind === 'demolition' ? { C: g.nine.C, pend: g.nine.pend } : null, slPath: g.nine.sl ? slPreview(g) : null, slTrue: g.nine.sl ? slTruePath(g) : null, slCue: g.nine.sl ? slCueOf(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
     if (g.anim){
       const an = g.anim, fr = an.s.frames, el = (performance.now() - an.t0) / 1000, k = Math.min(fr.length - 1, Math.floor(el * 60));
       soundsTo(an, el);
@@ -62073,7 +62270,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
           on shows it, over the throw's own time (at most 6 s), worked out once a throw and kept with it) */
       let slTrueW = null; if (TH && SL_TRUE){ const ko = k * 60 / s.hz, th = TH.find(q => q.f1 > ko);
         if (th && th.vx != null){ if (!th.tp) th.tp = slTrue(ttLayoutOf(B), th.x0, th.z0, th.vx, th.vz, Math.min(6, (th.f1 - th.f0) / 60), 4); slTrueW = th.tp; } }
-      return { B, pos: B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], 0]), ch: null, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: TH ? null : { fr: s.frames, k, hz: s.hz }, slPath, slTrue: slTrueW }; }
+      return { B, pos: B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], 0]), ch: null, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: TH || R.S.kind === 'demolition' ? null : { fr: s.frames, k, hz: s.hz }, slPath, slTrue: slTrueW }; }
     if (t < AIM_T){ const o = R.shot, tip = { x: o.tip[0], y: o.tip[1] };
       return { B, pos: B.map(b => [b.x, b.z, 0]), ch: R.S.ch, lv: R.S.lv, rot: B.map((_, i) => R.rots[0].subarray(4 * i, 4 * i + 4)), sim: s, hz: s.hz, see: R.see, cue: { ang: o.a * D, power: o.p, elev: o.el, tip, chalk: true }, paths: 'all' }; }
     const k = Math.min(s.frames.length - 1, Math.floor((t - AIM_T) * s.hz)), f = s.frames[k], h = s.heights[k];
@@ -62253,6 +62450,10 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         if (V.slPath) V.slPath.forEach(([x, z], k, a) => { if (k) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(0.22 - 0.12 * k / a.length), lift: Sb(0.16), color: GOLD }); });
         if (V.slTrue) V.slTrue.forEach(([x, z], k, a) => { if (k) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(0.14 - 0.06 * k / a.length), lift: Sb(0.155), color: 0xc9d2dc }); }); }   // (the true orbit, silver)
     }
+    // (demolition: each charge's ring as it grows, orange, and the mark where a held press will set the next one off)
+    if (V.dm){ for (const c of V.dm.C) if (c.rho > 0) out.push({ kind: 'tsRing', u: Ub(c.x), v: Vb(c.z), scale: Sb(2 * Math.min(c.rho, RATIO.blastEnd * R)), lift: Sb(0.15), color: c.done ? 0x7a2f2a : 0xe0782a },
+                                                          { kind: 'tsDot', u: Ub(c.x), v: Vb(c.z), scale: Sb(c.done ? 0.2 : 0.45), lift: Sb(0.14), color: 0x16161a });
+      if (V.dm.pend) out.push({ kind: 'tsRing', u: Ub(V.dm.pend[0]), v: Vb(V.dm.pend[1]), scale: Sb(0.7), lift: Sb(0.16), color: GOLD }, { kind: 'tsDot', u: Ub(V.dm.pend[0]), v: Vb(V.dm.pend[1]), scale: Sb(0.22), lift: Sb(0.16), color: GOLD }); }
     const ch = V.ch;
     if (ch && ch.zone){ const [x, z, r] = ch.zone; out.push({ kind: 'tsZone', u: Ub(x), v: Vb(z), scale: Sb(2 * r), color: GOLD }, { kind: 'tsZoneFill', u: Ub(x), v: Vb(z), scale: Sb(2 * r), color: GOLD }); }
     if (V.sim) pathItems(out, V);
@@ -62446,6 +62647,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      or Next ▸ once a challenge is solved. */
   function tilesOf(g){
     if (g.nine && g.nine.kind === 'avalanche') return avTiles(g);
+    if (g.nine && g.nine.kind === 'demolition') return dmTiles(g);
     const busy = !!g.anim;
     const out = [{ glyph: '🎱', value: 'Shoot', label: 'power ' + g.power, bg: busy ? null : '#2f5e3a', dim: busy },
       { glyph: '◀', value: 'Aim', label: degOf(g.ang) + '°', dim: busy }, { glyph: '▶', value: 'Aim', label: degOf(g.ang) + '°', dim: busy },
@@ -62485,6 +62687,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function onTile(g, i){
     if (g.nine && g.nine.kind === 'avalanche') return avTile(g, i);
+    if (g.nine && g.nine.kind === 'demolition') return dmTile(g, i);
     if (g.nine && (g.nine.turn || g.nine.over)) return true;
     if (i !== 0 && i !== 9 && i !== 11 && g.anim) return false;
     switch (i){
@@ -63269,6 +63472,14 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     menuMore: () => ttdCan() ? [{ label: () => 'Tilt with the device: ' + (TTD.on ? 'on' : 'off'), title: 'Tip the phone or tablet to tilt the table; the way you hold it when you turn this on is level.', on(){ ttdSet(!TTD.on); } },
                                 { label: 'Level the device here', title: 'Take the way you hold the device now as level.', on(){ if (TTD.last) TTD.zero = TTD.last.slice(); } }] : [],
     debug: { rackAv, avLayout, avFrame, avBot, avLive, avAuto, avRecGen, avTitle, avDone, avNew, avPar, avClock, avClockX, avTiles, avTile, avFallPos, AV_HR, AV_HRS, AV_FALL, ttAim, ttLayoutOf, AV_N, AV_GOLD, AV_BLACK, AV_T, TT_MAX } });
+  app.demolition = matchApp(MATCH.demolition, { name: 'Demolition', hint: 'a building of blocks: tap the cloth to set a charge off there and bring it all down with as few charges as you can; the black blocks are steel',
+    level: 'How big the building is and how much of it is steel; a step harder farther out.', again: 'Build this board again', againTip: 'The building standing again, no charges spent.',
+    icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
+      const cols = ['#e3c33b', '#2f5fd0', '#d23a2f', '#6b3fa0', '#e0782a', '#2e8b57', '#16161a'];
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) dot(ctx, sz * (0.56 + i * 0.07), sz * (0.32 + j * 0.11 + (i % 2) * 0.055), sz * 0.045, cols[(i * 4 + j) % cols.length]);
+      ctx.strokeStyle = '#e0782a'; ctx.lineWidth = Math.max(1, sz / 32); for (const r of [0.07, 0.13]){ ctx.beginPath(); ctx.arc(sz * 0.3, sz * 0.5, sz * r, 0, 7); ctx.stroke(); }
+      dot(ctx, sz * 0.3, sz * 0.5, sz * 0.03, '#16161a'); },
+    debug: { rackDm, dmFrame, dmBot, dmPlay, dmAuto, dmRecGen, dmLive, dmAim, dmFire, dmTitle, dmDone, dmNew, dmPar, dmParKnown, dmStanding, dmTiles, dmTile, DM_DIMS, DM_STEEL, DM_E, DM_RUB, DM_DUST } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
     level: 'How steady the computer\'s hand is, how many shots it tries and how far your own ball is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The ten balls on their places, your shot.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
@@ -63301,6 +63512,7 @@ const ONEPOCKET_APP = TRICK_APP.one;   // (one-pocket against the computer, on t
 const BANKPOOL_APP = TRICK_APP.bank;   // (bank pool against the computer: only a ball off a cushion counts, Nov 23)
 const GRAVITYWELLS_APP = TRICK_APP.wells;   // (gravity wells: the tilt table with masses denting the cloth, Dec 6)
 const SLINGSHOT_APP = TRICK_APP.sling;
+const DEMOLITION_APP = TRICK_APP.demolition;   // (demolition: a building brought down by charges, on the pool engine's breaking and blasting, Dec 11)
 const AVALANCHE_APP = TRICK_APP.avalanche;   // (avalanche: crowd pool's balls poured by tilting, Dec 7)      // (the slingshot: gravity wells' board, the balls thrown, Dec 6)
 const TILTTABLE_APP = TRICK_APP.tilt;   // (the tilt table: you tilt it, lots of balls roll into holes, Dec 6)
 const CHAIN_APP = TRICK_APP.chain;   // (domino chains: drag the tray's balls onto the cloth, then one shot sets off every ball, Dec 5)
@@ -70056,7 +70268,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -70065,7 +70277,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
