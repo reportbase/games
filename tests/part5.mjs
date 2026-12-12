@@ -2041,12 +2041,19 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       if (done) break; await onClock(page, gs, s => s && !s.anim, 30);
     }
     const p2 = await gs();
+    // (Dec 12: "it's hard to rotate the board with the minimap": a real drag across its middle turns the board evenly, a jiggle there hardly at all;
+    //  the turn was the angle swept round the middle, 105° the wrong way for 30 px across it and 300° for a jiggle)
+    const mapTurn = await (async () => { const box = await page.evaluate(() => { const e = document.getElementById('tsMap'), r = e && e.getBoundingClientRect(); return r && e.style.display !== 'none' ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; });
+      if (!box) return null; const yaw = () => page.evaluate(() => window.FIELD_WORLD.st.yaw);
+      const turn = async pts => { const y0 = await yaw(); await page.mouse.move(pts[0][0], pts[0][1]); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(p[0], p[1], { steps: 8 }); await page.mouse.up(); await drawn(page, 300); return (await yaw()) - y0; };
+      return [await turn([[box.x - 15, box.y + 2], [box.x + 15, box.y + 2]]), await turn([[box.x - 2, box.y], [box.x + 2, box.y + 2], [box.x - 2, box.y + 1]])]; })();
+    const mapOk = !!mapTurn && mapTurn[0] > 5 && mapTurn[0] < 45 && Math.abs(mapTurn[1]) < 10;
     // (a board no one plays is made in the boards' share of time: asked again until it is)
     const shown = (await onClock(page, () => page.evaluate(() => { const D = window.getFieldApp()._debug, S = D.MATCH.pgolf.show(3); return { t: performance.now() / 1000, ok: !!S && S.B.length === 1 && isFinite(S.ang) && S.p > 0 }; }), s => s.ok, 30)).ok;
     const ok = pg && pg.app && /^1:false:true:true \d:true:true:true \d:true:true:true$/.test(pg.lays) && pg.settles && pg.made === 'true,true'
-      && p0 && p0.tiles === '⛳ ◀ ▶ − + ◉ ↻ ⏭' && barOk && p1 && p1.strokes === 1 && Math.abs(p1.at - p0.at) > 0.5 && p2 && p2.over === 1 && p2.stars >= 1 && /in the cup in \d+ stroke/.test(p2.title) && shown;
-    if (!ok) failures.push('[pool golf] ' + JSON.stringify({ pg, p0, barSet, p1, p2, shown }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} pool golf: a hole a board, bumpers, fences and slope by level (bumpers:fences:gaps wider than a ball:slope the drag holds ${pg && pg.lays}), a putt at rest on the slope ends its flight, the steady player finishes each and sets par, the board's own row, a real press on the power bar sets the power and strikes nothing, a stroke from the row goes where the engine takes it, the steady player's strokes hole it with stars, a board no one plays shows its first stroke`);
+      && p0 && p0.tiles === '⛳ ◀ ▶ − + ◉ ↻ ⏭' && barOk && mapOk && p1 && p1.strokes === 1 && Math.abs(p1.at - p0.at) > 0.5 && p2 && p2.over === 1 && p2.stars >= 1 && /in the cup in \d+ stroke/.test(p2.title) && shown;
+    if (!ok) failures.push('[pool golf] ' + JSON.stringify({ pg, p0, barSet, mapTurn, p1, p2, shown }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} pool golf: a hole a board, bumpers, fences and slope by level (bumpers:fences:gaps wider than a ball:slope the drag holds ${pg && pg.lays}), a putt at rest on the slope ends its flight, the steady player finishes each and sets par, the board's own row, a real press on the power bar sets the power and strikes nothing, a stroke from the row goes where the engine takes it, the steady player's strokes hole it with stars, a board no one plays shows its first stroke, a real drag on the minimap turns the board evenly (${mapTurn && mapTurn.map(v => v.toFixed(1)).join('°, ')}°)`);
   }
 
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the

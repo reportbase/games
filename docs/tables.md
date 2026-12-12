@@ -2642,6 +2642,16 @@ Shoot (pool golf's ⛳) or Space, at the game's power, which the bar and the row
 while it is not held. Part 5's trick shots check now wants a real pull to set the power, shoot nothing and leave the bar up; pool golf's, a
 real press two thirds down the bar setting the power to about 40 and striking nothing.
 
+### The minimap turns the board evenly (Dec 12)
+
+Asked: "it's hard to rotate the board with the minimap". Since Nov 27 a drag on the minimap (`#tsMap`, every pool table's) turned the view by
+the angle the finger swept round the minimap's middle: near the middle a hair's move swung the board half round, and a straight drag hardly
+turned it unless the finger circled. Now the turn is how far the finger travels across the line to the middle, at a fixed rate (`MAP_RAD`,
+50 px a radian), wherever on the minimap it is; within `MAP_MID` (14 px) of the middle, where that line has no direction, by its sideways travel.
+Measured with real drags on pool golf (the board's heading changes by less than the finger's own reading, as before): 50 px across the top
+38° (42.9 before), 50 px down the right side 37° (47.9), 30 px across the middle 24° (−105.5 before), a 4 px jiggle at the middle 3.7° (300
+before). A tap still centres the board. Part 5's pool golf check makes the drag across the middle and the jiggle.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still
