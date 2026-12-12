@@ -59667,6 +59667,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       + ' if (d.simId){ let s = null; try { s = FLY[d.fn || "simulate"](...d.args); if (s) for (const c of s.contacts){ delete c.A; delete c.Bb; } } catch (err) { s = null; }'
       + ' postMessage({ simId: d.simId, s }, s ? [...s.frames, ...s.heights].map(f => f.buffer) : []); return; }'
       + ' if (d.chainId != null){ let L = null; try { L = runGen(chnMake(d.idx, d.lv)); } catch (err) {} postMessage({ chainId: d.chainId, L }); return; }'
+      + ' if (d.pgId != null){ let L = null; try { L = runGen(pgMake(d.idx, d.lv)); } catch (err) {} postMessage({ pgId: d.pgId, L }); return; }'
       + ' if (d.solveId){ let R = null; try { R = runGen(solveMine(puzzleOf(d.solve))); } catch (err) {} postMessage({ solveId: d.solveId, R }); return; }'
       + ' const { idx, lv } = d; let P = null; try { P = runGen(makePuzzle(idx, lv)); } catch (err) {} postMessage({ idx, lv, P: P ? plainOf(P) : null }); };\n';
   }
@@ -59679,11 +59680,12 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         const W = { w: new Worker(url), busy: null, sims: 0 };
         W.w.onmessage = e => { if (e.data.simId){ const cb = SIMS.get(e.data.simId); SIMS.delete(e.data.simId); W.sims--; if (cb) cb(e.data.s); return; }
           if (e.data.chainId != null){ W.sims--; chnOut = Math.max(0, chnOut - 1); chnDone(e.data.chainId, e.data.L); return; }   // (domino chains: a board made)
+          if (e.data.pgId != null){ W.sims--; pgOut = Math.max(0, pgOut - 1); pgDone(e.data.pgId, e.data.L); return; }   // (pool golf: a hole made)
           const { idx, lv, P } = e.data, k = pkey(idx, lv); W.busy = null; JOBS.delete(k);
           if (P){ PUZ.set(k, puzzleOf(P)); if (PUZ.size > PUZ_CAP) PUZ.delete(PUZ.keys().next().value); }
           try { fieldItemsChanged(); } catch {} wkNext(); };
         W.w.onerror = () => { WK.failed = true; for (const X of WK.list) try { X.w.terminate(); } catch {} WK.list = []; for (const J of JOBS.values()) J.sent = false;
-          const cbs = [...SIMS.values()]; SIMS.clear(); cbs.forEach(cb => cb(null)); chnOut = 0; for (const J of CHN_JOBS.values()) J.sent = false; };
+          const cbs = [...SIMS.values()]; SIMS.clear(); cbs.forEach(cb => cb(null)); chnOut = 0; for (const J of CHN_JOBS.values()) J.sent = false; pgOut = 0; for (const J of PG_JOBS.values()) J.sent = false; };
         WK.list.push(W);
       }
     } catch { WK.failed = true; WK.list = []; }
@@ -61893,8 +61895,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        the cup, and strikes it with a hand's error (1.2° of aim, 4% of power, seeded by the board), so a shot only a search could repeat is
        no hole in one; a hole it cannot finish in seven strokes is not kept (the next variant is laid). Par is its strokes, two at the least.
        The cup is a ball's width (`PG_CUP`): the engine drops a ball whose centre passes over it at any speed, so a narrow cup asks for a true line. Stars: par or fewer three, two more two, else one.
-     - A board's hole and par take a few hundred flights, so they are made a slice at a time (`pgSoon`: the board you are on first, the others
-       in the boards' share of time), and a board shows its bare table meanwhile; a board no one plays shows the steady player's first stroke.
+     - A board's hole and par take a few hundred flights, so they are made on the workers (`pgSoon`, `pgNext`: the board you are on first),
+       and a board shows its bare table meanwhile; a board no one plays shows the steady player's first stroke.
      - The flight runs on the workers too (`simPgOn`, handed the hole's posts, cup and slope). */
   // >>> ON THE WORKERS TOO
   function simPgOn(B, ang, power, w, vy, L){
@@ -61914,7 +61916,6 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (s.first && s.first.n >= 100) s.first = null;
     return s;
   }
-  // <<< end of ON THE WORKERS TOO
   // (by level: bumpers, fences, the slope's most (the cloth's drag holds a ball up to about 0.011), how far in from the right rail the cup may stand)
   const PG_SHAPE = [{ bumpers: 1, fences: 0, slope: 0, cupIn: 8 }, { bumpers: 2, fences: 0, slope: 0.002, cupIn: 7 }, { bumpers: 3, fences: 1, slope: 0.003, cupIn: 6 },
                     { bumpers: 4, fences: 1, slope: 0.004, cupIn: 5 }, { bumpers: 5, fences: 2, slope: 0.005, cupIn: 4 }];
@@ -61946,7 +61947,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
              slope: [sm * Math.cos(sa), sm * Math.sin(sa)] };
   }
   const pgFlight = L => ({ posts: L.posts, cup: L.cup, cupR: L.cupR, slope: L.slope });
-  const pgBall = (L, x, z) => ({ ...ballOf(0, x, z), pgk: pkey(L.idx, L.lv) });
+  const pgBall = (L, x, z) => ({ ...ballOf(0, x, z), pgk: L.idx * 8 + L.lv });   // (pkey's own sum: the workers have no pkey)
   // one stroke of the steady player from (x, z): the aim and power that drop the ball, the softest; else the one that ends nearest the cup
   function* pgBest(L, x, z){
     const a0 = Math.atan2(L.cup[1] - z, L.cup[0] - x), F = pgFlight(L); let best = null;
@@ -61979,18 +61980,47 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     for (let v = 0; v < 6; v++){ const L = pgLayout(idx, 1, 100 + v), P = yield* pgSteady(L); if (P) return { ...L, lv, sol: P.shots, steady: P.strokes, par: Math.max(2, P.strokes) }; }
     return null;
   }
+  // <<< end of ON THE WORKERS TOO
+  /* A HOLE MADE ON ANOTHER CORE (Dec 12: "why is it so slow to initialize boards?"): a hole is a few hundred flights, and made here a slice at a
+     time in the boards' share (6 ms in 12) a field of boards waited ten seconds and more for theirs, the board you are on with no game (and so
+     no power bar) until its own came. Now each is made on a worker (`pgId`, as domino chains' `chainId`), the board you are on first and the
+     others a worker each, one kept free for the boards' flights; here a slice at a time only where there are no workers. */
   const PG = new Map(), PG_JOBS = new Map(), PG_CAP = 400;
-  let pgAt = 0, pgUsed = 0;
+  let pgAt = 0, pgUsed = 0, pgOut = 0;
   function pgSoon(idx, lv, urgent){
     const k = pkey(idx, lv), L = PG.get(k);
     if (L){ PG.delete(k); PG.set(k, L); return L; }
-    let J = PG_JOBS.get(k); if (!J){ J = { idx, lv, gen: pgMake(idx, lv) }; PG_JOBS.set(k, J); }
-    const now = performance.now(); if (now - pgAt > 12){ pgAt = now; pgUsed = 0; }
-    const room = urgent ? URGENT_MS : BG_MS - pgUsed; if (room <= 0){ try { window.fieldWake && window.fieldWake(); } catch {} return null; }
+    let J = PG_JOBS.get(k); if (!J){ J = { idx, lv }; PG_JOBS.set(k, J); }
+    J.asked = performance.now(); if (urgent) J.urgent = J.asked;
+    pgNext(); return PG.get(k) || null;
+  }
+  function pgDone(k, L){
+    PG_JOBS.delete(k);
+    if (L){ PG.set(k, L); if (PG.size > PG_CAP) PG.delete(PG.keys().next().value); }
+    try { fieldItemsChanged(); } catch {} try { window.fieldWake && window.fieldWake(); } catch {}
+    pgNext();
+  }
+  function pgNext(){
+    const now = performance.now();
+    for (const [k, J] of PG_JOBS) if (!J.sent && !J.gen && now - J.asked > 2000) PG_JOBS.delete(k);
+    const todo = [...PG_JOBS.entries()].filter(([, J]) => !J.sent)
+      .sort((a, b) => (b[1].urgent || 0) - (a[1].urgent || 0) || (b[1].gen ? 1 : 0) - (a[1].gen ? 1 : 0) || b[1].asked - a[1].asked);
+    if (workers()){
+      for (const [k, J] of todo){
+        const n = WK.list.length; if (pgOut >= n || (!J.urgent && pgOut >= Math.max(1, n - 1))) break;
+        const W = WK.list.reduce((a, b) => (b.sims || 0) < (a.sims || 0) ? b : a);
+        J.sent = true; pgOut++; W.sims = (W.sims || 0) + 1; W.w.postMessage({ pgId: k, idx: J.idx, lv: J.lv });
+      }
+      return;
+    }
+    // (no workers: one job here, a slice of the boards' share a call)
+    const nx = todo[0]; if (!nx) return; const [k, J] = nx;
+    if (now - pgAt > 12){ pgAt = now; pgUsed = 0; }
+    const room = J.urgent && now - J.urgent < 2000 ? URGENT_MS : BG_MS - pgUsed; if (room <= 0){ try { window.fieldWake && window.fieldWake(); } catch {} return; }
+    if (!J.gen) J.gen = pgMake(J.idx, J.lv);
     const t0 = performance.now(); let st; do { st = J.gen.next(); } while (!st.done && performance.now() - t0 < room);
     pgUsed += performance.now() - t0;
-    if (st.done){ PG_JOBS.delete(k); if (st.value){ PG.set(k, st.value); if (PG.size > PG_CAP) PG.delete(PG.keys().next().value); } try { fieldItemsChanged(); } catch {} return st.value; }
-    try { window.fieldWake && window.fieldWake(); } catch {} return null;
+    if (st.done) pgDone(k, st.value); else { try { window.fieldWake && window.fieldWake(); } catch {} }
   }
   const pgLayOf = B => { const b = B && B.find(q => q.pgk != null); return b ? PG.get(b.pgk) || null : null; };
   const simPg = (B, ...a) => { const L = pgLayOf(B); return L ? simPgOn(B, ...a, pgFlight(L)) : simulate(B, ...a); };
@@ -63044,11 +63074,15 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     tip.addEventListener('pointerup', () => { tipDrag = false; }); tip.addEventListener('pointercancel', () => { tipDrag = false; });
     const pullTo = e => { const P = CTL.pulling, g = CTL.g; if (!P || !g) return; const r = pull.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientY - P.y0) / (r.height * 0.9)));
       P.f = f; fill.style.height = (f * 100) + '%'; setPower(g, 2 + 58 * f); try { window.fieldWake && window.fieldWake(); } catch {} };
-    pull.addEventListener('pointerdown', e => { const g = CTL.g; if (!g || g.anim) return; CTL.pulling = { y0: e.clientY, was: g.power, f: 0 }; try { pull.setPointerCapture(e.pointerId); } catch {} try { ARCADE.audio(); } catch {} pullTo(e); e.preventDefault(); });
+    /* THE BAR SETS THE POWER, IT DOES NOT STRIKE (Dec 12, of pool golf: "the power bar should not launch the ball", then "change all boards"): on
+       every pool table a press puts the power where the finger is on the bar, from its top, a drag moves it, and letting go keeps it
+       (remembered as the pull was); the shot is a tap on the table or the white, the row's Shoot (pool golf's ⛳) or Space, at that power. Since
+       Nov 28 a pull down and let go had shot. The bar shows the game's power while it is not held, the row's − and + too. */
+    pull.addEventListener('pointerdown', e => { const g = CTL.g; if (!g || g.anim) return; CTL.pulling = { y0: pull.getBoundingClientRect().top, was: g.power, f: 0 }; try { pull.setPointerCapture(e.pointerId); } catch {} try { ARCADE.audio(); } catch {} pullTo(e); e.preventDefault(); });
     pull.addEventListener('pointermove', e => { if (CTL.pulling) pullTo(e); });
     const pullEnd = go => { const P = CTL.pulling, g = CTL.g; if (!P) return; CTL.pulling = null;
-      if (g && go && P.f > 0.03){ PULL.f = P.f; try { ARCADE.save('trickshots.pull', String(PULL.f)); } catch {} shoot(g); } else if (g) setPower(g, P.was);
-      fill.style.height = (PULL.f * 100) + '%'; touch(); };
+      if (g && go){ PULL.f = P.f; try { ARCADE.save('trickshots.pull', String(PULL.f)); } catch {} } else if (g) setPower(g, P.was);   // (kept, not struck)
+      if (g) fill.style.height = ((g.power - 2) / 58 * 100) + '%'; touch(); };
     fill.style.height = (PULL.f * 100) + '%';
     pull.addEventListener('pointerup', () => pullEnd(true)); pull.addEventListener('pointercancel', () => pullEnd(false));
     return el;
@@ -63083,6 +63117,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     CTL.el.style.display = at ? 'flex' : 'none';
     if (at){ CTL.el.style.left = Math.round(Math.max(4, Math.min(innerWidth - 96, at[0] - 46))) + 'px'; CTL.el.style.top = Math.round(Math.max(4, Math.min(innerHeight - 120, at[1] - 46))) + 'px'; ctlDraw(g); }
     { const mine = g && !g.anim && !ED.on && !(g.nine && (g.nine.turn || g.nine.over || g.nine.rt));
+      if (!CTL.pulling && g) CTL.fill.style.height = ((g.power - 2) / 58 * 100) + '%';   // (the bar shows the game's power, the row's − and + too)
       CTL.pull.style.display = CTL.pulling || mine ? 'block' : 'none'; if (CTL.spinBtn){ CTL.spinBtn.style.display = mine ? 'block' : 'none'; CTL.spinBtn.style.borderColor = CTL.spin ? 'rgba(232,200,106,.95)' : 'rgba(255,255,255,.7)'; } }
     cutSync(g, w);
   }
@@ -63123,7 +63158,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      TURNED BY HAND (Nov 27: "You should be able to rotate the board bu rotataing the minimap directly"): since then it does take a finger. A drag on it
      turns the view about the place it looks at (`FIELD_WORLD.turnTo`) by the angle the finger has gone round the minimap's middle, so the board turns
      as the minimap turns under the finger; the cue keeps its aim. The field's own pan is kept off it (`overChrome` names `#tsMap`). */
-  const MAP = { el: null, seen: 0, sig: '' }, MAP_W = 150, MAP_BG = 0.45; const MAP_TURN = 1, MAP_TAP_PX = 8;
+  const MAP = { el: null, seen: 0, sig: '' }, MAP_W = 150, MAP_BG = 0.45; const MAP_TURN = 1, MAP_TAP_PX = 8, MAP_RAD = 50, MAP_MID = 14;
   function mapEnsure(){
     if (MAP.el || typeof document === 'undefined') return MAP.el;
     // (the canvas in a box of its own: the page's `body > canvas` rule would put a canvas of the body's in the top left)
@@ -63135,7 +63170,14 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     { let T = null; const angOf = e => { const r = el.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
       el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); const W = window.FIELD_WORLD; if (!W) return;
         T = { id: e.pointerId, a: angOf(e), yaw: W.st.yaw || 0, turn: 0, x0: e.clientX, y0: e.clientY, far: 0 }; try { el.setPointerCapture(e.pointerId); } catch {} MAP.seen = performance.now(); });
-      el.addEventListener('pointermove', e => { if (!T || e.pointerId !== T.id) return; e.stopPropagation(); T.far = Math.max(T.far, Math.hypot(e.clientX - T.x0, e.clientY - T.y0)); const a = angOf(e); let d = a - T.a; d = Math.atan2(Math.sin(d), Math.cos(d)); T.a = a; T.turn += d;
+      /* AN EVEN TURN UNDER THE FINGER (Dec 12: "it's hard to rotate the board with the minimap"): the turn was the angle the finger swept round the
+         minimap's middle, so near the middle a hair's move swung the board half round, and a straight drag hardly turned it unless the finger
+         circled. Now the turn is how far the finger travels across the line to the middle, at a fixed rate (`MAP_RAD` px a radian, about 57°
+         for 50 px), wherever on the minimap it is; within `MAP_MID` of the middle, where that line has no direction, by its sideways travel. */
+      el.addEventListener('pointermove', e => { if (!T || e.pointerId !== T.id) return; e.stopPropagation(); T.far = Math.max(T.far, Math.hypot(e.clientX - T.x0, e.clientY - T.y0));
+        const r = el.getBoundingClientRect(), px = T.px == null ? T.x0 : T.px, py = T.py == null ? T.y0 : T.py, dx = e.clientX - px, dy = e.clientY - py;
+        const ox = px - (r.left + r.width / 2), oy = py - (r.top + r.height / 2), ol = Math.hypot(ox, oy);
+        const d = (ol < MAP_MID ? dx : (ox * dy - oy * dx) / ol) / MAP_RAD; T.px = e.clientX; T.py = e.clientY; T.turn += d;
         // (a turn of the finger clockwise on the screen is the field's heading grown by as much: the board, as the minimap, turns with the finger)
         try { window.FIELD_WORLD.turnTo(T.yaw + MAP_TURN * T.turn * 180 / Math.PI); window.fieldWake && window.fieldWake(); } catch {} MAP.seen = performance.now(); });
       /* A TAP CENTRES THE BOARD (Nov 28: "Taping the minimap should center the current board"): a press let go where it came down (within
@@ -63522,7 +63564,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (pickAt(g, u, v)){ behindCue(g); return true; }   // (bumper pool: a tap on one of your balls plays it)
       // (Nov 28: a tap on your table shoots at the pull last used, half the bar at first; with the spin dial up the tap only puts it away)
       if (hadSpin) return true;
-      if (!g.anim && !(g.nine && (g.nine.turn || g.nine.over))){ setPower(g, 2 + 58 * PULL.f); shoot(g); touch(); }
+      if (!g.anim && !(g.nine && (g.nine.turn || g.nine.over))){ shoot(g); touch(); }   // (at the power the bar and the row have set: THE BAR SETS THE POWER)
       return true;
     },
     onCellHold(c, r){ if (ED.on) return true; restart(c, r); say('The table as it was set.', 1400); return true; },
@@ -63783,7 +63825,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       ctx.fillStyle = '#c8312b'; ctx.beginPath(); ctx.moveTo(sz * 0.8, sz * 0.2); ctx.lineTo(sz * 0.7, sz * 0.24); ctx.lineTo(sz * 0.8, sz * 0.28); ctx.fill();
       for (const [x, y] of [[0.5, 0.45], [0.42, 0.62]]) dot(ctx, x * sz, y * sz, sz * 0.04, '#b8342a');
       dot(ctx, sz * 0.2, sz * 0.58, sz * 0.045, '#f2f0ea'); },
-    debug: { rackPg, pgLayout, pgMake, pgSteady, pgBest, pgSoon, pgShow, pgFinish, pgTitle, pgTiles, pgTile, pgLayOf, simPg, simPgOn, PG, PG_JOBS, PG_SHAPE, PG_AIMS, PG_POWS } });
+    debug: { rackPg, pgLayout, pgMake, pgSteady, pgBest, pgSoon, pgNext, get pgOut(){ return pgOut; }, pgShow, pgFinish, pgTitle, pgTiles, pgTile, pgLayOf, simPg, simPgOn, PG, PG_JOBS, PG_SHAPE, PG_AIMS, PG_POWS } });
   return app;
 })();
 const NINEBALL_APP = TRICK_APP.nine;   // (9-ball against the computer, on trick shots' engine and table, Nov 22)

@@ -2620,6 +2620,38 @@ as it is. An entry of `MATCH` ('pgolf', id `poolgolf`, `POOLGOLF_APP`), one play
 - Part 5's pool golf check: bumpers, fences and slope by level with every gap wider than a ball and every slope one the drag holds, sloped putts that end their flights, the steady player finishing and setting par, the
   row, a stroke from the row, the steady player's strokes holing it with stars, a board no one plays shown.
 
+### Pool golf: holes made on the workers, so the power bar is there (Dec 12)
+
+Asked: "add vertical bar that other pool tables have to change the ball speed. why is it so slow to initialize boards?" The bar (the pull strip,
+`CTL.pull`) was already pool golf's as every pool table's; it shows once the board has a game, and a board had none until its hole was made.
+Holes were made a slice at a time on the page's own thread (`pgSoon`), the board you are on with 18 ms a frame and the rest in the boards'
+share (6 ms in 12), and a job went on only when its board asked again: measured on opening, the board you are on was ready in 0.9 s, but of
+the 46 asked for only 17 were made in 40 s and the rest had stalled, so a board you then went to had no game and no bar. Now each hole is
+made on a worker (`pgNext`, a `pgId` message, as domino chains' `chainId`; the board you are on first, the rest a worker each with one kept
+free for the boards' flights): `pgLayout`, `pgBest`, `pgSteady` and `pgMake` moved into the ON THE WORKERS TOO block beside `simPgOn` (a
+ball's `pgk` is pkey's sum written out, the workers having no `pkey`). Measured: the board you are on ready in 0.9 s with its bar up, all
+22 holes asked for made in 2.7 s. Where there are no workers it is made here a slice at a time, as before.
+
+### The power bar sets the power, it does not shoot (Dec 12)
+
+Asked, of pool golf: "the power bar should not launch the ball", then "change all boards". Since Nov 28 the bar at the right (`CTL.pull`) shot
+when you let go of a pull ("pull down and let go to shoot"), and a tap on the table shot at the last pull kept (`PULL.f`). Now on every pool
+table a press puts the power where the finger is on the bar, measured from its top (no longer from where the press began), a drag moves it,
+and letting go keeps it (still remembered as `trickshots.pull`); nothing is struck. The shot is a tap on the table or the white, the row's
+Shoot (pool golf's ⛳) or Space, at the game's power, which the bar and the row's − and + both set; the bar's fill shows the game's power
+while it is not held. Part 5's trick shots check now wants a real pull to set the power, shoot nothing and leave the bar up; pool golf's, a
+real press two thirds down the bar setting the power to about 40 and striking nothing.
+
+### The minimap turns the board evenly (Dec 12)
+
+Asked: "it's hard to rotate the board with the minimap". Since Nov 27 a drag on the minimap (`#tsMap`, every pool table's) turned the view by
+the angle the finger swept round the minimap's middle: near the middle a hair's move swung the board half round, and a straight drag hardly
+turned it unless the finger circled. Now the turn is how far the finger travels across the line to the middle, at a fixed rate (`MAP_RAD`,
+50 px a radian), wherever on the minimap it is; within `MAP_MID` (14 px) of the middle, where that line has no direction, by its sideways travel.
+Measured with real drags on pool golf (the board's heading changes by less than the finger's own reading, as before): 50 px across the top
+38° (42.9 before), 50 px down the right side 37° (47.9), 30 px across the middle 24° (−105.5 before), a 4 px jiggle at the middle 3.7° (300
+before). A tap still centres the board. Part 5's pool golf check makes the drag across the middle and the jiggle.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still
