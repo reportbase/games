@@ -2324,6 +2324,13 @@ change asks: on the old engine and the new one it bakes the same 80 games, so th
 in `main`, and the old engine baked the same 23, so they had been stale since PSV's change of Dec 9 (not baked again then); the new bake is
 kept. Not checked: the smoke test's parts.
 
+**A crowd on events** (Dec 12; wander's FLY, Tom: "let's continue to improve the shv game engine"). Wander's engine gained `flyEvents(B, tEnd,
+opts)` and its `EventHeap`: a crowd on a table with no cloth, no slope and no pockets played at its moments (each ball's own time, a heap of
+predictions checked by counts, cells), every contact `meet(A, B, log, true)` and every rail `han`; in wander it plays EVD's hard-disc fluid bit
+for bit as EVD's own scheduler did, and the scale test holds bit for bit. Nothing else changed, and no game here calls it yet (the Gas lab could,
+where its table is frictionless). The copy follows it (`node tests/pool-sync.mjs` passes); `POOL_GAMES` not baked again, since no shot's path
+changes (wander's reference shots' records identical). Not checked: the smoke test's parts.
+
 ### A board left plays itself again (5 Dec 2026)
 Tom, of Domino chains: "When I move to another board, the old board does not reset to auto play", then "All pool games do this". A board with a
 game (`GAMES`) showed that game for as long as it was kept, so a board you had played stood still where you left it, the cue held, the tray half
