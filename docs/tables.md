@@ -2630,6 +2630,12 @@ as it is. An entry of `MATCH` ('pgolf', id `poolgolf`, `POOLGOLF_APP`), one play
   middle, struck at 8–15 it drops; at 20 (13.6 at the cup) it rolls over, comes back off the rail and drops; 0.35 off the line, struck at 13
   (7.9 at the cup) it lips out. The page loads with no error. Par is the steady player's flights, so it counts the rule; boards' pars are made
   afresh on the workers. Not checked: the smoke test's parts, the drop by eye.
+- **The lip-out slows and turns** (Dec 12: "make the lip-out slow and deflect the ball"): a ball passing over the cup meets the far rim as its centre
+  leaves it; with n the pair from the cup's middle to the ball there, the part of its motion along n is cut to `PG_LIP` (0.45) and the part along the
+  rim kept, and it leaves rolling. Straight through the middle it only slows; on a glancing line the rim's push, toward the cup's middle, swings it
+  across the line it came on (a horseshoe). Probed on the workers' text: 0.35 off the line, 9.6 at the cup leaves at 7.7 turned 19°, 7.9 leaves at
+  6.1; straight through at 13.6 it rolls on slower, comes back off the rail and drops. Par is the steady player's flights, so it counts the lip.
+  Not checked: by eye, the smoke test.
 - **Cost.** The search is 11 aims within 40° and four powers (`PG_AIMS`, `PG_POWS`), the fences' pegs 0.22: a hole takes 20–50 ms to make at
   level 2, 0.1–0.8 s at levels 3–5, made a slice at a time (`pgSoon`, the board you are on first); a board shows its bare table meanwhile. The
   flight runs on the workers too (`simPgOn`, in `FLY`), and a board no one plays shows the steady player's first stroke (`pgShow`, the crowd's loop).

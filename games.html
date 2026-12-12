@@ -61902,6 +61902,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        off the back of the cup). Faster, the engine's hole is closed while it crosses and it rolls on over; a glancing line has less cup ahead,
        so it lips out at a lower speed. Through the middle of the cup the most a ball can carry and drop is 0.9·√(G/(2R)), about 11.8 at the
        page's top. The steady player's flights are the same, so par counts it.
+     - THE LIP-OUT (Dec 12: "make the lip-out slow and deflect the ball"): passing over, the ball meets the far rim as its centre leaves the cup;
+       n is the rim's outward pair there (from the cup's middle to the ball), and the part of its motion along n is cut to `PG_LIP` (0.45) while
+       the part along the rim is kept, so it slows and bends: straight through the middle it only slows (to 0.45), on a glancing line, where n
+       stands across the ball's way, it slows less and is turned round the rim (the rim pushes toward the cup's middle, so it swings across the
+       line it came on, as a horseshoe does): 0.35 off the line at 9.6 it leaves at 7.7, turned 19°. It leaves rolling. No angle: a pair and a dot.
      - THE DROP SEEN: the white was the only ball moving, so its flight ended in the frame it dropped and the pool games' drop (`sinking`: into
        the hole's middle, a turn, a third its size and under the cloth, `DROP_T`) never played; the flight holds its last frame `PG_HOLD` more.
      - A board's hole and par take a few hundred flights, so they are made on the workers (`pgSoon`, `pgNext`: the board you are on first),
@@ -61916,7 +61921,10 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     let over = false;   // (the white passing over the cup too fast to drop: TOO FAST TO DROP)
     TRAP = b => { if (b.fixed){ b.x = b.px; b.z = b.pz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; return; }
       { const ex = b.x - L.cup[0], ez = b.z - L.cup[1], q = ex * ex + ez * ez, rr = L.cupR * L.cupR;
-        if (q >= rr) over = false;
+        if (q >= rr){ if (over){   // (THE LIP-OUT: leaving the cup it meets the far rim, n the rim's outward pair there: the part of its motion
+            const d = Math.sqrt(q), nx = ex / d, nz = ez / d, vn = b.vx * nx + b.vz * nz;   //  into the rim is cut to PG_LIP, the part along it kept,
+            if (vn > 0){ b.vx -= (1 - PG_LIP) * vn * nx; b.vz -= (1 - PG_LIP) * vn * nz; b.wx = b.vz / b.r; b.wz = -b.vx / b.r; } }   //  so it slows and bends round the rim; rolling again)
+          over = false; }
         else if (!over && !b.y){ const v = Math.hypot(b.vx, b.vz);
           if (v > 0){ const ux = b.vx / v, uz = b.vz / v, a = ex * ux + ez * uz, ahead = -a + Math.sqrt(Math.max(0, rr - q + a * a));
             if (0.5 * G * (ahead / v) ** 2 < PG_DROP * b.r) over = true; } }
@@ -61939,7 +61947,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // (by level: bumpers, fences, the slope's most (the cloth's drag holds a ball up to about 0.011), how far in from the right rail the cup may stand)
   const PG_SHAPE = [{ bumpers: 1, fences: 0, slope: 0, cupIn: 8 }, { bumpers: 2, fences: 0, slope: 0.002, cupIn: 7 }, { bumpers: 3, fences: 1, slope: 0.003, cupIn: 6 },
                     { bumpers: 4, fences: 1, slope: 0.004, cupIn: 5 }, { bumpers: 5, fences: 2, slope: 0.005, cupIn: 4 }];
-  const PG_DROP = 1, PG_HOLD = 0.7, PG_TIP_SHOW = 10, PG_ERR = 1.2, PG_PERR = 0.04, PG_CUP = 0.45, PG_PEG = 0.22, PG_GAP = 1.05, PG_STROKES = 7, PG_POWS = [9, 15, 23, 34];
+  const PG_DROP = 1, PG_LIP = 0.45, PG_HOLD = 0.7, PG_TIP_SHOW = 10, PG_ERR = 1.2, PG_PERR = 0.04, PG_CUP = 0.45, PG_PEG = 0.22, PG_GAP = 1.05, PG_STROKES = 7, PG_POWS = [9, 15, 23, 34];
   const PG_AIMS = [0, 3, -3, 7, -7, 13, -13, 22, -22, 40, -40];
   function pgLayout(idx, lv, v){
     const SH = PG_SHAPE[lv - 1], rnd = rng((idx || 0) * 7919 + 5113 + 31 * lv + 977 * v), X = LX / 2, Z = LZ / 2;
