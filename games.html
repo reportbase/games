@@ -63074,11 +63074,15 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     tip.addEventListener('pointerup', () => { tipDrag = false; }); tip.addEventListener('pointercancel', () => { tipDrag = false; });
     const pullTo = e => { const P = CTL.pulling, g = CTL.g; if (!P || !g) return; const r = pull.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientY - P.y0) / (r.height * 0.9)));
       P.f = f; fill.style.height = (f * 100) + '%'; setPower(g, 2 + 58 * f); try { window.fieldWake && window.fieldWake(); } catch {} };
-    pull.addEventListener('pointerdown', e => { const g = CTL.g; if (!g || g.anim) return; CTL.pulling = { y0: e.clientY, was: g.power, f: 0 }; try { pull.setPointerCapture(e.pointerId); } catch {} try { ARCADE.audio(); } catch {} pullTo(e); e.preventDefault(); });
+    /* THE BAR SETS THE POWER, IT DOES NOT STRIKE (Dec 12, of pool golf: "the power bar should not launch the ball", then "change all boards"): on
+       every pool table a press puts the power where the finger is on the bar, from its top, a drag moves it, and letting go keeps it
+       (remembered as the pull was); the shot is a tap on the table or the white, the row's Shoot (pool golf's ⛳) or Space, at that power. Since
+       Nov 28 a pull down and let go had shot. The bar shows the game's power while it is not held, the row's − and + too. */
+    pull.addEventListener('pointerdown', e => { const g = CTL.g; if (!g || g.anim) return; CTL.pulling = { y0: pull.getBoundingClientRect().top, was: g.power, f: 0 }; try { pull.setPointerCapture(e.pointerId); } catch {} try { ARCADE.audio(); } catch {} pullTo(e); e.preventDefault(); });
     pull.addEventListener('pointermove', e => { if (CTL.pulling) pullTo(e); });
     const pullEnd = go => { const P = CTL.pulling, g = CTL.g; if (!P) return; CTL.pulling = null;
-      if (g && go && P.f > 0.03){ PULL.f = P.f; try { ARCADE.save('trickshots.pull', String(PULL.f)); } catch {} shoot(g); } else if (g) setPower(g, P.was);
-      fill.style.height = (PULL.f * 100) + '%'; touch(); };
+      if (g && go){ PULL.f = P.f; try { ARCADE.save('trickshots.pull', String(PULL.f)); } catch {} } else if (g) setPower(g, P.was);   // (kept, not struck)
+      if (g) fill.style.height = ((g.power - 2) / 58 * 100) + '%'; touch(); };
     fill.style.height = (PULL.f * 100) + '%';
     pull.addEventListener('pointerup', () => pullEnd(true)); pull.addEventListener('pointercancel', () => pullEnd(false));
     return el;
@@ -63113,6 +63117,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     CTL.el.style.display = at ? 'flex' : 'none';
     if (at){ CTL.el.style.left = Math.round(Math.max(4, Math.min(innerWidth - 96, at[0] - 46))) + 'px'; CTL.el.style.top = Math.round(Math.max(4, Math.min(innerHeight - 120, at[1] - 46))) + 'px'; ctlDraw(g); }
     { const mine = g && !g.anim && !ED.on && !(g.nine && (g.nine.turn || g.nine.over || g.nine.rt));
+      if (!CTL.pulling && g) CTL.fill.style.height = ((g.power - 2) / 58 * 100) + '%';   // (the bar shows the game's power, the row's − and + too)
       CTL.pull.style.display = CTL.pulling || mine ? 'block' : 'none'; if (CTL.spinBtn){ CTL.spinBtn.style.display = mine ? 'block' : 'none'; CTL.spinBtn.style.borderColor = CTL.spin ? 'rgba(232,200,106,.95)' : 'rgba(255,255,255,.7)'; } }
     cutSync(g, w);
   }
@@ -63552,7 +63557,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (pickAt(g, u, v)){ behindCue(g); return true; }   // (bumper pool: a tap on one of your balls plays it)
       // (Nov 28: a tap on your table shoots at the pull last used, half the bar at first; with the spin dial up the tap only puts it away)
       if (hadSpin) return true;
-      if (!g.anim && !(g.nine && (g.nine.turn || g.nine.over))){ setPower(g, 2 + 58 * PULL.f); shoot(g); touch(); }
+      if (!g.anim && !(g.nine && (g.nine.turn || g.nine.over))){ shoot(g); touch(); }   // (at the power the bar and the row have set: THE BAR SETS THE POWER)
       return true;
     },
     onCellHold(c, r){ if (ED.on) return true; restart(c, r); say('The table as it was set.', 1400); return true; },

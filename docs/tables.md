@@ -2632,6 +2632,16 @@ free for the boards' flights): `pgLayout`, `pgBest`, `pgSteady` and `pgMake` mov
 ball's `pgk` is pkey's sum written out, the workers having no `pkey`). Measured: the board you are on ready in 0.9 s with its bar up, all
 22 holes asked for made in 2.7 s. Where there are no workers it is made here a slice at a time, as before.
 
+### The power bar sets the power, it does not shoot (Dec 12)
+
+Asked, of pool golf: "the power bar should not launch the ball", then "change all boards". Since Nov 28 the bar at the right (`CTL.pull`) shot
+when you let go of a pull ("pull down and let go to shoot"), and a tap on the table shot at the last pull kept (`PULL.f`). Now on every pool
+table a press puts the power where the finger is on the bar, measured from its top (no longer from where the press began), a drag moves it,
+and letting go keeps it (still remembered as `trickshots.pull`); nothing is struck. The shot is a tap on the table or the white, the row's
+Shoot (pool golf's ⛳) or Space, at the game's power, which the bar and the row's − and + both set; the bar's fill shows the game's power
+while it is not held. Part 5's trick shots check now wants a real pull to set the power, shoot nothing and leave the bar up; pool golf's, a
+real press two thirds down the bar setting the power to about 40 and striking nothing.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still
