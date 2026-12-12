@@ -59667,6 +59667,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       + ' if (d.simId){ let s = null; try { s = FLY[d.fn || "simulate"](...d.args); if (s) for (const c of s.contacts){ delete c.A; delete c.Bb; } } catch (err) { s = null; }'
       + ' postMessage({ simId: d.simId, s }, s ? [...s.frames, ...s.heights].map(f => f.buffer) : []); return; }'
       + ' if (d.chainId != null){ let L = null; try { L = runGen(chnMake(d.idx, d.lv)); } catch (err) {} postMessage({ chainId: d.chainId, L }); return; }'
+      + ' if (d.pgId != null){ let L = null; try { L = runGen(pgMake(d.idx, d.lv)); } catch (err) {} postMessage({ pgId: d.pgId, L }); return; }'
       + ' if (d.solveId){ let R = null; try { R = runGen(solveMine(puzzleOf(d.solve))); } catch (err) {} postMessage({ solveId: d.solveId, R }); return; }'
       + ' const { idx, lv } = d; let P = null; try { P = runGen(makePuzzle(idx, lv)); } catch (err) {} postMessage({ idx, lv, P: P ? plainOf(P) : null }); };\n';
   }
@@ -59679,11 +59680,12 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         const W = { w: new Worker(url), busy: null, sims: 0 };
         W.w.onmessage = e => { if (e.data.simId){ const cb = SIMS.get(e.data.simId); SIMS.delete(e.data.simId); W.sims--; if (cb) cb(e.data.s); return; }
           if (e.data.chainId != null){ W.sims--; chnOut = Math.max(0, chnOut - 1); chnDone(e.data.chainId, e.data.L); return; }   // (domino chains: a board made)
+          if (e.data.pgId != null){ W.sims--; pgOut = Math.max(0, pgOut - 1); pgDone(e.data.pgId, e.data.L); return; }   // (pool golf: a hole made)
           const { idx, lv, P } = e.data, k = pkey(idx, lv); W.busy = null; JOBS.delete(k);
           if (P){ PUZ.set(k, puzzleOf(P)); if (PUZ.size > PUZ_CAP) PUZ.delete(PUZ.keys().next().value); }
           try { fieldItemsChanged(); } catch {} wkNext(); };
         W.w.onerror = () => { WK.failed = true; for (const X of WK.list) try { X.w.terminate(); } catch {} WK.list = []; for (const J of JOBS.values()) J.sent = false;
-          const cbs = [...SIMS.values()]; SIMS.clear(); cbs.forEach(cb => cb(null)); chnOut = 0; for (const J of CHN_JOBS.values()) J.sent = false; };
+          const cbs = [...SIMS.values()]; SIMS.clear(); cbs.forEach(cb => cb(null)); chnOut = 0; for (const J of CHN_JOBS.values()) J.sent = false; pgOut = 0; for (const J of PG_JOBS.values()) J.sent = false; };
         WK.list.push(W);
       }
     } catch { WK.failed = true; WK.list = []; }
@@ -61893,8 +61895,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        the cup, and strikes it with a hand's error (1.2° of aim, 4% of power, seeded by the board), so a shot only a search could repeat is
        no hole in one; a hole it cannot finish in seven strokes is not kept (the next variant is laid). Par is its strokes, two at the least.
        The cup is a ball's width (`PG_CUP`): the engine drops a ball whose centre passes over it at any speed, so a narrow cup asks for a true line. Stars: par or fewer three, two more two, else one.
-     - A board's hole and par take a few hundred flights, so they are made a slice at a time (`pgSoon`: the board you are on first, the others
-       in the boards' share of time), and a board shows its bare table meanwhile; a board no one plays shows the steady player's first stroke.
+     - A board's hole and par take a few hundred flights, so they are made on the workers (`pgSoon`, `pgNext`: the board you are on first),
+       and a board shows its bare table meanwhile; a board no one plays shows the steady player's first stroke.
      - The flight runs on the workers too (`simPgOn`, handed the hole's posts, cup and slope). */
   // >>> ON THE WORKERS TOO
   function simPgOn(B, ang, power, w, vy, L){
@@ -61914,7 +61916,6 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (s.first && s.first.n >= 100) s.first = null;
     return s;
   }
-  // <<< end of ON THE WORKERS TOO
   // (by level: bumpers, fences, the slope's most (the cloth's drag holds a ball up to about 0.011), how far in from the right rail the cup may stand)
   const PG_SHAPE = [{ bumpers: 1, fences: 0, slope: 0, cupIn: 8 }, { bumpers: 2, fences: 0, slope: 0.002, cupIn: 7 }, { bumpers: 3, fences: 1, slope: 0.003, cupIn: 6 },
                     { bumpers: 4, fences: 1, slope: 0.004, cupIn: 5 }, { bumpers: 5, fences: 2, slope: 0.005, cupIn: 4 }];
@@ -61946,7 +61947,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
              slope: [sm * Math.cos(sa), sm * Math.sin(sa)] };
   }
   const pgFlight = L => ({ posts: L.posts, cup: L.cup, cupR: L.cupR, slope: L.slope });
-  const pgBall = (L, x, z) => ({ ...ballOf(0, x, z), pgk: pkey(L.idx, L.lv) });
+  const pgBall = (L, x, z) => ({ ...ballOf(0, x, z), pgk: L.idx * 8 + L.lv });   // (pkey's own sum: the workers have no pkey)
   // one stroke of the steady player from (x, z): the aim and power that drop the ball, the softest; else the one that ends nearest the cup
   function* pgBest(L, x, z){
     const a0 = Math.atan2(L.cup[1] - z, L.cup[0] - x), F = pgFlight(L); let best = null;
@@ -61979,18 +61980,47 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     for (let v = 0; v < 6; v++){ const L = pgLayout(idx, 1, 100 + v), P = yield* pgSteady(L); if (P) return { ...L, lv, sol: P.shots, steady: P.strokes, par: Math.max(2, P.strokes) }; }
     return null;
   }
+  // <<< end of ON THE WORKERS TOO
+  /* A HOLE MADE ON ANOTHER CORE (Dec 12: "why is it so slow to initialize boards?"): a hole is a few hundred flights, and made here a slice at a
+     time in the boards' share (6 ms in 12) a field of boards waited ten seconds and more for theirs, the board you are on with no game (and so
+     no power bar) until its own came. Now each is made on a worker (`pgId`, as domino chains' `chainId`), the board you are on first and the
+     others a worker each, one kept free for the boards' flights; here a slice at a time only where there are no workers. */
   const PG = new Map(), PG_JOBS = new Map(), PG_CAP = 400;
-  let pgAt = 0, pgUsed = 0;
+  let pgAt = 0, pgUsed = 0, pgOut = 0;
   function pgSoon(idx, lv, urgent){
     const k = pkey(idx, lv), L = PG.get(k);
     if (L){ PG.delete(k); PG.set(k, L); return L; }
-    let J = PG_JOBS.get(k); if (!J){ J = { idx, lv, gen: pgMake(idx, lv) }; PG_JOBS.set(k, J); }
-    const now = performance.now(); if (now - pgAt > 12){ pgAt = now; pgUsed = 0; }
-    const room = urgent ? URGENT_MS : BG_MS - pgUsed; if (room <= 0){ try { window.fieldWake && window.fieldWake(); } catch {} return null; }
+    let J = PG_JOBS.get(k); if (!J){ J = { idx, lv }; PG_JOBS.set(k, J); }
+    J.asked = performance.now(); if (urgent) J.urgent = J.asked;
+    pgNext(); return PG.get(k) || null;
+  }
+  function pgDone(k, L){
+    PG_JOBS.delete(k);
+    if (L){ PG.set(k, L); if (PG.size > PG_CAP) PG.delete(PG.keys().next().value); }
+    try { fieldItemsChanged(); } catch {} try { window.fieldWake && window.fieldWake(); } catch {}
+    pgNext();
+  }
+  function pgNext(){
+    const now = performance.now();
+    for (const [k, J] of PG_JOBS) if (!J.sent && !J.gen && now - J.asked > 2000) PG_JOBS.delete(k);
+    const todo = [...PG_JOBS.entries()].filter(([, J]) => !J.sent)
+      .sort((a, b) => (b[1].urgent || 0) - (a[1].urgent || 0) || (b[1].gen ? 1 : 0) - (a[1].gen ? 1 : 0) || b[1].asked - a[1].asked);
+    if (workers()){
+      for (const [k, J] of todo){
+        const n = WK.list.length; if (pgOut >= n || (!J.urgent && pgOut >= Math.max(1, n - 1))) break;
+        const W = WK.list.reduce((a, b) => (b.sims || 0) < (a.sims || 0) ? b : a);
+        J.sent = true; pgOut++; W.sims = (W.sims || 0) + 1; W.w.postMessage({ pgId: k, idx: J.idx, lv: J.lv });
+      }
+      return;
+    }
+    // (no workers: one job here, a slice of the boards' share a call)
+    const nx = todo[0]; if (!nx) return; const [k, J] = nx;
+    if (now - pgAt > 12){ pgAt = now; pgUsed = 0; }
+    const room = J.urgent && now - J.urgent < 2000 ? URGENT_MS : BG_MS - pgUsed; if (room <= 0){ try { window.fieldWake && window.fieldWake(); } catch {} return; }
+    if (!J.gen) J.gen = pgMake(J.idx, J.lv);
     const t0 = performance.now(); let st; do { st = J.gen.next(); } while (!st.done && performance.now() - t0 < room);
     pgUsed += performance.now() - t0;
-    if (st.done){ PG_JOBS.delete(k); if (st.value){ PG.set(k, st.value); if (PG.size > PG_CAP) PG.delete(PG.keys().next().value); } try { fieldItemsChanged(); } catch {} return st.value; }
-    try { window.fieldWake && window.fieldWake(); } catch {} return null;
+    if (st.done) pgDone(k, st.value); else { try { window.fieldWake && window.fieldWake(); } catch {} }
   }
   const pgLayOf = B => { const b = B && B.find(q => q.pgk != null); return b ? PG.get(b.pgk) || null : null; };
   const simPg = (B, ...a) => { const L = pgLayOf(B); return L ? simPgOn(B, ...a, pgFlight(L)) : simulate(B, ...a); };
@@ -63783,7 +63813,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       ctx.fillStyle = '#c8312b'; ctx.beginPath(); ctx.moveTo(sz * 0.8, sz * 0.2); ctx.lineTo(sz * 0.7, sz * 0.24); ctx.lineTo(sz * 0.8, sz * 0.28); ctx.fill();
       for (const [x, y] of [[0.5, 0.45], [0.42, 0.62]]) dot(ctx, x * sz, y * sz, sz * 0.04, '#b8342a');
       dot(ctx, sz * 0.2, sz * 0.58, sz * 0.045, '#f2f0ea'); },
-    debug: { rackPg, pgLayout, pgMake, pgSteady, pgBest, pgSoon, pgShow, pgFinish, pgTitle, pgTiles, pgTile, pgLayOf, simPg, simPgOn, PG, PG_JOBS, PG_SHAPE, PG_AIMS, PG_POWS } });
+    debug: { rackPg, pgLayout, pgMake, pgSteady, pgBest, pgSoon, pgNext, get pgOut(){ return pgOut; }, pgShow, pgFinish, pgTitle, pgTiles, pgTile, pgLayOf, simPg, simPgOn, PG, PG_JOBS, PG_SHAPE, PG_AIMS, PG_POWS } });
   return app;
 })();
 const NINEBALL_APP = TRICK_APP.nine;   // (9-ball against the computer, on trick shots' engine and table, Nov 22)

@@ -2620,6 +2620,18 @@ as it is. An entry of `MATCH` ('pgolf', id `poolgolf`, `POOLGOLF_APP`), one play
 - Part 5's pool golf check: bumpers, fences and slope by level with every gap wider than a ball and every slope one the drag holds, sloped putts that end their flights, the steady player finishing and setting par, the
   row, a stroke from the row, the steady player's strokes holing it with stars, a board no one plays shown.
 
+### Pool golf: holes made on the workers, so the power bar is there (Dec 12)
+
+Asked: "add vertical bar that other pool tables have to change the ball speed. why is it so slow to initialize boards?" The bar (the pull strip,
+`CTL.pull`) was already pool golf's as every pool table's; it shows once the board has a game, and a board had none until its hole was made.
+Holes were made a slice at a time on the page's own thread (`pgSoon`), the board you are on with 18 ms a frame and the rest in the boards'
+share (6 ms in 12), and a job went on only when its board asked again: measured on opening, the board you are on was ready in 0.9 s, but of
+the 46 asked for only 17 were made in 40 s and the rest had stalled, so a board you then went to had no game and no bar. Now each hole is
+made on a worker (`pgNext`, a `pgId` message, as domino chains' `chainId`; the board you are on first, the rest a worker each with one kept
+free for the boards' flights): `pgLayout`, `pgBest`, `pgSteady` and `pgMake` moved into the ON THE WORKERS TOO block beside `simPgOn` (a
+ball's `pgk` is pkey's sum written out, the workers having no `pkey`). Measured: the board you are on ready in 0.9 s with its bar up, all
+22 holes asked for made in 2.7 s. Where there are no workers it is made here a slice at a time, as before.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still
