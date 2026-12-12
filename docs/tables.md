@@ -2613,6 +2613,19 @@ as it is. An entry of `MATCH` ('pgolf', id `poolgolf`, `POOLGOLF_APP`), one play
   16.5 downhill, 12.3 uphill, 14.1 level, and no flight of sixty ran past 541 frames. (A first remedy, setting still a ball slower than
   0.15 a second, treated the chatter and not its cause; it is gone.) The tilt table, gravity wells and avalanche tilt past the drag, where
   the lost drag matters less, and are left as they were.
+- **Too fast to drop, and the drop seen** (Dec 12: "if the ball is going to fast it should no fall in the hole.   add animation for ball failing in
+  the whole"; asked which game, "Pool golf only"). The engine drops a ball whose centre comes over a plain hole at any speed; that stays the
+  engine's, and pool golf's hook (`TRAP`, which the engine runs on each ball after it moves and before it asks the holes) judges the white as
+  its centre comes over the cup: unsupported, it falls under G while its centre crosses what is left of the cup ahead, and drops only if it has
+  fallen its own radius by the far edge, ½·G·(ahead/v)² ≥ r (`PG_DROP` 1; Holmes's putt, *Am. J. Phys.* 59, 1991, in its simplest form, no
+  rebound off the cup's back). Too fast, the engine's hole is closed (`HOLES[0].r` 0) until the ball's centre leaves the cup, and it rolls on
+  over; a glancing line has less cup ahead and lips out slower. Through the middle the most a ball carries and drops is 0.9·√(G/(2R)), about
+  11.8 at the page's top. The drop itself was drawn already (the pool games' `sinking`: into the hole's middle, a turn, a third its size and
+  under the cloth, 0.5 s), but never seen here: the white is the only ball moving, so its flight ended in the frame it dropped. The flight now
+  holds its last frame `PG_HOLD` (0.7 s) after a drop. Probed in Node on the workers' own text (a level hole, the cup 12 ahead): through the
+  middle, struck at 8–15 it drops; at 20 (13.6 at the cup) it rolls over, comes back off the rail and drops; 0.35 off the line, struck at 13
+  (7.9 at the cup) it lips out. The page loads with no error. Par is the steady player's flights, so it counts the rule; boards' pars are made
+  afresh on the workers. Not checked: the smoke test's parts, the drop by eye.
 - **Cost.** The search is 11 aims within 40° and four powers (`PG_AIMS`, `PG_POWS`), the fences' pegs 0.22: a hole takes 20–50 ms to make at
   level 2, 0.1–0.8 s at levels 3–5, made a slice at a time (`pgSoon`, the board you are on first); a board shows its bare table meanwhile. The
   flight runs on the workers too (`simPgOn`, in `FLY`), and a board no one plays shows the steady player's first stroke (`pgShow`, the crowd's loop).

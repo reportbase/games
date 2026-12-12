@@ -61894,7 +61894,16 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        the whole table, which banked a hole in one on every board) and four powers (`pgBest`), takes the one that drops or else ends nearest
        the cup, and strikes it with a hand's error (1.2° of aim, 4% of power, seeded by the board), so a shot only a search could repeat is
        no hole in one; a hole it cannot finish in seven strokes is not kept (the next variant is laid). Par is its strokes, two at the least.
-       The cup is a ball's width (`PG_CUP`): the engine drops a ball whose centre passes over it at any speed, so a narrow cup asks for a true line. Stars: par or fewer three, two more two, else one.
+       The cup is a ball's width (`PG_CUP`), so a narrow cup asks for a true line. Stars: par or fewer three, two more two, else one.
+     - TOO FAST TO DROP (Dec 12: "if the ball is going to fast it should no fall in the hole.   add animation for ball failing in the whole"): the
+       engine drops a ball whose centre comes over a hole at any speed. Pool golf's hook (`TRAP`) judges the white as its centre comes over the cup:
+       its support gone, it falls under G while its centre crosses what is left of the cup ahead of it, and drops only if it has fallen its own
+       radius (`PG_DROP`) by the far edge, ½·G·(ahead/v)² ≥ r (Holmes's putt, Am. J. Phys. 59, 1991, in its simplest form, without the rebound
+       off the back of the cup). Faster, the engine's hole is closed while it crosses and it rolls on over; a glancing line has less cup ahead,
+       so it lips out at a lower speed. Through the middle of the cup the most a ball can carry and drop is 0.9·√(G/(2R)), about 11.8 at the
+       page's top. The steady player's flights are the same, so par counts it.
+     - THE DROP SEEN: the white was the only ball moving, so its flight ended in the frame it dropped and the pool games' drop (`sinking`: into
+       the hole's middle, a turn, a third its size and under the cloth, `DROP_T`) never played; the flight holds its last frame `PG_HOLD` more.
      - A board's hole and par take a few hundred flights, so they are made on the workers (`pgSoon`, `pgNext`: the board you are on first),
        and a board shows its bare table meanwhile; a board no one plays shows the steady player's first stroke.
      - The flight runs on the workers too (`simPgOn`, handed the hole's posts, cup and slope). */
@@ -61904,12 +61913,23 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     let s;   // (the engine's table with the one cup and four whole rails, the slope the hole's)
     SLOPE = L.slope ? [L.slope[0], L.slope[1]] : [0, 0];
     const hold = (SLOPE[0] || SLOPE[1]) && !pulled({}), left = 1.5 * G * Math.hypot(SLOPE[0], SLOPE[1]) * FRAME / SUB;   // (the slope's pull in one tick: what the engine leaves as slip)
+    let over = false;   // (the white passing over the cup too fast to drop: TOO FAST TO DROP)
     TRAP = b => { if (b.fixed){ b.x = b.px; b.z = b.pz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; return; }
+      { const ex = b.x - L.cup[0], ez = b.z - L.cup[1], q = ex * ex + ez * ez, rr = L.cupR * L.cupR;
+        if (q >= rr) over = false;
+        else if (!over && !b.y){ const v = Math.hypot(b.vx, b.vz);
+          if (v > 0){ const ux = b.vx / v, uz = b.vz / v, a = ex * ux + ez * uz, ahead = -a + Math.sqrt(Math.max(0, rr - q + a * a));
+            if (0.5 * G * (ahead / v) ** 2 < PG_DROP * b.r) over = true; } }
+        HOLES[0].r = over ? 0 : L.cupR; }   // (too fast: the engine's hole closed while it crosses, so it rolls on over)
       if (!hold || b.y || b.vy) return;
       const u = slipOf(b); if (Math.hypot(u[0], u[1]) <= left){ b.wx = b.vz / b.r; b.wz = -b.vx / b.r; } };   // (THE SLOPE'S LEFTOVER SLIP: rolling again, so the drag acts)
     try { s = withTable({ pockets: [L.cup] }, () => { HOLES[0].r = L.cupR; return simulate([...B, ...posts], ang, power, w, vy); }); } finally { TRAP = null; SLOPE = s0; }
     if (!s) return s;
     s.frames = s.frames.map(f => f.slice(0, 2 * n)); s.heights = s.heights.map(h => h.slice(0, n)); s.final = s.final.slice(0, n);
+    // (THE DROP SEEN: the white alone moves, so the flight ended in the frame it dropped and the drop drawn after it, `sinking`, had no time to
+    //  play; the last frame is held PG_HOLD seconds more)
+    if (s.sunk.some(q => q.pocket >= 0)){ const f = s.frames[s.frames.length - 1], h = s.heights[s.heights.length - 1];
+      for (let k = Math.ceil(PG_HOLD / FRAME); k > 0; k--){ s.frames.push(f.slice()); s.heights.push(h.slice()); } }
     const post = c => c.a >= 100 || c.b >= 100;
     for (const c of s.contacts) if (post(c)) s.cushions.push({ n: c.a >= 100 ? c.b : c.a, t: c.t, w: c.w });   // (a post sounds as a cushion)
     s.contacts = s.contacts.filter(c => !post(c)); s.cushions.sort((a, b) => a.t - b.t);
@@ -61919,7 +61939,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // (by level: bumpers, fences, the slope's most (the cloth's drag holds a ball up to about 0.011), how far in from the right rail the cup may stand)
   const PG_SHAPE = [{ bumpers: 1, fences: 0, slope: 0, cupIn: 8 }, { bumpers: 2, fences: 0, slope: 0.002, cupIn: 7 }, { bumpers: 3, fences: 1, slope: 0.003, cupIn: 6 },
                     { bumpers: 4, fences: 1, slope: 0.004, cupIn: 5 }, { bumpers: 5, fences: 2, slope: 0.005, cupIn: 4 }];
-  const PG_TIP_SHOW = 10, PG_ERR = 1.2, PG_PERR = 0.04, PG_CUP = 0.45, PG_PEG = 0.22, PG_GAP = 1.05, PG_STROKES = 7, PG_POWS = [9, 15, 23, 34];
+  const PG_DROP = 1, PG_HOLD = 0.7, PG_TIP_SHOW = 10, PG_ERR = 1.2, PG_PERR = 0.04, PG_CUP = 0.45, PG_PEG = 0.22, PG_GAP = 1.05, PG_STROKES = 7, PG_POWS = [9, 15, 23, 34];
   const PG_AIMS = [0, 3, -3, 7, -7, 13, -13, 22, -22, 40, -40];
   function pgLayout(idx, lv, v){
     const SH = PG_SHAPE[lv - 1], rnd = rng((idx || 0) * 7919 + 5113 + 31 * lv + 977 * v), X = LX / 2, Z = LZ / 2;
