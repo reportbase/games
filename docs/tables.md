@@ -903,6 +903,10 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
   well."): `BEHIND_H` 0.42 of a table's length (0.2 for a day, which was the field's lowest) and `BEHIND_AHEAD` 3.2, so from behind the white the rack and
   the far pockets are in view. In 9-ball `nineTick` calls `behindCue` when the computer has planned its shot, so its aim is watched from behind the white
   as yours is. Probed: opened at zoom 18 (it was 0), and with the turn handed to the computer the view turned toward its aim.
+  A reset too (Dec 12: "when resetting the pool game, move the player behind the ball, the same as you do after each turn"): every reset of a pool
+  board (the ↻ tile, a tap on a rack that is over, a hold, the editor's keep) goes through `restart`, which now calls `behindCue` on the new game, so
+  the view stands behind the white as after a shot; not over the whole table (`WHOLE`), nor in pool hockey's view from above. Probed: pool golf and
+  trick shots load with no error. Not checked: the view's turn on a reset, by eye or by a test (the tests turn `BEHIND_ON` off).
 - **The whole table from the play pad, and a computer that plays position** (Nov 22: "What's your take on this pool game", then "Proceed with 2 and 3"):
   - **The whole table** (`WHOLE`, `wholeTable`, `playActs`/`onPlayAct` in both pool games): one button on the play pad goes to the whole table from above
     (the board framed at its default, tilted `WHOLE_PITCH` 68°, the table's long way up the screen from whichever end is nearer the way the view faced)
