@@ -62482,7 +62482,10 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     touch();
   }
   function undo(g){ if (!g || g.anim || g.ch || g.nine || !g.history.length) return false; const h = g.history.pop(); g.balls = h.balls; g.potted = h.potted; g.shots = h.shots; g.rot = h.rot; g.dirty = true; touch(); return true; }
-  function restart(c, r){ GAMES.delete(gkey(c, r)); const g = fresh(c, r); touch(); return g; }
+  // (Dec 12: "when resetting the pool game, move the player behind the ball, the same as you do after each turn": every reset, the ↻ tile, a tap
+  //  on a rack that is over, a hold, comes here, and the view now stands behind the white as after a shot; `behindCue` does nothing for a board
+  //  that is not the one played, over the whole table (`WHOLE`), or in pool hockey's view from above)
+  function restart(c, r){ GAMES.delete(gkey(c, r)); const g = fresh(c, r); behindCue(g); touch(); return g; }
   const setTip = (g, fx, fy) => { const l = Math.hypot(fx, fy), TM = 0.9; if (l > TM){ fx *= TM / l; fy *= TM / l; }
     g.tip = l < 0.03 ? { x: 0, y: 0 } : { x: Math.round(fx * 100) / 100, y: Math.round(fy * 100) / 100 }; g.dirty = true; };
   const nudge = (g, deg) => { if (g.anim) return; g.ang += deg * D; g.dirty = true; };
