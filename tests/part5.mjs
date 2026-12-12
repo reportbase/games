@@ -2018,7 +2018,12 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       out.lays = [1, 3, 5].map(lv => { const L = D.pgLayout(70 + lv, lv, 0); let gap = 99;
         for (let i = 0; i < L.posts.length; i++){ const p = L.posts[i]; gap = Math.min(gap, Math.hypot(p[0] - L.tee[0], p[1] - L.tee[1]) - p[2], Math.hypot(p[0] - L.cup[0], p[1] - L.cup[1]) - p[2]);
           for (let j = i + 1; j < L.posts.length; j++){ if (L.group[i] === L.group[j]) continue; const q = L.posts[j]; gap = Math.min(gap, Math.hypot(p[0] - q[0], p[1] - q[1]) - p[2] - q[2]); } }   // (a fence's own pegs touch: only things apart)
-        return L.bumpers + ':' + (L.posts.length - L.bumpers > 0) + ':' + (gap > 2 * D.R); }).join(' ');
+        return L.bumpers + ':' + (L.posts.length - L.bumpers > 0) + ':' + (gap > 2 * D.R) + ':' + (Math.hypot(...L.slope) > 0 && 5 / 7 * Math.hypot(...L.slope) < 1.2 / 154 || lv === 1 && !L.slope[0] && !L.slope[1]); }).join(' ');
+      // (Dec 12: "add a slope to pool golf": a putt that comes to rest on the slope, against a rail too, ends its flight)
+      { const ball = { n: 0, x: -8, z: 0, y: 0, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0, r: D.R, m: 1, cue: true, sunk: false }; let most = 0;
+        for (const sl of [[0.005, 0], [0, 0.005], [-0.0035, 0.0035]]) for (const a of [-0.6, 0.3, 2.5]) for (const p of [6, 20]){
+          const st = D.strikeOf(a, 0, 0, p, 0.6, 0), sm = D.simPgOn([{ ...ball }], st.u, st.speed, st.w, st.vy, { posts: [[0, 0, 0.5]], cup: [9, 4.4], cupR: 0.45, slope: sl }); most = Math.max(most, sm.frames.length); }
+        out.settles = most < 2701; }
       out.made = [1, 5].map(lv => { const it = D.pgMake(90 + lv, lv); let st; do { st = it.next(); } while (!st.done); const L = st.value; return !!L && L.par >= 2 && L.par === Math.max(2, L.steady) && L.sol.length === L.steady; }).join();
       return out; });
     const gs = () => page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, L = D.LIVE; if (!L) return null; const g = D.GAMES.get(L.c + '_' + L.r);
@@ -2034,10 +2039,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const p2 = await gs();
     // (a board no one plays is made in the boards' share of time: asked again until it is)
     const shown = (await onClock(page, () => page.evaluate(() => { const D = window.getFieldApp()._debug, S = D.MATCH.pgolf.show(3); return { t: performance.now() / 1000, ok: !!S && S.B.length === 1 && isFinite(S.ang) && S.p > 0 }; }), s => s.ok, 30)).ok;
-    const ok = pg && pg.app && /^1:false:true \d:true:true \d:true:true$/.test(pg.lays) && pg.made === 'true,true'
+    const ok = pg && pg.app && /^1:false:true:true \d:true:true:true \d:true:true:true$/.test(pg.lays) && pg.settles && pg.made === 'true,true'
       && p0 && p0.tiles === '⛳ ◀ ▶ − + ◉ ↻ ⏭' && p1 && p1.strokes === 1 && Math.abs(p1.at - p0.at) > 0.5 && p2 && p2.over === 1 && p2.stars >= 1 && /in the cup in \d+ stroke/.test(p2.title) && shown;
     if (!ok) failures.push('[pool golf] ' + JSON.stringify({ pg, p0, p1, p2, shown }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} pool golf: a hole a board, bumpers and fences by level (bumpers:fences:gaps wider than a ball ${pg && pg.lays}), the steady player finishes each and sets par, the board's own row, a stroke from the row goes where the engine takes it, the steady player's strokes hole it with stars, a board no one plays shows its first stroke`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} pool golf: a hole a board, bumpers, fences and slope by level (bumpers:fences:gaps wider than a ball:slope the drag holds ${pg && pg.lays}), a putt at rest on the slope ends its flight, the steady player finishes each and sets par, the board's own row, a stroke from the row goes where the engine takes it, the steady player's strokes hole it with stars, a board no one plays shows its first stroke`);
   }
 
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the

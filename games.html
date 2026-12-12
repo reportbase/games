@@ -61876,25 +61876,33 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      - A HOLE A BOARD (`pgLayout`, seeded by the board's number, its level and a variant): the tee near the left rail, the cup toward the right,
        bumpers (round posts the ball bounces off, the engine's fixed balls, as bumper pool's), and from level 3 fences (rows of small posts
        touching, so nothing gets through, laid at an angle across the way). From level 2 the first bumper stands on the line from the tee to the
-       cup. Every gap between two things is wider than a ball, so no ball sticks. The table is level: a slope was tried and taken out the same
-       day, since on the engine's sloped cloth a ball that has stopped never settles (the slope's pull below the cloth's drag still moves it,
-       and every flight ran to the engine's 45 s), which wants a change in wander's engine first.
+       cup. Every gap between two things is wider than a ball, so no ball sticks. From level 2 the table slopes (the engine's `SLOPE`, gentler
+       than the cloth's drag can hold, `PG_SHAPE`), drawn tipped, so a putt bends and runs on downhill.
+     - A BALL AT REST ON THE SLOPE (Dec 12: "add a slope to pool golf"): on the engine's sloped cloth a ball that came to rest against a rail
+       never settled: each tick the slope pressed it into the cushion, the cushion gave it a hair back, and the slip that left kept it moving,
+       so every flight ran to the engine's 45 s. Pool golf's own hook (`TRAP`, every ball after it moves) sets still a ball slower than
+       0.15 a second (PG_STILL, 0.018 √(GR)) while the slope is one the drag can hold (the engine's `pulled`): a shortcut of this game's,
+       named, no change to the engine. It shortens a roll by about v²/2a, a hundredth of a unit, a fiftieth of a ball's radius; the chatter
+       on a rail ran at up to 0.1 a second.
      - A STROKE is a pool shot: the cue, its aim, power and spin as in the pool games, and the white goes where the engine takes it; the next
        stroke is from where it stops. In the cup, the hole is done; off the table, a stroke more and the ball back where it was hit from.
-     - PAR is a steady player's (`pgSteady`): each stroke tries 15 aims within 40° of the cup's direction (a player's look, not a search round
-       the whole table, which banked a hole in one on every board) and five powers (`pgBest`), takes the one that drops or else ends nearest
+     - PAR is a steady player's (`pgSteady`): each stroke tries 11 aims within 40° of the cup's direction (a player's look, not a search round
+       the whole table, which banked a hole in one on every board) and four powers (`pgBest`), takes the one that drops or else ends nearest
        the cup, and strikes it with a hand's error (1.2° of aim, 4% of power, seeded by the board), so a shot only a search could repeat is
        no hole in one; a hole it cannot finish in seven strokes is not kept (the next variant is laid). Par is its strokes, two at the least.
        The cup is a ball's width (`PG_CUP`): the engine drops a ball whose centre passes over it at any speed, so a narrow cup asks for a true line. Stars: par or fewer three, two more two, else one.
      - A board's hole and par take a few hundred flights, so they are made a slice at a time (`pgSoon`: the board you are on first, the others
        in the boards' share of time), and a board shows its bare table meanwhile; a board no one plays shows the steady player's first stroke.
-     - The flight runs on the workers too (`simPgOn`, handed the hole's posts and cup). */
+     - The flight runs on the workers too (`simPgOn`, handed the hole's posts, cup and slope). */
   // >>> ON THE WORKERS TOO
   function simPgOn(B, ang, power, w, vy, L){
-    const n = B.length, posts = L.posts.map(([x, z, r], k) => ({ ...ballOf(100 + k, x, z), r, m: 1e9, fixed: true, px: x, pz: z, cue: false }));
-    let s;   // (the engine's table with the one cup and four whole rails)
-    TRAP = b => { if (b.fixed){ b.x = b.px; b.z = b.pz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; } };
-    try { s = withTable({ pockets: [L.cup] }, () => { HOLES[0].r = L.cupR; return simulate([...B, ...posts], ang, power, w, vy); }); } finally { TRAP = null; }
+    const n = B.length, posts = L.posts.map(([x, z, r], k) => ({ ...ballOf(100 + k, x, z), r, m: 1e9, fixed: true, px: x, pz: z, cue: false })), s0 = SLOPE;
+    let s;   // (the engine's table with the one cup and four whole rails, the slope the hole's)
+    SLOPE = L.slope ? [L.slope[0], L.slope[1]] : [0, 0];
+    const hold = (SLOPE[0] || SLOPE[1]) && !pulled({}), still = 0.018 * Math.sqrt(G * R);   // (PG_STILL, 0.15 a second at the top: a ratio of √(GR))
+    TRAP = b => { if (b.fixed){ b.x = b.px; b.z = b.pz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; }
+      else if (hold && !b.y && !b.vy && b.vx * b.vx + b.vz * b.vz < still * still){ b.vx = b.vz = b.wx = b.wy = b.wz = 0; } };   // (A BALL AT REST ON THE SLOPE)
+    try { s = withTable({ pockets: [L.cup] }, () => { HOLES[0].r = L.cupR; return simulate([...B, ...posts], ang, power, w, vy); }); } finally { TRAP = null; SLOPE = s0; }
     if (!s) return s;
     s.frames = s.frames.map(f => f.slice(0, 2 * n)); s.heights = s.heights.map(h => h.slice(0, n)); s.final = s.final.slice(0, n);
     const post = c => c.a >= 100 || c.b >= 100;
@@ -61904,11 +61912,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     return s;
   }
   // <<< end of ON THE WORKERS TOO
-  // (by level: bumpers, fences, how far in from the right rail the cup may stand)
-  const PG_SHAPE = [{ bumpers: 1, fences: 0, cupIn: 8 }, { bumpers: 2, fences: 0, cupIn: 7 }, { bumpers: 3, fences: 1, cupIn: 6 },
-                    { bumpers: 4, fences: 1, cupIn: 5 }, { bumpers: 5, fences: 2, cupIn: 4 }];
-  const PG_ERR = 1.2, PG_PERR = 0.04, PG_CUP = 0.45, PG_PEG = 0.16, PG_GAP = 1.05, PG_STROKES = 7, PG_POWS = [8, 13, 19, 27, 37];
-  const PG_AIMS = [0, 2, -2, 4, -4, 7, -7, 11, -11, 16, -16, 24, -24, 40, -40];
+  // (by level: bumpers, fences, the slope's most (the cloth's drag holds a ball up to about 0.011), how far in from the right rail the cup may stand)
+  const PG_SHAPE = [{ bumpers: 1, fences: 0, slope: 0, cupIn: 8 }, { bumpers: 2, fences: 0, slope: 0.002, cupIn: 7 }, { bumpers: 3, fences: 1, slope: 0.003, cupIn: 6 },
+                    { bumpers: 4, fences: 1, slope: 0.004, cupIn: 5 }, { bumpers: 5, fences: 2, slope: 0.005, cupIn: 4 }];
+  const PG_TIP_SHOW = 10, PG_ERR = 1.2, PG_PERR = 0.04, PG_CUP = 0.45, PG_PEG = 0.22, PG_GAP = 1.05, PG_STROKES = 7, PG_POWS = [9, 15, 23, 34];
+  const PG_AIMS = [0, 3, -3, 7, -7, 13, -13, 22, -22, 40, -40];
   function pgLayout(idx, lv, v){
     const SH = PG_SHAPE[lv - 1], rnd = rng((idx || 0) * 7919 + 5113 + 31 * lv + 977 * v), X = LX / 2, Z = LZ / 2;
     const tee = [-X + 1.6, (rnd() * 2 - 1) * (Z - 1.6)], cup = [X - 1.8 - rnd() * SH.cupIn, (rnd() * 2 - 1) * (Z - 1.5)], posts = [];
@@ -61930,9 +61938,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (near(x, z, r, 'b' + b)) continue;
       posts.push([x, z, r, 'b' + b]); b++;
     }
-    return { idx: idx || 0, lv, v, tee, cup, cupR: PG_CUP, posts: posts.map(q => q.slice(0, 3)), group: posts.map(q => q[3]), bumpers: posts.filter(q => q[3][0] === 'b').length };
+    const sa = rnd() * 2 * Math.PI, sm = SH.slope * (0.5 + 0.5 * rnd());
+    return { idx: idx || 0, lv, v, tee, cup, cupR: PG_CUP, posts: posts.map(q => q.slice(0, 3)), group: posts.map(q => q[3]), bumpers: posts.filter(q => q[3][0] === 'b').length,
+             slope: [sm * Math.cos(sa), sm * Math.sin(sa)] };
   }
-  const pgFlight = L => ({ posts: L.posts, cup: L.cup, cupR: L.cupR });
+  const pgFlight = L => ({ posts: L.posts, cup: L.cup, cupR: L.cupR, slope: L.slope });
   const pgBall = (L, x, z) => ({ ...ballOf(0, x, z), pgk: pkey(L.idx, L.lv) });
   // one stroke of the steady player from (x, z): the aim and power that drop the ball, the softest; else the one that ends nearest the cup
   function* pgBest(L, x, z){
@@ -62643,6 +62653,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         out.push({ kind: 'tsBox', u: Ub(cx + nx * (rc + dep / 2)), v: Vb(cz + nz * (rc + dep / 2)), scale: Sb(1), sx: rc * Math.PI / 2 / n * 1.15, sy: CUSH_H, sz: dep, rot: [0, Math.sin(-th / 2), 0, Math.cos(-th / 2)], color: CUSH }); } }
     if ((M() || {}).key === 'hockey') for (const sg of [-1, 1]) out.push({ kind: 'tsBox', u: Ub(sg * (LX / 2 + CUSH_W / 2)), v: Vb(0), scale: Sb(1), sx: CUSH_W * 1.02, sy: CUSH_H * 1.04, sz: HK_GOAL, color: sg < 0 ? 0x2a4fb0 : 0xd23a2f });   // (pool hockey's goals: yours blue, the computer's red)
     if ((M() || {}).key === 'pgolf'){ const L = pgLayOf(V.B);   // (pool golf: the cup ringed gold, a white mark at the tee, the bumpers and the fences' pegs)
+      if (L && L.slope && (L.slope[0] || L.slope[1])) out.push({ kind: 'tsBox', u: Ub(0), v: Vb(0), scale: Sb(1), sx: LX, sy: 0.04, sz: LZ, lift: Sb(-0.05), color: CLOTH });   // (the cloth as a slab, tipped with the rest, as the tilt table's)
       if (L){ out.push({ kind: 'tsDot', u: Ub(L.cup[0]), v: Vb(L.cup[1]), scale: Sb(2 * L.cupR), color: 0x050506 }, { kind: 'tsRing', u: Ub(L.cup[0]), v: Vb(L.cup[1]), scale: Sb(2 * L.cupR + 0.3), color: GOLD },
                        { kind: 'tsRing', u: Ub(L.tee[0]), v: Vb(L.tee[1]), scale: Sb(2 * R + 0.25), color: 0xf2f0ea });
         for (const [x, z, r] of L.posts) out.push({ kind: 'tsPost', u: Ub(x), v: Vb(z), scale: Sb(1), sx: 2 * r, sy: CUSH_H * (r > 0.3 ? 1.1 : 0.8), sz: 2 * r, color: r > 0.3 ? 0xb8342a : 0x6b4a2a }); }
@@ -62709,6 +62720,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     }
     if (V.cue) cueItems(out, V);
     if (((M() || {}).key === 'tilt' || (M() || {}).key === 'wells' || (M() || {}).key === 'avalanche') && V.tilt) tiltItems(out, V.tilt);
+    if ((M() || {}).key === 'pgolf'){ const L = pgLayOf(V.B); if (L && L.slope && (L.slope[0] || L.slope[1])) tiltItems(out, [L.slope[0] * PG_TIP_SHOW, L.slope[1] * PG_TIP_SHOW]); }   // (pool golf's slope: the table drawn tipped, ten times over, so it is seen)
     return out;
   }
   /* THE TABLE TIPPED AS YOU TILT IT (Dec 6: "Can you change the table itself to show the tilt?"): every piece the tilt table draws (its cloth slab,
@@ -63759,8 +63771,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       ctx.strokeStyle = '#d4a052'; ctx.lineWidth = Math.max(1.5, sz / 28); ctx.beginPath(); ctx.arc(sz * 0.94, sz * 0.26, sz * 0.085, 0, 7); ctx.stroke();
       for (const [x, y, c] of [[0.18, 0.62, '#f2f0ea'], [0.4, 0.5, '#2f5fd0'], [0.62, 0.56, '#e0782a'], [0.8, 0.4, '#e3c33b'], [0.5, 0.36, '#c8312b']]) dot(ctx, x * sz, y * sz, sz * 0.045, c); },
     debug: { rackCh, crowdView, chnMake, chnSeed, chnJudge, chnSoon, chnShow, chnFinish, chnSolved, chnTitle, chnTrayAt, CHN, CHN_JOBS, CHN_SHAPE, CHN_N, get chnOut(){ return chnOut; } } });
-  app.pgolf = matchApp(MATCH.pgolf, { name: 'Pool golf', hint: 'a golf hole on the pool table: putt the white into the gold-ringed cup past the bumpers and fences; par or fewer strokes for three stars',
-    level: 'How many bumpers and fences stand in the way and how far the cup is; a step harder farther out.', again: 'Start this hole again', againTip: 'The white back on the tee, the strokes at nothing.',
+  app.pgolf = matchApp(MATCH.pgolf, { name: 'Pool golf', hint: 'a golf hole on the pool table: putt the white into the gold-ringed cup past the bumpers and fences, the table\'s slope bending it; par or fewer strokes for three stars',
+    level: 'How many bumpers and fences stand in the way, how steep the table is and how far the cup is; a step harder farther out.', again: 'Start this hole again', againTip: 'The white back on the tee, the strokes at nothing.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
       ctx.fillStyle = '#07090c'; ctx.beginPath(); ctx.arc(sz * 0.8, sz * 0.42, sz * 0.05, 0, 7); ctx.fill();
       ctx.strokeStyle = '#d4a052'; ctx.lineWidth = Math.max(1.5, sz / 28); ctx.beginPath(); ctx.arc(sz * 0.8, sz * 0.42, sz * 0.075, 0, 7); ctx.stroke();

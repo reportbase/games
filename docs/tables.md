@@ -2595,19 +2595,25 @@ as it is. An entry of `MATCH` ('pgolf', id `poolgolf`, `POOLGOLF_APP`), one play
   first bumper stands on the tee–cup line. Every gap is wider than a ball (`PG_GAP`).
 - **A stroke** is a pool shot (the cue, aim, power and spin as the pool games); the next is from where the white stops. In the cup, the hole
   is done; off the table, a stroke more and the ball back.
-- **Par** is a steady player's (`pgSteady`): each stroke the best of 15 aims within 40° of the cup and five powers (`pgBest`), the one that
+- **Par** is a steady player's (`pgSteady`): each stroke the best of 11 aims within 40° of the cup and four powers (`pgBest`), the one that
   drops, the softest, else the one ending nearest the cup, struck with a hand's error (1.2° of aim, 4% of power, seeded), so a shot only a
   search could repeat is no hole in one. A hole it cannot finish in seven strokes is not kept (the next variant). Par its strokes, two at the
-  least. Measured on eight boards a level: steady strokes 1–2 at levels 1–3, 1–3 at 4, 1–4 at 5. The first try (every aim round the table,
+  least. Measured on six boards a level with the slope: steady strokes 2–4 at level 2, 1–5 at 3, 1–5 at 4, 2–6 at 5. The first try (every aim round the table,
   27, and a cup 0.62) banked a hole in one on almost every board.
-- **No slope.** A slope over the table was built and taken out: on the engine's sloped cloth a ball that stops never settles (the pull, though
-  below the cloth's drag, keeps it moving), so every flight ran to the engine's 45 s cap, 2,701 frames and 100 ms a flight against 9. A slope
-  wants that changed in wander's engine first.
-- A hole takes 15–40 ms to make at levels 1–2 and 0.3–2.7 s at 4–5 (the posts' flights are ticked), made a slice at a time (`pgSoon`, the
-  board you are on first); a board shows its bare table meanwhile. The flight runs on the workers too (`simPgOn`, in `FLY`), and a board no
-  one plays shows the steady player's first stroke (`pgShow`, the crowd's loop).
+- **A slope** (Dec 12, the same day: "add a slope to pool golf"): from level 2 the table slopes (`PG_SHAPE`, its most 0.002, 0.003, 0.004,
+  0.005 by level, each board a share of that at its own heading; the cloth's drag holds a ball up to about 0.011), drawn tipped ten times
+  over (`PG_TIP_SHOW`, the tilt table's `tiltItems`, the cloth a slab of its own), so a putt bends and runs on downhill. The first try had
+  every flight that stopped against a rail run to the engine's 45 s cap (2,701 frames, 100 ms a flight against 9): the slope pressed the ball
+  into the cushion each tick, the cushion gave it a hair back, and the slip left kept it counted as moving (up to 0.1 a second). Pool golf's
+  own hook (`TRAP`, every ball after it moves) now sets still a ball slower than 0.15 a second (0.018 √(GR)) while the slope is one the drag
+  can hold (the engine's `pulled`): a shortcut of this game's, no change to the engine, shortening a roll by about a hundredth of a unit.
+  Sixty sloped flights after it: 2.2 ms each, the longest 2,178 frames.
+- **Cost.** The search is 11 aims within 40° and four powers (`PG_AIMS`, `PG_POWS`), and the fences' pegs are 0.22 (fewer to fly): a hole takes
+  about 0.2 s to make at level 2 and 0.6–3.5 s at levels 3–5 (one level-5 board 9.5 s, where the steady player took six strokes), made a slice
+  at a time (`pgSoon`, the board you are on first); a board shows its bare table meanwhile. The flight runs on the workers too (`simPgOn`, in
+  `FLY`), and a board no one plays shows the steady player's first stroke (`pgShow`, the crowd's loop).
 - Its own row (`pgTiles`): ⛳ stroke, ◀ ▶ aim, − + power, ◉ spin, ↻ start the hole again, ⏭ the next board.
-- Part 5's pool golf check: bumpers and fences by level with every gap wider than a ball, the steady player finishing and setting par, the
+- Part 5's pool golf check: bumpers, fences and slope by level with every gap wider than a ball and every slope one the drag holds, sloped putts that end their flights, the steady player finishing and setting par, the
   row, a stroke from the row, the steady player's strokes holing it with stars, a board no one plays shown.
 
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
