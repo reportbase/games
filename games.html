@@ -58886,6 +58886,91 @@ function simulateEvents(B0, ang, power, w, vy) {
     while (frames.length < 2 || (nextF <= t + TOL && frames.length < 2701)) { snapAt(Mf.map(() => ({ ph: 'still' })), 0); nextF += FRAME; }
     return { frames, heights, contacts, sunk, cushions, first, final: B, events, airTicks };
 }
+/* ══ A CROWD ON EVENTS (12 Dec 2026, FLY; Tom: "let's continue to improve the shv game engine", after EVD put EOS's dense fluid on
+   exact events with a scheduler of the run's own). `simulateEvents` holds at most CROWD_N balls and asks every pair at every event,
+   and it ends when nothing is slowing (no cloth: a gas), so a crowd on a frictionless table was the tick's alone, its contacts found
+   late. `flyEvents(B, tEnd, opts)` plays such a crowd at its moments. With the cloth taking no part (MU, MU_S, MU_SP zero, no slope)
+   every ball flies straight between events, so each next event is a root of a quadratic (two balls' h + v = 1; a centre reaching a
+   rail) or of a line (a cell's edge). Each ball keeps its own time and a count of its events; a heap holds the predictions, each
+   with the counts it was made at, and one whose counts have moved is passed over; the table is cut into cells at least the widest
+   pair across, so a ball asks only its own cell and the eight round it. At a contact the engine's own meet(A, B, log, true), at a
+   rail its own han(b, n): the contact law (restitution, the balls' grip, spin passed on) and Han's cushion are the shots'. On a
+   table with no pockets (setTable({ pockets: 'none' })), its four whole rails; no ball in the air, on a rail or fixed; sunk balls
+   left out. No trigonometry and no tolerance: the times are the roots. opts: `log` (meet's, the time added last), `wall(b, axis, t)`
+   after a rail (axis 0 the x rails, 1 the z rails), `from`, `every` and `sample(t, at)` (at(i) ball i's place at t, [x, z]), called
+   before any event past t; `cap`, the heap's first room. Returns { t, events, contacts }. Checked against EVD's own scheduler,
+   bit for bit (runs/fly/check.mjs). ══ */
+class EventHeap {   // (time, kind: 0 a pair, 1 a rail, 2 a cell's edge; i; j the partner, the axis or the edge; the counts when made)
+    constructor(cap) { this.n = 0; this.make(cap); }
+    make(cap) { const o = this.n ? this : null; this.cap = cap;
+        const t = new Float64Array(cap), k = new Int8Array(cap), i = new Int32Array(cap), j = new Int32Array(cap), ci = new Int32Array(cap), cj = new Int32Array(cap);
+        if (o) { t.set(o.t.subarray(0, o.n)); k.set(o.k.subarray(0, o.n)); i.set(o.i.subarray(0, o.n)); j.set(o.j.subarray(0, o.n)); ci.set(o.ci.subarray(0, o.n)); cj.set(o.cj.subarray(0, o.n)); }
+        Object.assign(this, { t, k, i, j, ci, cj }); }
+    sw(a, b) { for (const A of [this.t, this.k, this.i, this.j, this.ci, this.cj]) { const x = A[a]; A[a] = A[b]; A[b] = x; } }
+    up(p) { while (p > 0) { const q = (p - 1) >> 1; if (this.t[q] <= this.t[p]) break; this.sw(p, q); p = q; } }
+    down(p) { for (;;) { const l = 2 * p + 1, r = l + 1; let m = p; if (l < this.n && this.t[l] < this.t[m]) m = l; if (r < this.n && this.t[r] < this.t[m]) m = r; if (m === p) return; this.sw(p, m); p = m; } }
+    push(t, k, i, j, ci, cj) { const p = this.n++; this.t[p] = t; this.k[p] = k; this.i[p] = i; this.j[p] = j; this.ci[p] = ci; this.cj[p] = cj; this.up(p); }
+    pop() { const e = [this.t[0], this.k[0], this.i[0], this.j[0], this.ci[0], this.cj[0]]; this.n--; if (this.n > 0) { this.sw(0, this.n); this.down(0); } return e; }
+    keep(valid) { let w = 0; for (let r = 0; r < this.n; r++) if (valid(this.k[r], this.i[r], this.j[r], this.ci[r], this.cj[r])) { for (const A of [this.t, this.k, this.i, this.j, this.ci, this.cj]) A[w] = A[r]; w++; }
+        this.n = w; for (let p = (w >> 1) - 1; p >= 0; p--) this.down(p);
+        if (this.n > this.cap / 2) this.make(2 * this.cap); }   // still half full of live predictions: more room
+}
+function flyEvents(B, tEnd, opts = {}) {
+    if (MU || MU_S || MU_SP || SLOPE[0] || SLOPE[1] || TRAP || HOLES.length || !RAIL_SEGS.every(s => s.whole)) throw new Error('flyEvents: a table with no cloth, no slope and no pockets');
+    if (B.some(b => !b.sunk && (b.y > 0 || b.vy || b.rail || b.fixed))) throw new Error('flyEvents: every ball on the table, none in the air, on a rail or fixed');
+    const N = B.length, X0 = CUSH_BOX[0], Z0 = CUSH_BOX[1];
+    let rmin = Infinity, rmax = 0; for (const b of B) if (!b.sunk) { rmin = Math.min(rmin, b.r); rmax = Math.max(rmax, b.r); }
+    const roomX = 2 * X0 - 2 * rmin, roomZ = 2 * Z0 - 2 * rmin, wide = 2 * rmax, WX = roomX / 2, WZ = roomZ / 2;
+    const KX = Math.max(1, Math.floor(roomX / wide)), KZ = Math.max(1, Math.floor(roomZ / wide)), csx = roomX / KX, csz = roomZ / KZ;
+    const tb = new Float64Array(N), cnt = new Int32Array(N), cx = new Int32Array(N), cz = new Int32Array(N);
+    const wx = B.map(b => (2 * X0 - 2 * b.r) / 2), wz = B.map(b => (2 * Z0 - 2 * b.r) / 2);   // where each centre meets a rail
+    const cells = Array.from({ length: KX * KZ }, () => new Set());
+    const cellX = x => Math.min(KX - 1, Math.max(0, Math.floor((x + WX) / csx))), cellZ = z => Math.min(KZ - 1, Math.max(0, Math.floor((z + WZ) / csz)));
+    B.forEach((b, i) => { if (b.sunk) return; cx[i] = cellX(b.x); cz[i] = cellZ(b.z); cells[cx[i] * KZ + cz[i]].add(i); });
+    const heap = new EventHeap(opts.cap || Math.max(4096, 256 * N));
+    const to = (i, t) => { const b = B[i], d = t - tb[i]; if (d) { b.x += b.vx * d; b.z += b.vz * d; } tb[i] = t; };
+    let now = 0, events = 0, contacts = 0;
+    const predict = i => {
+        const b = B[i], d = now - tb[i], x = b.x + b.vx * d, z = b.z + b.vz * d;
+        for (let gx = cx[i] - 1; gx <= cx[i] + 1; gx++) for (let gz = cz[i] - 1; gz <= cz[i] + 1; gz++) {
+            if (gx < 0 || gz < 0 || gx >= KX || gz >= KZ) continue;
+            for (const j of cells[gx * KZ + gz]) { if (j === i) continue;
+                const c = B[j], e = now - tb[j], rx = c.x + c.vx * e - x, rz = c.z + c.vz * e - z, ux = c.vx - b.vx, uz = c.vz - b.vz;
+                const bb = rx * ux + rz * uz; if (bb >= 0) continue;   // drawing apart
+                const sig = b.r + c.r, uu = ux * ux + uz * uz, d2 = rx * rx + rz * rz - sig * sig, disc = bb * bb - uu * d2; if (disc < 0) continue;
+                const dt = d2 <= 0 ? 0 : Math.max(0, (-bb - Math.sqrt(disc)) / uu); heap.push(now + dt, 0, i, j, cnt[i], cnt[j]); } }
+        let tw = Infinity, ax = -1;
+        if (b.vx > 0) { const q = (wx[i] - x) / b.vx; if (q < tw) { tw = q; ax = 0; } } else if (b.vx < 0) { const q = (-wx[i] - x) / b.vx; if (q < tw) { tw = q; ax = 0; } }
+        if (b.vz > 0) { const q = (wz[i] - z) / b.vz; if (q < tw) { tw = q; ax = 1; } } else if (b.vz < 0) { const q = (-wz[i] - z) / b.vz; if (q < tw) { tw = q; ax = 1; } }
+        if (ax >= 0) heap.push(now + Math.max(0, tw), 1, i, ax, cnt[i], 0);
+        let tc = Infinity, code = -1;   // the next cell: the nearer of its crossings ahead (axis·2 + direction)
+        if (b.vx > 0 && cx[i] < KX - 1) { const q = (-WX + (cx[i] + 1) * csx - x) / b.vx; if (q < tc) { tc = q; code = 1; } }
+        if (b.vx < 0 && cx[i] > 0) { const q = (-WX + cx[i] * csx - x) / b.vx; if (q < tc) { tc = q; code = 0; } }
+        if (b.vz > 0 && cz[i] < KZ - 1) { const q = (-WZ + (cz[i] + 1) * csz - z) / b.vz; if (q < tc) { tc = q; code = 3; } }
+        if (b.vz < 0 && cz[i] > 0) { const q = (-WZ + cz[i] * csz - z) / b.vz; if (q < tc) { tc = q; code = 2; } }
+        if (code >= 0) heap.push(now + Math.max(0, tc), 2, i, code, cnt[i], 0);
+    };
+    for (let i = 0; i < N; i++) if (!B[i].sunk) predict(i);
+    const at = i => { const b = B[i], d = ts - tb[i]; return [b.x + b.vx * d, b.z + b.vz * d]; };
+    const valid = (k, i, j, ci, cj) => cnt[i] === ci && (k !== 0 || cnt[j] === cj);
+    const log = opts.log ? (A, Bb, ia, ib, ra) => { contacts++; opts.log(A, Bb, ia, ib, ra, now); } : () => { contacts++; };
+    let ts = opts.from || 0;
+    while (heap.n) {
+        if (heap.n > heap.cap - 64) heap.keep(valid);
+        const [t, k, i, j, ci, cj] = heap.pop();
+        if (opts.sample) while (ts <= t && ts < tEnd) { opts.sample(ts, at); ts += opts.every; }
+        if (t >= tEnd) break;
+        if (!valid(k, i, j, ci, cj)) continue;
+        now = t; events++;
+        if (k === 0) { to(i, t); to(j, t); meet(B[i], B[j], log, true); cnt[i]++; cnt[j]++; predict(i); predict(j); }
+        else if (k === 1) { to(i, t); const b = B[i]; han(b, j === 0 ? [Math.sign(b.vx), 0] : [0, Math.sign(b.vz)]); if (opts.wall) opts.wall(b, j, t); cnt[i]++; predict(i); }
+        else { cells[cx[i] * KZ + cz[i]].delete(i); if (j === 0) cx[i]--; else if (j === 1) cx[i]++; else if (j === 2) cz[i]--; else cz[i]++;
+               cells[cx[i] * KZ + cz[i]].add(i); cnt[i]++; predict(i); }
+    }
+    if (opts.sample) while (ts < tEnd) { opts.sample(ts, at); ts += opts.every; }
+    for (let q = 0; q < N; q++) if (!B[q].sunk) to(q, tEnd);
+    return { t: tEnd, events, contacts };
+}
 // ══ the aim alone: how far the white goes straight before it meets a ball (h + v = 1, the ghost ball) or a cushion ══
 function firstStop(balls, c, a) {   // (the balls passed in: games keeps a table a board)
     const u = dirOf(a); let t = Infinity, ball = null;
