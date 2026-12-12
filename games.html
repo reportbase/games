@@ -59662,7 +59662,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     // (and the pieces below the line a board's flight needs, each kit-free, marked ON THE WORKERS TOO: bowling's ditch, bumper pool's bumpers, the pocketless table)
     let more = '', i = b; const O = '  // >>> ON THE WORKERS TOO\n', C = '  // <<< end of ON THE WORKERS TOO';
     while ((i = t.indexOf(O, i)) >= 0){ const j = t.indexOf(C, i); if (j < 0) break; more += t.slice(i + O.length, j); i = j + C.length; }
-    return t.slice(a, b) + more + '\nconst FLY = { simulate, simB, simBpOn, simC };\nonmessage = e => { const d = e.data;'
+    return t.slice(a, b) + more + '\nconst FLY = { simulate, simB, simBpOn, simC, simPgOn };\nonmessage = e => { const d = e.data;'
       // (a board's flight, Nov 29: the engine's `simulate` on the table it is handed, the frames' buffers handed back, the touches without their balls)
       + ' if (d.simId){ let s = null; try { s = FLY[d.fn || "simulate"](...d.args); if (s) for (const c of s.contacts){ delete c.A; delete c.Bb; } } catch (err) { s = null; }'
       + ' postMessage({ simId: d.simId, s }, s ? [...s.frames, ...s.heights].map(f => f.buffer) : []); return; }'
@@ -60175,6 +60175,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
                 planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, app: null },
     chain:    { key: 'chain', pre: 'y', best: 'dc:', games: new Map(), rack: idx => rackCh(idx), cue: B => ({ ang: chnAim(B), power: 40, elev: 0 }), fresh: () => chnNew(), see: () => CHN_SEE, finish: (g, s) => chnFinish(g, s),
                 planGen: g => chnPlanGen(g), title: g => chnTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, show: idx => chnShow(idx), app: null },
+    pgolf:    { key: 'pgolf', pre: 'f', best: 'pg:', games: new Map(), rack: idx => rackPg(idx), cue: B => ({ ang: pgAim(B), power: 16, elev: 0 }), fresh: () => pgNew(), see: () => [3, 2, 2, 1, 1], finish: (g, s) => pgFinish(g, s),
+                planGen: g => pgPlanGen(g), title: g => pgTitle(g), sim: (...a) => simPg(...a), wsim: B => ({ fn: 'simPgOn', more: [pgFlight(pgLayOf(B))] }), brk: false, recShots: () => 1, loop: true, show: idx => pgShow(idx),
+                bare: true, holes: B => { const L = pgLayOf(B); return L ? [L.cup] : []; }, app: null },   // (pool golf: a golf hole on the pool table and its engine, Dec 12)
   };
   const M = () => { try { const A = window.getFieldApp(); for (const k in MATCH) if (MATCH[k].app === A) return MATCH[k]; } catch {} return null; };
   const matchState = m => Object.assign(m.fresh(), { kind: m.key }), kindOf = g => MATCH[g.nine.kind];
@@ -61867,6 +61870,140 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         + (N.tries ? ' · try ' + (N.tries + 1) : '') + (N.said ? ' · ' + N.said : ''))
       + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power;
   }
+  /* POOL GOLF (Dec 12: "the pool engine is so good, let's use to redo the golf hole application.", then, of three ways, "New golf on the engine":
+     a golf game of its own on the pool table and wander's engine, mini golf left as it is). An entry of `MATCH` ('pgolf', id `poolgolf`): one
+     player, the white the golf ball, one cup.
+     - A HOLE A BOARD (`pgLayout`, seeded by the board's number, its level and a variant): the tee near the left rail, the cup toward the right,
+       bumpers (round posts the ball bounces off, the engine's fixed balls, as bumper pool's), and from level 3 fences (rows of small posts
+       touching, so nothing gets through, laid at an angle across the way). From level 2 the first bumper stands on the line from the tee to the
+       cup. Every gap between two things is wider than a ball, so no ball sticks. The table is level: a slope was tried and taken out the same
+       day, since on the engine's sloped cloth a ball that has stopped never settles (the slope's pull below the cloth's drag still moves it,
+       and every flight ran to the engine's 45 s), which wants a change in wander's engine first.
+     - A STROKE is a pool shot: the cue, its aim, power and spin as in the pool games, and the white goes where the engine takes it; the next
+       stroke is from where it stops. In the cup, the hole is done; off the table, a stroke more and the ball back where it was hit from.
+     - PAR is a steady player's (`pgSteady`): each stroke tries 15 aims within 40° of the cup's direction (a player's look, not a search round
+       the whole table, which banked a hole in one on every board) and five powers (`pgBest`), takes the one that drops or else ends nearest
+       the cup, and strikes it with a hand's error (1.2° of aim, 4% of power, seeded by the board), so a shot only a search could repeat is
+       no hole in one; a hole it cannot finish in seven strokes is not kept (the next variant is laid). Par is its strokes, two at the least.
+       The cup is a ball's width (`PG_CUP`): the engine drops a ball whose centre passes over it at any speed, so a narrow cup asks for a true line. Stars: par or fewer three, two more two, else one.
+     - A board's hole and par take a few hundred flights, so they are made a slice at a time (`pgSoon`: the board you are on first, the others
+       in the boards' share of time), and a board shows its bare table meanwhile; a board no one plays shows the steady player's first stroke.
+     - The flight runs on the workers too (`simPgOn`, handed the hole's posts and cup). */
+  // >>> ON THE WORKERS TOO
+  function simPgOn(B, ang, power, w, vy, L){
+    const n = B.length, posts = L.posts.map(([x, z, r], k) => ({ ...ballOf(100 + k, x, z), r, m: 1e9, fixed: true, px: x, pz: z, cue: false }));
+    let s;   // (the engine's table with the one cup and four whole rails)
+    TRAP = b => { if (b.fixed){ b.x = b.px; b.z = b.pz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; } };
+    try { s = withTable({ pockets: [L.cup] }, () => { HOLES[0].r = L.cupR; return simulate([...B, ...posts], ang, power, w, vy); }); } finally { TRAP = null; }
+    if (!s) return s;
+    s.frames = s.frames.map(f => f.slice(0, 2 * n)); s.heights = s.heights.map(h => h.slice(0, n)); s.final = s.final.slice(0, n);
+    const post = c => c.a >= 100 || c.b >= 100;
+    for (const c of s.contacts) if (post(c)) s.cushions.push({ n: c.a >= 100 ? c.b : c.a, t: c.t, w: c.w });   // (a post sounds as a cushion)
+    s.contacts = s.contacts.filter(c => !post(c)); s.cushions.sort((a, b) => a.t - b.t);
+    if (s.first && s.first.n >= 100) s.first = null;
+    return s;
+  }
+  // <<< end of ON THE WORKERS TOO
+  // (by level: bumpers, fences, how far in from the right rail the cup may stand)
+  const PG_SHAPE = [{ bumpers: 1, fences: 0, cupIn: 8 }, { bumpers: 2, fences: 0, cupIn: 7 }, { bumpers: 3, fences: 1, cupIn: 6 },
+                    { bumpers: 4, fences: 1, cupIn: 5 }, { bumpers: 5, fences: 2, cupIn: 4 }];
+  const PG_ERR = 1.2, PG_PERR = 0.04, PG_CUP = 0.45, PG_PEG = 0.16, PG_GAP = 1.05, PG_STROKES = 7, PG_POWS = [8, 13, 19, 27, 37];
+  const PG_AIMS = [0, 2, -2, 4, -4, 7, -7, 11, -11, 16, -16, 24, -24, 40, -40];
+  function pgLayout(idx, lv, v){
+    const SH = PG_SHAPE[lv - 1], rnd = rng((idx || 0) * 7919 + 5113 + 31 * lv + 977 * v), X = LX / 2, Z = LZ / 2;
+    const tee = [-X + 1.6, (rnd() * 2 - 1) * (Z - 1.6)], cup = [X - 1.8 - rnd() * SH.cupIn, (rnd() * 2 - 1) * (Z - 1.5)], posts = [];
+    const near = (x, z, r, k) => Math.hypot(x - tee[0], z - tee[1]) < r + 1.6 || Math.hypot(x - cup[0], z - cup[1]) < r + 1.4
+      || Math.abs(x) > X - r - 0.25 || Math.abs(z) > Z - r - 0.25 || posts.some(q => q[3] !== k && Math.hypot(q[0] - x, q[1] - z) < r + q[2] + PG_GAP);
+    // the fences first: rows of pegs touching, at an angle across the way, clear of each other by more than a ball
+    for (let f = 0, k = 0; f < SH.fences && k < 200; k++){
+      const t = 0.25 + 0.5 * rnd(), cx = tee[0] + (cup[0] - tee[0]) * t + (rnd() * 2 - 1) * 1.5, cz = tee[1] + (cup[1] - tee[1]) * t + (rnd() * 2 - 1) * 2.5;
+      const L = 2.2 + 2 * rnd(), a = rnd() * Math.PI, n = Math.round(L / (1.75 * PG_PEG)), pegs = [];
+      for (let j = 0; j <= n; j++){ const u = (j / n - 0.5) * L; pegs.push([cx + u * Math.cos(a), cz + u * Math.sin(a), PG_PEG, 'f' + f]); }
+      if (pegs.some(([x, z, r]) => near(x, z, r, 'f' + f))) continue;
+      posts.push(...pegs); f++;
+    }
+    // the bumpers: from level 2 the first on the tee–cup line, so the straight putt meets it
+    for (let b = 0, k = 0; b < SH.bumpers && k < 300; k++){
+      const r = 0.35 + 0.25 * rnd();
+      let x, z; if (b === 0 && lv >= 2){ const t = 0.4 + 0.25 * rnd(); x = tee[0] + (cup[0] - tee[0]) * t; z = tee[1] + (cup[1] - tee[1]) * t + (rnd() * 2 - 1) * 0.3; }
+      else { x = (rnd() * 2 - 1) * (X - 1.5); z = (rnd() * 2 - 1) * (Z - 1); }
+      if (near(x, z, r, 'b' + b)) continue;
+      posts.push([x, z, r, 'b' + b]); b++;
+    }
+    return { idx: idx || 0, lv, v, tee, cup, cupR: PG_CUP, posts: posts.map(q => q.slice(0, 3)), bumpers: posts.filter(q => q[3][0] === 'b').length };
+  }
+  const pgFlight = L => ({ posts: L.posts, cup: L.cup, cupR: L.cupR });
+  const pgBall = (L, x, z) => ({ ...ballOf(0, x, z), pgk: pkey(L.idx, L.lv) });
+  // one stroke of the steady player from (x, z): the aim and power that drop the ball, the softest; else the one that ends nearest the cup
+  function* pgBest(L, x, z){
+    const a0 = Math.atan2(L.cup[1] - z, L.cup[0] - x), F = pgFlight(L); let best = null;
+    for (const da of PG_AIMS) for (const p of PG_POWS){
+      const a = a0 + da * D, st = strikeOf(a, 0, 0, p, MU_TIP, 0), s = simPgOn([pgBall(L, x, z)], st.u, st.speed, st.w, st.vy, F); yield;
+      if (!s) continue; const sk = s.sunk.find(q => q.n === 0), w = s.final[0];
+      const score = sk ? (sk.pocket >= 0 ? 1000 - p : -1000) : -Math.hypot(w.x - L.cup[0], w.z - L.cup[1]);
+      if (!best || score > best.score) best = { a, p, score, x: w.x, z: w.z, in: !!(sk && sk.pocket >= 0), off: !!(sk && sk.pocket < 0) };
+    }
+    return best;
+  }
+  // the steady player's round: each stroke the best found, struck with a hand's error (PG_ERR degrees of aim, PG_PERR of the power, seeded by
+  // the board), so a shot that only a search could repeat does not count as a hole in one
+  function* pgSteady(L){
+    let x = L.tee[0], z = L.tee[1]; const shots = [], rnd = rng(L.idx * 7919 + 271 + 31 * L.lv + 977 * L.v), F = pgFlight(L);
+    const gauss = () => { const u1 = rnd() || 1e-9, u2 = rnd(); return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); };
+    for (let k = 0; k < PG_STROKES; k++){
+      const b = yield* pgBest(L, x, z); if (!b) return null;
+      const a = b.a + gauss() * PG_ERR * D, p = Math.max(2, b.p * (1 + gauss() * PG_PERR)), st = strikeOf(a, 0, 0, p, MU_TIP, 0);
+      const s = simPgOn([pgBall(L, x, z)], st.u, st.speed, st.w, st.vy, F); yield; if (!s) return null;
+      const sk = s.sunk.find(q => q.n === 0); shots.push({ a, p });
+      if (sk && sk.pocket >= 0) return { strokes: k + 1, shots };
+      if (!sk){ x = s.final[0].x; z = s.final[0].z; }   // (off the table: played again from where it was, the stroke counted)
+    }
+    return null;
+  }
+  // a board's hole: the first variant the steady player finishes; failing every one, a level-one hole (always finished)
+  function* pgMake(idx, lv){
+    for (let v = 0; v < 6; v++){ const L = pgLayout(idx, lv, v), P = yield* pgSteady(L); if (P) return { ...L, sol: P.shots, steady: P.strokes, par: Math.max(2, P.strokes) }; }
+    for (let v = 0; v < 6; v++){ const L = pgLayout(idx, 1, 100 + v), P = yield* pgSteady(L); if (P) return { ...L, lv, sol: P.shots, steady: P.strokes, par: Math.max(2, P.strokes) }; }
+    return null;
+  }
+  const PG = new Map(), PG_JOBS = new Map(), PG_CAP = 400;
+  let pgAt = 0, pgUsed = 0;
+  function pgSoon(idx, lv, urgent){
+    const k = pkey(idx, lv), L = PG.get(k);
+    if (L){ PG.delete(k); PG.set(k, L); return L; }
+    let J = PG_JOBS.get(k); if (!J){ J = { idx, lv, gen: pgMake(idx, lv) }; PG_JOBS.set(k, J); }
+    const now = performance.now(); if (now - pgAt > 12){ pgAt = now; pgUsed = 0; }
+    const room = urgent ? URGENT_MS : BG_MS - pgUsed; if (room <= 0){ try { window.fieldWake && window.fieldWake(); } catch {} return null; }
+    const t0 = performance.now(); let st; do { st = J.gen.next(); } while (!st.done && performance.now() - t0 < room);
+    pgUsed += performance.now() - t0;
+    if (st.done){ PG_JOBS.delete(k); if (st.value){ PG.set(k, st.value); if (PG.size > PG_CAP) PG.delete(PG.keys().next().value); } try { fieldItemsChanged(); } catch {} return st.value; }
+    try { window.fieldWake && window.fieldWake(); } catch {} return null;
+  }
+  const pgLayOf = B => { const b = B && B.find(q => q.pgk != null); return b ? PG.get(b.pgk) || null : null; };
+  const simPg = (B, ...a) => { const L = pgLayOf(B); return L ? simPgOn(B, ...a, pgFlight(L)) : simulate(B, ...a); };
+  function rackPg(idx){ const L = pgSoon(idx || 0, levelAt(idx || 0), true); return L ? [pgBall(L, L.tee[0], L.tee[1])] : null; }
+  function pgShow(idx){ const L = pgSoon(idx || 0, levelAt(idx || 0), false); return L ? { B: [pgBall(L, L.tee[0], L.tee[1])], ang: L.sol[0].a, p: L.sol[0].p } : null; }
+  const pgAim = B => { const L = pgLayOf(B), w = B.find(b => b.cue && !b.sunk); return L && w ? Math.atan2(L.cup[1] - w.z, L.cup[0] - w.x) : 0; };
+  const pgNew = () => ({ turn: 0, hand: false, fouls: [0, 0], over: 0, stars: 0, strokes: 0, said: '', plan: null, thinkAt: 0, planAt: 0 });
+  const pgKey = g => 'pg:' + g.idx + '@' + g.lv;
+  function pgFinish(g, s){
+    const N = g.nine, L = pgLayOf(g.balls), before = g.history[g.history.length - 1], sk = s.sunk.find(q => q.n === 0);
+    N.strokes++;
+    if (sk && sk.pocket >= 0){
+      N.over = 1; N.said = ''; g.balls = s.final.map(b => ({ ...b, vx: 0, vz: 0 }));
+      N.stars = starsOf(N.strokes, L ? L.par : N.strokes); const k = pgKey(g); if (!(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); }
+    } else if (sk){ N.strokes++; N.said = 'off the table: a stroke more, the ball back where it was hit from'; if (before){ g.balls = before.balls.map(b => ({ ...b })); g.rot = before.rot.slice(); } }
+    else { N.said = ''; g.balls = s.final.map(b => ({ ...b, vx: 0, vz: 0 })); if (L){ const w = g.balls[0]; g.ang = Math.atan2(L.cup[1] - w.z, L.cup[0] - w.x); } }
+    g.anim = null; g.dirty = true; touch();
+  }
+  function* pgPlanGen(g){ const L = pgLayOf(g.balls), w = g.balls.find(b => b.cue && !b.sunk); if (!L || !w) return { a: g.ang, p: 20, tip: [0, 0], score: -1 };
+    const b = yield* pgBest(L, w.x, w.z); return b ? { a: b.a, p: b.p, tip: [0, 0], score: b.score } : { a: g.ang, p: 20, tip: [0, 0], score: -1 }; }
+  function pgTitle(g){
+    const N = g.nine, L = pgLayOf(g.balls), b = BEST[pgKey(g)], par = L ? L.par : '…';
+    return 'Pool golf — level ' + g.lv + ' · ' + (N.over ? starStr(N.stars) + ' in the cup in ' + N.strokes + (N.strokes === 1 ? ' stroke' : ' strokes') + ' (par ' + par + '), tap to play again'
+      : 'stroke ' + (N.strokes + 1) + ' · par ' + par + ' · the white into the gold-ringed cup' + (N.said ? ' · ' + N.said : ''))
+      + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
+  }
   /* BUMPER POOL (Nov 25: "Add the full rack of balls.   Then create a bumper pool game."): the pool table and its engine, with bumper pool's table and
      rules. An entry of `MATCH` ('bumper'; the field's `bumperpool`).
      - THE TABLE: two pockets, one at each end on the long middle line (`BP_POCK`), each guarded by two bumpers on its open side, and four bumpers
@@ -62505,6 +62642,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         const dep = rc * Math.min(1 / Math.cos(a), 1 / Math.sin(a)) - rc + 0.04;   // (from the arc back to the rail behind it, no further)
         out.push({ kind: 'tsBox', u: Ub(cx + nx * (rc + dep / 2)), v: Vb(cz + nz * (rc + dep / 2)), scale: Sb(1), sx: rc * Math.PI / 2 / n * 1.15, sy: CUSH_H, sz: dep, rot: [0, Math.sin(-th / 2), 0, Math.cos(-th / 2)], color: CUSH }); } }
     if ((M() || {}).key === 'hockey') for (const sg of [-1, 1]) out.push({ kind: 'tsBox', u: Ub(sg * (LX / 2 + CUSH_W / 2)), v: Vb(0), scale: Sb(1), sx: CUSH_W * 1.02, sy: CUSH_H * 1.04, sz: HK_GOAL, color: sg < 0 ? 0x2a4fb0 : 0xd23a2f });   // (pool hockey's goals: yours blue, the computer's red)
+    if ((M() || {}).key === 'pgolf'){ const L = pgLayOf(V.B);   // (pool golf: the cup ringed gold, a white mark at the tee, the bumpers and the fences' pegs)
+      if (L){ out.push({ kind: 'tsDot', u: Ub(L.cup[0]), v: Vb(L.cup[1]), scale: Sb(2 * L.cupR), color: 0x050506 }, { kind: 'tsRing', u: Ub(L.cup[0]), v: Vb(L.cup[1]), scale: Sb(2 * L.cupR + 0.3), color: GOLD },
+                       { kind: 'tsRing', u: Ub(L.tee[0]), v: Vb(L.tee[1]), scale: Sb(2 * R + 0.25), color: 0xf2f0ea });
+        for (const [x, z, r] of L.posts) out.push({ kind: 'tsPost', u: Ub(x), v: Vb(z), scale: Sb(1), sx: 2 * r, sy: CUSH_H * (r > 0.3 ? 1.1 : 0.8), sz: 2 * r, color: r > 0.3 ? 0xb8342a : 0x6b4a2a }); }
+    }
     if ((M() || {}).bumper){   // (bumper pool: its two pockets, a ring of its side's colour round each, and its bumpers)
       BP_POCK.forEach(([x, z], k) => out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK + 0.3), color: k ? 0xc8312b : 0xece4cf }));
       for (const [x, z] of bpPostsOf(V.B)) out.push({ kind: 'tsPost', u: Ub(x), v: Vb(z), scale: Sb(1), sx: 2 * BP_BR, sy: CUSH_H * 1.1, sz: 2 * BP_BR, color: 0x1c1c20 });
@@ -62737,6 +62879,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      or Next ▸ once a challenge is solved. */
   function tilesOf(g){
     if (g.nine && g.nine.kind === 'avalanche') return avTiles(g);
+    if (g.nine && g.nine.kind === 'pgolf') return pgTiles(g);
     if (g.nine && g.nine.kind === 'demolition') return dmTiles(g);
     const busy = !!g.anim;
     const out = [{ glyph: '🎱', value: 'Shoot', label: 'power ' + g.power, bg: busy ? null : '#2f5e3a', dim: busy },
@@ -62775,8 +62918,30 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     else if (k.label === 'next') return nextBoardOf(g);
     touch(); try { window.fieldWake && window.fieldWake(); } catch {} return true;
   }
+  /* POOL GOLF'S OWN ROW (Dec 12, after avalanche's of Dec 8): the stroke, the aim a little either way, the power, the spin, then start the
+     hole again and the next board. Icons alone, each saying its name in the popup over it. */
+  function pgTiles(g){
+    const busy = !!g.anim, over = !!g.nine.over;
+    return [{ glyph: '⛳', value: 'Stroke', label: 'stroke', bg: busy || over ? null : '#2f5e3a', dim: busy || over },
+      { glyph: '◀', value: 'Aim left', label: 'left', dim: busy || over }, { glyph: '▶', value: 'Aim right', label: 'right', dim: busy || over },
+      { glyph: '−', value: 'Softer: power ' + g.power, label: 'softer', dim: busy || over || g.power <= 2 }, { glyph: '+', value: 'Harder: power ' + g.power, label: 'harder', dim: busy || over || g.power >= 60 },
+      { glyph: '◉', value: 'Spin: ' + spinName(g.tip), label: 'spin', dim: busy || over },
+      { glyph: '↻', value: 'Start this hole again', label: 'again' }, { glyph: '⏭', value: 'The next board', label: 'next' }];
+  }
+  function pgTile(g, i){
+    const k = pgTiles(g)[i]; if (!k) return false;
+    if (k.label === 'again'){ if (LIVE) restart(LIVE.c, LIVE.r); else return false; touch(); return true; }
+    if (k.label === 'next') return nextBoardOf(g);
+    if (k.dim) return false;
+    if (k.label === 'stroke') return shoot(g);
+    if (k.label === 'left') nudge(g, -0.5); else if (k.label === 'right') nudge(g, 0.5);
+    else if (k.label === 'softer') setPower(g, g.power - 1); else if (k.label === 'harder') setPower(g, g.power + 1);
+    else if (k.label === 'spin') nextSpin(g);
+    touch(); return true;
+  }
   function onTile(g, i){
     if (g.nine && g.nine.kind === 'avalanche') return avTile(g, i);
+    if (g.nine && g.nine.kind === 'pgolf') return pgTile(g, i);
     if (g.nine && g.nine.kind === 'demolition') return dmTile(g, i);
     if (g.nine && (g.nine.turn || g.nine.over)) return true;
     if (i !== 0 && i !== 9 && i !== 11 && g.anim) return false;
@@ -62991,6 +63156,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (m.bumper){ c.fillStyle = '#07090c'; for (const [x, z] of BP_POCK){ c.beginPath(); c.arc(X(x), Z(z), POCK * k * 0.8, 0, 7); c.fill(); }
       c.fillStyle = '#1c1c20'; for (const [x, z] of bpPostsOf(V.B)){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2, BP_BR * k), 0, 7); c.fill(); } }
     if (m.key === 'wells' || m.key === 'sling'){ c.save(); c.beginPath(); c.rect(X(-LX / 2), Z(-LZ / 2), X(LX / 2) - X(-LX / 2), Z(LZ / 2) - Z(-LZ / 2)); c.clip(); c.fillStyle = '#062a1f'; for (const [x, z, , e] of ttLayoutOf(V.B).wells){ c.beginPath(); c.arc(X(x), Z(z), e * 2 * k, 0, 7); c.fill(); } c.restore(); }   // (gravity wells' dents)
+    if (m.key === 'pgolf'){ const L = pgLayOf(V.B); if (L){ c.fillStyle = '#07090c'; c.beginPath(); c.arc(X(L.cup[0]), Z(L.cup[1]), Math.max(2.5, L.cupR * k), 0, 7); c.fill();
+      c.fillStyle = '#b8342a'; for (const [x, z, r] of L.posts){ c.beginPath(); c.arc(X(x), Z(z), Math.max(1, r * k), 0, 7); c.fill(); } } }   // (pool golf's cup and posts)
     if (m.key === 'tilt' || m.key === 'wells' || m.key === 'sling' || m.key === 'avalanche'){ c.fillStyle = '#07090c'; for (const [x, z, r] of ttLayoutOf(V.B).holes){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2.5, r * k), 0, 7); c.fill(); } }   // (the tilt table's holes)
     if (!m.bare && !m.rt){ c.fillStyle = '#07090c'; for (const [x, z] of POCKETS){ c.beginPath(); c.arc(X(x), Z(z), POCK * k * 0.8, 0, 7); c.fill(); } }
     let w = null;
@@ -63592,6 +63759,16 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       ctx.strokeStyle = '#d4a052'; ctx.lineWidth = Math.max(1.5, sz / 28); ctx.beginPath(); ctx.arc(sz * 0.94, sz * 0.26, sz * 0.085, 0, 7); ctx.stroke();
       for (const [x, y, c] of [[0.18, 0.62, '#f2f0ea'], [0.4, 0.5, '#2f5fd0'], [0.62, 0.56, '#e0782a'], [0.8, 0.4, '#e3c33b'], [0.5, 0.36, '#c8312b']]) dot(ctx, x * sz, y * sz, sz * 0.045, c); },
     debug: { rackCh, crowdView, chnMake, chnSeed, chnJudge, chnSoon, chnShow, chnFinish, chnSolved, chnTitle, chnTrayAt, CHN, CHN_JOBS, CHN_SHAPE, CHN_N, get chnOut(){ return chnOut; } } });
+  app.pgolf = matchApp(MATCH.pgolf, { name: 'Pool golf', hint: 'a golf hole on the pool table: putt the white into the gold-ringed cup past the bumpers and fences; par or fewer strokes for three stars',
+    level: 'How many bumpers and fences stand in the way and how far the cup is; a step harder farther out.', again: 'Start this hole again', againTip: 'The white back on the tee, the strokes at nothing.',
+    icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
+      ctx.fillStyle = '#07090c'; ctx.beginPath(); ctx.arc(sz * 0.8, sz * 0.42, sz * 0.05, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#d4a052'; ctx.lineWidth = Math.max(1.5, sz / 28); ctx.beginPath(); ctx.arc(sz * 0.8, sz * 0.42, sz * 0.075, 0, 7); ctx.stroke();
+      ctx.strokeStyle = '#f2f0ea'; ctx.lineWidth = Math.max(1, sz / 60); ctx.beginPath(); ctx.moveTo(sz * 0.8, sz * 0.42); ctx.lineTo(sz * 0.8, sz * 0.2); ctx.stroke();
+      ctx.fillStyle = '#c8312b'; ctx.beginPath(); ctx.moveTo(sz * 0.8, sz * 0.2); ctx.lineTo(sz * 0.7, sz * 0.24); ctx.lineTo(sz * 0.8, sz * 0.28); ctx.fill();
+      for (const [x, y] of [[0.5, 0.45], [0.42, 0.62]]) dot(ctx, x * sz, y * sz, sz * 0.04, '#b8342a');
+      dot(ctx, sz * 0.2, sz * 0.58, sz * 0.045, '#f2f0ea'); },
+    debug: { rackPg, pgLayout, pgMake, pgSteady, pgBest, pgSoon, pgShow, pgFinish, pgTitle, pgTiles, pgTile, pgLayOf, simPg, simPgOn, PG, PG_JOBS, PG_SHAPE, PG_AIMS, PG_POWS } });
   return app;
 })();
 const NINEBALL_APP = TRICK_APP.nine;   // (9-ball against the computer, on trick shots' engine and table, Nov 22)
@@ -63603,6 +63780,7 @@ const BANKPOOL_APP = TRICK_APP.bank;   // (bank pool against the computer: only 
 const GRAVITYWELLS_APP = TRICK_APP.wells;   // (gravity wells: the tilt table with masses denting the cloth, Dec 6)
 const SLINGSHOT_APP = TRICK_APP.sling;
 const DEMOLITION_APP = TRICK_APP.demolition;   // (demolition: a building brought down by charges, on the pool engine's breaking and blasting, Dec 11)
+const POOLGOLF_APP = TRICK_APP.pgolf;   // (pool golf: a golf hole a board on the pool table and wander's engine, Dec 12)
 const AVALANCHE_APP = TRICK_APP.avalanche;   // (avalanche: crowd pool's balls poured by tilting, Dec 7)      // (the slingshot: gravity wells' board, the balls thrown, Dec 6)
 const TILTTABLE_APP = TRICK_APP.tilt;   // (the tilt table: you tilt it, lots of balls roll into holes, Dec 6)
 const CHAIN_APP = TRICK_APP.chain;   // (domino chains: drag the tray's balls onto the cloth, then one shot sets off every ball, Dec 5)
@@ -70358,7 +70536,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -70367,7 +70545,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],

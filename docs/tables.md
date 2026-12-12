@@ -2582,6 +2582,34 @@ ball it reaches pushed outward along its own direction from the charge).
   standing after 2.6 s), the ring drawn mid-blast, the row, a recording made, and no page error; screenshots. The engine copy checked with
   `tests/pool-sync.mjs` against wander's `main`.
 
+### Pool golf (Dec 12)
+
+Asked: "the pool engine is so good, let's use to redo the golf hole application." Of three ways put (a new golf on the engine, golf's ball run
+on the engine, or the engine's ball model in golf's own world), "New golf on the engine": a game of its own in the pool family, mini golf left
+as it is. An entry of `MATCH` ('pgolf', id `poolgolf`, `POOLGOLF_APP`), one player.
+
+- **A hole a board** (`pgLayout`, by the board's number, level and a variant): the tee near the left rail, one cup toward the right
+  (`PG_CUP` 0.45, a ball's width: the engine drops a ball whose centre passes over a hole at any speed, so a narrow cup asks for a true line),
+  bumpers (the engine's fixed balls, as bumper pool's, red posts) and from level 3 fences (rows of small posts touching, at an angle across the
+  way, brown). By level (`PG_SHAPE`): bumpers 1–5, fences 0, 0, 1, 1, 2, the cup up to 8 down to 4 in from the right rail; from level 2 the
+  first bumper stands on the tee–cup line. Every gap is wider than a ball (`PG_GAP`).
+- **A stroke** is a pool shot (the cue, aim, power and spin as the pool games); the next is from where the white stops. In the cup, the hole
+  is done; off the table, a stroke more and the ball back.
+- **Par** is a steady player's (`pgSteady`): each stroke the best of 15 aims within 40° of the cup and five powers (`pgBest`), the one that
+  drops, the softest, else the one ending nearest the cup, struck with a hand's error (1.2° of aim, 4% of power, seeded), so a shot only a
+  search could repeat is no hole in one. A hole it cannot finish in seven strokes is not kept (the next variant). Par its strokes, two at the
+  least. Measured on eight boards a level: steady strokes 1–2 at levels 1–3, 1–3 at 4, 1–4 at 5. The first try (every aim round the table,
+  27, and a cup 0.62) banked a hole in one on almost every board.
+- **No slope.** A slope over the table was built and taken out: on the engine's sloped cloth a ball that stops never settles (the pull, though
+  below the cloth's drag, keeps it moving), so every flight ran to the engine's 45 s cap, 2,701 frames and 100 ms a flight against 9. A slope
+  wants that changed in wander's engine first.
+- A hole takes 15–40 ms to make at levels 1–2 and 0.3–2.7 s at 4–5 (the posts' flights are ticked), made a slice at a time (`pgSoon`, the
+  board you are on first); a board shows its bare table meanwhile. The flight runs on the workers too (`simPgOn`, in `FLY`), and a board no
+  one plays shows the steady player's first stroke (`pgShow`, the crowd's loop).
+- Its own row (`pgTiles`): ⛳ stroke, ◀ ▶ aim, − + power, ◉ spin, ↻ start the hole again, ⏭ the next board.
+- Part 5's pool golf check: bumpers and fences by level with every gap wider than a ball, the steady player finishing and setting par, the
+  row, a stroke from the row, the steady player's strokes holing it with stars, a board no one plays shown.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still

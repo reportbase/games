@@ -2005,6 +2005,40 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} avalanche: gold and black holes and the crowd by level (gold:black:balls:apart:at the end ${av && av.lays}), three balls at a gold hole all score in it and one at a black costs, the steady hand scores, all down is over with stars, a real drag tilts the table and starts the clock, a board no one plays is a recording`);
   }
 
+  // POOL GOLF (Dec 12: "the pool engine is so good, let's use to redo the golf hole application.", then "New golf on the engine"): a hole a board on
+  // the pool table, more bumpers and fences farther out, every gap wider than a ball; the steady player finishes each hole and par is its strokes;
+  // the board's own row; a stroke played from the row goes where the engine takes it and the next is from there; the steady player's strokes hole
+  // it, over with stars; a board no one plays shows its first stroke
+  {
+    current = 'pool golf';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'poolgolf')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const pg = await page.evaluate(() => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Pool golf' && A.id === 'poolgolf' };
+      out.lays = [1, 3, 5].map(lv => { const L = D.pgLayout(70 + lv, lv, 0); let gap = 99;
+        for (let i = 0; i < L.posts.length; i++){ const p = L.posts[i]; gap = Math.min(gap, Math.hypot(p[0] - L.tee[0], p[1] - L.tee[1]) - p[2], Math.hypot(p[0] - L.cup[0], p[1] - L.cup[1]) - p[2]);
+          for (let j = i + 1; j < L.posts.length; j++){ const q = L.posts[j], d = Math.hypot(p[0] - q[0], p[1] - q[1]) - p[2] - q[2]; if (d > 0.1) gap = Math.min(gap, d); } }
+        return L.bumpers + ':' + (L.posts.length - L.bumpers > 0) + ':' + (gap > 2 * D.R); }).join(' ');
+      out.made = [1, 5].map(lv => { const it = D.pgMake(90 + lv, lv); let st; do { st = it.next(); } while (!st.done); const L = st.value; return !!L && L.par >= 2 && L.par === Math.max(2, L.steady) && L.sol.length === L.steady; }).join();
+      return out; });
+    const gs = () => page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, L = D.LIVE; if (!L) return null; const g = D.GAMES.get(L.c + '_' + L.r);
+      return g ? { t: performance.now() / 1000, title: A.cellTitle(L.c, L.r), strokes: g.nine.strokes, anim: !!g.anim, over: g.nine.over, stars: g.nine.stars, at: g.balls[0] && g.balls[0].x, tiles: (A.statTiles(L.c, L.r) || []).map(s => s.glyph).join(' ') } : null; });
+    const p0 = await onClock(page, gs, s => s && /stroke 1/.test(s.title), 30);
+    await page.evaluate(() => { const A = window.getFieldApp(), L = A._debug.LIVE; A.onStatTap(L.c, L.r, 0); });
+    const p1 = await onClock(page, gs, s => s && !s.anim && s.strokes >= 1, 30);
+    for (let k = 0; k < 10; k++){
+      const done = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r); if (g.nine.over) return true;
+        const it = D.MATCH.pgolf.planGen(g); let st; do { st = it.next(); } while (!st.done); g.ang = st.value.a; g.power = Math.round(st.value.p * 2) / 2; g.dirty = true; A.onStatTap(L.c, L.r, 0); return false; });
+      if (done) break; await onClock(page, gs, s => s && !s.anim, 30);
+    }
+    const p2 = await gs();
+    const shown = await page.evaluate(() => { const D = window.getFieldApp()._debug, S = D.MATCH.pgolf.show(3); return !!S && S.B.length === 1 && isFinite(S.ang) && S.p > 0; });
+    const ok = pg && pg.app && /^1:false:true \d:true:true \d:true:true$/.test(pg.lays) && pg.made === 'true,true'
+      && p0 && p0.tiles === '⛳ ◀ ▶ − + ◉ ↻ ⏭' && p1 && p1.strokes === 1 && Math.abs(p1.at - p0.at) > 0.5 && p2 && p2.over === 1 && p2.stars >= 1 && /in the cup in \d+ stroke/.test(p2.title) && shown;
+    if (!ok) failures.push('[pool golf] ' + JSON.stringify({ pg, p0, p1, p2, shown }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} pool golf: a hole a board, bumpers and fences by level (bumpers:fences:gaps wider than a ball ${pg && pg.lays}), the steady player finishes each and sets par, the board's own row, a stroke from the row goes where the engine takes it, the steady player's strokes hole it with stars, a board no one plays shows its first stroke`);
+  }
+
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the
   // player watch the games."): pool in a glass cube, no gravity, the eight corners the pockets, every board played by the computer. The racks by
   // level (a pyramid, no two balls overlapping, inside the cube); a head-on hit hands on the white's speed, a glancing one meets the ball first, a
