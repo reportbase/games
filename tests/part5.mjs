@@ -2017,7 +2017,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Pool golf' && A.id === 'poolgolf' };
       out.lays = [1, 3, 5].map(lv => { const L = D.pgLayout(70 + lv, lv, 0); let gap = 99;
         for (let i = 0; i < L.posts.length; i++){ const p = L.posts[i]; gap = Math.min(gap, Math.hypot(p[0] - L.tee[0], p[1] - L.tee[1]) - p[2], Math.hypot(p[0] - L.cup[0], p[1] - L.cup[1]) - p[2]);
-          for (let j = i + 1; j < L.posts.length; j++){ const q = L.posts[j], d = Math.hypot(p[0] - q[0], p[1] - q[1]) - p[2] - q[2]; if (d > 0.1) gap = Math.min(gap, d); } }
+          for (let j = i + 1; j < L.posts.length; j++){ if (L.group[i] === L.group[j]) continue; const q = L.posts[j]; gap = Math.min(gap, Math.hypot(p[0] - q[0], p[1] - q[1]) - p[2] - q[2]); } }   // (a fence's own pegs touch: only things apart)
         return L.bumpers + ':' + (L.posts.length - L.bumpers > 0) + ':' + (gap > 2 * D.R); }).join(' ');
       out.made = [1, 5].map(lv => { const it = D.pgMake(90 + lv, lv); let st; do { st = it.next(); } while (!st.done); const L = st.value; return !!L && L.par >= 2 && L.par === Math.max(2, L.steady) && L.sol.length === L.steady; }).join();
       return out; });
@@ -2032,7 +2032,8 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       if (done) break; await onClock(page, gs, s => s && !s.anim, 30);
     }
     const p2 = await gs();
-    const shown = await page.evaluate(() => { const D = window.getFieldApp()._debug, S = D.MATCH.pgolf.show(3); return !!S && S.B.length === 1 && isFinite(S.ang) && S.p > 0; });
+    // (a board no one plays is made in the boards' share of time: asked again until it is)
+    const shown = (await onClock(page, () => page.evaluate(() => { const D = window.getFieldApp()._debug, S = D.MATCH.pgolf.show(3); return { t: performance.now() / 1000, ok: !!S && S.B.length === 1 && isFinite(S.ang) && S.p > 0 }; }), s => s.ok, 30)).ok;
     const ok = pg && pg.app && /^1:false:true \d:true:true \d:true:true$/.test(pg.lays) && pg.made === 'true,true'
       && p0 && p0.tiles === '⛳ ◀ ▶ − + ◉ ↻ ⏭' && p1 && p1.strokes === 1 && Math.abs(p1.at - p0.at) > 0.5 && p2 && p2.over === 1 && p2.stars >= 1 && /in the cup in \d+ stroke/.test(p2.title) && shown;
     if (!ok) failures.push('[pool golf] ' + JSON.stringify({ pg, p0, p1, p2, shown }));

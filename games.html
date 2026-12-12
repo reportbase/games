@@ -61930,7 +61930,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (near(x, z, r, 'b' + b)) continue;
       posts.push([x, z, r, 'b' + b]); b++;
     }
-    return { idx: idx || 0, lv, v, tee, cup, cupR: PG_CUP, posts: posts.map(q => q.slice(0, 3)), bumpers: posts.filter(q => q[3][0] === 'b').length };
+    return { idx: idx || 0, lv, v, tee, cup, cupR: PG_CUP, posts: posts.map(q => q.slice(0, 3)), group: posts.map(q => q[3]), bumpers: posts.filter(q => q[3][0] === 'b').length };
   }
   const pgFlight = L => ({ posts: L.posts, cup: L.cup, cupR: L.cupR });
   const pgBall = (L, x, z) => ({ ...ballOf(0, x, z), pgk: pkey(L.idx, L.lv) });
