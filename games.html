@@ -61878,12 +61878,14 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        touching, so nothing gets through, laid at an angle across the way). From level 2 the first bumper stands on the line from the tee to the
        cup. Every gap between two things is wider than a ball, so no ball sticks. From level 2 the table slopes (the engine's `SLOPE`, gentler
        than the cloth's drag can hold, `PG_SHAPE`), drawn tipped, so a putt bends and runs on downhill.
-     - A BALL AT REST ON THE SLOPE (Dec 12: "add a slope to pool golf"): on the engine's sloped cloth a ball that came to rest against a rail
-       never settled: each tick the slope pressed it into the cushion, the cushion gave it a hair back, and the slip that left kept it moving,
-       so every flight ran to the engine's 45 s. Pool golf's own hook (`TRAP`, every ball after it moves) sets still a ball slower than
-       0.15 a second (PG_STILL, 0.018 √(GR)) while the slope is one the drag can hold (the engine's `pulled`): a shortcut of this game's,
-       named, no change to the engine. It shortens a roll by about v²/2a, a hundredth of a unit, a fiftieth of a ball's radius; the chatter
-       on a rail ran at up to 0.1 a second.
+     - THE SLOPE'S LEFTOVER SLIP (Dec 12: "add a slope to pool golf"): on the engine's sloped cloth a rolling ball lost its drag. `cloth`
+       measures the slip, adds the slope's pull, then cancels the slip it measured before the pull, so the pull's share is left as slip and
+       the next tick slides again, every tick (6,600 sliding ticks to 1 rolling on a putt, against 19 to 1,145 on a level table); the rolling
+       drag acts only on the rolling path, so a putt on a slope of 0.0016 rolled four to six times as far, and one along a rail chattered
+       to the engine's 45 s. Until wander's engine measures the slip after the pull (the fix belongs there, then copied here), pool golf's own
+       hook (`TRAP`, every ball after it moves) sets rolling again a ball whose slip is no more than one tick of the slope's pull (a stroke's
+       spin is far larger and left alone), while the slope is one the drag can hold (the engine's `pulled`). Then a putt runs 17% farther
+       downhill than level and 13% shorter uphill, as a ball should.
      - A STROKE is a pool shot: the cue, its aim, power and spin as in the pool games, and the white goes where the engine takes it; the next
        stroke is from where it stops. In the cup, the hole is done; off the table, a stroke more and the ball back where it was hit from.
      - PAR is a steady player's (`pgSteady`): each stroke tries 11 aims within 40° of the cup's direction (a player's look, not a search round
@@ -61899,9 +61901,10 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const n = B.length, posts = L.posts.map(([x, z, r], k) => ({ ...ballOf(100 + k, x, z), r, m: 1e9, fixed: true, px: x, pz: z, cue: false })), s0 = SLOPE;
     let s;   // (the engine's table with the one cup and four whole rails, the slope the hole's)
     SLOPE = L.slope ? [L.slope[0], L.slope[1]] : [0, 0];
-    const hold = (SLOPE[0] || SLOPE[1]) && !pulled({}), still = 0.018 * Math.sqrt(G * R);   // (PG_STILL, 0.15 a second at the top: a ratio of √(GR))
-    TRAP = b => { if (b.fixed){ b.x = b.px; b.z = b.pz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; }
-      else if (hold && !b.y && !b.vy && b.vx * b.vx + b.vz * b.vz < still * still){ b.vx = b.vz = b.wx = b.wy = b.wz = 0; } };   // (A BALL AT REST ON THE SLOPE)
+    const hold = (SLOPE[0] || SLOPE[1]) && !pulled({}), left = 1.5 * G * Math.hypot(SLOPE[0], SLOPE[1]) * FRAME / SUB;   // (the slope's pull in one tick: what the engine leaves as slip)
+    TRAP = b => { if (b.fixed){ b.x = b.px; b.z = b.pz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; return; }
+      if (!hold || b.y || b.vy) return;
+      const u = slipOf(b); if (Math.hypot(u[0], u[1]) <= left){ b.wx = b.vz / b.r; b.wz = -b.vx / b.r; } };   // (THE SLOPE'S LEFTOVER SLIP: rolling again, so the drag acts)
     try { s = withTable({ pockets: [L.cup] }, () => { HOLES[0].r = L.cupR; return simulate([...B, ...posts], ang, power, w, vy); }); } finally { TRAP = null; SLOPE = s0; }
     if (!s) return s;
     s.frames = s.frames.map(f => f.slice(0, 2 * n)); s.heights = s.heights.map(h => h.slice(0, n)); s.final = s.final.slice(0, n);
