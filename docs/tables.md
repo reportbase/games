@@ -1771,6 +1771,26 @@ in `liveView`, and `crowdView` flying a loop entry's shot with the entry's own `
 on a slope stand for any game that plays one: the engine runs a shot while any ball is pulled by the slope, held against something or not,
 so a ball at rest against a pin or a rail never ends a flown shot; and a ball over a hole drops in at any speed.
 
+## Bagatelle again, many balls and tilted (Dec 13)
+Tom: "Bagatelle game.   heard of it", "table in games", then "many balls with player tilt". Built on the tilt table's machinery, so it is
+what Dec 6's removal asked for ("a tilt game with lots of balls rolling around and holes to fall in"), with bagatelle's pins and valued cups.
+`MATCH.bag` (pre `b`, best `bg:`), id `bagatelle`, `BAGATELLE_APP`; the block BAGATELLE, MANY BALLS AND TILTED, after avalanche's.
+- The board runs downhill toward the near end (`BAG_BASE`, 0.03 to 0.044 by level), and the tilt you hold (a press, or the device, `ttdRead`
+  now takes `bag`) is added: across freely, along only `BAG_ALONG` (0.6) of the base either way, so it always runs down (`bagSlope`).
+- 12, 15, 18, 21, 24 balls by level (`BAG_N`) wait in the tray on the far rail's wood (`bagTrayAt`) and come on at the top `BAG_GAP` (0.55 s)
+  apart, each at a place across the top seeded by the board (`bagGate`), when that place is clear.
+- Nine cups (`bagLayout`), the engine's holes at 0.4, valued 10, 10, 10, 25, 25, 25, 50, 50, 100 by how far up they stand, ringed grey, blue,
+  orange, gold (`bagCol`); a cup takes one ball, as the tilt table's holes do (`ttFrame` unchanged there). Each stands in a horseshoe of pins
+  open uphill, narrower for the dearer cups and farther out (`BAG_OPEN`), and 8 to 26 pins are scattered between (`BAG_PINS`). The pins are the
+  engine's noses, put on the table inside `ttFrame` when a layout has `pins` (the one change to `ttFrame`), with `CUSH_BOX` opened.
+- A ball in the gutter (`BAG_EXIT`, the near 1.6 of the table, drawn dark) moving down is lost, and so is one still for 1.5 s (`BAG_STUCK`).
+  Over when the tray is empty and nothing rolls, or every cup is full; then it plays on (`playOn`), the score kept.
+- Par: the steady hand's score (`bagBot`), times 0.85 to the nearest 5, never under 35 (`bagPar`). Measured on boards 3 and 17 with the probe
+  below, the hand scored 305, 305 (every cup) at level 1; 255, 235 at 2; 295, 295 at 3; 205, 180 at 4; 105, 70 at 5, each in 50 to 160 ms.
+- **Tested** with one probe in headless Chromium (`?app=bagatelle`): the page loads with no page error, the layouts and `bagAuto` above, a
+  board no one plays showing its recording, and a mouse press held on the board for six seconds: the table tipped toward it and the balls came
+  out of the tray and rolled through the pins. Not run: the smoke test, the device's tilt, a phone.
+
 ## The tilt table (Dec 6)
 The game asked for in bagatelle's place: `TILTTABLE_APP` (`TRICK_APP.tilt`), id `tilttable`, an entry of `MATCH` ('tilt', `rt: true`) after domino
 chains, played in real time as pool hockey is: the engine's own `own` and `pairs` a tick a frame (`ttFrame`), its `SLOPE` set to the tilt you
