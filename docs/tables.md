@@ -1791,6 +1791,16 @@ what Dec 6's removal asked for ("a tilt game with lots of balls rolling around a
   board no one plays showing its recording, and a mouse press held on the board for six seconds: the table tipped toward it and the balls came
   out of the tray and rolled through the pins. Not run: the smoke test, the device's tilt, a phone.
 
+- **Down is the screen's bottom** (Dec 13, the same day: "switch the default so it falls to the bottom of the screen"): the board's downhill end
+  is the table's end nearer the bottom of the screen when its game is made (`bagDir`, the camera's facing read as the device's tilt is), and
+  the whole board is laid that way round (`bagLayout(idx, lv, dir)`: cups, horseshoes, pins, gate, tray and gutter, x times the sign), the
+  slope, the gutter's test and the steady hand following it; kept on the balls (`bd`), so a game keeps its way down while the view turns, and
+  a board made again takes the view's way as it then is. Par is played the first way round. Measured: the view as the page opens faces the
+  table's −x (`bagDir` 1, the balls already fell to the bottom there in headless Chromium, desktop and an iPhone 13's size); turned half
+  round (`FIELD_WORLD.turnTo(90)` from the opening heading) and the board made again, `bagDir` −1 and the balls came in at the top of the screen
+  and fell to its bottom. Boards no one plays keep the recordings they were made with until made again. Not checked: a phone in the hand, the
+  view turned a quarter (the table across the screen: the sign then goes whichever way the camera leans).
+
 ## The tilt table (Dec 6)
 The game asked for in bagatelle's place: `TILTTABLE_APP` (`TRICK_APP.tilt`), id `tilttable`, an entry of `MATCH` ('tilt', `rt: true`) after domino
 chains, played in real time as pool hockey is: the engine's own `own` and `pairs` a tick a frame (`ttFrame`), its `SLOPE` set to the tilt you

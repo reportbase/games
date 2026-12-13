@@ -60600,7 +60600,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     }
     const L = { idx: idx || 0, lv, kind, holes, wells }; TT_LAYS.set(key, L); if (TT_LAYS.size > 400) TT_LAYS.delete(TT_LAYS.keys().next().value); return L;
   }
-  const ttLayoutOf = B => { const b = B && B.find(q => q.lay != null); if (b && b.puz != null) return slPuzLayout(b.puz); if (b && b.av != null) return avLayout(b.av, b.tlv); if (b && b.bag != null) return bagLayout(b.bag, b.tlv); return ttLayout(b ? b.lay : 0, b ? b.tlv : 1, b && b.tk === 'w' ? 'wells' : 'tilt'); };
+  const ttLayoutOf = B => { const b = B && B.find(q => q.lay != null); if (b && b.puz != null) return slPuzLayout(b.puz); if (b && b.av != null) return avLayout(b.av, b.tlv); if (b && b.bag != null) return bagLayout(b.bag, b.tlv, b.bd); return ttLayout(b ? b.lay : 0, b ? b.tlv : 1, b && b.tk === 'w' ? 'wells' : 'tilt'); };
   // the pull of a board's wells on a ball at (x, z), as a slope: −∇h, toward each well's middle (a share, as `SLOPE`'s)
   const gwPull = (L, x, z) => { let px = 0, pz = 0; for (const [wx, wz, A, e] of L.wells || []){ const dx = x - wx, dz = z - wz, q = dx * dx + dz * dz + e * e, f = A / (q * Math.sqrt(q)); px -= f * dx; pz -= f * dz; } return [px, pz]; };
   // (a board's rack worked out once and kept, `TT_RACKS`: a board waiting for its recording is drawn at its rack every frame, Dec 6; each caller is
@@ -61116,8 +61116,15 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const bagCol = v => v >= 100 ? GOLD : v >= 50 ? 0xe0782a : v >= 25 ? 0x4f86d9 : 0x9aa4ae;
   const BAG_LAYS = new Map();
   // a board's table: its cups (holes [x, z, r], their values in `vals`), the horseshoes of pins round them and the pins scattered, from its number
-  function bagLayout(idx, lv){
-    lv = ttLv(lv); const key = pkey(idx || 0, lv); if (BAG_LAYS.has(key)) return BAG_LAYS.get(key);
+  /* DOWN IS THE SCREEN'S BOTTOM (Dec 13: "switch the default so it falls to the bottom of the screen"): the board's downhill end is the end of
+     the table nearer the bottom of the screen when its game is made (`bagDir`, from the camera's facing, as the device's tilt is read): +1 when
+     that is the table's −x (the view as it opens), −1 when the view has been turned round and it is +x. The whole board is laid that way round
+     (`bagLayout`'s x times the sign: the cups, their horseshoes, the pins, the gate and the tray, the gutter), and the slope, the gutter's test
+     and the steady hand follow it. Kept on the balls (`bd`), so a game keeps its way down while the view turns; a board made again ("Start this
+     board again") takes the view's way as it then is. The par is the board's either way round (`bagAuto` plays it the first way). */
+  const bagDir = () => { try { const me = window.FIELD_WORLD.camera.matrixWorld.elements; return -me[8] > 0 ? -1 : 1; } catch { return 1; } };
+  function bagLayout(idx, lv, dir){
+    lv = ttLv(lv); dir = dir === -1 ? -1 : 1; const key = pkey(idx || 0, lv) * 2 + (dir < 0 ? 1 : 0); if (BAG_LAYS.has(key)) return BAG_LAYS.get(key);
     const rnd = rng((idx || 0) * 7919 + 4211 + 31 * lv), cups = [], pins = [], deg = Math.PI / 180;
     for (let k = 0; k < 4000 && cups.length < BAG_VALS.length; k++){ const x = -LX / 2 + 3.2 + rnd() * (LX - 6.4), z = (rnd() * 2 - 1) * (LZ / 2 - 1.3);
       if (cups.every(c => Math.hypot(c[0] - x, c[1] - z) >= 2.4)) cups.push([x, z]); }
@@ -61128,45 +61135,45 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         if (Math.abs(z) < LZ / 2 - BAG_PIN - 0.05) pins.push([x, z]); } });
     for (let k = 0, got = 0; k < 3000 && got < BAG_PINS[lv - 1]; k++){ const x = BAG_EXIT + 1 + rnd() * (LX / 2 - 2.2 - BAG_EXIT - 1), z = (rnd() * 2 - 1) * (LZ / 2 - 0.7);
       if (cups.some(c => Math.hypot(c[0] - x, c[1] - z) < BAG_RING + 0.75) || pins.some(p => Math.hypot(p[0] - x, p[1] - z) < 1.2)) continue; pins.push([x, z]); got++; }
-    const L = { idx: idx || 0, lv, kind: 'bag', holes: cups.map(([x, z]) => [x, z, BAG_CUP]), vals, pins, wells: [] };
+    const L = { idx: idx || 0, lv, dir, kind: 'bag', holes: cups.map(([x, z]) => [dir * x, z, BAG_CUP]), vals, pins: pins.map(([x, z]) => [dir * x, z]), wells: [] };
     BAG_LAYS.set(key, L); if (BAG_LAYS.size > 400) BAG_LAYS.delete(BAG_LAYS.keys().next().value); return L;
   }
   // where the k-th ball waits on the far rail's wood, and where across the top it comes onto the table
-  const bagTrayAt = k => [LX / 2 - 0.6 - k * (2 * R + 0.07), LZ / 2 + CUSH_W + 0.35];
-  const bagGate = (L, k) => { const r = rng((L.idx || 0) * 7919 + 977 * L.lv + 13 * k); return [LX / 2 - R - 0.3, (r() * 2 - 1) * (LZ / 2 - R - 0.4)]; };
-  function rackBag(idx, lvIn){
-    const lv = ttLv(lvIn || levelAt(idx || 0)), B = [];
-    for (let k = 0; k < BAG_N[lv - 1]; k++){ const face = k % 15 + 1, [x, z] = bagTrayAt(k);
-      B.push({ ...ballOf(k + 1, x, z), face, col: COLS[face], stripe: face >= 9, cue: false, bag: idx || 0, lay: idx || 0, tlv: lv, sunk: true, tray: true, slot: k }); }
+  const bagTrayAt = (k, dir = 1) => [dir * (LX / 2 - 0.6 - k * (2 * R + 0.07)), LZ / 2 + CUSH_W + 0.35];
+  const bagGate = (L, k) => { const r = rng((L.idx || 0) * 7919 + 977 * L.lv + 13 * k); return [(L.dir || 1) * (LX / 2 - R - 0.3), (r() * 2 - 1) * (LZ / 2 - R - 0.4)]; };
+  function rackBag(idx, lvIn, dirIn){
+    const lv = ttLv(lvIn || levelAt(idx || 0)), bd = dirIn || bagDir(), B = [];
+    for (let k = 0; k < BAG_N[lv - 1]; k++){ const face = k % 15 + 1, [x, z] = bagTrayAt(k, bd);
+      B.push({ ...ballOf(k + 1, x, z), face, col: COLS[face], stripe: face >= 9, cue: false, bag: idx || 0, lay: idx || 0, tlv: lv, bd, sunk: true, tray: true, slot: k }); }
     return B;
   }
   const bagNew = () => Object.assign(ttNew(), { score: 0, out: 0, nextAt: 0 });
   const bagKey = g => 'bg:' + g.idx + '@' + g.lv, BAG_PARS = new Map();
   const bagPar = g => { const k = pkey(g.idx || 0, ttLv(g.lv)); if (!BAG_PARS.has(k)){ BAG_PARS.set(k, Math.max(35, 5 * Math.round(0.85 * bagAuto(g.idx || 0, g.lv).score / 5))); if (BAG_PARS.size > 400) BAG_PARS.delete(BAG_PARS.keys().next().value); } return BAG_PARS.get(k); };
   // the slope the table has: the base toward −x with the tilt held on it, along the table only so far
-  const bagSlope = (L, tilt) => { const b = BAG_BASE[ttLv(L.lv) - 1], a = BAG_ALONG * b; return [-b + Math.max(-a, Math.min(a, tilt[0] / TT_MAX * a)), tilt[1]]; };
+  const bagSlope = (L, tilt) => { const d = L.dir || 1, b = BAG_BASE[ttLv(L.lv) - 1], a = BAG_ALONG * b; return [d * (-b + Math.max(-a, Math.min(a, d * tilt[0] / TT_MAX * a))), tilt[1]]; };
   const bagLive1 = b => !b.sunk && !b.fixed;
   // one frame: the next ball onto the table when its time has come and its gate is clear, the table a tick (`ttFrame`, with the pins), then the
   // balls in the gutter or resting against a pin taken off
   function bagFrame(B, L, N, tilt, onHit, onDown){
     if (N.t >= N.nextAt){ const k = B.findIndex(q => q.tray); if (k >= 0){ const [x, z] = bagGate(L, B[k].slot);
-      if (!B.some(q => bagLive1(q) && Math.hypot(q.x - x, q.z - z) < 2 * R + 0.1)){ Object.assign(B[k], { sunk: false, tray: false, x, z, vx: -1.2, vz: 0, still: 0 }); N.nextAt = N.t + BAG_GAP; } } }
+      if (!B.some(q => bagLive1(q) && Math.hypot(q.x - x, q.z - z) < 2 * R + 0.1)){ Object.assign(B[k], { sunk: false, tray: false, x, z, vx: -1.2 * (L.dir || 1), vz: 0, still: 0 }); N.nextAt = N.t + BAG_GAP; } } }
     ttFrame(B, L, bagSlope(L, tilt), onHit, b => { N.score += L.vals[b.cup] || 0; if (onDown) onDown(b); });
     for (const b of B){ if (!bagLive1(b)) continue;
       b.still = Math.abs(b.vx) + Math.abs(b.vz) < 0.2 ? (b.still || 0) + 1 : 0;
-      if ((b.x < BAG_EXIT && b.vx <= 0) || b.still > BAG_STUCK){ Object.assign(b, { sunk: true, gone: true, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0 }); N.out++; } }
+      if (((L.dir || 1) * b.x < BAG_EXIT && (L.dir || 1) * b.vx <= 0) || b.still > BAG_STUCK){ Object.assign(b, { sunk: true, gone: true, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0 }); N.out++; } }
   }
   const bagOver = (B, L) => (!B.some(q => q.tray) && !B.some(bagLive1)) || !ttOpen(B, L).length;
   // a steady hand: the free ball lowest on the table with an open cup still below it, tilted across toward the best of those, held back as it nears
   function bagBot(B, L, N){
     if (N.botT && N.t - N.botAt < TT_LOOK * 0.6) return N.botT; N.botAt = N.t;
-    const open = ttOpen(B, L); let best = null;
+    const open = ttOpen(B, L), d = L.dir || 1; let best = null;
     for (const b of B){ if (!bagLive1(b)) continue;
-      for (const i of open){ const [hx, hz] = L.holes[i], dx = b.x - hx; if (dx < 0.2) continue;
-        const reach = Math.abs(hz - b.z) / (dx + 0.5), sc = L.vals[i] / (1 + 3 * reach) - 0.4 * b.x;   // (worth more for a dearer cup within reach, and for a ball nearer the gutter)
+      for (const i of open){ const [hx, hz] = L.holes[i], dx = d * (b.x - hx); if (dx < 0.2) continue;
+        const reach = Math.abs(hz - b.z) / (dx + 0.5), sc = L.vals[i] / (1 + 3 * reach) - 0.4 * d * b.x;   // (worth more for a dearer cup within reach, and for a ball nearer the gutter)
         if (!best || sc > best.sc) best = { sc, b, hx, hz, dx }; } }
     if (!best) return (N.botT = [0, 0]);
-    const { b, hz, dx } = best; let tz = ((hz - b.z) * 1.6 - b.vz * 0.6) * 0.03, tx = dx < 2.5 ? TT_MAX : 0;   // (held back, uphill, over the last stretch)
+    const { b, hz, dx } = best; let tz = ((hz - b.z) * 1.6 - b.vz * 0.6) * 0.03, tx = dx < 2.5 ? d * TT_MAX : 0;   // (held back, uphill, over the last stretch)
     tz = Math.max(-TT_MAX, Math.min(TT_MAX, tz)); return (N.botT = [tx, tz]);
   }
   function bagDone(g){
@@ -61190,7 +61197,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   // the steady hand on a board with no table drawn, for the par's measuring
   function bagAuto(idx, lv){
-    const B = rackBag(idx, lv), L = ttLayoutOf(B), N = bagNew();
+    const B = rackBag(idx, lv, 1), L = ttLayoutOf(B), N = bagNew();
     for (; N.t < 120 && !bagOver(B, L); ){ N.t += FRAME; bagFrame(B, L, N, bagBot(B, L, N), null, null); }
     return { score: N.score, filled: B.filter(b => b.cup != null).length, out: N.out, n: B.length, t: N.t };
   }
@@ -62869,7 +62876,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
           [...txt].forEach((ch, i) => { out.push({ kind: TY.kind(ch), u: Ub(cx), v: Vb(z + ws[i] / 2), scale: Sb(h), lift: Sb(0.25), rot: AV_TXT_Q, color: V.av.over ? GOLD : 0xf2f0ea }); z += ws[i]; }); } }
       LH.holes.forEach(([x, z, r], i) => out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * r), lift: Sb(0.14), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * r + 0.3), lift: Sb(0.14), color: LH.gold ? (LH.gold[i] ? GOLD : 0xb03a2e) : LH.vals ? bagCol(LH.vals[i]) : full.has(i) ? GOLD : 0x9aa4ae }));   // (over the wells' dents)   // (bagatelle's cups ringed by their value)
       if (LH.pins){ for (const [x, z] of LH.pins) out.push({ kind: 'tsPost', u: Ub(x), v: Vb(z), scale: Sb(1), sx: 2 * BAG_PIN, sy: CUSH_H * 0.9, sz: 2 * BAG_PIN, color: 0xc9c2b0 });   // (bagatelle: its pins, and the gutter at the near end)
-        out.push({ kind: 'tsBox', u: Ub((-LX / 2 + BAG_EXIT) / 2), v: Vb(0), scale: Sb(1), sx: BAG_EXIT + LX / 2, sy: 0.02, sz: LZ, lift: Sb(0.13), color: 0x0b1410 }); }
+        out.push({ kind: 'tsBox', u: Ub((LH.dir || 1) * (-LX / 2 + BAG_EXIT) / 2), v: Vb(0), scale: Sb(1), sx: BAG_EXIT + LX / 2, sy: 0.02, sz: LZ, lift: Sb(0.13), color: 0x0b1410 }); }
       const t = V.tilt, m = t ? Math.hypot(t[0], t[1]) : 0;
       if (m > 0){ const len = 1 + 5 * m / TT_MAX, n = Math.round(len / 0.45); for (let k = 1; k <= n; k++){ const f = k * 0.45; out.push({ kind: 'tsDot', u: Ub(t[0] / m * f), v: Vb(t[1] / m * f), scale: Sb(0.16 + 0.1 * k / n), lift: Sb(0.16), color: GOLD }); } }
       // (the slingshot: its tee ringed, and the throw being aimed as gold dots along the way the wells will bend it, fading as it goes)
@@ -63374,7 +63381,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (m.key === 'tilt' || m.key === 'wells' || m.key === 'sling' || m.key === 'avalanche'){ c.fillStyle = '#07090c'; for (const [x, z, r] of ttLayoutOf(V.B).holes){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2.5, r * k), 0, 7); c.fill(); } }
     if (m.key === 'bag'){ const L = ttLayoutOf(V.B); L.holes.forEach(([x, z, r], i) => { c.strokeStyle = '#' + bagCol(L.vals[i]).toString(16).padStart(6, '0'); c.lineWidth = Math.max(1, 0.12 * k); c.beginPath(); c.arc(X(x), Z(z), Math.max(3, (r + 0.15) * k), 0, 7); c.stroke(); });
       c.fillStyle = '#c9c2b0'; for (const [x, z] of L.pins){ c.beginPath(); c.arc(X(x), Z(z), Math.max(1.2, BAG_PIN * k), 0, 7); c.fill(); }
-      c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(X(-LX / 2), Z(-LZ / 2), X(BAG_EXIT) - X(-LX / 2), Z(LZ / 2) - Z(-LZ / 2)); }   // (bagatelle: the cups ringed by value, the pins, the gutter)   // (the tilt table's holes)
+      c.fillStyle = 'rgba(0,0,0,0.35)'; const xa = X(L.dir * -LX / 2), xb = X(L.dir * BAG_EXIT); c.fillRect(Math.min(xa, xb), Z(-LZ / 2), Math.abs(xb - xa), Z(LZ / 2) - Z(-LZ / 2)); }   // (bagatelle: the cups ringed by value, the pins, the gutter)   // (the tilt table's holes)
     if (!m.bare && !m.rt){ c.fillStyle = '#07090c'; for (const [x, z] of POCKETS){ c.beginPath(); c.arc(X(x), Z(z), POCK * k * 0.8, 0, 7); c.fill(); } }
     let w = null;
     V.B.forEach((b, i) => { const q = V.pos ? V.pos[i] : (b.sunk ? null : [b.x, b.z]); if (!q) return; if (b.cue) w = q;
@@ -63953,7 +63960,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       dot(ctx, sz * 0.8, sz * 0.36, sz * 0.03, '#d23a2f'); dot(ctx, sz * 0.62, sz * 0.46, sz * 0.03, '#2f5fd0'); dot(ctx, sz * 0.4, sz * 0.66, sz * 0.03, '#2e8b57'); },
     menuMore: () => ttdCan() ? [{ label: () => 'Tilt with the device: ' + (TTD.on ? 'on' : 'off'), title: 'Tip the phone or tablet to tilt the table; the way you hold it when you turn this on is level.', on(){ ttdSet(!TTD.on); } },
                                 { label: 'Level the device here', title: 'Take the way you hold the device now as level.', on(){ if (TTD.last) TTD.zero = TTD.last.slice(); } }] : [],
-    debug: { rackBag, bagLayout, bagFrame, bagBot, bagLive, bagAuto, bagRecGen, bagTitle, bagDone, bagNew, bagPar, bagSlope, bagGate, bagOver, ttAim, ttLayoutOf, BAG_N, BAG_BASE, BAG_VALS, BAG_EXIT, TT_MAX } });
+    debug: { rackBag, bagDir, bagLayout, bagFrame, bagBot, bagLive, bagAuto, bagRecGen, bagTitle, bagDone, bagNew, bagPar, bagSlope, bagGate, bagOver, ttAim, ttLayoutOf, BAG_N, BAG_BASE, BAG_VALS, BAG_EXIT, TT_MAX } });
   app.demolition = matchApp(MATCH.demolition, { name: 'Demolition', hint: 'a building of blocks: tap the cloth to set a charge off there and bring it all down with as few charges as you can; the black blocks are steel',
     level: 'How big the building is and how much of it is steel; a step harder farther out.', again: 'Build this board again', againTip: 'The building standing again, no charges spent.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
