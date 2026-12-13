@@ -60561,6 +60561,10 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      - LOTS OF BALLS (`rackTilt`: 16, 22, 30, 38, 48 by level, `TT_N`; 10, 14, 18, 24, 30 until Dec 13: "add more balls to  tilt game. and adjust
        the number in difficult level"), scattered over the cloth where the board's number puts them, rolling as
        the engine rolls them: they knock into each other and come off the cushions.
+     - TWO SIZES (Dec 13: "adjust balls to two sizes, only the smaller size fits in the whole"): every other ball is small (`TT_SMALL`, 0.7 of
+       a ball across, a third of its weight) and only a small ball drops into a hole; a big ball rolls over a hole's mouth (held, while its
+       middle is over an open hole, at the height the engine does not ask for a drop, `ttFrame`'s `TRAP`), so the big ones are in the way,
+       to be knocked aside or used as walls. The steady hand rolls only the small ones (`ttBot`). Gravity wells' balls are all one size.
      - HOLES in the cloth (`ttLayout`: 5, 6, 7, 8, 9 by level, `TT_H`, smaller farther out, `TT_R`), the engine's plain holes (`pockets: [[x, z], …]`)
        at their own sizes; a ball whose middle comes over one drops in. A HOLE TAKES ONE BALL (Dec 6: "Once a ball falls in a hole,  no more balls
        can fall in that hole."): the ball that drops sits in it, filling it, held there (`fixed`, put back on the hole each tick by the engine's
@@ -60570,8 +60574,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      - PAR is a steady hand's time (`ttBot`: it takes the ball nearest its nearest hole and tilts to roll it in, braking as it comes), measured on
        boards of each level (`TT_PAR`, docs/tables.md).
      - A board no one plays shows that steady hand clearing it (`ttRecGen`, `TT_REC_T` seconds at most), played again. */
-  const TT_SIT = -0.35 * R;   // (how far a ball in its hole sits below the cloth's ball: drawn only; to the others it is a whole ball)
-  const TT_N = [16, 22, 30, 38, 48], TT_H = [6, 8, 10, 12, 14], TT_R = [0.46, 0.42, 0.38, 0.35, 0.32], TT_MAX = 0.06, TT_PAR = [10, 15, 15, 15, 15], TT_REC_T = 24;
+  const TT_SIT = -0.35 * R, TT_SMALL = 0.7;   // (how far a ball in its hole sits below the cloth's ball: drawn only; to the others it is a whole ball)   // (TT_SMALL: the small balls' size, a share of a ball; only they fit a hole, Dec 13)
+  const TT_N = [16, 22, 30, 38, 48], TT_H = [6, 8, 10, 12, 14], TT_R = [0.46, 0.42, 0.38, 0.35, 0.32], TT_MAX = 0.06, TT_PAR = [15, 20, 20, 25, 25], TT_REC_T = 24;
   /* GRAVITY WELLS (Dec 6: of the tilt table, "Seems like we could use this to explore gravity", then, of three ways put, "build gravity wells as
      its own game"): the tilt table's game, machinery and goal (every hole filled, a hole takes one ball), with masses under the cloth denting it
      (`wells`, 1, 2, 2, 3, 3 by level, `GW_W`), the rubber sheet's picture of gravity: the cloth's height about a well h = −A/√(r² + ε²), so a ball
@@ -60614,7 +60618,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     for (let k = 0, tries = 0; k < (W ? GW_N : TT_N)[lv - 1] && tries < 20000; tries++){
       const x = (rnd() * 2 - 1) * (LX / 2 - R - 0.15), z = (rnd() * 2 - 1) * (LZ / 2 - R - 0.15);
       if (L.holes.some(h => Math.hypot(h[0] - x, h[1] - z) < h[2] + R + 0.5) || L.wells.some(w => Math.hypot(w[0] - x, w[1] - z) < 2) || B.some(b => Math.hypot(b.x - x, b.z - z) < 2 * R + 0.06)) continue;
-      const face = k % 15 + 1; B.push({ ...ballOf(k + 1, x, z), face, col: COLS[face], stripe: face >= 9, cue: false, lay: idx || 0, tlv: lv, ...(W ? { tk: 'w' } : {}) }); k++;
+      const face = k % 15 + 1, big = !W && k % 2 === 1;   // (the tilt table: every other ball the big one, which no hole takes, Dec 13)
+      B.push({ ...ballOf(k + 1, x, z), face, col: COLS[face], stripe: face >= 9, cue: false, lay: idx || 0, tlv: lv, ...(W ? { tk: 'w' } : big ? { big: true } : { r: TT_SMALL * R, m: TT_SMALL ** 3 }) }); k++;
     }
     return B;
   }
@@ -60628,7 +60633,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // filling it: held there as a fixed ball, the hole gone from the table (at once, so no other ball drops into it in the same tick)
   function ttFrame(B, L, tilt, onHit, onDown, sl){
     const s0 = SLOPE, mu0 = MU, wk = sl ? SL_K : 1, open = ttOpen(B, L); SLOPE = [tilt[0], tilt[1]]; if (sl) MU = mu0 * SL_MU;   // (the slingshot: slicker felt, harder wells)
-    TRAP = b => { if (b.fixed){ b.x = b.hx; b.z = b.hz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; } };
+    TRAP = b => { if (b.fixed){ b.x = b.hx; b.z = b.hz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; }
+      else if (b.big) for (const i of open){ const o = L.holes[i]; if ((b.x - o[0]) ** 2 + (b.z - o[1]) ** 2 < o[2] * o[2]){ b.y = 0.3 * b.r; b.vy = 0; break; } } };   // (a big ball rides over a hole's mouth: held at the height the engine's drop is not asked at)
     try { withTable({ pockets: open.map(i => [L.holes[i][0], L.holes[i][1]]) }, () => {
       HOLES.forEach((h, k) => { h.r = L.holes[open[k]][2]; });
       const h = FRAME / SUB;
@@ -60650,7 +60656,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function ttBotNow(B, L, N){
     const open = ttOpen(B, L).map(i => L.holes[i]); if (!open.length) return [0, 0];
     let b = N.bot && !N.bot.fixed ? N.bot : null;
-    if (!b){ let best = Infinity; for (const q of B){ if (q.fixed || q.sunk) continue; for (const h of open){ const d = Math.hypot(h[0] - q.x, h[1] - q.z); if (d < best){ best = d; b = q; } } } N.bot = b; }
+    if (!b){ let best = Infinity; for (const q of B){ if (q.fixed || q.sunk || q.big) continue; for (const h of open){ const d = Math.hypot(h[0] - q.x, h[1] - q.z); if (d < best){ best = d; b = q; } } } N.bot = b; }
     if (!b) return [0, 0];
     let H = open[0], dmin = Infinity; for (const h of open){ const d = Math.hypot(h[0] - b.x, h[1] - b.z); if (d < dmin){ dmin = d; H = h; } }
     const ux = (H[0] - b.x) / (dmin || 1), uz = (H[1] - b.z) / (dmin || 1), sp = Math.min(6, 1 + 2 * dmin);
@@ -60740,7 +60746,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function ttTitle(g){
     const N = g.nine, b = BEST[ttKey(g)], n = ttLayoutOf(g.balls).holes.length;
     return (N.kind === 'wells' ? 'Gravity wells' : 'Tilt table') + ' — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.said + '; the table still tilts, the menu starts it again'
-      : !N.started ? 'press on the table to tilt it toward your finger and roll a ball into every hole: a hole takes one' + (N.kind === 'wells' ? '; the dark dents pull the balls in' : '') : N.down + ' of ' + n + ' holes filled · ' + ttTime(N.t))
+      : !N.started ? 'press on the table to tilt it toward your finger and roll a ball into every hole: a hole takes one' + (N.kind === 'wells' ? '' : ', and only the small balls fit') + (N.kind === 'wells' ? '; the dark dents pull the balls in' : '') : N.down + ' of ' + n + ' holes filled · ' + ttTime(N.t))
       + ' · par ' + ttTime(ttPar(g)) + (b ? ' · best ' + starStr(b) : '');
   }
   /* THE SLINGSHOT (Dec 6, of gravity wells: "Slingshot mode for Gravity wells", the first of five ways on put): the same board as gravity wells
