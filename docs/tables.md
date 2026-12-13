@@ -1870,6 +1870,15 @@ the recordings no longer made over and over. The smoke test was not run.
   up to 5 s, is now 10, 15, 15, 15, 15 s (`TT_PAR`; it was 15, 20, 20, 20, 25). The farther rings are harder by their holes (more and smaller),
   not by a longer par. Measured with one headless probe of `ttAuto`; no page error. Not run: the smoke test (part 5's tilt table checks).
 
+- **Two sizes** (Dec 13, later: "adjust balls to two sizes, only the smaller size fits in the whole"): every other ball is small (`TT_SMALL`,
+  0.7 of a ball across, 0.343 of its weight), and only a small ball drops into a hole. A big ball (`big`) rides over a hole's mouth:
+  `ttFrame`'s `TRAP` holds it, while its middle is over an open hole, at 0.3 of its radius above the cloth, the height at which the engine
+  does not ask for a drop (the engine untouched). The steady hand rolls only the small ones. Half the balls are small, so there are always
+  more small balls than holes (at level 5, 24 for 14). Gravity wells' balls stay one size. Measured with one headless probe: a big ball
+  rolled straight across an open hole stays out, a small one drops; the steady hand on 20 boards a level averaged 6.9, 9.5, 9.0, 10.0,
+  11.6 s and missed one board at level 4 and one at 5 within 240 s (a hole kept by big balls), so par is 15, 20, 20, 25, 25 s (`TT_PAR`).
+  No page error. Not run: the smoke test.
+
 ## Gravity wells (Dec 6)
 Tom, of the tilt table: "Seems like we could use this to explore gravity", then, of three ways put (wells under the cloth, balls pulling on one
 another, a physics test in wander), "build gravity wells as its own game". `GRAVITYWELLS_APP` (`TRICK_APP.wells`), id `gravitywells`, an entry of
