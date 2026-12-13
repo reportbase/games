@@ -1771,43 +1771,15 @@ in `liveView`, and `crowdView` flying a loop entry's shot with the entry's own `
 on a slope stand for any game that plays one: the engine runs a shot while any ball is pulled by the slope, held against something or not,
 so a ball at rest against a pin or a rail never ends a flown shot; and a ball over a hole drops in at any speed.
 
-## Bagatelle again, many balls and tilted (Dec 13)
-Tom: "Bagatelle game.   heard of it", "table in games", then "many balls with player tilt". Built on the tilt table's machinery, so it is
-what Dec 6's removal asked for ("a tilt game with lots of balls rolling around and holes to fall in"), with bagatelle's pins and valued cups.
-`MATCH.bag` (pre `b`, best `bg:`), id `bagatelle`, `BAGATELLE_APP`; the block BAGATELLE, MANY BALLS AND TILTED, after avalanche's.
-- The board runs downhill toward the near end (`BAG_BASE`, 0.03 to 0.044 by level), and the tilt you hold (a press, or the device, `ttdRead`
-  now takes `bag`) is added: across freely, along only `BAG_ALONG` (0.6) of the base either way, so it always runs down (`bagSlope`).
-- 12, 15, 18, 21, 24 balls by level (`BAG_N`) wait in the tray on the far rail's wood (`bagTrayAt`) and come on at the top `BAG_GAP` (0.55 s)
-  apart, each at a place across the top seeded by the board (`bagGate`), when that place is clear.
-- Nine cups (`bagLayout`), the engine's holes at 0.4, valued 10, 10, 10, 25, 25, 25, 50, 50, 100 by how far up they stand, ringed grey, blue,
-  orange, gold (`bagCol`); a cup takes one ball, as the tilt table's holes do (`ttFrame` unchanged there). Each stands in a horseshoe of pins
-  open uphill, narrower for the dearer cups and farther out (`BAG_OPEN`), and 8 to 26 pins are scattered between (`BAG_PINS`). The pins are the
-  engine's noses, put on the table inside `ttFrame` when a layout has `pins` (the one change to `ttFrame`), with `CUSH_BOX` opened.
-- A ball in the gutter (`BAG_EXIT`, the near 1.6 of the table, drawn dark) moving down is lost, and so is one still for 1.5 s (`BAG_STUCK`).
-  Over when the tray is empty and nothing rolls, or every cup is full; then it plays on (`playOn`), the score kept.
-- Par: the steady hand's score (`bagBot`), times 0.85 to the nearest 5, never under 35 (`bagPar`). Measured on boards 3 and 17 with the probe
-  below, the hand scored 305, 305 (every cup) at level 1; 255, 235 at 2; 295, 295 at 3; 205, 180 at 4; 105, 70 at 5, each in 50 to 160 ms.
-- **Tested** with one probe in headless Chromium (`?app=bagatelle`): the page loads with no page error, the layouts and `bagAuto` above, a
-  board no one plays showing its recording, and a mouse press held on the board for six seconds: the table tipped toward it and the balls came
-  out of the tray and rolled through the pins. Not run: the smoke test, the device's tilt, a phone.
-
-- **Down is the screen's bottom** (Dec 13, the same day: "switch the default so it falls to the bottom of the screen"): the board's downhill end
-  is the table's end nearer the bottom of the screen when its game is made (`bagDir`, the camera's facing read as the device's tilt is), and
-  the whole board is laid that way round (`bagLayout(idx, lv, dir)`: cups, horseshoes, pins, gate, tray and gutter, x times the sign), the
-  slope, the gutter's test and the steady hand following it; kept on the balls (`bd`), so a game keeps its way down while the view turns, and
-  a board made again takes the view's way as it then is. Par is played the first way round. Measured: the view as the page opens faces the
-  table's −x (`bagDir` 1, the balls already fell to the bottom there in headless Chromium, desktop and an iPhone 13's size); turned half
-  round (`FIELD_WORLD.turnTo(90)` from the opening heading) and the board made again, `bagDir` −1 and the balls came in at the top of the screen
-  and fell to its bottom. Boards no one plays keep the recordings they were made with until made again. Not checked: a phone in the hand, the
-  view turned a quarter (the table across the screen: the sign then goes whichever way the camera leans).
-
-- **The board no longer turns upside down** (Dec 13, later: "it still rotates the board upside down"). The cause: the table apps frame a board
-  at `frameYaw` 90, but a real-time game's whole-table view (`wholeTable`, made for pool hockey's near end) turned the view half round to −90
-  once the game opened, so a framing (a double click, the forward chip) and the game's own view disagreed by a half turn. Bagatelle now keeps
-  the app's heading in `wholeTable`, and every board is laid with its downhill end at the table's +x (`BAG_DOWN` −1), the screen's bottom in
-  that view. The camera-read way down of the note above (`bagDir`) is gone: a game made before the view turned was left upside down by it.
-  Measured in headless Chromium, desktop and an iPhone 13's size: the heading the same (camera facing +x) at load, after a press and after a
-  double click, the balls coming in at the top and the gutter at the bottom each time; no page error. Not checked: a phone in the hand.
+## Bagatelle again (Dec 13), taken out the same day
+Tom: "Bagatelle game.   heard of it", "table in games", "many balls with player tilt" (#420): 12 to 24 balls let onto a board tilted toward its
+near end through pins (the engine's noses, put on the table inside `ttFrame`) into nine cups worth 10 to 100, each taking one ball, the
+player's tilt added across and along it. Then "switch the default so it falls to the bottom of the screen" (#421, the way down read from the
+camera) and "it still rotates the board upside down" (#422: `wholeTable` turns a real-time game's view half round from the app's
+`frameYaw`, so bagatelle kept the app's heading there). Then: "the tilt table game is correct.   remove Bagatelle." Taken out whole
+(`MATCH.bag`, `BAGATELLE_APP`, its block, the `pins` in `ttFrame`, its drawing, the id `bagatelle`), `games.html` as it stood before #420.
+Kept, as the lesson: the tilt table's game is the one Tom wants; and a real-time table game whose board has an up and a down meets
+`wholeTable`'s half turn.
 
 ## The tilt table (Dec 6)
 The game asked for in bagatelle's place: `TILTTABLE_APP` (`TRICK_APP.tilt`), id `tilttable`, an entry of `MATCH` ('tilt', `rt: true`) after domino
