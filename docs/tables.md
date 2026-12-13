@@ -1878,6 +1878,14 @@ the recordings no longer made over and over. The smoke test was not run.
   rolled straight across an open hole stays out, a small one drops; the steady hand on 20 boards a level averaged 6.9, 9.5, 9.0, 10.0,
   11.6 s and missed one board at level 4 and one at 5 within 240 s (a hole kept by big balls), so par is 15, 20, 20, 25, 25 s (`TT_PAR`).
   No page error. Not run: the smoke test.
+- **Still in the corner** (Dec 13: "when I stop tilting the board, and balls are resting in the corner, I still see minor motion"). The
+  table stays as you leave it (a lifted finger keeps the tilt), so the heap in the low corner is held by the slope, and it never settled:
+  every few seconds it burst, balls jumping up to 1.4 a frame. The cause was the engine's cushion: the pushes between balls drove a corner
+  ball into the cushion a little each tick, its exact-contact branch stepped it back only v·h, and when it stopped closing it was taken out
+  to touching in one tick, up to half a ball, into its neighbour. Fixed in wander's `pool-engine.js` (a ball found deeper in a cushion than
+  the tick could take it is put out to touching before Han's impulse) and copied here verbatim. Measured on wander's copy of the table: on
+  five boards held tilted, the largest move a frame from 10 to 30 s is now 2e-4 to 2e-2 (0.14 to 1.4 before), and levelled the heap is
+  still within two seconds. No reference shot reaches the new line, and the scale test stays bit for bit. Not run: the smoke test.
 
 ## Gravity wells (Dec 6)
 Tom, of the tilt table: "Seems like we could use this to explore gravity", then, of three ways put (wells under the cloth, balls pulling on one
