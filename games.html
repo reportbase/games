@@ -60155,9 +60155,6 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     avalanche: { key: 'avalanche', pre: 'v', best: 'av:', games: new Map(), rack: i => rackAv(i), cue: CUE0, fresh: () => avNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => avTitle(g),
                 sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => avRecGen(i), recCap: 24, live: g => avLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy), playOn: true,
                 holes: B => ttLayoutOf(B).holes, app: null },   // (avalanche: crowd pool's balls poured into gold holes by tilting, Dec 7)
-    bag:      { key: 'bag', pre: 'b', best: 'bg:', games: new Map(), rack: i => rackBag(i), cue: CUE0, fresh: () => bagNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => bagTitle(g),
-                sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => bagRecGen(i), recCap: 40, live: g => bagLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy), playOn: true,
-                holes: B => ttLayoutOf(B).holes, app: null },   // (bagatelle: many balls down a tilted board of pins and cups, Dec 13)
     demolition: { key: 'demolition', pre: 'x', best: 'dm:', games: new Map(), rack: i => rackDm(i), cue: CUE0, fresh: () => dmNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => dmTitle(g),
                 sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => dmRecGen(i), recCap: 12, live: g => dmLive(g), aim: (g, u, v, xy) => dmAim(g, u, v, xy),
                 aimEnd: g => dmFire(g), holes: () => [], app: null },   // (demolition: a building brought down by charges, the engine's split rule and blast ring, Dec 11)
@@ -60600,7 +60597,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     }
     const L = { idx: idx || 0, lv, kind, holes, wells }; TT_LAYS.set(key, L); if (TT_LAYS.size > 400) TT_LAYS.delete(TT_LAYS.keys().next().value); return L;
   }
-  const ttLayoutOf = B => { const b = B && B.find(q => q.lay != null); if (b && b.puz != null) return slPuzLayout(b.puz); if (b && b.av != null) return avLayout(b.av, b.tlv); if (b && b.bag != null) return bagLayout(b.bag, b.tlv, b.bd); return ttLayout(b ? b.lay : 0, b ? b.tlv : 1, b && b.tk === 'w' ? 'wells' : 'tilt'); };
+  const ttLayoutOf = B => { const b = B && B.find(q => q.lay != null); if (b && b.puz != null) return slPuzLayout(b.puz); if (b && b.av != null) return avLayout(b.av, b.tlv); return ttLayout(b ? b.lay : 0, b ? b.tlv : 1, b && b.tk === 'w' ? 'wells' : 'tilt'); };
   // the pull of a board's wells on a ball at (x, z), as a slope: −∇h, toward each well's middle (a share, as `SLOPE`'s)
   const gwPull = (L, x, z) => { let px = 0, pz = 0; for (const [wx, wz, A, e] of L.wells || []){ const dx = x - wx, dz = z - wz, q = dx * dx + dz * dz + e * e, f = A / (q * Math.sqrt(q)); px -= f * dx; pz -= f * dz; } return [px, pz]; };
   // (a board's rack worked out once and kept, `TT_RACKS`: a board waiting for its recording is drawn at its rack every frame, Dec 6; each caller is
@@ -60633,7 +60630,6 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     TRAP = b => { if (b.fixed){ b.x = b.hx; b.z = b.hz; b.y = 0; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; } };
     try { withTable({ pockets: open.map(i => [L.holes[i][0], L.holes[i][1]]) }, () => {
       HOLES.forEach((h, k) => { h.r = L.holes[open[k]][2]; });
-      if (L.pins){ for (const [x, z] of L.pins) NOSES.push({ c: [x, z], r: BAG_PIN }); CUSH_ALL = RAIL_SEGS.concat(NOSES); CUSH_BOX = [0, 0]; }   // (bagatelle's pins: the engine's noses, a cushion every ball asks wherever it is, Dec 13)
       const h = FRAME / SUB;
       for (let s = 0; s < SUB; s++){
         if (L.wells && L.wells.length) for (const b of B){ if (b.sunk || b.fixed) continue; const [px, pz] = gwPull(L, b.x, b.z); b.vx += wk * G * px * h; b.vz += wk * G * pz * h; }   // (the wells' pull, as a slope's on the centre)
@@ -60706,7 +60702,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (e.beta == null || e.gamma == null) return;
     TTD.last = [e.beta, e.gamma]; if (!TTD.on) return;
     if (!TTD.zero) TTD.zero = TTD.last.slice();
-    let g = null; try { g = liveGame(); } catch {} if (!g || !g.nine || !(g.nine.kind === 'tilt' || g.nine.kind === 'wells' || g.nine.kind === 'avalanche' || g.nine.kind === 'bag')) return;
+    let g = null; try { g = liveGame(); } catch {} if (!g || !g.nine || !(g.nine.kind === 'tilt' || g.nine.kind === 'wells' || g.nine.kind === 'avalanche')) return;
     const rad = Math.PI / 180, dx = Math.sin((e.gamma - TTD.zero[1]) * rad), dy = -Math.sin((e.beta - TTD.zero[0]) * rad);
     const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) * rad, c = Math.cos(ang), s = Math.sin(ang);
     const sx = dx * c - dy * s, sy = dx * s + dy * c, mag = Math.hypot(sx, sy), N = g.nine;
@@ -61088,133 +61084,6 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       : !N.started ? 'press on the table to tilt it toward your finger: pour the crowd into the gold holes and keep it out of the black'
       : 'gold ' + N.gold + ' · black ' + N.black + ' · ' + g.balls.filter(q => !q.sunk).length + ' left · ' + avClock(N.t) + (N.paused ? ' · paused' : ''))
       + ' · par ' + avPar(g) + (b ? ' · best ' + starStr(b) : '');
-  }
-  /* BAGATELLE, MANY BALLS AND TILTED (Dec 13: "Bagatelle game.   heard of it", "table in games", then "many balls with player tilt"; the bagatelle
-     of Dec 6, one ball shot at a time and no tilt, was taken out the same day: "What I want is a tilt game with lots of balls rolling around and
-     holes to fall in."). An entry of `MATCH` ('bag', id `bagatelle`, `rt: true`), stepped a frame at a time on the tilt table's machinery (`ttFrame`).
-     - THE TABLE RUNS DOWNHILL toward the near end (−x), as a bagatelle board leans: a base slope (`BAG_BASE`, steeper farther out), and on it the
-       tilt you hold, as on the tilt table (toward a press, or the device): across the table freely, along it only so far (`BAG_ALONG` of the base,
-       either way), so the board always runs down and you steer, slow or hurry the balls but never send them back up.
-     - MANY BALLS (`BAG_N`: 12 to 24 by level) wait in the tray on the far rail's wood and come onto the table at its top one after another
-       (`BAG_GAP` seconds apart, from the places across the top the board's number puts them, `bagGate`), so a dozen or more are rolling at once.
-     - THE PINS are round posts, the engine's noses (Han's cushion's round ends), added to the table each tick (`ttFrame`'s `pins`): a pin is a
-       cushion, it never moves. The valued cups stand in horseshoes of pins open uphill, toward where the balls come from (narrower the higher the
-       value and the farther out), and more pins are scattered between.
-     - THE CUPS (nine a board) are the engine's plain holes, and A CUP TAKES ONE BALL, as the tilt table's holes do: the ball that drops sits in it,
-       and stands up out of the cloth for the others to knock against. They are worth 10, 25, 50 and 100 by how far up the table they stand
-       (`BAG_VALS`), ringed grey, blue, orange and gold.
-     - A ball that rolls down past the last pins into the gutter at the near end (`BAG_EXIT`) is lost, and so is one that rests against a pin for
-       a second and a half with the slope still pressing it (`BAG_STUCK`), so every ball comes to an end.
-     - THE SCORE is the cups' values filled. The board is over when the tray is empty and no ball is left rolling, or every cup is full; then it
-       plays on as the tilt table does (`playOn`). Three stars at par or better, two at three fifths of it, one for anything above nothing. PAR is
-       a steady hand's score less a little (`bagBot`: it takes the free ball lowest on the table with an open cup still below it and tilts it across
-       toward the best of those cups, holding it back as it nears; it fills every cup at level 1, so par is 0.85 of its score, to the nearest 5, and
-       never under 35), worked out the first time it is asked and kept (`bagPar`).
-     - A board no one plays shows that steady hand playing it (`bagRecGen`). */
-  const BAG_N = [12, 15, 18, 21, 24], BAG_BASE = [0.03, 0.033, 0.036, 0.04, 0.044], BAG_ALONG = 0.6, BAG_GAP = 0.55, BAG_CUP = 0.4, BAG_PIN = 0.11, BAG_RING = 0.74,
-        BAG_PINS = [8, 12, 16, 20, 26], BAG_OPEN = [80, 74, 68, 64, 60], BAG_EXIT = -LX / 2 + 1.6, BAG_STUCK = 90, BAG_VALS = [10, 10, 10, 25, 25, 25, 50, 50, 100], BAG_REC_T = 40;
-  const bagCol = v => v >= 100 ? GOLD : v >= 50 ? 0xe0782a : v >= 25 ? 0x4f86d9 : 0x9aa4ae;
-  const BAG_LAYS = new Map();
-  // a board's table: its cups (holes [x, z, r], their values in `vals`), the horseshoes of pins round them and the pins scattered, from its number
-  /* DOWN IS THE SCREEN'S BOTTOM (Dec 13: "switch the default so it falls to the bottom of the screen", then "it still rotates the board upside
-     down"): the table's app frames it at `frameYaw` 90 (the long way up the screen), but a real-time game's whole-table view (`wholeTable`) turned
-     it half round, to pool hockey's end, so the board was seen upside down once its game opened. Bagatelle is now framed the same way both times
-     (`wholeTable` keeps the app's heading for it), and in that view the bottom of the screen is the table's +x, so every bagatelle board is laid
-     with its downhill end there (`BAG_DOWN`, −1: `bagLayout`'s x times the sign: the cups, their horseshoes, the pins, the gate and the tray,
-     the gutter), the slope, the gutter's test and the steady hand following it. For a few hours the way down was read from the camera when a
-     game was made (`bagDir`); with the view half round after the game was made, that left it upside down too, so it is fixed now. */
-  const BAG_DOWN = -1;
-  function bagLayout(idx, lv, dir){
-    lv = ttLv(lv); dir = dir === -1 ? -1 : 1; const key = pkey(idx || 0, lv) * 2 + (dir < 0 ? 1 : 0); if (BAG_LAYS.has(key)) return BAG_LAYS.get(key);
-    const rnd = rng((idx || 0) * 7919 + 4211 + 31 * lv), cups = [], pins = [], deg = Math.PI / 180;
-    for (let k = 0; k < 4000 && cups.length < BAG_VALS.length; k++){ const x = -LX / 2 + 3.2 + rnd() * (LX - 6.4), z = (rnd() * 2 - 1) * (LZ / 2 - 1.3);
-      if (cups.every(c => Math.hypot(c[0] - x, c[1] - z) >= 2.4)) cups.push([x, z]); }
-    cups.sort((a, b) => a[0] - b[0]);
-    const vals = cups.map((c, k) => BAG_VALS[k]);
-    cups.forEach((c, k) => { const tier = vals[k] >= 100 ? 3 : vals[k] >= 50 ? 2 : vals[k] >= 25 ? 1 : 0, h = (BAG_OPEN[lv - 1] - 6 * tier) * deg, n = Math.ceil((2 * Math.PI - 2 * h) / (40 * deg));
-      for (let j = 0; j <= n; j++){ const a = h + (2 * Math.PI - 2 * h) * j / n, x = c[0] + BAG_RING * Math.cos(a), z = c[1] + BAG_RING * Math.sin(a);   // (open toward +x, uphill)
-        if (Math.abs(z) < LZ / 2 - BAG_PIN - 0.05) pins.push([x, z]); } });
-    for (let k = 0, got = 0; k < 3000 && got < BAG_PINS[lv - 1]; k++){ const x = BAG_EXIT + 1 + rnd() * (LX / 2 - 2.2 - BAG_EXIT - 1), z = (rnd() * 2 - 1) * (LZ / 2 - 0.7);
-      if (cups.some(c => Math.hypot(c[0] - x, c[1] - z) < BAG_RING + 0.75) || pins.some(p => Math.hypot(p[0] - x, p[1] - z) < 1.2)) continue; pins.push([x, z]); got++; }
-    const L = { idx: idx || 0, lv, dir, kind: 'bag', holes: cups.map(([x, z]) => [dir * x, z, BAG_CUP]), vals, pins: pins.map(([x, z]) => [dir * x, z]), wells: [] };
-    BAG_LAYS.set(key, L); if (BAG_LAYS.size > 400) BAG_LAYS.delete(BAG_LAYS.keys().next().value); return L;
-  }
-  // where the k-th ball waits on the far rail's wood, and where across the top it comes onto the table
-  const bagTrayAt = (k, dir = 1) => [dir * (LX / 2 - 0.6 - k * (2 * R + 0.07)), LZ / 2 + CUSH_W + 0.35];
-  const bagGate = (L, k) => { const r = rng((L.idx || 0) * 7919 + 977 * L.lv + 13 * k); return [(L.dir || 1) * (LX / 2 - R - 0.3), (r() * 2 - 1) * (LZ / 2 - R - 0.4)]; };
-  function rackBag(idx, lvIn, dirIn){
-    const lv = ttLv(lvIn || levelAt(idx || 0)), bd = dirIn || BAG_DOWN, B = [];
-    for (let k = 0; k < BAG_N[lv - 1]; k++){ const face = k % 15 + 1, [x, z] = bagTrayAt(k, bd);
-      B.push({ ...ballOf(k + 1, x, z), face, col: COLS[face], stripe: face >= 9, cue: false, bag: idx || 0, lay: idx || 0, tlv: lv, bd, sunk: true, tray: true, slot: k }); }
-    return B;
-  }
-  const bagNew = () => Object.assign(ttNew(), { score: 0, out: 0, nextAt: 0 });
-  const bagKey = g => 'bg:' + g.idx + '@' + g.lv, BAG_PARS = new Map();
-  const bagPar = g => { const k = pkey(g.idx || 0, ttLv(g.lv)); if (!BAG_PARS.has(k)){ BAG_PARS.set(k, Math.max(35, 5 * Math.round(0.85 * bagAuto(g.idx || 0, g.lv).score / 5))); if (BAG_PARS.size > 400) BAG_PARS.delete(BAG_PARS.keys().next().value); } return BAG_PARS.get(k); };
-  // the slope the table has: the base toward −x with the tilt held on it, along the table only so far
-  const bagSlope = (L, tilt) => { const d = L.dir || 1, b = BAG_BASE[ttLv(L.lv) - 1], a = BAG_ALONG * b; return [d * (-b + Math.max(-a, Math.min(a, d * tilt[0] / TT_MAX * a))), tilt[1]]; };
-  const bagLive1 = b => !b.sunk && !b.fixed;
-  // one frame: the next ball onto the table when its time has come and its gate is clear, the table a tick (`ttFrame`, with the pins), then the
-  // balls in the gutter or resting against a pin taken off
-  function bagFrame(B, L, N, tilt, onHit, onDown){
-    if (N.t >= N.nextAt){ const k = B.findIndex(q => q.tray); if (k >= 0){ const [x, z] = bagGate(L, B[k].slot);
-      if (!B.some(q => bagLive1(q) && Math.hypot(q.x - x, q.z - z) < 2 * R + 0.1)){ Object.assign(B[k], { sunk: false, tray: false, x, z, vx: -1.2 * (L.dir || 1), vz: 0, still: 0 }); N.nextAt = N.t + BAG_GAP; } } }
-    ttFrame(B, L, bagSlope(L, tilt), onHit, b => { N.score += L.vals[b.cup] || 0; if (onDown) onDown(b); });
-    for (const b of B){ if (!bagLive1(b)) continue;
-      b.still = Math.abs(b.vx) + Math.abs(b.vz) < 0.2 ? (b.still || 0) + 1 : 0;
-      if (((L.dir || 1) * b.x < BAG_EXIT && (L.dir || 1) * b.vx <= 0) || b.still > BAG_STUCK){ Object.assign(b, { sunk: true, gone: true, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0 }); N.out++; } }
-  }
-  const bagOver = (B, L) => (!B.some(q => q.tray) && !B.some(bagLive1)) || !ttOpen(B, L).length;
-  // a steady hand: the free ball lowest on the table with an open cup still below it, tilted across toward the best of those, held back as it nears
-  function bagBot(B, L, N){
-    if (N.botT && N.t - N.botAt < TT_LOOK * 0.6) return N.botT; N.botAt = N.t;
-    const open = ttOpen(B, L), d = L.dir || 1; let best = null;
-    for (const b of B){ if (!bagLive1(b)) continue;
-      for (const i of open){ const [hx, hz] = L.holes[i], dx = d * (b.x - hx); if (dx < 0.2) continue;
-        const reach = Math.abs(hz - b.z) / (dx + 0.5), sc = L.vals[i] / (1 + 3 * reach) - 0.4 * d * b.x;   // (worth more for a dearer cup within reach, and for a ball nearer the gutter)
-        if (!best || sc > best.sc) best = { sc, b, hx, hz, dx }; } }
-    if (!best) return (N.botT = [0, 0]);
-    const { b, hz, dx } = best; let tz = ((hz - b.z) * 1.6 - b.vz * 0.6) * 0.03, tx = dx < 2.5 ? d * TT_MAX : 0;   // (held back, uphill, over the last stretch)
-    tz = Math.max(-TT_MAX, Math.min(TT_MAX, tz)); return (N.botT = [tx, tz]);
-  }
-  function bagDone(g){
-    const N = g.nine, par = bagPar(g); N.over = 1; const n = g.balls.filter(b => b.cup != null).length;
-    N.said = N.score + ' with ' + n + ' of ' + g.balls.length + ' balls in the cups';
-    if (!g.auto){ N.stars = N.score >= par ? 3 : N.score >= Math.ceil(par * 0.6) ? 2 : N.score > 0 ? 1 : 0; const k = bagKey(g); if (N.stars && !(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } touch(); }
-  }
-  function bagLive(g){
-    const N = g.nine, now = performance.now();
-    if (!N.started || N.paused){ N.last = now; return; }
-    N.acc += Math.min(0.1, N.last ? (now - N.last) / 1000 : 0); N.last = now;
-    const L = ttLayoutOf(g.balls), hit = (kind, w) => { if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
-    while (N.acc >= FRAME){ N.acc -= FRAME; N.t += FRAME;
-      const was = g.balls.map(b => [b.x, b.z]), s0 = N.score;
-      bagFrame(g.balls, L, N, N.tilt, hit, () => { N.down++; try { SOUND.pocket(); } catch {} });
-      if (N.over) N.score = s0;   // (played on, the score stands)
-      g.balls.forEach((b, i) => { if (bagLive1(b)) g.rot[i] = roll(g.rot[i], (b.x - was[i][0]) * R / b.r, (b.z - was[i][1]) * R / b.r); });
-      if (!N.over && bagOver(g.balls, L)) bagDone(g);
-    }
-    try { window.fieldWake && window.fieldWake(); } catch {}
-  }
-  // the steady hand on a board with no table drawn, for the par's measuring
-  function bagAuto(idx, lv){
-    const B = rackBag(idx, lv, 1), L = ttLayoutOf(B), N = bagNew();
-    for (; N.t < 120 && !bagOver(B, L); ){ N.t += FRAME; bagFrame(B, L, N, bagBot(B, L, N), null, null); }
-    return { score: N.score, filled: B.filter(b => b.cup != null).length, out: N.out, n: B.length, t: N.t };
-  }
-  function* bagRecGen(idx){
-    const lv = ttLv(levelAt(idx)), B0 = rackBag(idx, lv), B = B0.map(b => ({ ...b })), L = ttLayoutOf(B), N = bagNew(), n = B.length, frames = [], heights = [], zero = new Float32Array(n);
-    const snap = () => { const f = new Float32Array(2 * n); B.forEach((b, k) => { const gone = b.sunk && !b.tray; f[2 * k] = gone ? NaN : b.x; f[2 * k + 1] = gone ? NaN : b.z; }); return f; };
-    frames.push(snap()); heights.push(zero);
-    for (let f = 0; f < BAG_REC_T * 60 && !bagOver(B, L); f++){ N.t += FRAME; bagFrame(B, L, N, bagBot(B, L, N), null, null); frames.push(snap()); heights.push(zero); if (f % 10 === 9) yield; }
-    return { S: { ch: null, name: 'bag', B: B0, nine: true, kind: 'bag', lv }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: B }, shots: 1, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
-  }
-  function bagTitle(g){
-    const N = g.nine, b = BEST[bagKey(g)], left = g.balls.filter(q => q.tray).length;
-    return 'Bagatelle — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.said + '; the table still tilts, the menu starts it again'
-      : !N.started ? 'press on the table to tilt it toward your finger: the balls come down from the top through the pins; steer them into the cups, grey 10, blue 25, orange 50, gold 100, a cup takes one'
-      : N.score + ' · ' + left + ' in the tray · ' + g.balls.filter(bagLive1).length + ' rolling · ' + N.out + ' lost' + (N.paused ? ' · paused' : ''))
-      + ' · par ' + bagPar(g) + (b ? ' · best ' + starStr(b) : '');
   }
   /* DEMOLITION (Dec 11: of the physics engines wander could write as it wrote pool, "what about explosions", "how about destruction", then
      "what would create a game application" and "yes, build demolition"): a building of blocks stands on a table with no pockets, and you bring
@@ -62482,7 +62351,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (WHOLE){ const W = window.FIELD_WORLD, f = fwdYaw(), off = ((((W.st.yaw || 0) - f) % 360) + 540) % 360 - 180;
         // (the table's long way up the screen, from whichever end is nearer the way the view faces: never a half turn round)
         W.st.pitch = WHOLE_PITCH; W.st.yawV = 0; W.target.yaw = Math.abs(off) <= 90 ? f : ((f + 360) % 360) - 180;
-        { const lg = liveGame(); if (lg && lg.nine && lg.nine.rt) W.target.yaw = lg.nine.kind === 'bag' ? f : ((f + 360) % 360) - 180; }   // (bagatelle: the app's own heading, its gutter at the foot, Dec 13)   // (pool hockey: your end, the table's head, is the near one)
+        { const lg = liveGame(); if (lg && lg.nine && lg.nine.rt) W.target.yaw = ((f + 360) % 360) - 180; }   // (pool hockey: your end, the table's head, is the near one)
         zoomBoardToFit(); }
       else behindCue(liveGame());
     } catch {}
@@ -62857,7 +62726,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       BP_POCK.forEach(([x, z], k) => out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK + 0.3), color: k ? 0xc8312b : 0xece4cf }));
       for (const [x, z] of bpPostsOf(V.B)) out.push({ kind: 'tsPost', u: Ub(x), v: Vb(z), scale: Sb(1), sx: 2 * BP_BR, sy: CUSH_H * 1.1, sz: 2 * BP_BR, color: 0x1c1c20 });
     }
-    if ((M() || {}).key === 'tilt' || (M() || {}).key === 'wells' || (M() || {}).key === 'sling' || (M() || {}).key === 'avalanche' || (M() || {}).key === 'bag'){   // (the tilt table: its holes, and the way down as gold dots from the middle, longer the steeper, Dec 6)
+    if ((M() || {}).key === 'tilt' || (M() || {}).key === 'wells' || (M() || {}).key === 'sling' || (M() || {}).key === 'avalanche'){   // (the tilt table: its holes, and the way down as gold dots from the middle, longer the steeper, Dec 6)
       // (gravity wells: each well a dent, discs darker toward its middle, each a little above the last so none fight; under the holes)
       // (Dec 6: "the gravity well extend beyond the edge of the board.": a well near a cushion has its rings drawn closer together, so the
       //  outermost stops at the nearer edge of the cloth; the middle keeps its size, and the pull itself is as it was)
@@ -62875,9 +62744,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
            far end's frame for a day. Nearer the end than the middle where a hole lies under it (`avClockX`), so a hole's flash is not hidden. */
         { const TY = BOARD_KIT.type, txt = avClock(V.av.t), h = 0.8, ws = [...txt].map(ch => TY.metrics(ch).w * h), W = ws.reduce((a, b) => a + b, 0), cx = avClockX(LH); let z = -W / 2;
           [...txt].forEach((ch, i) => { out.push({ kind: TY.kind(ch), u: Ub(cx), v: Vb(z + ws[i] / 2), scale: Sb(h), lift: Sb(0.25), rot: AV_TXT_Q, color: V.av.over ? GOLD : 0xf2f0ea }); z += ws[i]; }); } }
-      LH.holes.forEach(([x, z, r], i) => out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * r), lift: Sb(0.14), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * r + 0.3), lift: Sb(0.14), color: LH.gold ? (LH.gold[i] ? GOLD : 0xb03a2e) : LH.vals ? bagCol(LH.vals[i]) : full.has(i) ? GOLD : 0x9aa4ae }));   // (over the wells' dents)   // (bagatelle's cups ringed by their value)
-      if (LH.pins){ for (const [x, z] of LH.pins) out.push({ kind: 'tsPost', u: Ub(x), v: Vb(z), scale: Sb(1), sx: 2 * BAG_PIN, sy: CUSH_H * 0.9, sz: 2 * BAG_PIN, color: 0xc9c2b0 });   // (bagatelle: its pins, and the gutter at the near end)
-        out.push({ kind: 'tsBox', u: Ub((LH.dir || 1) * (-LX / 2 + BAG_EXIT) / 2), v: Vb(0), scale: Sb(1), sx: BAG_EXIT + LX / 2, sy: 0.02, sz: LZ, lift: Sb(0.13), color: 0x0b1410 }); }
+      LH.holes.forEach(([x, z, r], i) => out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(2 * r), lift: Sb(0.14), color: 0x050506 }, { kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * r + 0.3), lift: Sb(0.14), color: LH.gold ? (LH.gold[i] ? GOLD : 0xb03a2e) : full.has(i) ? GOLD : 0x9aa4ae }));   // (over the wells' dents)
       const t = V.tilt, m = t ? Math.hypot(t[0], t[1]) : 0;
       if (m > 0){ const len = 1 + 5 * m / TT_MAX, n = Math.round(len / 0.45); for (let k = 1; k <= n; k++){ const f = k * 0.45; out.push({ kind: 'tsDot', u: Ub(t[0] / m * f), v: Vb(t[1] / m * f), scale: Sb(0.16 + 0.1 * k / n), lift: Sb(0.16), color: GOLD }); } }
       // (the slingshot: its tee ringed, and the throw being aimed as gold dots along the way the wells will bend it, fading as it goes)
@@ -62916,7 +62783,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       out.push({ kind, u: Ub(V.pos[i][0]), v: Vb(V.pos[i][1]), scale: Sb(2 * R + 0.36), color: col });
     }
     if (V.cue) cueItems(out, V);
-    if (((M() || {}).key === 'tilt' || (M() || {}).key === 'wells' || (M() || {}).key === 'avalanche' || (M() || {}).key === 'bag') && V.tilt) tiltItems(out, V.tilt);
+    if (((M() || {}).key === 'tilt' || (M() || {}).key === 'wells' || (M() || {}).key === 'avalanche') && V.tilt) tiltItems(out, V.tilt);
     if ((M() || {}).key === 'pgolf'){ const L = pgLayOf(V.B); if (L && L.slope && (L.slope[0] || L.slope[1])) tiltItems(out, [L.slope[0] * PG_TIP_SHOW, L.slope[1] * PG_TIP_SHOW]); }   // (pool golf's slope: the table drawn tipped, ten times over, so it is seen)
     return out;
   }
@@ -63379,10 +63246,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (m.key === 'wells' || m.key === 'sling'){ c.save(); c.beginPath(); c.rect(X(-LX / 2), Z(-LZ / 2), X(LX / 2) - X(-LX / 2), Z(LZ / 2) - Z(-LZ / 2)); c.clip(); c.fillStyle = '#062a1f'; for (const [x, z, , e] of ttLayoutOf(V.B).wells){ c.beginPath(); c.arc(X(x), Z(z), e * 2 * k, 0, 7); c.fill(); } c.restore(); }   // (gravity wells' dents)
     if (m.key === 'pgolf'){ const L = pgLayOf(V.B); if (L){ c.fillStyle = '#07090c'; c.beginPath(); c.arc(X(L.cup[0]), Z(L.cup[1]), Math.max(2.5, L.cupR * k), 0, 7); c.fill();
       c.fillStyle = '#b8342a'; for (const [x, z, r] of L.posts){ c.beginPath(); c.arc(X(x), Z(z), Math.max(1, r * k), 0, 7); c.fill(); } } }   // (pool golf's cup and posts)
-    if (m.key === 'tilt' || m.key === 'wells' || m.key === 'sling' || m.key === 'avalanche'){ c.fillStyle = '#07090c'; for (const [x, z, r] of ttLayoutOf(V.B).holes){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2.5, r * k), 0, 7); c.fill(); } }
-    if (m.key === 'bag'){ const L = ttLayoutOf(V.B); L.holes.forEach(([x, z, r], i) => { c.strokeStyle = '#' + bagCol(L.vals[i]).toString(16).padStart(6, '0'); c.lineWidth = Math.max(1, 0.12 * k); c.beginPath(); c.arc(X(x), Z(z), Math.max(3, (r + 0.15) * k), 0, 7); c.stroke(); });
-      c.fillStyle = '#c9c2b0'; for (const [x, z] of L.pins){ c.beginPath(); c.arc(X(x), Z(z), Math.max(1.2, BAG_PIN * k), 0, 7); c.fill(); }
-      c.fillStyle = 'rgba(0,0,0,0.35)'; const xa = X(L.dir * -LX / 2), xb = X(L.dir * BAG_EXIT); c.fillRect(Math.min(xa, xb), Z(-LZ / 2), Math.abs(xb - xa), Z(LZ / 2) - Z(-LZ / 2)); }   // (bagatelle: the cups ringed by value, the pins, the gutter)   // (the tilt table's holes)
+    if (m.key === 'tilt' || m.key === 'wells' || m.key === 'sling' || m.key === 'avalanche'){ c.fillStyle = '#07090c'; for (const [x, z, r] of ttLayoutOf(V.B).holes){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2.5, r * k), 0, 7); c.fill(); } }   // (the tilt table's holes)
     if (!m.bare && !m.rt){ c.fillStyle = '#07090c'; for (const [x, z] of POCKETS){ c.beginPath(); c.arc(X(x), Z(z), POCK * k * 0.8, 0, 7); c.fill(); } }
     let w = null;
     V.B.forEach((b, i) => { const q = V.pos ? V.pos[i] : (b.sunk ? null : [b.x, b.z]); if (!q) return; if (b.cue) w = q;
@@ -63953,15 +63817,6 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     menuMore: () => ttdCan() ? [{ label: () => 'Tilt with the device: ' + (TTD.on ? 'on' : 'off'), title: 'Tip the phone or tablet to tilt the table; the way you hold it when you turn this on is level.', on(){ ttdSet(!TTD.on); } },
                                 { label: 'Level the device here', title: 'Take the way you hold the device now as level.', on(){ if (TTD.last) TTD.zero = TTD.last.slice(); } }] : [],
     debug: { rackAv, avLayout, avFrame, avBot, avLive, avAuto, avRecGen, avTitle, avDone, avNew, avPar, avClock, avClockX, avTiles, avTile, avFallPos, AV_HR, AV_HRS, AV_FALL, ttAim, ttLayoutOf, AV_N, AV_GOLD, AV_BLACK, AV_T, TT_MAX } });
-  app.bag = matchApp(MATCH.bag, { name: 'Bagatelle', hint: 'many balls come down a tilted board of pins: tilt it toward your finger to steer them into the cups, worth 10 to 100, a cup takes one; par or better for three stars',
-    level: 'How many balls, how steep the board, how many pins and how narrow the horseshoes round the dear cups; a step harder farther out.', again: 'Start this board again', againTip: 'The tray full again, the cups empty.',
-    icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
-      ctx.fillStyle = '#c9c2b0'; for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++){ const x = 0.2 + i * 0.15 + (j % 2) * 0.075, y = 0.3 + j * 0.13; if (x < 0.85){ ctx.beginPath(); ctx.arc(sz * x, sz * y, sz * 0.014, 0, 7); ctx.fill(); } }
-      for (const [x, y, c] of [[0.3, 0.5, '#9aa4ae'], [0.52, 0.38, '#4f86d9'], [0.72, 0.6, '#e3c33b']]){ ctx.fillStyle = '#07090c'; ctx.beginPath(); ctx.arc(sz * x, sz * y, sz * 0.045, 0, 7); ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = Math.max(1, sz / 40); ctx.beginPath(); ctx.arc(sz * x, sz * y, sz * 0.07, 0, 7); ctx.stroke(); }
-      dot(ctx, sz * 0.8, sz * 0.36, sz * 0.03, '#d23a2f'); dot(ctx, sz * 0.62, sz * 0.46, sz * 0.03, '#2f5fd0'); dot(ctx, sz * 0.4, sz * 0.66, sz * 0.03, '#2e8b57'); },
-    menuMore: () => ttdCan() ? [{ label: () => 'Tilt with the device: ' + (TTD.on ? 'on' : 'off'), title: 'Tip the phone or tablet to tilt the table; the way you hold it when you turn this on is level.', on(){ ttdSet(!TTD.on); } },
-                                { label: 'Level the device here', title: 'Take the way you hold the device now as level.', on(){ if (TTD.last) TTD.zero = TTD.last.slice(); } }] : [],
-    debug: { rackBag, BAG_DOWN, bagLayout, bagFrame, bagBot, bagLive, bagAuto, bagRecGen, bagTitle, bagDone, bagNew, bagPar, bagSlope, bagGate, bagOver, ttAim, ttLayoutOf, BAG_N, BAG_BASE, BAG_VALS, BAG_EXIT, TT_MAX } });
   app.demolition = matchApp(MATCH.demolition, { name: 'Demolition', hint: 'a building of blocks: tap the cloth to set a charge off there and bring it all down with as few charges as you can; the black blocks are steel',
     level: 'How big the building is and how much of it is steel; a step harder farther out.', again: 'Build this board again', againTip: 'The building standing again, no charges spent.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
@@ -64014,7 +63869,6 @@ const GRAVITYWELLS_APP = TRICK_APP.wells;   // (gravity wells: the tilt table wi
 const SLINGSHOT_APP = TRICK_APP.sling;
 const DEMOLITION_APP = TRICK_APP.demolition;   // (demolition: a building brought down by charges, on the pool engine's breaking and blasting, Dec 11)
 const POOLGOLF_APP = TRICK_APP.pgolf;   // (pool golf: a golf hole a board on the pool table and wander's engine, Dec 12)
-const BAGATELLE_APP = TRICK_APP.bag;   // (bagatelle: many balls down a tilted board of pins, Dec 13)
 const AVALANCHE_APP = TRICK_APP.avalanche;   // (avalanche: crowd pool's balls poured by tilting, Dec 7)      // (the slingshot: gravity wells' board, the balls thrown, Dec 6)
 const TILTTABLE_APP = TRICK_APP.tilt;   // (the tilt table: you tilt it, lots of balls roll into holes, Dec 6)
 const CHAIN_APP = TRICK_APP.chain;   // (domino chains: drag the tray's balls onto the cloth, then one shot sets off every ball, Dec 5)
@@ -70770,7 +70624,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, BAGATELLE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -70779,7 +70633,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [BAGATELLE_APP, 'bagatelle'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
