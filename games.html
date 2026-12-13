@@ -61116,13 +61116,14 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const bagCol = v => v >= 100 ? GOLD : v >= 50 ? 0xe0782a : v >= 25 ? 0x4f86d9 : 0x9aa4ae;
   const BAG_LAYS = new Map();
   // a board's table: its cups (holes [x, z, r], their values in `vals`), the horseshoes of pins round them and the pins scattered, from its number
-  /* DOWN IS THE SCREEN'S BOTTOM (Dec 13: "switch the default so it falls to the bottom of the screen"): the board's downhill end is the end of
-     the table nearer the bottom of the screen when its game is made (`bagDir`, from the camera's facing, as the device's tilt is read): +1 when
-     that is the table's −x (the view as it opens), −1 when the view has been turned round and it is +x. The whole board is laid that way round
-     (`bagLayout`'s x times the sign: the cups, their horseshoes, the pins, the gate and the tray, the gutter), and the slope, the gutter's test
-     and the steady hand follow it. Kept on the balls (`bd`), so a game keeps its way down while the view turns; a board made again ("Start this
-     board again") takes the view's way as it then is. The par is the board's either way round (`bagAuto` plays it the first way). */
-  const bagDir = () => { try { const me = window.FIELD_WORLD.camera.matrixWorld.elements; return -me[8] > 0 ? -1 : 1; } catch { return 1; } };
+  /* DOWN IS THE SCREEN'S BOTTOM (Dec 13: "switch the default so it falls to the bottom of the screen", then "it still rotates the board upside
+     down"): the table's app frames it at `frameYaw` 90 (the long way up the screen), but a real-time game's whole-table view (`wholeTable`) turned
+     it half round, to pool hockey's end, so the board was seen upside down once its game opened. Bagatelle is now framed the same way both times
+     (`wholeTable` keeps the app's heading for it), and in that view the bottom of the screen is the table's +x, so every bagatelle board is laid
+     with its downhill end there (`BAG_DOWN`, −1: `bagLayout`'s x times the sign: the cups, their horseshoes, the pins, the gate and the tray,
+     the gutter), the slope, the gutter's test and the steady hand following it. For a few hours the way down was read from the camera when a
+     game was made (`bagDir`); with the view half round after the game was made, that left it upside down too, so it is fixed now. */
+  const BAG_DOWN = -1;
   function bagLayout(idx, lv, dir){
     lv = ttLv(lv); dir = dir === -1 ? -1 : 1; const key = pkey(idx || 0, lv) * 2 + (dir < 0 ? 1 : 0); if (BAG_LAYS.has(key)) return BAG_LAYS.get(key);
     const rnd = rng((idx || 0) * 7919 + 4211 + 31 * lv), cups = [], pins = [], deg = Math.PI / 180;
@@ -61142,7 +61143,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const bagTrayAt = (k, dir = 1) => [dir * (LX / 2 - 0.6 - k * (2 * R + 0.07)), LZ / 2 + CUSH_W + 0.35];
   const bagGate = (L, k) => { const r = rng((L.idx || 0) * 7919 + 977 * L.lv + 13 * k); return [(L.dir || 1) * (LX / 2 - R - 0.3), (r() * 2 - 1) * (LZ / 2 - R - 0.4)]; };
   function rackBag(idx, lvIn, dirIn){
-    const lv = ttLv(lvIn || levelAt(idx || 0)), bd = dirIn || bagDir(), B = [];
+    const lv = ttLv(lvIn || levelAt(idx || 0)), bd = dirIn || BAG_DOWN, B = [];
     for (let k = 0; k < BAG_N[lv - 1]; k++){ const face = k % 15 + 1, [x, z] = bagTrayAt(k, bd);
       B.push({ ...ballOf(k + 1, x, z), face, col: COLS[face], stripe: face >= 9, cue: false, bag: idx || 0, lay: idx || 0, tlv: lv, bd, sunk: true, tray: true, slot: k }); }
     return B;
@@ -62481,7 +62482,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (WHOLE){ const W = window.FIELD_WORLD, f = fwdYaw(), off = ((((W.st.yaw || 0) - f) % 360) + 540) % 360 - 180;
         // (the table's long way up the screen, from whichever end is nearer the way the view faces: never a half turn round)
         W.st.pitch = WHOLE_PITCH; W.st.yawV = 0; W.target.yaw = Math.abs(off) <= 90 ? f : ((f + 360) % 360) - 180;
-        { const lg = liveGame(); if (lg && lg.nine && lg.nine.rt) W.target.yaw = ((f + 360) % 360) - 180; }   // (pool hockey: your end, the table's head, is the near one)
+        { const lg = liveGame(); if (lg && lg.nine && lg.nine.rt) W.target.yaw = lg.nine.kind === 'bag' ? f : ((f + 360) % 360) - 180; }   // (bagatelle: the app's own heading, its gutter at the foot, Dec 13)   // (pool hockey: your end, the table's head, is the near one)
         zoomBoardToFit(); }
       else behindCue(liveGame());
     } catch {}
@@ -63960,7 +63961,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       dot(ctx, sz * 0.8, sz * 0.36, sz * 0.03, '#d23a2f'); dot(ctx, sz * 0.62, sz * 0.46, sz * 0.03, '#2f5fd0'); dot(ctx, sz * 0.4, sz * 0.66, sz * 0.03, '#2e8b57'); },
     menuMore: () => ttdCan() ? [{ label: () => 'Tilt with the device: ' + (TTD.on ? 'on' : 'off'), title: 'Tip the phone or tablet to tilt the table; the way you hold it when you turn this on is level.', on(){ ttdSet(!TTD.on); } },
                                 { label: 'Level the device here', title: 'Take the way you hold the device now as level.', on(){ if (TTD.last) TTD.zero = TTD.last.slice(); } }] : [],
-    debug: { rackBag, bagDir, bagLayout, bagFrame, bagBot, bagLive, bagAuto, bagRecGen, bagTitle, bagDone, bagNew, bagPar, bagSlope, bagGate, bagOver, ttAim, ttLayoutOf, BAG_N, BAG_BASE, BAG_VALS, BAG_EXIT, TT_MAX } });
+    debug: { rackBag, BAG_DOWN, bagLayout, bagFrame, bagBot, bagLive, bagAuto, bagRecGen, bagTitle, bagDone, bagNew, bagPar, bagSlope, bagGate, bagOver, ttAim, ttLayoutOf, BAG_N, BAG_BASE, BAG_VALS, BAG_EXIT, TT_MAX } });
   app.demolition = matchApp(MATCH.demolition, { name: 'Demolition', hint: 'a building of blocks: tap the cloth to set a charge off there and bring it all down with as few charges as you can; the black blocks are steel',
     level: 'How big the building is and how much of it is steel; a step harder farther out.', again: 'Build this board again', againTip: 'The building standing again, no charges spent.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
