@@ -1864,6 +1864,12 @@ In a probe zoomed out over the field (1000 × 700, 20 s): before, 109 recordings
 pushed out. The software renderer's frame times were alike (its frames take a second or more either way); on a phone's GPU the saving is
 the recordings no longer made over and over. The smoke test was not run.
 
+- **More balls** (Dec 13: "add more balls to  tilt game. and adjust the number in difficult level"): `TT_N` 16, 22, 30, 38, 48 by level (it
+  was 10, 14, 18, 24, 30), the holes as they were. With more balls a ball is nearer a hole, so the steady hand clears a board sooner: on 20
+  boards a level (3, 10, 17, …) its mean was 4.9, 5.4, 5.5, 5.8, 6.6 s (the slowest 8.2 to 10.9 s), none failing; par, twice the mean rounded
+  up to 5 s, is now 10, 15, 15, 15, 15 s (`TT_PAR`; it was 15, 20, 20, 20, 25). The farther rings are harder by their holes (more and smaller),
+  not by a longer par. Measured with one headless probe of `ttAuto`; no page error. Not run: the smoke test (part 5's tilt table checks).
+
 ## Gravity wells (Dec 6)
 Tom, of the tilt table: "Seems like we could use this to explore gravity", then, of three ways put (wells under the cloth, balls pulling on one
 another, a physics test in wander), "build gravity wells as its own game". `GRAVITYWELLS_APP` (`TRICK_APP.wells`), id `gravitywells`, an entry of
