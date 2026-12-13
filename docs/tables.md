@@ -1801,6 +1801,14 @@ what Dec 6's removal asked for ("a tilt game with lots of balls rolling around a
   and fell to its bottom. Boards no one plays keep the recordings they were made with until made again. Not checked: a phone in the hand, the
   view turned a quarter (the table across the screen: the sign then goes whichever way the camera leans).
 
+- **The board no longer turns upside down** (Dec 13, later: "it still rotates the board upside down"). The cause: the table apps frame a board
+  at `frameYaw` 90, but a real-time game's whole-table view (`wholeTable`, made for pool hockey's near end) turned the view half round to −90
+  once the game opened, so a framing (a double click, the forward chip) and the game's own view disagreed by a half turn. Bagatelle now keeps
+  the app's heading in `wholeTable`, and every board is laid with its downhill end at the table's +x (`BAG_DOWN` −1), the screen's bottom in
+  that view. The camera-read way down of the note above (`bagDir`) is gone: a game made before the view turned was left upside down by it.
+  Measured in headless Chromium, desktop and an iPhone 13's size: the heading the same (camera facing +x) at load, after a press and after a
+  double click, the balls coming in at the top and the gutter at the bottom each time; no page error. Not checked: a phone in the hand.
+
 ## The tilt table (Dec 6)
 The game asked for in bagatelle's place: `TILTTABLE_APP` (`TRICK_APP.tilt`), id `tilttable`, an entry of `MATCH` ('tilt', `rt: true`) after domino
 chains, played in real time as pool hockey is: the engine's own `own` and `pairs` a tick a frame (`ttFrame`), its `SLOPE` set to the tilt you
