@@ -2650,6 +2650,13 @@ as it is. An entry of `MATCH` ('pgolf', id `poolgolf`, `POOLGOLF_APP`), one play
   16.5 downhill, 12.3 uphill, 14.1 level, and no flight of sixty ran past 541 frames. (A first remedy, setting still a ball slower than
   0.15 a second, treated the chatter and not its cause; it is gone.) The tilt table, gravity wells and avalanche tilt past the drag, where
   the lost drag matters less, and are left as they were.
+  **Fixed in the engine** (Dec 13: "fix the cloth so a ball rolls on a slope"): wander's `cloth` reads the slip again after the slope's
+  pull, so the slip goes in the tick it can and the ball rolls, the drag acting; copied here verbatim, and pool golf's hook for the
+  leftover slip (`hold`, `left` in `simPgOn`'s `TRAP`) is gone. Measured in the page, headless: a putt of power 6 runs 12.52 downhill
+  (slope 0.004), 5.82 up, 7.94 level, the same as with the hook; the steady player's par on six boards a level from 2 to 5 is the same
+  on 22 of 24, two at level 4 harder (2 to 4, 3 to 4), its seeded hand meeting a post a little differently. In wander: a stunned ball
+  on a slope of 0.002 ran 405 downhill before, 2.43 after, and the tilt table's steady hand clears a little faster (6.3, 7.7, 8.5, 8.5,
+  9.4 s by level against 6.9, 8.8, 10.0, 9.4, 11.1), under its par. A level table is untouched. No page error. Not run: the smoke test.
 - **Too fast to drop, and the drop seen** (Dec 12: "if the ball is going to fast it should no fall in the hole.   add animation for ball failing in
   the whole"; asked which game, "Pool golf only"). The engine drops a ball whose centre comes over a plain hole at any speed; that stays the
   engine's, and pool golf's hook (`TRAP`, which the engine runs on each ball after it moves and before it asks the holes) judges the white as
