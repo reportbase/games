@@ -2457,7 +2457,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     // (and the menu's Cauchy steps off → fan → heat → rings, each laying its pieces before the ball watched: 24 lines in the fan)
     const cz = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^Cauchy/.test(i.label())), n = {};
       for (let k = 0; k < 4; k++){ it.on(); const out = []; D.fpvCauchy(out, D.FPV.V); n[D.FPV.cz] = out.length; } return n; });
-    const czOk = cz.off === 0 && cz.fan >= 2 && cz.fan <= 48 && cz.heat > 20 && cz.rings > 20;
+    const czOk = cz.off === 0 && cz.fan >= 2 && cz.fan <= 48 && cz.heat > 0 && cz.rings > 20;   // (the heat as little as a few pieces when the ball faces a cushion close by: 4 seen on 8-ball)
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'bumperpool'))); await drawn(page, 1500);
     const after = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); return { label: it.label(), cam: A.cameraOverride() }; });
     const ok = moved.d > 0.5 && czOk && after.label === 'First person: off' && after.cam === null;
