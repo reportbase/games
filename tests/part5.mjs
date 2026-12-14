@@ -2454,11 +2454,15 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       return { t: performance.now() / 1000, w: i >= 0 && V.pos[i] ? V.pos[i].slice(0, 2) : null }; }), q => !!q.w, 20);
     const moved = await onClock(page, () => page.evaluate(w0 => { const F = window.getFieldApp()._debug.FPV, V = F.V, i = V && V.B ? V.B.findIndex(b => b.cue) : -1, w = i >= 0 && V.pos[i] ? V.pos[i] : null;
       return { t: performance.now() / 1000, d: w ? Math.hypot(w[0] - w0[0], w[1] - w0[1]) : 1 }; }, at0.w), q => q.d > 0.5, 40);
+    // (and the menu's Cauchy steps off → fan → heat → rings, each laying its pieces before the ball watched: 24 lines in the fan)
+    const cz = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^Cauchy/.test(i.label())), n = {};
+      for (let k = 0; k < 4; k++){ it.on(); const out = []; D.fpvCauchy(out, D.FPV.V); n[D.FPV.cz] = out.length; } return n; });
+    const czOk = cz.off === 0 && cz.fan >= 2 && cz.fan <= 48 && cz.heat > 20 && cz.rings > 20;
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'bumperpool'))); await drawn(page, 1500);
     const after = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); return { label: it.label(), cam: A.cameraOverride() }; });
-    const ok = moved.d > 0.5 && after.label === 'First person: off' && after.cam === null;
-    if (!ok) failures.push('[first person] ' + JSON.stringify({ moved, after }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} First person on 8-ball watches the board play itself (the white moved ${moved.d.toFixed(2)}), and another game brought up turns it off (${after.label})`);
+    const ok = moved.d > 0.5 && czOk && after.label === 'First person: off' && after.cam === null;
+    if (!ok) failures.push('[first person] ' + JSON.stringify({ moved, cz, after }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} First person on 8-ball watches the board play itself (the white moved ${moved.d.toFixed(2)}), the menu's Cauchy shows the fan, the heat and the rings (${JSON.stringify(cz)}), and another game brought up turns it off (${after.label})`);
   }
 } catch (e){
   failures.push(`[${current}] ${e.message}`);

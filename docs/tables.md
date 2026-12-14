@@ -2761,6 +2761,19 @@ down about 20° to a point 10 radii ahead on the cloth: the ball stands at the f
 9-ball: the white in front, the 9 and 5 beside it, the cushions and pockets ahead). Part 5's pool golf check now asks for the eye above the
 cloth and looking down.
 
+### First person: the Cauchy in the ball's forward horizon (Dec 14)
+
+"let's think about showing cauchy in the balls forward horizon", then "yes, but I suspect that this will be visually complicated. might need
+menu options to show different ways to conceptualize the cauchy." The menu has "Cauchy:" beside First person, stepping off → fan → heat →
+rings (fan by default), drawn only on the board watched and only while First person is on (`fpvCauchy`, after the balls in the board's pieces):
+- fan: 24 lines at equal turns across the half turn in front of the ball, each to the first thing it meets, gold at a ball and pale at a
+  cushion. On a straight cushion the ends crowd at the foot and spread to the sides: the lighthouse, the Cauchy laid on the cushion.
+- heat: the cloth ahead tinted by 1/(1 + s²), s the way across over the way ahead (cos² of the bearing), hot straight ahead.
+- rings: arcs at H·tan(kπ/16), k = 1 … 7, H the distance to the nearest ball ahead (a ball width with none): teal inside H, gold at it,
+  violet past it; half the addresses within one thumb.
+Seen in screenshots on 9-ball: the fan reads best; the heat is a little tiled (overlapping discs); the rings bunch near the ball and spread
+past H. Part 5's First person check steps the item through all four and counts each one's pieces.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still
