@@ -62396,7 +62396,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function fpvPick(g){ const on = g ? g.balls.filter(b => !b.sunk) : []; FPV.n = on.length ? on[Math.floor(Math.random() * on.length)].n : null; FPV.dir = null; FPV.key = g ? gkey(g.c, g.r) : null; }
   function fpvView(){
     if (!FPV.on || !LIVE) return null;
-    const g = GAMES.get(gkey(LIVE.c, LIVE.r)); if (!g || !g.balls) return null;
+    let g = null; try { g = liveGame(); } catch {} if (!g || !g.balls) return null;
     if (FPV.key !== gkey(LIVE.c, LIVE.r)) fpvPick(g);
     let i = g.balls.findIndex(b => b.n === FPV.n);
     // where the ball is this frame: on the shot's frames while one runs, else where it lies

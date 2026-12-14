@@ -2050,9 +2050,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const mapOk = !!mapTurn && mapTurn[0] > 5 && mapTurn[0] < 45 && Math.abs(mapTurn[1]) < 10;
     // (Dec 14: "add a first person view to the menu. pick a random ball": the menu's item puts the camera on a ball still on the table, just above
     //  it, looking along the cloth; off again, the field's own view)
+    await onClock(page, () => page.evaluate(() => ({ t: performance.now() / 1000, live: !!window.getFieldApp()._debug.LIVE })), s => s.live, 20);   // (the minimap's tap re-centres the board: framed again first)
     const fpv = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label()));
       if (!it) return null; const before = it.label(); it.on(); const o = A.cameraOverride(), L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r), b = g && g.balls.find(q => q.n === D.FPV.n);
-      const out = { before, after: it.label(), ball: !!b && !b.sunk, low: !!o && o.eye[1] > 0.02 && o.eye[1] < 0.6 && Math.abs(o.look[1] - o.eye[1]) < 0.3 };
+      const out = { before, after: it.label(), ball: !!b && !b.sunk, low: !!o && o.eye[1] > 0.02 && o.eye[1] < 0.6 && Math.abs(o.look[1] - o.eye[1]) < 0.3, n: D.FPV.n, eye: o && o.eye, live: L, balls: g && g.balls.length };
       it.on(); out.off = A.cameraOverride() === null && it.label() === 'First person: off'; return out; });
     const fpvOk = !!fpv && fpv.before === 'First person: off' && fpv.after === 'First person: on' && fpv.ball && fpv.low && fpv.off;
     // (a board no one plays is made in the boards' share of time: asked again until it is)
