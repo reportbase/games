@@ -3060,6 +3060,16 @@ function applyCamera(){
     0,
     st.camZ + back * mCos(yaw)
   );
+  /* AN APP MAY HOLD THE CAMERA (Dec 14, the pool tables: "add a first person view to the menu. pick a random ball"): the field's camera circles a
+     point on the ground no lower than a fifth of a board's width and tilted no less than 35°, so no view can stand at a ball. An app's
+     `cameraOverride()`, asked every frame, may give { eye, look, fov, near } in the world; the camera then stands there, looking there, and the
+     field's own view (its pan, turn and zoom) waits underneath, unchanged, until the app gives null again. */
+  let _ov = null; try { const _a = window.getFieldApp && window.getFieldApp(); _ov = _a && _a.cameraOverride ? _a.cameraOverride() : null; } catch {}
+  if (_ov && _ov.eye && _ov.look){
+    const f = _ov.fov || 70, n = _ov.near || 0.02;
+    if (_cam.fov !== f || _cam.near !== n){ _cam.fov = f; _cam.near = n; _cam.updateProjectionMatrix(); }
+    _cam.position.set(_ov.eye[0], _ov.eye[1], _ov.eye[2]); _cam.lookAt(_ov.look[0], _ov.look[1], _ov.look[2]);
+  } else if (_cam.near !== 0.1){ _cam.near = 0.1; _cam.updateProjectionMatrix(); }
 }
 
 
@@ -62376,7 +62386,40 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     } catch {}
     touch();
   }
-  const BEHIND_PITCH = 40, BEHIND_H = 0.42, BEHIND_AHEAD = 3.2;   // (0.2 and 2.2 for a day: "Pool shots should not so close by default.", Nov 22)
+  const BEHIND_PITCH = 40, BEHIND_H = 0.42, BEHIND_AHEAD = 3.2;
+  /* FIRST PERSON (Dec 14: "add a first person view to the menu. pick a random ball"): the menu's First person rides the camera on a ball of the
+     table you are on, picked at random when it is turned on (and again when the one ridden drops), its eye just above the ball's top, nearly over
+     its middle; it looks the way the ball is rolling, or, with the ball at rest, along the aim if it is the white and else at the
+     white, the turn eased so a bounce does not jerk it. Through the field's `cameraOverride`; the field's own view waits underneath, and turning
+     it off goes back to it. A tap or a drag on the table is still the game's (the cue is aimed as ever, from wherever the camera stands). */
+  const FPV = { on: false, n: null, key: null, dir: null };
+  function fpvPick(g){ const on = g ? g.balls.filter(b => !b.sunk) : []; FPV.n = on.length ? on[Math.floor(Math.random() * on.length)].n : null; FPV.dir = null; FPV.key = g ? gkey(g.c, g.r) : null; }
+  function fpvView(){
+    if (!FPV.on || !LIVE) return null;
+    const g = GAMES.get(gkey(LIVE.c, LIVE.r)); if (!g || !g.balls) return null;
+    if (FPV.key !== gkey(LIVE.c, LIVE.r)) fpvPick(g);
+    let i = g.balls.findIndex(b => b.n === FPV.n);
+    // where the ball is this frame: on the shot's frames while one runs, else where it lies
+    const an = g.anim, fr = an && an.s && an.s.frames, k = fr ? Math.min(fr.length - 1, Math.floor((performance.now() - an.t0) / 1000 * 60)) : -1;
+    const at = j => { if (fr && j >= 0 && !isNaN(fr[k][2 * j])) return [fr[k][2 * j], fr[k][2 * j + 1]]; const b = g.balls[j]; return b && !b.sunk ? [b.x, b.z] : null; };
+    let p = i >= 0 ? at(i) : null;
+    if (!p && !an){ fpvPick(g); i = g.balls.findIndex(b => b.n === FPV.n); p = i >= 0 ? at(i) : null; }
+    if (!p) return FPV.last || null;
+    // which way it looks: its roll over the last tenth of a second; at rest along the aim (the white) or at the white
+    let want = null;
+    if (fr && k >= 6 && !isNaN(fr[k - 6][2 * i])){ const dx = p[0] - fr[k - 6][2 * i], dz = p[1] - fr[k - 6][2 * i + 1], l = Math.hypot(dx, dz); if (l > 0.02) want = [dx / l, dz / l]; }
+    if (!want && !fr){ const b = g.balls[i], w = g.balls.find(q => q.cue && !q.sunk);
+      if (b.cue) want = [Math.cos(g.ang), Math.sin(g.ang)]; else if (w){ const dx = w.x - p[0], dz = w.z - p[1], l = Math.hypot(dx, dz) || 1; want = [dx / l, dz / l]; } }
+    if (!FPV.dir) FPV.dir = want || [1, 0];
+    else if (want){ const e = fr ? 0.15 : 0.3, x = FPV.dir[0] + (want[0] - FPV.dir[0]) * e, z = FPV.dir[1] + (want[1] - FPV.dir[1]) * e, l = Math.hypot(x, z) || 1; FPV.dir = [x / l, z / l]; }
+    const W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), L = window.LAB || {}, bX = bW * (L.cellW || 1), bZ = bW * (L.cellH || 1);
+    const X = x => T.boardX + (0.5 - Ub(x)) * bX, Z = z => T.boardZ + (0.5 - Vb(z)) * bZ, r = g.balls[i].r || R, ry = Sb(r) * bX;
+    const ex = p[0] - FPV.dir[0] * 0.4 * r, ez = p[1] - FPV.dir[1] * 0.4 * r, lx = p[0] + FPV.dir[0] * 12 * r, lz = p[1] + FPV.dir[1] * 12 * r;
+    try { window.fieldWake && window.fieldWake(); } catch {}
+    return (FPV.last = { eye: [X(ex), 0.02 + 2.3 * ry, Z(ez)], look: [X(lx), 0.02 + 1.0 * ry, Z(lz)], fov: 75, near: Math.max(0.005, ry * 0.3) });
+  }
+  const fpvItem = { label: () => 'First person: ' + (FPV.on ? 'on' : 'off'), title: 'Ride a ball of this table, picked at random: the view from just above it, looking the way it rolls. Again for the view as it was.',
+    on(){ FPV.on = !FPV.on; FPV.last = null; if (FPV.on){ const g = liveGame(); fpvPick(g); } try { window.fieldWake && window.fieldWake(); } catch {} } };   // (0.2 and 2.2 for a day: "Pool shots should not so close by default.", Nov 22)
   let BEHIND_ON = true;      // (the tests turn it off: their real clicks are aimed over the whole table, framed as it used to open)
   function behindCue(g, own){   // (own: the game a replay's stand-in belongs to)
     try {
@@ -63513,6 +63556,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     menu: [{ head: 'Trick shots', items: [
       { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); RECS.clear(); JOBS.clear(); touch(); } },
       SND.item,
+      fpvItem,
       { label: () => 'Paths: ' + SET.paths, title: 'The shot seen ahead: every ball\'s way, the white\'s alone, or only the aim to the first ball (the ghost ball).', on(){ SET.paths = { all: 'cue', cue: 'off', off: 'all' }[SET.paths]; ARCADE.save('trickshots.paths', SET.paths); GAMES.forEach(g => { g.dirty = true; }); touch(); } },
       { label: 'Show me the trick', title: 'The board\'s reference shot, set on the cue: the one it plays when no one is on it.', on(){ const g = liveGame(); if (!g || !g.ch) return say('Not in free play.');
           let o = g.ch.sol;
@@ -63564,6 +63608,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     },
     onLeave(){ ctlHide(); },
     fitView(){ WHOLE = false; behindCue(liveGame()); },
+    cameraOverride(){ return fpvView(); },                    // (FIRST PERSON: the camera on a ball while the menu's First person is on, Dec 14)
     playActs(c, r){ const g = liveGame(); if (!g || ED.on || !LIVE || LIVE.c !== c || LIVE.r !== r || (g.nine && g.nine.rt)) return null;
       // (a replay up: its buttons alone, the whole board's ▦ and the row's dots hidden (`replay`, `pad-replay`); REPLAY MODE, over `rpMenu`)
       if (g.rp) return [{ key: 'rpPrev', glyph: '⏮', title: 'The shot before', replay: true },
@@ -63729,6 +63774,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       menu: [{ head: o.name, items: [
         { label: DL.item.label, title: o.level, on(){ DL.item.on(); m.games.clear(); RECS.clear(); RECS_N.clear(); NREC.clear(); touch(); } },
         SND.item,
+        fpvItem,
         ...rpMenu(),
         ...(o.menuMore ? o.menuMore() : []),
         { label: () => 'Paths: ' + SET.paths, title: 'The shot seen ahead: every ball\'s way, the white\'s alone, or only the aim to the first ball.', on(){ SET.paths = { all: 'cue', cue: 'off', off: 'all' }[SET.paths]; ARCADE.save('trickshots.paths', SET.paths); GAMES.forEach(g => { g.dirty = true; }); touch(); } },
@@ -63741,7 +63787,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       quickActs(){ return null; }, onQuickAct(){ return false; },
       onFramed(c, r){ LIVE = c == null ? null : { c, r }; if (LIVE) behindCue(gameAt(c, r)); else ctlHide(); },
       drawIcon: o.icon,
-      _debug: Object.assign(Object.create(app._debug), { GAMES: m.games, MATCH, matchAuto, matchPlan, RECS_N, nineRecSoon, nineTick, leaveQ, NINE_ERR, NINE_SEE }, o.debug),
+      _debug: Object.assign(Object.create(app._debug), { FPV, fpvView, GAMES: m.games, MATCH, matchAuto, matchPlan, RECS_N, nineRecSoon, nineTick, leaveQ, NINE_ERR, NINE_SEE }, o.debug),
     }, o.more || {});
     if (m.bare) Object.assign(A, { cellPhoto(c, r, bp){ return (bp || 0) >= HI_PX ? 'carom:h' : 'carom:l'; }, photoCanvas(key){ return paint(key === 'carom:h' ? 1024 : 256, true); }, cellGrid(){ return GRID_C; } });   // (no pockets)
     m.app = A; return A;

@@ -2048,12 +2048,19 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const turn = async pts => { const y0 = await yaw(); await page.mouse.move(pts[0][0], pts[0][1]); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(p[0], p[1], { steps: 8 }); await page.mouse.up(); await drawn(page, 300); return (await yaw()) - y0; };
       return [await turn([[box.x - 15, box.y + 2], [box.x + 15, box.y + 2]]), await turn([[box.x - 2, box.y], [box.x + 2, box.y + 2], [box.x - 2, box.y + 1]])]; })();
     const mapOk = !!mapTurn && mapTurn[0] > 5 && mapTurn[0] < 45 && Math.abs(mapTurn[1]) < 10;
+    // (Dec 14: "add a first person view to the menu. pick a random ball": the menu's item puts the camera on a ball still on the table, just above
+    //  it, looking along the cloth; off again, the field's own view)
+    const fpv = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label()));
+      if (!it) return null; const before = it.label(); it.on(); const o = A.cameraOverride(), L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r), b = g && g.balls.find(q => q.n === D.FPV.n);
+      const out = { before, after: it.label(), ball: !!b && !b.sunk, low: !!o && o.eye[1] > 0.02 && o.eye[1] < 0.6 && Math.abs(o.look[1] - o.eye[1]) < 0.3 };
+      it.on(); out.off = A.cameraOverride() === null && it.label() === 'First person: off'; return out; });
+    const fpvOk = !!fpv && fpv.before === 'First person: off' && fpv.after === 'First person: on' && fpv.ball && fpv.low && fpv.off;
     // (a board no one plays is made in the boards' share of time: asked again until it is)
     const shown = (await onClock(page, () => page.evaluate(() => { const D = window.getFieldApp()._debug, S = D.MATCH.pgolf.show(3); return { t: performance.now() / 1000, ok: !!S && S.B.length === 1 && isFinite(S.ang) && S.p > 0 }; }), s => s.ok, 30)).ok;
     const ok = pg && pg.app && /^1:false:true:true \d:true:true:true \d:true:true:true$/.test(pg.lays) && pg.settles && pg.made === 'true,true'
-      && p0 && p0.tiles === '⛳ ◀ ▶ − + ◉ ↻ ⏭' && barOk && mapOk && p1 && p1.strokes === 1 && Math.abs(p1.at - p0.at) > 0.5 && p2 && p2.over === 1 && p2.stars >= 1 && /in the cup in \d+ stroke/.test(p2.title) && shown;
-    if (!ok) failures.push('[pool golf] ' + JSON.stringify({ pg, p0, barSet, mapTurn, p1, p2, shown }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} pool golf: a hole a board, bumpers, fences and slope by level (bumpers:fences:gaps wider than a ball:slope the drag holds ${pg && pg.lays}), a putt at rest on the slope ends its flight, the steady player finishes each and sets par, the board's own row, a real press on the power bar sets the power and strikes nothing, a stroke from the row goes where the engine takes it, the steady player's strokes hole it with stars, a board no one plays shows its first stroke, a real drag on the minimap turns the board evenly (${mapTurn && mapTurn.map(v => v.toFixed(1)).join('°, ')}°)`);
+      && p0 && p0.tiles === '⛳ ◀ ▶ − + ◉ ↻ ⏭' && barOk && mapOk && fpvOk && p1 && p1.strokes === 1 && Math.abs(p1.at - p0.at) > 0.5 && p2 && p2.over === 1 && p2.stars >= 1 && /in the cup in \d+ stroke/.test(p2.title) && shown;
+    if (!ok) failures.push('[pool golf] ' + JSON.stringify({ pg, p0, barSet, mapTurn, fpv, p1, p2, shown }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} pool golf: a hole a board, bumpers, fences and slope by level (bumpers:fences:gaps wider than a ball:slope the drag holds ${pg && pg.lays}), a putt at rest on the slope ends its flight, the steady player finishes each and sets par, the board's own row, a real press on the power bar sets the power and strikes nothing, a stroke from the row goes where the engine takes it, the steady player's strokes hole it with stars, a board no one plays shows its first stroke, the menu's First person rides a ball and gives the view back, a real drag on the minimap turns the board evenly (${mapTurn && mapTurn.map(v => v.toFixed(1)).join('°, ')}°)`);
   }
 
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the

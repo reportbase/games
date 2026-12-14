@@ -965,3 +965,10 @@ error, no ring in the page, and a long press pulled 150 px turned the view from 
 **The board you are on has a bright red border** (Dec 8 2026: "The selected board uses dark maroon and does not contrast the background color
 of black"). `SELECT_MARGIN`, the border round the framed board, was 0x7a1a14, a maroon that sank into the black ground; it is 0xff3b30 now, a clear
 red, still apart from the picked board's gold (`PICK_MARGIN`). Seen in a probe on checkers: the border reads plainly against the ground.
+
+**An app may hold the camera** (Dec 14 2026, for the pool tables' first person view: "add a first person view to the menu. pick a random ball").
+The field's camera circles a point on the ground, no lower than about a fifth of a board's width (`viewTo`'s `hFloor`) and tilted no less than
+the app's floor (35° or more), so no view could stand at a piece. `applyCamera` now asks the app, every frame after placing its own camera, for
+`cameraOverride()`: null leaves the field's view; `{ eye, look, fov, near }` in the world stands the camera at `eye` looking at `look`, with that
+field of view and near plane (70° and 0.02 by default). The field's own view (its pan, turn and zoom, `st`) is untouched underneath and is back
+the frame the app gives null; the near plane goes back to 0.1. Picking (`raycastGround`) uses the camera as drawn, so a tap lands where it is seen.
