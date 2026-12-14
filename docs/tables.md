@@ -2768,7 +2768,10 @@ menu options to show different ways to conceptualize the cauchy." The menu has "
 rings (fan by default), drawn only on the board watched and only while First person is on (`fpvCauchy`, after the balls in the board's pieces):
 - fan: 24 lines at equal turns across the half turn in front of the ball, each to the first thing it meets, gold at a ball and pale at a
   cushion. On a straight cushion the ends crowd at the foot and spread to the sides: the lighthouse, the Cauchy laid on the cushion.
-- heat: the cloth ahead tinted by 1/(1 + s²), s the way across over the way ahead (cos² of the bearing), hot straight ahead.
+- heat: the cloth ahead tinted by 1/(1 + s²), s the way across over the way ahead (cos² of the bearing), hot straight ahead. Changed the
+  same day ("the density map seems uniform not highest in the center": the heat per bearing is the same all along a ray, and all the screen
+  shows lies within about 37° of the look, over 0.64): now the Cauchy centred on the look laid on the cloth, the point looked at (one thumb
+  ahead) its peak, (1 + (ρ/H)²)^(−3/2) a distance ρ from it, in a heat palette linear in the heat (green, red, orange, pale yellow at the top).
 - rings: arcs at H·tan(kπ/16), k = 1 … 7, H the distance to the nearest ball ahead (a ball width with none): teal inside H, gold at it,
   violet past it; half the addresses within one thumb.
 Seen in screenshots on 9-ball: the fan reads best; the heat is a little tiled (overlapping discs); the rings bunch near the ball and spread

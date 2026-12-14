@@ -62434,8 +62434,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      - fan: 24 lines at equal turns across the front half turn, each running out to the first thing it meets (a ball, gold at its end, or a
        cushion, pale). Where a fan of equal turns meets a straight cushion the ends crowd at the foot and spread to the sides: the lighthouse,
        the Cauchy laid on the cushion. The things met are the paint on its fingers.
-     - heat: the cloth in front tinted by the read's heat, 1/(1 + s²) with s the way across over the way ahead (cos² of the bearing): hot
-       straight ahead, nothing at the sides. A heat, not lines.
+     - heat: the Cauchy centred on the look laid on the cloth: hottest at the point looked at, one thumb ahead (below), falling off as
+       (1 + (ρ/H)²)^(−3/2) a distance ρ from it. A heat, not lines.
      - rings: the distance read, the thumb H set on the nearest ball ahead (one ball width with none): arcs at H·tan(kπ/16), k = 1 … 7, teal
        inside H, gold at it, violet past it; half the addresses within one thumb, the far ones spreading to the horizon. Near and far, the
        overlay the thumb lays on the read.
@@ -62461,14 +62461,24 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         out.push({ kind: 'tsBox', u: Ub(mx), v: Vb(mz), scale: Sb(1), sx: L, sy: 0.02, sz: 0.035, lift, rot: [0, Math.sin(-ang / 2), 0, Math.cos(-ang / 2)], color: col },
                  { kind: 'tsDot', u: Ub(p[0] + ux * t), v: Vb(p[1] + uz * t), scale: Sb(0.28), lift: Sb(0.05), color: col }); }
       return; }
-    if (FPV.cz === 'heat'){ const g = 0.55;
+    // (the thumb: the distance to the nearest ball ahead, within 45° of the look; a ball width with none)
+    let H = 2 * R, best = Infinity;
+    for (const [, q] of others){ const rx = q[0] - p[0], rz = q[1] - p[1], f = rx * d[0] + rz * d[1], dist = Math.hypot(rx, rz); if (f > 0 && Math.abs(rx * qx + rz * qz) < f && dist < best){ best = dist; H = dist; } }
+    /* (Dec 14: "the density map seems uniform not highest in the center". It was the read's heat per bearing, 1/(1 + s²), the same all along a
+       ray; everything on the screen lies within about 37° of the look, where it is over 0.64, so it read as one flat orange. Now the Cauchy
+       centred on the look, as on a screen square to it in the papers: the point looked at, one thumb ahead, its peak, and the heat a ring ρ
+       from it (1 + (ρ/H)²)^(−3/2), 0.35 one thumb off, 0.09 two, a long tail. The cloth stands in for the screen.) */
+    // (a heat palette, linear in the heat, so the peak stands out: the cloth's green, deep red, orange, pale yellow at the top)
+    const HEAT_STOPS = [[0, 0x1c5a46], [0.25, 0x8c1c1c], [0.6, 0xf07a18], [1, 0xfff2a0]];
+    const heatCol = h => { let i = 0; while (i < HEAT_STOPS.length - 2 && h > HEAT_STOPS[i + 1][0]) i++; const [a0, c0] = HEAT_STOPS[i], [a1, c1] = HEAT_STOPS[i + 1], f = Math.max(0, Math.min(1, (h - a0) / (a1 - a0)));
+      const ch = sh => Math.round(((c0 >> sh) & 255) + ((((c1 >> sh) & 255) - ((c0 >> sh) & 255)) * f)); return (ch(16) << 16) | (ch(8) << 8) | ch(0); };
+    if (FPV.cz === 'heat'){ const g = 0.45, Fx = p[0] + d[0] * H, Fz = p[1] + d[1] * H;
       for (let x = -X0 + g / 2; x < X0; x += g) for (let z = -Z0 + g / 2; z < Z0; z += g){ const rx = x - p[0], rz = z - p[1], f = rx * d[0] + rz * d[1];
-        if (f < R) continue; const s = (rx * qx + rz * qz) / f, h = 1 / (1 + s * s); if (h < 0.08) continue;
-        const mix = (c0, c1) => Math.round(c0 + (c1 - c0) * h), col = (mix(0x1c, 0xf0) << 16) | (mix(0x5a, 0x9a) << 8) | mix(0x46, 0x2a);
-        out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(g * 1.25), lift, color: col }); }
+        if (f < R) continue; const rho = Math.hypot(x - Fx, z - Fz) / H, h = Math.pow(1 + rho * rho, -1.5); if (h < 0.03) continue;
+        const col = heatCol(h);
+        out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(g * 1.3), lift, color: col }); }
       return; }
-    if (FPV.cz === 'rings'){ let H = 2 * R, best = Infinity;
-      for (const [, q] of others){ const rx = q[0] - p[0], rz = q[1] - p[1], f = rx * d[0] + rz * d[1], dist = Math.hypot(rx, rz); if (f > 0 && Math.abs(rx * qx + rz * qz) < f && dist < best){ best = dist; H = dist; } }
+    if (FPV.cz === 'rings'){
       const K = 8;
       for (let k = 1; k < K; k++){ const rad = H * Math.tan(k * Math.PI / (2 * K)), col = k < K / 2 ? 0x3fb7a8 : k === K / 2 ? GOLD : 0x8e6bd6, n = Math.max(16, Math.min(72, Math.round(rad * 4)));
         const at = j => { const a = -Math.PI / 2 + j * Math.PI / n; return [p[0] + rad * (d[0] * Math.cos(a) + qx * Math.sin(a)), p[1] + rad * (d[1] * Math.cos(a) + qz * Math.sin(a))]; };
