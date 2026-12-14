@@ -2715,6 +2715,18 @@ Measured with real drags on pool golf (the board's heading changes by less than 
 38° (42.9 before), 50 px down the right side 37° (47.9), 30 px across the middle 24° (−105.5 before), a 4 px jiggle at the middle 3.7° (300
 before). A tap still centres the board. Part 5's pool golf check makes the drag across the middle and the jiggle.
 
+### First person: the view from a ball (Dec 14)
+
+Asked: "add a first person view to the menu. pick a random ball". Every pool table's menu (trick shots' and each `matchApp`'s, so pool golf,
+the tilt games and the rest too) has **First person** (`fpvItem`): on, the camera rides a ball of the table you are on, picked at random (and
+again when the one ridden drops; `fpvPick`), its eye just above the ball's top, nearly over its middle (2.3 ball radii up, 0.4 behind), looking
+the way the ball rolls (over the last tenth of a second of the shot's frames), or at rest along the aim if it is the white and else at the
+white, the turn eased (`fpvView`). The field's camera cannot do this itself (it circles a point on the ground no lower than about a fifth of a
+board's width, tilted no less than 35°), so the field asks the app every frame for `cameraOverride()` (`docs/field.md`) and the pool tables
+answer with the eye, the look, a 75° field of view and a near plane at 0.3 of a ball's radius. Off, the field's own view is back as it was.
+Taps and drags are still the game's: the cue is aimed from wherever the camera stands. Seen in screenshots on 9-ball: from behind the 1, the
+white and the aim's dots ahead; riding the white into the rack. Part 5's pool golf check turns it on and off.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still
