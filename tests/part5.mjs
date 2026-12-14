@@ -2033,6 +2033,15 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const bp = await page.evaluate(() => { const e = document.getElementById('tsPull'), r = e && e.getBoundingClientRect(); return r && e.style.display !== 'none' ? { x: r.left + r.width / 2, y: r.top + 0.6 * r.height } : null; });
     let barSet = null; if (bp){ await page.mouse.click(bp.x, bp.y); await drawn(page, 300); barSet = await gs(); }
     const barOk = !!barSet && barSet.strokes === 0 && !barSet.anim && /power (3[5-9]|4[0-5])\b/.test(barSet.title);
+    // (Dec 14: "add a first person view to the menu. pick a random ball": the menu's item puts the camera on a ball still on the table, just above
+    //  it, looking along the cloth; off again, the field's own view)
+    // (turned on, then waited for: the board framed may be one whose hole is still being made, and the ball is picked once its game is there)
+    const fpvOn = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); if (!it) return null; const before = it.label(); it.on(); return { before, after: it.label() }; });
+    const fpvAt = await onClock(page, () => page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, o = A.cameraOverride(), L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r), b = g && g.balls.find(q => q.n === D.FPV.n);
+      return { t: performance.now() / 1000, ball: !!b && !b.sunk, low: !!o && o.eye[1] > 0.02 && o.eye[1] < 0.6 && Math.abs(o.look[1] - o.eye[1]) < 0.3, n: D.FPV.n, eye: o && o.eye, live: L }; }), q => q.ball && q.low, 20);
+    const fpvOff = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); it.on(); return A.cameraOverride() === null && it.label() === 'First person: off'; });
+    const fpv = { ...fpvOn, ...fpvAt, off: fpvOff };
+    const fpvOk = !!fpv && fpv.before === 'First person: off' && fpv.after === 'First person: on' && fpv.ball && fpv.low && fpv.off;
     await page.evaluate(() => { const A = window.getFieldApp(), L = A._debug.LIVE; A.onStatTap(L.c, L.r, 0); });
     const p1 = await onClock(page, gs, s => s && !s.anim && s.strokes >= 1, 30);
     for (let k = 0; k < 10; k++){
@@ -2048,15 +2057,6 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const turn = async pts => { const y0 = await yaw(); await page.mouse.move(pts[0][0], pts[0][1]); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(p[0], p[1], { steps: 8 }); await page.mouse.up(); await drawn(page, 300); return (await yaw()) - y0; };
       return [await turn([[box.x - 15, box.y + 2], [box.x + 15, box.y + 2]]), await turn([[box.x - 2, box.y], [box.x + 2, box.y + 2], [box.x - 2, box.y + 1]])]; })();
     const mapOk = !!mapTurn && mapTurn[0] > 5 && mapTurn[0] < 45 && Math.abs(mapTurn[1]) < 10;
-    // (Dec 14: "add a first person view to the menu. pick a random ball": the menu's item puts the camera on a ball still on the table, just above
-    //  it, looking along the cloth; off again, the field's own view)
-    // (turned on, then waited for: the board framed may be one whose hole is still being made, and the ball is picked once its game is there)
-    const fpvOn = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); if (!it) return null; const before = it.label(); it.on(); return { before, after: it.label() }; });
-    const fpvAt = await onClock(page, () => page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, o = A.cameraOverride(), L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r), b = g && g.balls.find(q => q.n === D.FPV.n);
-      return { t: performance.now() / 1000, ball: !!b && !b.sunk, low: !!o && o.eye[1] > 0.02 && o.eye[1] < 0.6 && Math.abs(o.look[1] - o.eye[1]) < 0.3, n: D.FPV.n, eye: o && o.eye, live: L }; }), q => q.ball && q.low, 20);
-    const fpvOff = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); it.on(); return A.cameraOverride() === null && it.label() === 'First person: off'; });
-    const fpv = { ...fpvOn, ...fpvAt, off: fpvOff };
-    const fpvOk = !!fpv && fpv.before === 'First person: off' && fpv.after === 'First person: on' && fpv.ball && fpv.low && fpv.off;
     // (a board no one plays is made in the boards' share of time: asked again until it is)
     const shown = (await onClock(page, () => page.evaluate(() => { const D = window.getFieldApp()._debug, S = D.MATCH.pgolf.show(3); return { t: performance.now() / 1000, ok: !!S && S.B.length === 1 && isFinite(S.ang) && S.p > 0 }; }), s => s.ok, 30)).ok;
     const ok = pg && pg.app && /^1:false:true:true \d:true:true:true \d:true:true:true$/.test(pg.lays) && pg.settles && pg.made === 'true,true'
