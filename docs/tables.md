@@ -2741,6 +2741,18 @@ and the board is yours again, afresh. Seen in probes: 9-ball riding the white in
 white, riding the 7 among the holes. Part 5's pool golf check: on, the white followed with the eye just above the cloth and the table taking no
 press; off, the view back and the board yours.
 
+### First person: off with another game, and the board watched plays (Dec 14)
+
+Asked: "turn off first person when switching to a new game. the first person should follow an auto play board." The field calls the old
+app's `onLeave` on a switch, and the pool games' turns First person off there (its state is shared by every pool game, so going from one
+pool game to another turned it on in the next). The second half was a fault: on 8-ball and 9-ball the board watched stood with its cue held.
+Two causes. A game kept on the board you were on (zoomed out, nothing else brought in) stood at rest waiting for your shot; while First
+person is on a kept game at rest is set aside (not dropped: off, it is there again) and the board plays itself. And from a ball's eye the
+field past the table is in view, dozens of boards, each asking the workers for its shot every frame (about 250 asks a second, 50 waiting),
+so the board watched waited behind them; while First person is on the other boards are bare tables, asked nothing (`FPV_BARE` in `viewOf`).
+Probed: 8-ball, 9-ball, pool golf and bumper pool all playing under First person. Part 5's last check: on 8-ball the white moves, and
+bringing up bumper pool turns First person off.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still

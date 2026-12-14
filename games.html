@@ -62395,7 +62395,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      taps, presses, drags and keys on the table do nothing, and the cue, the bar and the minimap are put away. The camera rides a ball of what
      that board is showing (its view kept each frame, `FPV.V`): the white while it is on the table, else a ball that is moving (one of those
      moving, at random), else the one it had; its eye just above the ball's top, nearly over its middle, looking the way the ball goes (eased),
-     or at rest at the nearest ball. Through the field's `cameraOverride`; off, the field's own view is back and the board is yours again. */
+     or at rest at the nearest ball. Through the field's `cameraOverride`; off, the field's own view is back and the board is yours again. Switching to another game turns
+     it off (`onLeave`; Dec 14: "turn off first person when switching to a new game"). */
   const FPV = { on: false, n: null, key: null, dir: null, V: null, Vkey: null, prev: new Map() };
   function fpvView(){
     if (!FPV.on) return null;
@@ -62647,9 +62648,14 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     return { B, pos: sinking(s, B, B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], h[i]]), t - AIM_T, s.hz), ch: R.S.ch, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: { fr: s.frames, k, hz: s.hz } };
   }
   // (FIRST PERSON, TO WATCH: the board you are on shown as a board no one plays, and its view kept for the camera)
+  const FPV_BARE = { B: [], pos: [], ch: null };
   function viewOf(c, r, bp){
+    /* (Dec 14: "the first person should follow an auto play board": from a ball's eye the field beyond the table is in view, dozens of boards,
+       and each asked the workers for its shot every frame, so the board watched waited behind them with its cue held. While First person is on
+       the other boards are bare tables, asked nothing; only the board watched plays.) */
+    if (FPV.on){ const f = framedCell(); if (!f || f.c !== c || f.r !== r) return FPV_BARE; }
     const V = viewOf0(c, r, bp);
-    if (FPV.on){ const f = framedCell(); if (f && f.c === c && f.r === r){ FPV.V = V; FPV.Vkey = gkey(c, r); } }
+    if (FPV.on){ FPV.V = V; FPV.Vkey = gkey(c, r); }
     return V;
   }
   function viewOf0(c, r, bp){
@@ -62662,6 +62668,10 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        plays does (a game played ahead, a break, a solution, a trick shot); brought in again it starts afresh. Bests and stars are kept. Zoomed out
        with no board brought in, the board you were on keeps its game. Every pool game here and trick shots alike. */
     if (!here && LIVE && g && !g.anim){ GAMES.delete(gkey(c, r)); g = null; }
+    /* FIRST PERSON WATCHES A BOARD PLAYING ITSELF (Dec 14: "the first person should follow an auto play board"): a game kept on the board you
+       were on (zoomed out, nothing else brought in) stood at rest waiting for your shot, so First person watched a still table. While it is on, a
+       kept game at rest is set aside, not dropped, and the board plays itself as one no one plays does; off, your game is there again. */
+    if (FPV.on && g && !g.anim) g = null;
     if (here && g.nine){ if (g.nine.rt) (kindOf(g).live || hkLive)(g); else nineTick(g); }   // (the tilt table steps its own, Dec 6)
     if (here) ctlSync(g);   // (whatever the board's size: the inset and the bar show only when the hand asks for them, Nov 22; until then from CTL_PX across)
     if (g){ const V = liveView(g); if (here) mapDraw(g, V); return V; }
@@ -63619,7 +63629,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       LIVE = c == null ? null : { c, r }; if (LIVE) behindCue(gameAt(c, r)); else ctlHide();
       if (LIVE && !TOLD){ TOLD = true; say('Drag the cue round the white to aim: the shot is seen ahead, every ball it reaches. Tap the white, Shoot, Space, or pull the strip at the right and let go. The round inset sets the spin. Every board is a trick shot, harder farther out.', 7000); }
     },
-    onLeave(){ ctlHide(); },
+    onLeave(){ ctlHide(); FPV.on = false; FPV.last = null; FPV.V = null; FPV.key = null; },   // (Dec 14: "turn off first person when switching to a new game")
     fitView(){ WHOLE = false; behindCue(liveGame()); },
     cameraOverride(){ return fpvView(); },                    // (FIRST PERSON: the camera on a ball while the menu's First person is on, Dec 14)
     playActs(c, r){ const g = liveGame(); if (!g || ED.on || !LIVE || LIVE.c !== c || LIVE.r !== r || (g.nine && g.nine.rt)) return null;
