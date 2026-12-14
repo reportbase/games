@@ -62422,10 +62422,63 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     else if (want){ const x = FPV.dir[0] + (want[0] - FPV.dir[0]) * 0.12, z = FPV.dir[1] + (want[1] - FPV.dir[1]) * 0.12, l = Math.hypot(x, z) || 1; FPV.dir = [x / l, z / l]; }
     const W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), L = window.LAB || {}, bX = bW * (L.cellW || 1), bZ = bW * (L.cellH || 1);
     const X = x => T.boardX + (0.5 - Ub(x)) * bX, Z = z => T.boardZ + (0.5 - Vb(z)) * bZ, b = V.B.find(q => q.n === FPV.n), r = (b && b.r) || R, ry = Sb(r) * bX, hy = Sb(p[2] || 0) * bX;
-    const ex = p[0] - FPV.dir[0] * 0.4 * r, ez = p[1] - FPV.dir[1] * 0.4 * r, lx = p[0] + FPV.dir[0] * 12 * r, lz = p[1] + FPV.dir[1] * 12 * r;
+    // (Dec 14: "move the camera up a little to give a little perspective on the board. hard to see much down here": the eye 4 radii behind the
+    //  ball and 6 up, looking down about 20° to a point 10 radii ahead on the cloth, so the ball stands at the foot of the view and the table opens past it)
+    const ex = p[0] - FPV.dir[0] * 4 * r, ez = p[1] - FPV.dir[1] * 4 * r, lx = p[0] + FPV.dir[0] * 10 * r, lz = p[1] + FPV.dir[1] * 10 * r;
     try { window.fieldWake && window.fieldWake(); } catch {}
-    return (FPV.last = { eye: [X(ex), 0.02 + hy + 2.3 * ry, Z(ez)], look: [X(lx), 0.02 + hy + 1.0 * ry, Z(lz)], fov: 75, near: Math.max(0.005, ry * 0.3) });
+    return (FPV.last = { eye: [X(ex), 0.02 + hy + 6 * ry, Z(ez)], look: [X(lx), 0.02 + hy + 0.5 * ry, Z(lz)], fov: 75, near: Math.max(0.005, ry * 0.3) });
   }
+  /* THE CAUCHY IN THE BALL'S FORWARD HORIZON (Dec 14: "let's think about showing cauchy in the balls forward horizon", then "yes, but I suspect
+     that this will be visually complicated. might need menu options to show different ways to conceptualize the cauchy."). While First person
+     is on, the ball ridden reads the half turn in front of it, and the menu's "Cauchy" item shows that read one of three ways (or not at all):
+     - fan: 24 lines at equal turns across the front half turn, each running out to the first thing it meets (a ball, gold at its end, or a
+       cushion, pale). Where a fan of equal turns meets a straight cushion the ends crowd at the foot and spread to the sides: the lighthouse,
+       the Cauchy laid on the cushion. The things met are the paint on its fingers.
+     - heat: the cloth in front tinted by the read's heat, 1/(1 + s²) with s the way across over the way ahead (cos² of the bearing): hot
+       straight ahead, nothing at the sides. A heat, not lines.
+     - rings: the distance read, the thumb H set on the nearest ball ahead (one ball width with none): arcs at H·tan(kπ/16), k = 1 … 7, teal
+       inside H, gold at it, violet past it; half the addresses within one thumb, the far ones spreading to the horizon. Near and far, the
+       overlay the thumb lays on the read.
+     Only the board watched, and only while First person is on. */
+  const FPV_CZ = ['off', 'fan', 'heat', 'rings'];
+  FPV.cz = 'fan';
+  function fpvCauchy(out, V){
+    const i0 = V.B.findIndex(b => b.n === FPV.n), p = i0 >= 0 ? V.pos[i0] : null, d = FPV.dir;
+    if (!p || !d || FPV.cz === 'off') return;
+    const qx = -d[1], qz = d[0], X0 = LX / 2, Z0 = LZ / 2, inT = (x, z) => Math.abs(x) < X0 && Math.abs(z) < Z0;
+    const others = V.B.map((b, i) => [b, V.pos[i]]).filter(([b, q]) => q && b.n !== FPV.n && !b.sunk);
+    // (how far along (ux, uz) from the ball the way meets the first thing: a ball's surface or the cushion's face)
+    const meet = (ux, uz) => { let t = Infinity, what = 'cush';
+      for (const tx of [ux > 0 ? (X0 - p[0]) / ux : ux < 0 ? (-X0 - p[0]) / ux : Infinity, uz > 0 ? (Z0 - p[1]) / uz : uz < 0 ? (-Z0 - p[1]) / uz : Infinity]) if (tx < t) t = tx;
+      for (const [b, q] of others){ const rx = q[0] - p[0], rz = q[1] - p[1], a = rx * ux + rz * uz; if (a <= 0) continue;
+        const h2 = rx * rx + rz * rz - a * a, rr = (b.r || R); if (h2 > rr * rr) continue; const tb = a - Math.sqrt(rr * rr - h2); if (tb < t){ t = tb; what = b; } }
+      return [Math.max(0, t), what]; };
+    const lift = Sb(0.03);
+    if (FPV.cz === 'fan'){ const K = 24;
+      for (let k = 0; k < K; k++){ const a = -Math.PI / 2 + (k + 0.5) * Math.PI / K, ux = d[0] * Math.cos(a) + qx * Math.sin(a), uz = d[1] * Math.cos(a) + qz * Math.sin(a);
+        const [t, what] = meet(ux, uz), r0 = R * 1.05; if (t <= r0) continue;
+        const L = t - r0, mx = p[0] + ux * (r0 + L / 2), mz = p[1] + uz * (r0 + L / 2), ang = Math.atan2(uz, ux), col = what === 'cush' ? 0xc9d2dc : GOLD;
+        out.push({ kind: 'tsBox', u: Ub(mx), v: Vb(mz), scale: Sb(1), sx: L, sy: 0.02, sz: 0.035, lift, rot: [0, Math.sin(-ang / 2), 0, Math.cos(-ang / 2)], color: col },
+                 { kind: 'tsDot', u: Ub(p[0] + ux * t), v: Vb(p[1] + uz * t), scale: Sb(0.28), lift: Sb(0.05), color: col }); }
+      return; }
+    if (FPV.cz === 'heat'){ const g = 0.55;
+      for (let x = -X0 + g / 2; x < X0; x += g) for (let z = -Z0 + g / 2; z < Z0; z += g){ const rx = x - p[0], rz = z - p[1], f = rx * d[0] + rz * d[1];
+        if (f < R) continue; const s = (rx * qx + rz * qz) / f, h = 1 / (1 + s * s); if (h < 0.08) continue;
+        const mix = (c0, c1) => Math.round(c0 + (c1 - c0) * h), col = (mix(0x1c, 0xf0) << 16) | (mix(0x5a, 0x9a) << 8) | mix(0x46, 0x2a);
+        out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(g * 1.25), lift, color: col }); }
+      return; }
+    if (FPV.cz === 'rings'){ let H = 2 * R, best = Infinity;
+      for (const [, q] of others){ const rx = q[0] - p[0], rz = q[1] - p[1], f = rx * d[0] + rz * d[1], dist = Math.hypot(rx, rz); if (f > 0 && Math.abs(rx * qx + rz * qz) < f && dist < best){ best = dist; H = dist; } }
+      const K = 8;
+      for (let k = 1; k < K; k++){ const rad = H * Math.tan(k * Math.PI / (2 * K)), col = k < K / 2 ? 0x3fb7a8 : k === K / 2 ? GOLD : 0x8e6bd6, n = Math.max(16, Math.min(72, Math.round(rad * 4)));
+        const at = j => { const a = -Math.PI / 2 + j * Math.PI / n; return [p[0] + rad * (d[0] * Math.cos(a) + qx * Math.sin(a)), p[1] + rad * (d[1] * Math.cos(a) + qz * Math.sin(a))]; };
+        for (let j = 0; j < n; j++){ const [x0, z0] = at(j), [x1, z1] = at(j + 1); if (!inT(x0, z0) || !inT(x1, z1)) continue;   // (each arc in short straight pieces)
+          const L = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0);
+          out.push({ kind: 'tsBox', u: Ub((x0 + x1) / 2), v: Vb((z0 + z1) / 2), scale: Sb(1), sx: L * 1.02, sy: 0.02, sz: k === K / 2 ? 0.07 : 0.045, lift, rot: [0, Math.sin(-ang / 2), 0, Math.cos(-ang / 2)], color: col }); } }
+    }
+  }
+  const fpvCzItem = { label: () => 'Cauchy: ' + FPV.cz, title: 'While First person is on, the ball\'s read of the half turn in front of it: a fan of equal turns to what each meets, the heat on the cloth, or the thumb\'s rings in distance.',
+    on(){ FPV.cz = FPV_CZ[(FPV_CZ.indexOf(FPV.cz) + 1) % FPV_CZ.length]; try { touch(); window.fieldWake && window.fieldWake(); } catch {} } };
   const fpvItem = { label: () => 'First person: ' + (FPV.on ? 'on' : 'off'), title: 'Watch this board play itself from a ball: the white while it is on the table, else a ball that is moving. The table takes no taps meanwhile. Again for the view as it was, and the board yours again.',
     on(){ FPV.on = !FPV.on; FPV.last = null; FPV.key = null; FPV.V = null; if (FPV.on){ try { ctlHide(); mapHide(); } catch {} } try { touch(); window.fieldWake && window.fieldWake(); } catch {} } };
   let BEHIND_ON = true;      // (the tests turn it off: their real clicks are aimed over the whole table, framed as it used to open)
@@ -62857,6 +62910,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       const sz = p[3] == null ? 1 : p[3];   // (a ball dropping into its pocket shrinks: `sinking`)
       out.push({ kind: 'tsB' + (b.face || b.n), u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * (b.r || R) * sz), lift: Sb((b.r || R) * sz + hgt), rot: V.rot ? V.rot[i] : null, color: 0xffffff });
     });
+    if (FPV.on && V === FPV.V) fpvCauchy(out, V);   // (the ball's read, in First person: THE CAUCHY IN THE BALL'S FORWARD HORIZON)
     frameItems(out, V);
     // (the called pocket, two red rings about its mouth: CALL YOUR POCKET, above)
     if (M() === MATCH.chain){ const gb = V.B.find(b => b.pk != null); if (gb && POCKETS[gb.pk]){ const [x, z] = POCKETS[gb.pk]; for (const k of [0, 0.22]) out.push({ kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK + 0.45 + k), color: GOLD }); } }   // (domino chains: the gold's pocket)
@@ -63579,7 +63633,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     menu: [{ head: 'Trick shots', items: [
       { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); RECS.clear(); JOBS.clear(); touch(); } },
       SND.item,
-      fpvItem,
+      fpvItem, fpvCzItem,
       { label: () => 'Paths: ' + SET.paths, title: 'The shot seen ahead: every ball\'s way, the white\'s alone, or only the aim to the first ball (the ghost ball).', on(){ SET.paths = { all: 'cue', cue: 'off', off: 'all' }[SET.paths]; ARCADE.save('trickshots.paths', SET.paths); GAMES.forEach(g => { g.dirty = true; }); touch(); } },
       { label: 'Show me the trick', title: 'The board\'s reference shot, set on the cue: the one it plays when no one is on it.', on(){ const g = liveGame(); if (!g || !g.ch) return say('Not in free play.');
           let o = g.ch.sol;
@@ -63798,7 +63852,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       menu: [{ head: o.name, items: [
         { label: DL.item.label, title: o.level, on(){ DL.item.on(); m.games.clear(); RECS.clear(); RECS_N.clear(); NREC.clear(); touch(); } },
         SND.item,
-        fpvItem,
+        fpvItem, fpvCzItem,
         ...rpMenu(),
         ...(o.menuMore ? o.menuMore() : []),
         { label: () => 'Paths: ' + SET.paths, title: 'The shot seen ahead: every ball\'s way, the white\'s alone, or only the aim to the first ball.', on(){ SET.paths = { all: 'cue', cue: 'off', off: 'all' }[SET.paths]; ARCADE.save('trickshots.paths', SET.paths); GAMES.forEach(g => { g.dirty = true; }); touch(); } },
@@ -63811,7 +63865,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       quickActs(){ return null; }, onQuickAct(){ return false; },
       onFramed(c, r){ LIVE = c == null ? null : { c, r }; if (LIVE) behindCue(gameAt(c, r)); else ctlHide(); },
       drawIcon: o.icon,
-      _debug: Object.assign(Object.create(app._debug), { FPV, fpvView, GAMES: m.games, MATCH, matchAuto, matchPlan, RECS_N, nineRecSoon, nineTick, leaveQ, NINE_ERR, NINE_SEE }, o.debug),
+      _debug: Object.assign(Object.create(app._debug), { FPV, fpvView, fpvCauchy, GAMES: m.games, MATCH, matchAuto, matchPlan, RECS_N, nineRecSoon, nineTick, leaveQ, NINE_ERR, NINE_SEE }, o.debug),
     }, o.more || {});
     if (m.bare) Object.assign(A, { cellPhoto(c, r, bp){ return (bp || 0) >= HI_PX ? 'carom:h' : 'carom:l'; }, photoCanvas(key){ return paint(key === 'carom:h' ? 1024 : 256, true); }, cellGrid(){ return GRID_C; } });   // (no pockets)
     m.app = A; return A;
