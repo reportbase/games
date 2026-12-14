@@ -34095,6 +34095,7 @@ const SOMA_APP = (() => {
       return pts.some(p => { const at = _framedUV(p.x, p.y, 0.4); return !!(at && LIVE && at.c === LIVE.c && at.r === LIVE.r && handAt(g, at.u, at.v)); }); },
     onTwist(s){ const g = liveGame(); if (!g || !g.cur) return false; ask(g, 'spin', -s); touched(); return true; },
     onCellTap(c, r, u, v){
+      if (FPV.on) return true;                                // (FIRST PERSON, TO WATCH: a tap does nothing)
       const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1);
       if (ED.on){
         if (ED.c !== c || ED.r !== r){ if (off) return false; say('Making a figure on another board: ✓ keeps it, ✕ leaves it.', 1800); return true; }
@@ -62387,39 +62388,45 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     touch();
   }
   const BEHIND_PITCH = 40, BEHIND_H = 0.42, BEHIND_AHEAD = 3.2;
-  /* FIRST PERSON (Dec 14: "add a first person view to the menu. pick a random ball"): the menu's First person rides the camera on a ball of the
-     table you are on, picked at random when it is turned on (and again when the one ridden drops), its eye just above the ball's top, nearly over
-     its middle; it looks the way the ball is rolling, or, with the ball at rest, along the aim if it is the white and else at the
-     white, the turn eased so a bounce does not jerk it. Through the field's `cameraOverride`; the field's own view waits underneath, and turning
-     it off goes back to it. A tap or a drag on the table is still the game's (the cue is aimed as ever, from wherever the camera stands). */
-  const FPV = { on: false, n: null, key: null, dir: null };
-  function fpvPick(g){ const on = g ? g.balls.filter(b => !b.sunk) : []; FPV.n = on.length ? on[Math.floor(Math.random() * on.length)].n : null; FPV.dir = null; FPV.key = g ? gkey(g.c, g.r) : null; }
+  /* FIRST PERSON, TO WATCH (Dec 14: "add a first person view to the menu. pick a random ball", then "it does not work very well. let' simplyfi
+     and not let the user interact, just watch the games. move the camera to follow the board", and "follow the cue ball if possible, pick a
+     ball that is moving"). The menu's First person is a way to watch, not to play: while it is on, the board you are on plays itself as a board
+     no one plays does (a game played ahead, a recording, a solution: `viewOf` treats it as not yours, so its game is let go as a board left is),
+     taps, presses, drags and keys on the table do nothing, and the cue, the bar and the minimap are put away. The camera rides a ball of what
+     that board is showing (its view kept each frame, `FPV.V`): the white while it is on the table, else a ball that is moving (one of those
+     moving, at random), else the one it had; its eye just above the ball's top, nearly over its middle, looking the way the ball goes (eased),
+     or at rest at the nearest ball. Through the field's `cameraOverride`; off, the field's own view is back and the board is yours again. */
+  const FPV = { on: false, n: null, key: null, dir: null, V: null, Vkey: null, prev: new Map() };
   function fpvView(){
-    if (!FPV.on || !LIVE) return null;
-    let g = null; try { g = liveGame(); } catch {} if (!g || !g.balls) return null;
-    if (FPV.key !== gkey(LIVE.c, LIVE.r)) fpvPick(g);
-    let i = g.balls.findIndex(b => b.n === FPV.n);
-    // where the ball is this frame: on the shot's frames while one runs, else where it lies
-    const an = g.anim, fr = an && an.s && an.s.frames, k = fr ? Math.min(fr.length - 1, Math.floor((performance.now() - an.t0) / 1000 * 60)) : -1;
-    const at = j => { if (fr && j >= 0 && !isNaN(fr[k][2 * j])) return [fr[k][2 * j], fr[k][2 * j + 1]]; const b = g.balls[j]; return b && !b.sunk ? [b.x, b.z] : null; };
-    let p = i >= 0 ? at(i) : null;
-    if (!p && !an){ fpvPick(g); i = g.balls.findIndex(b => b.n === FPV.n); p = i >= 0 ? at(i) : null; }
+    if (!FPV.on) return null;
+    const f = framedCell(), key = f ? gkey(f.c, f.r) : null, V = FPV.V;
+    if (!f || !V || FPV.Vkey !== key || !V.B || !V.pos) return FPV.last || null;
+    if (FPV.key !== key){ FPV.key = key; FPV.n = null; FPV.dir = null; FPV.prev = new Map(); }
+    // each ball still on the table this frame, by its number, and how far it went since the last
+    const at = new Map(), moved = new Map();
+    V.B.forEach((b, i) => { const q = V.pos[i]; if (!q || b.n >= 100) return; at.set(b.n, q); const o = FPV.prev.get(b.n); if (o) moved.set(b.n, Math.hypot(q[0] - o[0], q[1] - o[1])); });
+    const white = V.B.find(b => b.cue && at.has(b.n)), going = [...moved.entries()].filter(([, d]) => d > 1e-3).map(([n]) => n);
+    if (white) FPV.n = white.n;
+    else if (!(going.includes(FPV.n)) && going.length) FPV.n = going[Math.floor(Math.random() * going.length)];
+    else if (!at.has(FPV.n)){ const ns = [...at.keys()]; FPV.n = ns.length ? ns[Math.floor(Math.random() * ns.length)] : null; }
+    const p = FPV.n != null ? at.get(FPV.n) : null, o = FPV.n != null ? FPV.prev.get(FPV.n) : null;
+    FPV.prev = at;
     if (!p) return FPV.last || null;
-    // which way it looks: its roll over the last tenth of a second; at rest along the aim (the white) or at the white
+    // which way it looks: the way it goes, eased; at rest at the nearest other ball
     let want = null;
-    if (fr && k >= 6 && !isNaN(fr[k - 6][2 * i])){ const dx = p[0] - fr[k - 6][2 * i], dz = p[1] - fr[k - 6][2 * i + 1], l = Math.hypot(dx, dz); if (l > 0.02) want = [dx / l, dz / l]; }
-    if (!want && !fr){ const b = g.balls[i], w = g.balls.find(q => q.cue && !q.sunk);
-      if (b.cue) want = [Math.cos(g.ang), Math.sin(g.ang)]; else if (w){ const dx = w.x - p[0], dz = w.z - p[1], l = Math.hypot(dx, dz) || 1; want = [dx / l, dz / l]; } }
-    if (!FPV.dir) FPV.dir = want || [1, 0];
-    else if (want){ const e = fr ? 0.15 : 0.3, x = FPV.dir[0] + (want[0] - FPV.dir[0]) * e, z = FPV.dir[1] + (want[1] - FPV.dir[1]) * e, l = Math.hypot(x, z) || 1; FPV.dir = [x / l, z / l]; }
+    if (o){ const dx = p[0] - o[0], dz = p[1] - o[1], l = Math.hypot(dx, dz); if (l > 1e-3) want = [dx / l, dz / l]; }
+    if (!want && !FPV.dir){ let best = null; for (const [n, q] of at) if (n !== FPV.n){ const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (!best || d < best[0]) best = [d, q]; }
+      want = best ? [(best[1][0] - p[0]) / (best[0] || 1), (best[1][1] - p[1]) / (best[0] || 1)] : [-Math.sign(p[0]) || 1, 0]; }
+    if (!FPV.dir) FPV.dir = want;
+    else if (want){ const x = FPV.dir[0] + (want[0] - FPV.dir[0]) * 0.12, z = FPV.dir[1] + (want[1] - FPV.dir[1]) * 0.12, l = Math.hypot(x, z) || 1; FPV.dir = [x / l, z / l]; }
     const W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), L = window.LAB || {}, bX = bW * (L.cellW || 1), bZ = bW * (L.cellH || 1);
-    const X = x => T.boardX + (0.5 - Ub(x)) * bX, Z = z => T.boardZ + (0.5 - Vb(z)) * bZ, r = g.balls[i].r || R, ry = Sb(r) * bX;
+    const X = x => T.boardX + (0.5 - Ub(x)) * bX, Z = z => T.boardZ + (0.5 - Vb(z)) * bZ, b = V.B.find(q => q.n === FPV.n), r = (b && b.r) || R, ry = Sb(r) * bX, hy = Sb(p[2] || 0) * bX;
     const ex = p[0] - FPV.dir[0] * 0.4 * r, ez = p[1] - FPV.dir[1] * 0.4 * r, lx = p[0] + FPV.dir[0] * 12 * r, lz = p[1] + FPV.dir[1] * 12 * r;
     try { window.fieldWake && window.fieldWake(); } catch {}
-    return (FPV.last = { eye: [X(ex), 0.02 + 2.3 * ry, Z(ez)], look: [X(lx), 0.02 + 1.0 * ry, Z(lz)], fov: 75, near: Math.max(0.005, ry * 0.3) });
+    return (FPV.last = { eye: [X(ex), 0.02 + hy + 2.3 * ry, Z(ez)], look: [X(lx), 0.02 + hy + 1.0 * ry, Z(lz)], fov: 75, near: Math.max(0.005, ry * 0.3) });
   }
-  const fpvItem = { label: () => 'First person: ' + (FPV.on ? 'on' : 'off'), title: 'Ride a ball of this table, picked at random: the view from just above it, looking the way it rolls. Again for the view as it was.',
-    on(){ FPV.on = !FPV.on; FPV.last = null; if (FPV.on){ const g = liveGame(); fpvPick(g); } try { window.fieldWake && window.fieldWake(); } catch {} } };   // (0.2 and 2.2 for a day: "Pool shots should not so close by default.", Nov 22)
+  const fpvItem = { label: () => 'First person: ' + (FPV.on ? 'on' : 'off'), title: 'Watch this board play itself from a ball: the white while it is on the table, else a ball that is moving. The table takes no taps meanwhile. Again for the view as it was, and the board yours again.',
+    on(){ FPV.on = !FPV.on; FPV.last = null; FPV.key = null; FPV.V = null; if (FPV.on){ try { ctlHide(); mapHide(); } catch {} } try { touch(); window.fieldWake && window.fieldWake(); } catch {} } };
   let BEHIND_ON = true;      // (the tests turn it off: their real clicks are aimed over the whole table, framed as it used to open)
   function behindCue(g, own){   // (own: the game a replay's stand-in belongs to)
     try {
@@ -62639,10 +62646,16 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const k = Math.min(s.frames.length - 1, Math.floor((t - AIM_T) * s.hz)), f = s.frames[k], h = s.heights[k];
     return { B, pos: sinking(s, B, B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], h[i]]), t - AIM_T, s.hz), ch: R.S.ch, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: { fr: s.frames, k, hz: s.hz } };
   }
+  // (FIRST PERSON, TO WATCH: the board you are on shown as a board no one plays, and its view kept for the camera)
   function viewOf(c, r, bp){
+    const V = viewOf0(c, r, bp);
+    if (FPV.on){ const f = framedCell(); if (f && f.c === c && f.r === r){ FPV.V = V; FPV.Vkey = gkey(c, r); } }
+    return V;
+  }
+  function viewOf0(c, r, bp){
     pump();
     if (ED.on && ED.c === c && ED.r === r){ ctlHide(); return edView(); }
-    const here = LIVE && LIVE.c === c && LIVE.r === r && liveGame(); let g = here || GAMES.get(gkey(c, r));
+    const here = !FPV.on && LIVE && LIVE.c === c && LIVE.r === r && liveGame(); let g = here || GAMES.get(gkey(c, r));
     /* A BOARD LEFT PLAYS ITSELF AGAIN (Dec 5, domino chains first: "When I move to another board, the old board does not reset to auto play", then
        "All pool games do this"): a board with a game showed that game for as long as it was kept, so a board you had played stood still where you
        left it. Now, once another board is brought in and the shot on it has run out, its game is dropped and it plays itself again as a board no one
@@ -63534,7 +63547,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // , . the cue lowered and raised, z undo
   addEventListener('keydown', e => {
     if ((e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) || e.ctrlKey || e.metaKey || e.altKey) return;
-    const g = liveGame(); if (!g || ED.on) return;
+    const g = liveGame(); if (!g || ED.on || FPV.on) return;   // (FIRST PERSON, TO WATCH: no keys for the cue)
     if (g.rp){ if (e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); rpGo(g, g.log.length); } return; }   // (a replay: Escape ends it, REPLAY MODE)
     if (g.nine && (g.nine.turn || g.nine.over)) return;      // (the computer's shot, or the rack over: the keys are not the cue's)
     const k = e.key; let did = true;
@@ -63662,7 +63675,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (!g.anim && !(g.nine && (g.nine.turn || g.nine.over))){ shoot(g); touch(); }   // (at the power the bar and the row have set: THE BAR SETS THE POWER)
       return true;
     },
-    onCellHold(c, r){ if (ED.on) return true; restart(c, r); say('The table as it was set.', 1400); return true; },
+    onCellHold(c, r){ if (ED.on || FPV.on) return true; restart(c, r); say('The table as it was set.', 1400); return true; },
     // a press and a drag aims, the preview following; in free play a press on a ball moves it (wander's: set up any trick shot)
     // (`keepsPress` taken off, Nov 28: "Restore the standard long press behavior in the pool games.": a still finger held is the field's long press
     //  again, not the game's; the spin dial is the round button above the power bar, `CTL.spinBtn`)
@@ -63673,6 +63686,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        gravity wells' and avalanche's tilt, the slingshot's pull) the press is kept; every other press is the field's as Nov 28 asked. */
     get keepsPress(){ return !!(DRAG && DRAG.rt); },
     claimsPan(u, v, xy){
+      if (FPV.on) return false;                               // (FIRST PERSON, TO WATCH: the table takes nothing)
       if (ED.on) return u != null && edDragStart(u, v);
       const g = liveGame(); if (!g || g.anim) return false;
       if (g.nine && g.nine.rt){ if (g.nine.over && !kindOf(g).playOn) return false; (kindOf(g).aim || hkAim)(g, u, v, xy); DRAG = { g, moved: false, rt: true }; return true; }   // (pool hockey: the finger is the mallet's place)
