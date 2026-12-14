@@ -2753,6 +2753,14 @@ so the board watched waited behind them; while First person is on the other boar
 Probed: 8-ball, 9-ball, pool golf and bumper pool all playing under First person. Part 5's last check: on 8-ball the white moves, and
 bringing up bumper pool turns First person off.
 
+### First person: the camera raised (Dec 14)
+
+"move the camera up a little to give a little perspective on the board. hard to see much down here." The eye was just above the ball's top
+(2.3 radii up, 0.4 behind), so the cloth was seen edge on and little of the table showed. It is now 4 radii behind the ball and 6 up, looking
+down about 20° to a point 10 radii ahead on the cloth: the ball stands at the foot of the view and the table opens past it (seen in a probe on
+9-ball: the white in front, the 9 and 5 beside it, the cushions and pockets ahead). Part 5's pool golf check now asks for the eye above the
+cloth and looking down.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still

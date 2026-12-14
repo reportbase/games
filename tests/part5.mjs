@@ -2037,7 +2037,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     //  item makes the board you are on play itself, the camera on the white just above the cloth, the table taking no press; off again, yours)
     const fpvOn = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); if (!it) return null; const before = it.label(); it.on(); return { before, after: it.label() }; });
     const fpvAt = await onClock(page, () => page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, o = A.cameraOverride();
-      return { t: performance.now() / 1000, white: D.FPV.n === 0, low: !!o && o.eye[1] > 0.02 && o.eye[1] < 0.6 && Math.abs(o.look[1] - o.eye[1]) < 0.3, quiet: A.claimsPan(0.5, 0.5, [innerWidth / 2, innerHeight / 2]) === false, eye: o && o.eye }; }), q => q.white && q.low, 20);
+      return { t: performance.now() / 1000, white: D.FPV.n === 0, low: !!o && o.eye[1] > 0.02 && o.eye[1] < 0.6 && o.look[1] < o.eye[1] && o.eye[1] - o.look[1] < 0.6, quiet: A.claimsPan(0.5, 0.5, [innerWidth / 2, innerHeight / 2]) === false, eye: o && o.eye }; }), q => q.white && q.low, 20);
     const fpvOff = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); it.on(); return A.cameraOverride() === null && it.label() === 'First person: off'; });
     await onClock(page, gs, s => s && /stroke 1/.test(s.title), 30);   // (the board yours again, afresh)
     const fpv = { ...fpvOn, ...fpvAt, off: fpvOff };

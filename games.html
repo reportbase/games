@@ -62422,9 +62422,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     else if (want){ const x = FPV.dir[0] + (want[0] - FPV.dir[0]) * 0.12, z = FPV.dir[1] + (want[1] - FPV.dir[1]) * 0.12, l = Math.hypot(x, z) || 1; FPV.dir = [x / l, z / l]; }
     const W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), L = window.LAB || {}, bX = bW * (L.cellW || 1), bZ = bW * (L.cellH || 1);
     const X = x => T.boardX + (0.5 - Ub(x)) * bX, Z = z => T.boardZ + (0.5 - Vb(z)) * bZ, b = V.B.find(q => q.n === FPV.n), r = (b && b.r) || R, ry = Sb(r) * bX, hy = Sb(p[2] || 0) * bX;
-    const ex = p[0] - FPV.dir[0] * 0.4 * r, ez = p[1] - FPV.dir[1] * 0.4 * r, lx = p[0] + FPV.dir[0] * 12 * r, lz = p[1] + FPV.dir[1] * 12 * r;
+    // (Dec 14: "move the camera up a little to give a little perspective on the board. hard to see much down here": the eye 4 radii behind the
+    //  ball and 6 up, looking down about 20° to a point 10 radii ahead on the cloth, so the ball stands at the foot of the view and the table opens past it)
+    const ex = p[0] - FPV.dir[0] * 4 * r, ez = p[1] - FPV.dir[1] * 4 * r, lx = p[0] + FPV.dir[0] * 10 * r, lz = p[1] + FPV.dir[1] * 10 * r;
     try { window.fieldWake && window.fieldWake(); } catch {}
-    return (FPV.last = { eye: [X(ex), 0.02 + hy + 2.3 * ry, Z(ez)], look: [X(lx), 0.02 + hy + 1.0 * ry, Z(lz)], fov: 75, near: Math.max(0.005, ry * 0.3) });
+    return (FPV.last = { eye: [X(ex), 0.02 + hy + 6 * ry, Z(ez)], look: [X(lx), 0.02 + hy + 0.5 * ry, Z(lz)], fov: 75, near: Math.max(0.005, ry * 0.3) });
   }
   const fpvItem = { label: () => 'First person: ' + (FPV.on ? 'on' : 'off'), title: 'Watch this board play itself from a ball: the white while it is on the table, else a ball that is moving. The table takes no taps meanwhile. Again for the view as it was, and the board yours again.',
     on(){ FPV.on = !FPV.on; FPV.last = null; FPV.key = null; FPV.V = null; if (FPV.on){ try { ctlHide(); mapHide(); } catch {} } try { touch(); window.fieldWake && window.fieldWake(); } catch {} } };
