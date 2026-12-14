@@ -2772,6 +2772,16 @@ rings (fan by default), drawn only on the board watched and only while First per
   same day ("the density map seems uniform not highest in the center": the heat per bearing is the same all along a ray, and all the screen
   shows lies within about 37° of the look, over 0.64): now the Cauchy centred on the look laid on the cloth, the point looked at (one thumb
   ahead) its peak, (1 + (ρ/H)²)^(−3/2) a distance ρ from it, in a heat palette linear in the heat (green, red, orange, pale yellow at the top).
+
+### First person watches the strong players (Dec 14)
+
+"the game seems weird, the pool shot seems bad, sometimes nothing is hit." The board watched shows a game played ahead (`POOL_GAMES`), and it
+was picked from any level, where the players of levels 1 and 2 miss on purpose. Under First person it now picks only from levels 4 and 5 (its
+own key in BG, `!` after it, so the board's own game is back when First person is off). Looked at first: `tools/bake-pool.mjs` run again
+wrote the games byte for byte as they were, so they are not stale against the engine (bakedCheck's drift is the rules': the white in hand,
+a ball spotted). Shots of the games written that touch no ball with the white (`bakedMiss`, a probe's helper), at levels 1 … 5: 9-ball
+1, 1, 0, 0, 0 of about 20 a level; 8-ball 3, 0, 0, 1, 0 of about 50; straight pool 3, 3, 0, 0, 0 of 80; three-cushion 9, 6, 3, 2, 0;
+bumper pool 4, 4, 4, 2, 1 of about 10, its player missing at every level (left as it is, noted).
 - rings: arcs at H·tan(kπ/16), k = 1 … 7, H the distance to the nearest ball ahead (a ball width with none): teal inside H, gold at it,
   violet past it; half the addresses within one thumb.
 Seen in screenshots on 9-ball: the fan reads best; the heat is a little tiled (overlapping discs); the rings bunch near the ball and spread
