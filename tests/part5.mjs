@@ -2033,15 +2033,15 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const bp = await page.evaluate(() => { const e = document.getElementById('tsPull'), r = e && e.getBoundingClientRect(); return r && e.style.display !== 'none' ? { x: r.left + r.width / 2, y: r.top + 0.6 * r.height } : null; });
     let barSet = null; if (bp){ await page.mouse.click(bp.x, bp.y); await drawn(page, 300); barSet = await gs(); }
     const barOk = !!barSet && barSet.strokes === 0 && !barSet.anim && /power (3[5-9]|4[0-5])\b/.test(barSet.title);
-    // (Dec 14: "add a first person view to the menu. pick a random ball": the menu's item puts the camera on a ball still on the table, just above
-    //  it, looking along the cloth; off again, the field's own view)
-    // (turned on, then waited for: the board framed may be one whose hole is still being made, and the ball is picked once its game is there)
+    // (Dec 14: "add a first person view to the menu. pick a random ball", then "just watch the games", "follow the cue ball if possible": the menu's
+    //  item makes the board you are on play itself, the camera on the white just above the cloth, the table taking no press; off again, yours)
     const fpvOn = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); if (!it) return null; const before = it.label(); it.on(); return { before, after: it.label() }; });
-    const fpvAt = await onClock(page, () => page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, o = A.cameraOverride(), L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r), b = g && g.balls.find(q => q.n === D.FPV.n);
-      return { t: performance.now() / 1000, ball: !!b && !b.sunk, low: !!o && o.eye[1] > 0.02 && o.eye[1] < 0.6 && Math.abs(o.look[1] - o.eye[1]) < 0.3, n: D.FPV.n, eye: o && o.eye, live: L }; }), q => q.ball && q.low, 20);
+    const fpvAt = await onClock(page, () => page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, o = A.cameraOverride();
+      return { t: performance.now() / 1000, white: D.FPV.n === 0, low: !!o && o.eye[1] > 0.02 && o.eye[1] < 0.6 && Math.abs(o.look[1] - o.eye[1]) < 0.3, quiet: A.claimsPan(0.5, 0.5, [innerWidth / 2, innerHeight / 2]) === false, eye: o && o.eye }; }), q => q.white && q.low, 20);
     const fpvOff = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); it.on(); return A.cameraOverride() === null && it.label() === 'First person: off'; });
+    await onClock(page, gs, s => s && /stroke 1/.test(s.title), 30);   // (the board yours again, afresh)
     const fpv = { ...fpvOn, ...fpvAt, off: fpvOff };
-    const fpvOk = !!fpv && fpv.before === 'First person: off' && fpv.after === 'First person: on' && fpv.ball && fpv.low && fpv.off;
+    const fpvOk = !!fpv && fpv.before === 'First person: off' && fpv.after === 'First person: on' && fpv.white && fpv.low && fpv.quiet && fpv.off;
     await page.evaluate(() => { const A = window.getFieldApp(), L = A._debug.LIVE; A.onStatTap(L.c, L.r, 0); });
     const p1 = await onClock(page, gs, s => s && !s.anim && s.strokes >= 1, 30);
     for (let k = 0; k < 10; k++){
@@ -2062,7 +2062,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const ok = pg && pg.app && /^1:false:true:true \d:true:true:true \d:true:true:true$/.test(pg.lays) && pg.settles && pg.made === 'true,true'
       && p0 && p0.tiles === '⛳ ◀ ▶ − + ◉ ↻ ⏭' && barOk && mapOk && fpvOk && p1 && p1.strokes === 1 && Math.abs(p1.at - p0.at) > 0.5 && p2 && p2.over === 1 && p2.stars >= 1 && /in the cup in \d+ stroke/.test(p2.title) && shown;
     if (!ok) failures.push('[pool golf] ' + JSON.stringify({ pg, p0, barSet, mapTurn, fpv, p1, p2, shown }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} pool golf: a hole a board, bumpers, fences and slope by level (bumpers:fences:gaps wider than a ball:slope the drag holds ${pg && pg.lays}), a putt at rest on the slope ends its flight, the steady player finishes each and sets par, the board's own row, a real press on the power bar sets the power and strikes nothing, a stroke from the row goes where the engine takes it, the steady player's strokes hole it with stars, a board no one plays shows its first stroke, the menu's First person rides a ball and gives the view back, a real drag on the minimap turns the board evenly (${mapTurn && mapTurn.map(v => v.toFixed(1)).join('°, ')}°)`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} pool golf: a hole a board, bumpers, fences and slope by level (bumpers:fences:gaps wider than a ball:slope the drag holds ${pg && pg.lays}), a putt at rest on the slope ends its flight, the steady player finishes each and sets par, the board's own row, a real press on the power bar sets the power and strikes nothing, a stroke from the row goes where the engine takes it, the steady player's strokes hole it with stars, a board no one plays shows its first stroke, the menu's First person watches the board play itself from the white, the table taking no press, and gives the view back, a real drag on the minimap turns the board evenly (${mapTurn && mapTurn.map(v => v.toFixed(1)).join('°, ')}°)`);
   }
 
   // ZERO-G POOL (Nov 29: "What about a 3d situation", then "Zero-g cube"; the same day: "Do this 3d game as a  computer simulation , just let the

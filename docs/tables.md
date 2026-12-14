@@ -2727,6 +2727,20 @@ answer with the eye, the look, a 75° field of view and a near plane at 0.3 of a
 Taps and drags are still the game's: the cue is aimed from wherever the camera stands. Seen in screenshots on 9-ball: from behind the 1, the
 white and the aim's dots ahead; riding the white into the rack. Part 5's pool golf check turns it on and off.
 
+### First person is a way to watch (Dec 14)
+
+Asked, of First person: "it does not work very well. let' simplyfi and not let the user interact, just watch the games. move the camera to
+follow the board", then "follow the cue ball if possible, pick a ball that is moving". Riding a ball while playing (aiming from inside it, the
+camera's own idea of where to look against the cue's) was not good, so it is now only to watch. While it is on, the board you are on plays
+itself as a board no one plays does (`viewOf` treats it as not yours: its game is let go as a board left is, and it shows a game played ahead,
+a recording or a solution), its view is kept each frame (`FPV.V`), and the camera rides a ball of it: the white while it is on the table, else
+a ball that is moving (one of those moving, at random), else the one it had. It looks the way the ball goes, eased, or at rest at the nearest
+ball; its eye just above the ball's top, lifted with the ball when it jumps. Taps, presses, drags and keys on the table do nothing
+(`claimsPan`, `onCellTap`, `onCellHold`, the keys), and the cue's controls, the bar and the minimap are put away. Off, the field's view is back
+and the board is yours again, afresh. Seen in probes: 9-ball riding the white into the rack as the board plays its game; the tilt table, with no
+white, riding the 7 among the holes. Part 5's pool golf check: on, the white followed with the eye just above the cloth and the table taking no
+press; off, the view back and the board yours.
+
 ### Pool hockey: no wells, and a resting finger keeps the mallet (Dec 7)
 "remove the gravity wells from the pool hockey and fix player, it is hard to move the pieces." The wells are gone from pool hockey (the table
 flat again, the rounded corners and the opening faceoff kept). The hard-to-move mallet was traced with a real mouse: a finger that rested still
