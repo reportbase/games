@@ -1856,7 +1856,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     let t1 = null; for (let k = 0; k < 40; k++){ t1 = await gT(); if (t1 && t1.started && t1.t > 0.5) break; await frame(page, 250); }
     await page.mouse.up();
     const rec = await page.evaluate(() => { const D = window.getFieldApp()._debug, R = D.nineRecSoon(9, true), V = R && D.shownOf(R); return [!!R, R && R.S.kind, !!V && V.pos.length > 9].join(); });
-    const ok = tt && tt.app && /^6:10:true 8:14:true 10:18:true 12:24:true 14:30:true$/.test(tt.lays) && tt.downhill && tt.rest && tt.drop === 'true,true,true' && tt.full === 'true,true' && tt.auto === 'true,true,true'
+    const ok = tt && tt.app && /^6:16:true 8:22:true 10:30:true 12:38:true 14:48:true$/.test(tt.lays)   /* (the counts of Dec 12, #424: "more balls, rising with the level") */ && tt.downhill && tt.rest && tt.drop === 'true,true,true' && tt.full === 'true,true' && tt.auto === 'true,true,true'
       && tt.done === '1,3' && tt.playOn === 'true,true,true' && tt.tipped === 'true,true,true,true,true' && tt.device === 'true,true,true' && t0 && !t0.started && t1 && t1.started && t1.t > 0.5 && t1.tilt[0] > 0.02 && Math.abs(t1.tilt[1]) < t1.tilt[0] && /^Tilt table — level \d · \d+ of \d+ holes filled/.test(t1.title) && /^true,tilt,true$/.test(rec);
     if (!ok) failures.push('[tilttable] ' + JSON.stringify({ tt, t0, t1, rec }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} tilt table: holes and balls by level (holes:balls:apart ${tt && tt.lays}), the tilt rolls the balls downhill and a level table lets them stop, a ball over a hole drops into it and fills it, a second ball meets it and stays up, the steady hand fills every hole at levels 1, 3, 5, all down three stars inside par and the table still tilting and rolling after, the table drawn tipped, the device's tilt read, a real drag tilts the board toward the finger and starts the clock, a board no one plays is a recording`);
@@ -2050,11 +2050,12 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const mapOk = !!mapTurn && mapTurn[0] > 5 && mapTurn[0] < 45 && Math.abs(mapTurn[1]) < 10;
     // (Dec 14: "add a first person view to the menu. pick a random ball": the menu's item puts the camera on a ball still on the table, just above
     //  it, looking along the cloth; off again, the field's own view)
-    await onClock(page, () => page.evaluate(() => ({ t: performance.now() / 1000, live: !!window.getFieldApp()._debug.LIVE })), s => s.live, 20);   // (the minimap's tap re-centres the board: framed again first)
-    const fpv = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label()));
-      if (!it) return null; const before = it.label(); it.on(); const o = A.cameraOverride(), L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r), b = g && g.balls.find(q => q.n === D.FPV.n);
-      const out = { before, after: it.label(), ball: !!b && !b.sunk, low: !!o && o.eye[1] > 0.02 && o.eye[1] < 0.6 && Math.abs(o.look[1] - o.eye[1]) < 0.3, n: D.FPV.n, eye: o && o.eye, live: L, balls: g && g.balls.length };
-      it.on(); out.off = A.cameraOverride() === null && it.label() === 'First person: off'; return out; });
+    // (turned on, then waited for: the board framed may be one whose hole is still being made, and the ball is picked once its game is there)
+    const fpvOn = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); if (!it) return null; const before = it.label(); it.on(); return { before, after: it.label() }; });
+    const fpvAt = await onClock(page, () => page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, o = A.cameraOverride(), L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r), b = g && g.balls.find(q => q.n === D.FPV.n);
+      return { t: performance.now() / 1000, ball: !!b && !b.sunk, low: !!o && o.eye[1] > 0.02 && o.eye[1] < 0.6 && Math.abs(o.look[1] - o.eye[1]) < 0.3, n: D.FPV.n, eye: o && o.eye, live: L }; }), q => q.ball && q.low, 20);
+    const fpvOff = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); it.on(); return A.cameraOverride() === null && it.label() === 'First person: off'; });
+    const fpv = { ...fpvOn, ...fpvAt, off: fpvOff };
     const fpvOk = !!fpv && fpv.before === 'First person: off' && fpv.after === 'First person: on' && fpv.ball && fpv.low && fpv.off;
     // (a board no one plays is made in the boards' share of time: asked again until it is)
     const shown = (await onClock(page, () => page.evaluate(() => { const D = window.getFieldApp()._debug, S = D.MATCH.pgolf.show(3); return { t: performance.now() / 1000, ok: !!S && S.B.length === 1 && isFinite(S.ang) && S.p > 0 }; }), s => s.ok, 30)).ok;
