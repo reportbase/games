@@ -756,3 +756,6 @@ and the notes return, H hints.
 - Then (Dec 15: "Makes the notes update when digit is entered"): after every move, every empty square that shows notes has them worked out
   again from the digits as they stand (`autoNotes`). A digit put in takes its note out of its peers, as before. A digit taken out, a wrong
   one included, now puts the note back, which before only an undo did. Probed: a peer's notes 83 → 82 with the digit in, back to 83 with it out.
+- Then (Dec 15: "Highlight the selected cells"): the selected square was a pale gold (0xf3cf6b), hardly apart from the squares holding
+  its digit (0xf6dd9a), and what it sees a faint tint (30% blue). Now the selected square is amber (0xf0a030) and its row, column and
+  box 50% blue (`colorsOf`).
