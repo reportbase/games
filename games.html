@@ -55726,6 +55726,12 @@ const SUDOKU_APP = (() => {
     return [G.rows[G.rowOf[i]], G.cols[G.colOf[i]], G.boxes[G.boxOf[i]]].some(U => U.every(j => g.v[j] === g.P.sol[j])); };
   const solvedNow = g => { const sol = g.P.sol; for (let i = 0; i < sol.length; i++) if (g.v[i] !== sol[i]) return false; return true; };
   function select(g, i){ if (g.sel === i) return; g.sel = i; g.hint = null; g.ver++; }
+  /* THE SMALL NUMBERS COME BY THEMSELVES (Dec 15: "The small numbers should be added automatically to the selected cell"): the selected
+     square, empty and with no notes, is given as notes the digits not yet in its row, column or box, as the digits stand (a wrong one
+     among them too: the notes are what the board shows, not the answer). A digit put in a peer takes its note out as before (`put`); a
+     digit taken out of the square gives the notes back. Not a move: nothing to undo. */
+  const candsOf = (g, i) => { let m = (1 << g.P.N) - 1; for (const p of suGeom(g.P.N).peers[i]) if (g.v[p]) m &= ~(1 << (g.v[p] - 1)); return m; };
+  function autoNotes(g){ const i = g.sel; if (g.state === 'solved' || i < 0 || g.P.givens[i] || g.v[i] || g.notes[i]) return; g.notes[i] = candsOf(g, i); g.ver++; }
   // the one way a digit goes in or comes out of a square (`how`: 'hint' is not a claim, so not a fault)
   function put(g, i, d, quiet, how){
     const P = g.P;
@@ -55907,7 +55913,6 @@ const SUDOKU_APP = (() => {
     let did = true;
     if (k >= '1' && k <= '9' && +k <= N) enter(g, +k);
     else if (k === 'Backspace' || k === 'Delete') erase(g);   // (not 0: that is the field's key for framing the board)
-    else if (k === 'n' || k === 'N') g.pencil = !g.pencil;    // (the view's stamp has it: no new version, so a lit hint stays lit)
     else if (k === 'z' || k === 'Z') undo(g);
     else if (k === 'h' || k === 'H') hint(g);
     else if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight'){
@@ -55917,7 +55922,7 @@ const SUDOKU_APP = (() => {
       if (g.sel < 0) select(g, Math.floor(N / 2) * N + Math.floor(N / 2));
       else { const x = Math.max(0, Math.min(N - 1, g.sel % N + dx)), y = Math.max(0, Math.min(N - 1, ((g.sel / N) | 0) + dy)); select(g, y * N + x); }
     } else did = false;
-    if (did){ e.preventDefault(); e.stopPropagation(); }
+    if (did){ autoNotes(g); e.preventDefault(); e.stopPropagation(); }
   }, true);
 
   const app = {
@@ -55926,6 +55931,8 @@ const SUDOKU_APP = (() => {
       { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); try { fieldItemsChanged(); } catch {} } },
       SND.item,
       { label: () => 'Show mistakes: ' + (MISTAKES ? 'on' : 'off'), title: 'A wrong digit shows red as soon as it is put down. Off, nothing says so until a hint or the end.', on(){ setMistakes(!MISTAKES); } },
+      { label: 'Undo', title: 'Take back the last move (Z).',
+        on(){ const f = framedCell(); if (f){ LIVE = { c: f.c, r: f.r }; const g = gameAt(f.c, f.r); undo(g); autoNotes(g); try { fieldItemsChanged(); } catch {} } } },
       { label: 'Hint', title: 'Light the square the next logical step finds, and name the technique in the title; again puts its digit in. Each press is a fault.',
         on(){ const f = framedCell(); if (f){ LIVE = { c: f.c, r: f.r }; hint(gameAt(f.c, f.r)); try { fieldItemsChanged(); } catch {} } } },
     ]}],
@@ -55971,17 +55978,11 @@ const SUDOKU_APP = (() => {
       if (t.k === 'cell') select(g, t.i);
       else if (t.k === 'digit') enter(g, t.d);
       else if (g.sel >= 0) select(g, -1);
+      autoNotes(g);
       return true;
     },
-    // the play pad (Oct 28): what a gesture does not do, round buttons on the right while a board is played
-    playActs(c, r){ const g = liveGame(); if (!g || g.state === 'solved' || !LIVE || LIVE.c !== c || LIVE.r !== r) return null;
-      return [{ key: 'notes', glyph: '✎', label: 'Notes', title: 'Pencil: a digit tapped on the strip becomes a note in the selected square instead of going in (N).', on: g.pencil },
-              { key: 'erase', glyph: '⌫', label: 'Erase', title: 'Take the digit and notes out of the selected square (Backspace).' },
-              { key: 'undo', glyph: '↶', label: 'Undo', title: 'Take back the last move (Z).' },
-              { key: 'hint', glyph: '?', label: 'Hint', title: 'Light the square the next logical step finds; again puts its digit in. Each press is a fault (H).' }]; },
-    onPlayAct(c, r, key){ const g = liveGame(); if (!g) return false;
-      if (key === 'notes') g.pencil = !g.pencil; else if (key === 'erase') erase(g); else if (key === 'undo') undo(g); else if (key === 'hint') hint(g);
-      return true; },
+    // (no play pad (Dec 15: "Remove the lower right buttons from sudoko. Add undo to the sudoku menu."): Undo and Hint are the menu's; a digit
+    //  tapped again takes it out, Backspace too; the notes come by themselves, `autoNotes`; Z undoes and H hints as before)
     drawIcon(ctx, sz){
       ctx.fillStyle = '#ece6d6'; ctx.fillRect(0, 0, sz, sz);
       const t = sz / 3;
@@ -55992,7 +55993,7 @@ const SUDOKU_APP = (() => {
       const mine = { 0: 5, 4: 3, 8: 7, 10: 1, 14: 9, 18: 8, 22: 4, 26: 6, 31: 2, 34: 6, 37: 4, 40: 9, 44: 3, 49: 1, 52: 8, 57: 5, 60: 7, 64: 2, 68: 9, 71: 4, 75: 6, 79: 3 };
       for (const [i, d] of Object.entries(mine)){ ctx.fillStyle = i % 2 ? '#2a5db0' : '#1c2230'; ctx.fillText(String(d), ((i % 9) + 0.5) * sz / 9, (((i / 9) | 0) + 0.54) * sz / 9); }
     },
-    _debug: { suGeom, suSolve, suFull, suRate, suMake, suJob, SU_TECH, makePuzzle, makePaced, seedOf, puzzleFor, tileAt, centreOf, digitAt, gameAt, fresh, select, enter, put, erase, undo, hint, hintOf,
+    _debug: { suGeom, suSolve, suFull, suRate, suMake, suJob, SU_TECH, makePuzzle, makePaced, seedOf, puzzleFor, tileAt, centreOf, digitAt, gameAt, fresh, select, enter, put, erase, undo, hint, candsOf, autoNotes, hintOf,
               finish, starsOf, faults, shownView, cycleOf, viewAt, itemsOf, colorsOf, levelAt, boardIdx, LV, GAMES, BEST, PUZZLES,
               levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; },
               get MISTAKES(){ return MISTAKES; }, set MISTAKES(v){ MISTAKES = v; }, fly: (c, r) => gotoCell(c, r) },

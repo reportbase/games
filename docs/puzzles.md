@@ -743,3 +743,13 @@ now (so no dots for it, as Lights Out). Undo is faded while there is nothing to 
 **Block builder: in the games toolbar's ring** (Nov 26: "It should still use the fisheye wrap around."). The colours, ⌫ and ↶ are
 chips in `#gameBar`, the fisheye ring Air raid's weapons stand in (docs/field.md): one row while they fit, the ring turning by a drag on a
 narrow screen.
+
+### Sudoku: no play pad, Undo in the menu, the notes by themselves (Dec 15)
+
+"Remove the lower right buttons from sudoko. Add undo to the sudoku menu. The small numbers should be added automatically to the selected
+cell." The play pad (Notes, Erase, Undo, Hint) is gone. The menu has Undo beside Hint (Z and H still do the same; a digit tapped again, or
+Backspace, takes a digit out). Selecting an empty square with no notes gives it its candidates as notes (`autoNotes`, `candsOf`): the digits
+not yet in its row, column or box as the board stands, a wrong digit among them too. As before, a digit put in a peer takes its note out,
+and a digit taken out of the square gives the notes back. Filling the notes is not a move. The pencil (N) went with its button. Part 5's
+real-input Sudoku check: no play pad, a real click on an empty square gives it its candidates, the menu's Undo takes the last digit back
+and the notes return, H hints.

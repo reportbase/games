@@ -899,10 +899,15 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const before = (await st()).sel; await page.keyboard.press('ArrowRight'); await until(s => s.sel !== before); const after = (await st()).sel;
       real.arrow = after !== before && Math.abs(((after / N) | 0) - ((before / N) | 0)) + Math.abs(after % N - before % N) === 1;
       real.pad = (await page.evaluate(() => [...document.querySelectorAll('#playPad button')].map(b => b.dataset.key))).join();
-      await page.click('#playPad button[data-key="notes"]'); real.pencil = await until(s => s.pencil);
-      await click(info.cen[e2]); await until(s => s.sel === e2); await click(info.dig[0]); await until(s => s.notes[e2] === 1); await click(info.dig[1]); real.notes = await until(s => s.notes[e2] === 3);
-      await page.click('#playPad button[data-key="notes"]'); real.pencilOff = await until(s => !s.pencil);
-      await page.click('#playPad button[data-key="hint"]'); real.hint = await until(s => s.hints === 1);
+      // (Dec 15: "Remove the lower right buttons from sudoko. Add undo to the sudoku menu. The small numbers should be added automatically to the
+      //  selected cell": no play pad; a real click on an empty square gives it its candidates as notes; the menu's Undo takes the last move back)
+      await click(info.cen[e2]); await until(s => s.sel === e2);
+      const cand = await page.evaluate(([k, i]) => { const D = window.getFieldApp()._debug, g = D.GAMES.get(k); return D.candsOf(g, i); }, [key, e2]);
+      real.notes = cand > 0 && await until(s => s.notes[e2] === cand);
+      await click(info.dig[info.sol[e2] - 1]); await until(s => s.v[e2] === info.sol[e2]);
+      await page.evaluate(() => { const A = window.getFieldApp(); A.menu[0].items.find(i => i.label === 'Undo').on(); });
+      real.menuUndo = await until(s => s.v[e2] === 0 && s.notes[e2] === cand);
+      await page.keyboard.press('h'); real.hint = await until(s => s.hints === 1);
       // the whole puzzle but its last square by the model, the last by a real click on the square and a real click on the digit
       await page.evaluate(([k, last]) => { const D = window.getFieldApp()._debug, g = D.GAMES.get(k);
         for (let i = 0; i < g.v.length; i++) if (!g.P.givens[i] && i !== last) D.put(g, i, g.P.sol[i], true);
@@ -914,10 +919,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       real.again.state = await page.evaluate(async ([k, c, r]) => { for (let q = 0; q < 60; q++){ const D = window.getFieldApp()._debug, g = D.GAMES.get(k); if (g && g.state === 'ready') return 'ready'; await new Promise(ok => setTimeout(ok, 100)); } return D.GAMES.get(k).state; }, [key, ...fc]);
       real.again.live = await page.evaluate(([c, r]) => { const L = window.getFieldApp()._debug.LIVE; return !!L && L.c === c && L.r === r; }, fc);
     }
-    const ok2 = real && real.sel && real.placed && real.givenKept && real.wrong && real.erased && real.key && real.bs && real.undo && real.arrow && real.pad === 'notes,erase,undo,hint'
-      && real.pencil && real.notes && real.pencilOff && real.hint && real.solved === 'solved' && real.again.live && real.again.state === 'ready';
+    const ok2 = real && real.sel && real.placed && real.givenKept && real.wrong && real.erased && real.key && real.bs && real.undo && real.arrow && real.pad === ''
+      && real.notes && real.menuUndo && real.hint && real.solved === 'solved' && real.again.live && real.again.state === 'ready';
     if (!ok2) failures.push('[sudoku] real input: ' + JSON.stringify(real));
-    console.log(`${ok2 ? 'ok  ' : 'FAIL'} sudoku: real clicks select a square and put a digit in (a given stays), the same digit again takes it out, the keys, arrows and the play pad work, a real click finishes it and another starts it again`);
+    console.log(`${ok2 ? 'ok  ' : 'FAIL'} sudoku: real clicks select a square and put a digit in (a given stays), the same digit again takes it out, the keys and arrows work, no play pad, a square selected gets its candidates as notes, the menu's Undo, a real click finishes it and another starts it again`);
     // (Oct 15, Simon's lesson) quick real touches on one digit with a square selected are each a tap: in, out, in, out, and the view never reframed
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
     await page.waitForTimeout(600);   // (Dec 1: past a double's 400 ms from the check before's last click, which can be on the same square: two clicks there now show the board full screen)
