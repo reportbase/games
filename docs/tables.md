@@ -2782,6 +2782,16 @@ wrote the games byte for byte as they were, so they are not stale against the en
 a ball spotted). Shots of the games written that touch no ball with the white (`bakedMiss`, a probe's helper), at levels 1 … 5: 9-ball
 1, 1, 0, 0, 0 of about 20 a level; 8-ball 3, 0, 0, 1, 0 of about 50; straight pool 3, 3, 0, 0, 0 of 80; three-cushion 9, 6, 3, 2, 0;
 bumper pool 4, 4, 4, 2, 1 of about 10, its player missing at every level (left as it is, noted).
+
+### First person rides an auto board, untouched (Dec 15)
+
+"the auto boards seem fine, why can't you just use one of them?" Yes, and it is simpler: First person no longer takes over the board you are
+on. Turned on, it picks a board that plays itself as every board no one plays does (`fpvPick`): the board in front of you if it holds no game
+of yours (not LIVE, nothing kept in GAMES), else the nearest beside it that holds none. Its view is kept for the camera, which is put over
+that board wherever it lies (its grid place times the spacing), and the other boards are bare tables meanwhile (as before). Gone: the board
+you were on shown as no one's (`here` set aside, your kept game set aside), its own cache key and the strong players' games only (Dec 14,
+the entry above). Your game on your board is untouched. Probed: 9-ball 10 shots of 10 and 8-ball 11 of 11 touching a ball, the camera over
+the board beside yours.
 - rings: arcs at H·tan(kπ/16), k = 1 … 7, H the distance to the nearest ball ahead (a ball width with none): teal inside H, gold at it,
   violet past it; half the addresses within one thumb.
 Seen in screenshots on 9-ball: the fan reads best; the heat is a little tiled (overlapping discs); the rings bunch near the ball and spread
