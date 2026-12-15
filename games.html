@@ -55417,7 +55417,9 @@ const NONOGRAM_APP = (() => {
    - Solved, a tap plays it again where it is. */
 const SUDOKU_APP = (() => {
   const BAND = 0x1b2130, BAND2 = 0x232b3d, DEAD = 0x151a26, LIT = 0x3a4766;
-  const PAPER = 0xece6d6, PAPER2 = 0xdcd2bb, SEL = 0xf3cf6b, SAME = 0xf6dd9a, BAD = 0xefb4ab, HINT = 0x93cff2, DONE = 0xc8e6c1, PEER = 0x8fa4e0;
+  // (Dec 15: "Highlight the selected cells": the selected square was a pale gold, hardly apart from the squares with its digit, and what it sees
+  //  a faint tint; now the selected square is amber and its row, column and box a clear blue)
+  const PAPER = 0xece6d6, PAPER2 = 0xdcd2bb, SEL = 0xf0a030, SAME = 0xf6dd9a, BAD = 0xefb4ab, HINT = 0x93cff2, DONE = 0xc8e6c1, PEER = 0x8fa4e0;
   const GIVEN = 0x1c2230, MINE = 0x2a5db0, WRONG = 0xc23b2a, NOTE = 0x6a7390, CREAM = 0xf3ead6, DIM = 0x5d6578;
   const DL = ARCADE.difficulty('sudoku.level', 'Every board deals its own puzzle, harder the farther it is from the corner: a 6×6, then 9×9s that want only the obvious squares, then hidden ones, then locked candidates and pairs, then X-wings and the like, with fewer digits given. Easy, Normal and Hard move every board a level up.', true);
   const SND = ARCADE.sounds('sudoku.sound', 'A tick for each digit, a chime when a row, column or box is complete, a buzz for a wrong one, a fanfare for the grid.');
@@ -55856,7 +55858,7 @@ const SUDOKU_APP = (() => {
       let col = (Math.floor(G.rowOf[i] / G.bh) + Math.floor(G.colOf[i] / G.bw)) % 2 ? PAPER2 : PAPER;
       if (V.solved) col = mix(col, DONE, 0.55);
       else {
-        if (seeSel && seeSel.has(i)) col = mix(col, PEER, 0.3);
+        if (seeSel && seeSel.has(i)) col = mix(col, PEER, 0.5);
         if (sv && V.v[i] === sv) col = SAME;
         if (MISTAKES && V.v[i] && !P.givens[i] && V.v[i] !== P.sol[i]) col = BAD;
         if (i === V.sel) col = SEL;
