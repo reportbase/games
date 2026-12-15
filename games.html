@@ -34095,7 +34095,6 @@ const SOMA_APP = (() => {
       return pts.some(p => { const at = _framedUV(p.x, p.y, 0.4); return !!(at && LIVE && at.c === LIVE.c && at.r === LIVE.r && handAt(g, at.u, at.v)); }); },
     onTwist(s){ const g = liveGame(); if (!g || !g.cur) return false; ask(g, 'spin', -s); touched(); return true; },
     onCellTap(c, r, u, v){
-      if (FPV.on) return true;                                // (FIRST PERSON, TO WATCH: a tap does nothing)
       const off = u != null && (u < 0 || u > 1 || v < 0 || v > 1);
       if (ED.on){
         if (ED.c !== c || ED.r !== r){ if (off) return false; say('Making a figure on another board: ✓ keeps it, ✕ leaves it.', 1800); return true; }
@@ -63744,6 +63743,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     noDoubleTap(){ return ED.on || liveGame() ? 'always' : false; },   // (always, Nov 22: the view stands behind the white, never the board's default, and two quick taps are the game's)
     onCellTap(c, r, u, v){
       if (performance.now() - ateAt < 400) return true;        // (the tap the field still calls after a short drag)
+      if (FPV.on) return true;                                // (FIRST PERSON, TO WATCH: a tap does nothing; Dec 15: it had landed in Soma's taps, where FPV is not defined)
       if (ED.on){ if (performance.now() - ED.ateAt < 400) return true;
         if (c !== ED.c || r !== ED.r){ edSay('Finish this table first: ✓ keeps it, ✕ leaves it as it was.', 2000); return true; }
         if (u != null) edTap(u, v); return true; }
