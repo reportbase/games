@@ -753,3 +753,6 @@ not yet in its row, column or box as the board stands, a wrong digit among them 
 and a digit taken out of the square gives the notes back. Filling the notes is not a move. The pencil (N) went with its button. Part 5's
 real-input Sudoku check: no play pad, a real click on an empty square gives it its candidates, the menu's Undo takes the last digit back
 and the notes return, H hints.
+- Then (Dec 15: "Makes the notes update when digit is entered"): after every move, every empty square that shows notes has them worked out
+  again from the digits as they stand (`autoNotes`). A digit put in takes its note out of its peers, as before. A digit taken out, a wrong
+  one included, now puts the note back, which before only an undo did. Probed: a peer's notes 83 → 82 with the digit in, back to 83 with it out.

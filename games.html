@@ -55731,7 +55731,16 @@ const SUDOKU_APP = (() => {
      among them too: the notes are what the board shows, not the answer). A digit put in a peer takes its note out as before (`put`); a
      digit taken out of the square gives the notes back. Not a move: nothing to undo. */
   const candsOf = (g, i) => { let m = (1 << g.P.N) - 1; for (const p of suGeom(g.P.N).peers[i]) if (g.v[p]) m &= ~(1 << (g.v[p] - 1)); return m; };
-  function autoNotes(g){ const i = g.sel; if (g.state === 'solved' || i < 0 || g.P.givens[i] || g.v[i] || g.notes[i]) return; g.notes[i] = candsOf(g, i); g.ver++; }
+  /* (Dec 15: "Makes the notes update when digit is entered": every empty square that shows notes has them worked out again from the digits
+     as they stand, so a digit put in takes its note out of its peers and a digit taken out (a wrong one too) puts it back, not only the
+     taking out `put` did. Then the selected square, if empty and bare, gets its own.) */
+  function autoNotes(g){
+    if (g.state === 'solved') return;
+    let ch = false;
+    for (let j = 0; j < g.v.length; j++) if (!g.v[j] && g.notes[j] && !g.P.givens[j]){ const m = candsOf(g, j); if (m !== g.notes[j]){ g.notes[j] = m; ch = true; } }
+    const i = g.sel; if (i >= 0 && !g.P.givens[i] && !g.v[i] && !g.notes[i]){ g.notes[i] = candsOf(g, i); ch = true; }
+    if (ch) g.ver++;
+  }
   // the one way a digit goes in or comes out of a square (`how`: 'hint' is not a claim, so not a fault)
   function put(g, i, d, quiet, how){
     const P = g.P;
