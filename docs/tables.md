@@ -2853,3 +2853,21 @@ Now on your break in a game that racks (`brk`: nine-ball, eight-ball, one-pocket
 drags anywhere behind the head string (x ≤ HEAD[0], the quarter of the table nearest you), held at the line if dragged past (`brkHand`); the
 title says "your break: drag the white anywhere behind the head string" (`handSay`, which every game's title now uses for the hand). The
 computer breaks from the head spot as before. Part 5's last check drags the white behind the line, past it, and after a shot.
+
+### The computer places the white for its break; the ditch's mark (Dec 16)
+
+"the computer should place the cue on the break to". It broke from the head spot every time. Now (`compBreak`) it puts the white behind
+the head string, up to a twelfth of the table further back and across most of its width, chosen by the board's number, and drives it full
+at the rack's front ball. This applies wherever the computer breaks: the games played ahead (`bakeGame`, re-baked), a board playing live
+(`bgNew`, `nineRecGen`) and games played out (`matchAuto`).
+
+Checking the new games found an older fault. A baked table marked a ball in bowling's ditch with a `d` after its place, but `d` is a
+base-36 digit, so a place ending in 13 was read back in the ditch with its last digit lost, about one place in 36. In one 9-ball game the
+computer aimed at a ball "in the ditch" for 30 shots. The mark is now `~` (`tableCode`, `tableOf`), and the games are baked again.
+Shots that touch no ball (`bakedMiss`, levels 1 … 5) after the fix:
+- 9-ball 0, 1, 1, 0, 1 (of 20 to 44)
+- 8-ball 6, 1, 0, 0, 0
+- straight pool 4, 0, 0, 0, 0 (of 80)
+- three-cushion 5, 8, 2, 2, 0
+- bowling 0 at every level
+- bumper pool 9, 4, 2, 2, 1, its player still weak
