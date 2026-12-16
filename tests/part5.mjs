@@ -2476,7 +2476,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'nineball'))); await drawn(page, 2500);
     const r = await page.evaluate(() => {
       const A = window.getFieldApp(), D = A._debug, W = window.FIELD_WORLD, f = W.cellAt(W.target.boardX, W.target.boardZ);
-      A.onCellTap(f.c, f.r, null, null); D.LIVE = { c: f.c, r: f.r };
+      D.LIVE = { c: f.c, r: f.r }; A.onReset(f.c, f.r);   // (a fresh rack: the checks before it have played on this board)
       const g = D.gameAt(f.c, f.r), w = g.balls.find(b => b.cue), LX = D.LX, out = { said: /your break/.test(A.cellTitle(f.c, f.r)) };
       const drag = (x, z) => { A.claimsPan(D.Ub(w.x), D.Vb(w.z), [10, 10]); A.onPan(0, 0, { u: D.Ub(x), v: D.Vb(z) }, [20, 20]); A.onPanEnd && A.onPanEnd(); };
       drag(-LX * 0.4, 1.0); out.behind = Math.abs(w.x + LX * 0.4) < 1e-6 && Math.abs(w.z - 1) < 1e-6;
