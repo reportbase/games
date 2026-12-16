@@ -2844,3 +2844,12 @@ drifts from wander's main. Wander checked the engine against its Python Vicsek m
 1.3 × 10⁻¹⁴ after 200 steps, no trigonometric call). Measured here: Shepherd before and after, 200 rounds and 301,694 steps
 in Node from the same seeds, every place, heading, dog and count bit for bit the same; in the page the five levels' median
 pars unchanged (33.0, 49.5, 47.2, 30.9, 38.3 s), a played round penned 16 of 16, no trigonometric call, no page error.
+
+### The white placed for the break (Dec 16)
+
+"should the user be able to move the cue ball when breaking or when it fell in a hole the previous turn", then "yes" to placing it on the
+break. After a scratch the white was already in hand anywhere (`N.hand`, the tournament rule; bowling's gutter scratch on the head string).
+Now on your break in a game that racks (`brk`: nine-ball, eight-ball, one-pocket, bank pool, straight pool), before the first shot, the white
+drags anywhere behind the head string (x ≤ HEAD[0], the quarter of the table nearest you), held at the line if dragged past (`brkHand`); the
+title says "your break: drag the white anywhere behind the head string" (`handSay`, which every game's title now uses for the hand). The
+computer breaks from the head spot as before. Part 5's last check drags the white behind the line, past it, and after a shot.
