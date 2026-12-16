@@ -59898,7 +59898,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const lv = levelAt(idx), B0 = m.rack(idx), n = B0.length;
     const g = { idx, lv, auto: true, balls: B0.map(b => ({ ...b })), potted: 0, shots: 0, ang: 0, power: 40, nine: matchState(m) };
     const still = balls => { const f = new Array(2 * n), h = new Array(n).fill(0); balls.forEach((b, i) => { f[2 * i] = b.sunk ? NaN : b.x; f[2 * i + 1] = b.sunk ? NaN : b.z; }); return [f, h]; };
-    let plan = m.brk ? BREAK() : yield* m.planGen(g, lv), out = null; const first = plan;
+    let plan = m.brk ? compBreak(g) : yield* m.planGen(g, lv), out = null; const first = plan;
     const most = m.recShots();
     while (!g.nine.over && g.shots < most){
       const st = strikeOf(plan.a, plan.tip[0], plan.tip[1], plan.p, MU_TIP, 0), sm = m.sim(g.balls, st.u, st.speed, st.w, st.vy); if (!sm) break;
@@ -59959,9 +59959,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const BG = new Map(), BG_CAP = 48, BG_MS = 6, BG_AIM = 0.9;
   let bgAt = 0, bgUsed = 0;
   function bgNew(idx, game, m){
-    const lv = levelAt(idx), B = m.rack(idx).map(b => ({ ...b }));
-    return { idx, m, game, rnd: rng(idx * 7919 + game * 104729 + 17), gen: null, plan: m.brk ? BREAK() : null, phase: m.brk ? 'aim' : 'plan', at: performance.now(),
-             g: { idx, lv, auto: true, balls: B, potted: 0, shots: 0, ang: 0, power: 40, nine: matchState(m) }, rot: B.map(b => rotStart(idx + game, b.n)), s: null, rk: 0 };
+    const lv = levelAt(idx), B = m.rack(idx).map(b => ({ ...b })), g = { idx, lv, auto: true, balls: B, potted: 0, shots: 0, ang: 0, power: 40, nine: matchState(m) };
+    return { idx, m, game, rnd: rng(idx * 7919 + game * 104729 + 17), gen: null, plan: m.brk ? compBreak(g) : null, phase: m.brk ? 'aim' : 'plan', at: performance.now(),
+             g, rot: B.map(b => rotStart(idx + game, b.n)), s: null, rk: 0 };
   }
   function bgSeeded(G, f){ const r0 = Math.random; Math.random = G.rnd; try { return f(); } finally { Math.random = r0; } }
   /* A BOARD NO ONE PLAYS PLAYS A GAME PLAYED AHEAD (Nov 28: "Let's try a variety of pre pogramed pool games again", after "The chess game gets it
@@ -60184,6 +60184,17 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      without pockets). A new game is an entry here, its rack, rules, planner and title, and a `matchApp` call. The entries' fields are asked when
      they are used, so they may name what is written further down. */
   const BREAK = () => ({ a: 0.6 * D, p: 52, tip: [0, 0] }), CUE0 = () => ({ ang: 0, power: 40, elev: 0 });
+  /* THE COMPUTER PLACES THE WHITE FOR ITS BREAK TOO (Dec 16: "the computer should place the cue on the break to"): it broke from the head spot
+     every time. Now it puts the white somewhere behind the head string (up to a twelfth of the table further back, across most of its width),
+     chosen by the board's number so a board breaks the same way each time, and drives it at the rack's front ball, full. Every place the
+     computer breaks: a game played ahead (`bakeGame`), played live on a board no one plays (`bgNew`, `nineRecGen`) and played out (`matchAuto`). */
+  function compBreak(g){
+    const w = g.balls.find(b => b.cue && !b.sunk); if (!w) return BREAK();
+    const rnd = rng((g.idx || 0) * 2654435761 % 4294967296 + 911);
+    for (let k = 0; k < 8; k++){ const x = HEAD[0] - rnd() * LX / 12, z = (rnd() * 2 - 1) * 0.75 * ZL; if (free(g.balls, x, z, w)){ w.x = x; w.z = z; break; } }
+    let lead = null; for (const b of g.balls) if (!b.cue && !b.sunk && (!lead || b.x < lead.x)) lead = b;
+    return lead ? { a: Math.atan2(lead.z - w.z, lead.x - w.x), p: 52, tip: [0, 0] } : BREAK();
+  }
   const nineNew = () => ({ turn: 0, hand: false, fouls: [0, 0], over: 0, stars: 0, said: '', plan: null, thinkAt: 0, planAt: 0 });
   const MATCH = {
     nine:     { key: 'nine', pre: '', best: 'n9:', games: new Map(), rack: i => rack9(i), cue: CUE0, fresh: () => nineNew(), see: () => NINE_SEE, finish: (g, s) => nineFinish(g, s),
@@ -60248,7 +60259,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const m = MATCH[key], rnd = rng(seed), r0 = Math.random; Math.random = rnd;
     try {
       const g = { idx, lv, auto: true, balls: m.rack(idx), potted: 0, shots: 0, ang: 0, power: 40, nine: matchState(m) }, n = g.balls.length, out = [];
-      let plan = m.brk ? BREAK() : matchPlan(m, g, lv);
+      let plan = m.brk ? compBreak(g) : matchPlan(m, g, lv);
       while (!g.nine.over && g.shots < maxShots && g.balls.length === n){
         // (the table as a board will set it, exactly: written to a thousandth and read back, so the shot flown here is the shot a board flies;
         //  played on from the unrounded table, a break's thousandth of a ball grew to metres by the end of the shot)
@@ -60265,7 +60276,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function matchAuto(key, idx, lvA, lvB, maxShots = 200){
     const m = MATCH[key], g = { idx, lv: lvA, auto: true, balls: m.rack(idx), potted: 0, shots: 0, ang: 0, power: 40, nine: matchState(m) };
-    let plan = m.brk ? BREAK() : matchPlan(m, g, lvA);
+    let plan = m.brk ? compBreak(g) : matchPlan(m, g, lvA);
     while (!g.nine.over && g.shots < maxShots){
       const st = strikeOf(plan.a, plan.tip[0], plan.tip[1], plan.p, MU_TIP, 0), sm = m.sim(g.balls, st.u, st.speed, st.w, st.vy); if (!sm) break;
       g.nine.hand = false; g.shots++; m.finish(g, sm);
