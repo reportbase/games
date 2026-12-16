@@ -2469,6 +2469,24 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     if (!ok) failures.push('[first person] ' + JSON.stringify({ moved, cz, after }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} First person on 8-ball watches the board play itself (the white moved ${moved.d.toFixed(2)}), the menu's Cauchy shows the fan, the heat and the rings (${JSON.stringify(cz)}), and another game brought up turns it off (${after.label})`);
   }
+  {
+    // (Dec 16: "should the user be able to move the cue ball when breaking …", "yes": on your break the white drags anywhere behind the head string,
+    //  held at it if dragged past; after the first shot it no longer moves)
+    current = 'break placement';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'nineball'))); await drawn(page, 2500);
+    const r = await page.evaluate(() => {
+      const A = window.getFieldApp(), D = A._debug, W = window.FIELD_WORLD, f = W.cellAt(W.target.boardX, W.target.boardZ);
+      D.LIVE = { c: f.c, r: f.r }; A.onReset(f.c, f.r);   // (a fresh rack: the checks before it have played on this board)
+      const g = D.gameAt(f.c, f.r), w = g.balls.find(b => b.cue), LX = D.LX, out = { said: /your break/.test(A.cellTitle(f.c, f.r)) };
+      const drag = (x, z) => { A.claimsPan(D.Ub(w.x), D.Vb(w.z), [10, 10]); A.onPan(0, 0, { u: D.Ub(x), v: D.Vb(z) }, [20, 20]); A.onPanEnd && A.onPanEnd(); };
+      drag(-LX * 0.4, 1.0); out.behind = Math.abs(w.x + LX * 0.4) < 1e-6 && Math.abs(w.z - 1) < 1e-6;
+      drag(LX * 0.1, 1.0); out.held = Math.abs(w.x + LX / 4) < 1e-6;
+      g.shots = 1; const x0 = w.x; drag(-LX * 0.45, -1); out.after = w.x === x0; g.shots = 0;
+      return out; });
+    const ok = r.said && r.behind && r.held && r.after;
+    if (!ok) failures.push('[break placement] ' + JSON.stringify(r));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} 9-ball: on your break the white drags anywhere behind the head string and is held at it, the title says so, and after the first shot it stays (${JSON.stringify(r)})`);
+  }
 } catch (e){
   failures.push(`[${current}] ${e.message}`);
 }

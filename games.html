@@ -60229,6 +60229,13 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   };
   const M = () => { try { const A = window.getFieldApp(); for (const k in MATCH) if (MATCH[k].app === A) return MATCH[k]; } catch {} return null; };
   const matchState = m => Object.assign(m.fresh(), { kind: m.key }), kindOf = g => MATCH[g.nine.kind];
+  /* THE WHITE PLACED FOR THE BREAK (Dec 16: "should the user be able to move the cue ball when breaking or when it fell in a hole the previous
+     turn", then "yes", to placing it on the break): your break in a game that racks (`brk`: nine-ball, eight-ball, one-pocket, bank pool,
+     straight pool), before the first shot, the white can be dragged anywhere behind the head string (the quarter of the table nearest you,
+     x ≤ HEAD[0]), as the rules give the breaker. After a scratch the white was already in hand anywhere (`N.hand`). The computer breaks from
+     the head spot as before. */
+  function brkHand(g){ return !!(g && g.nine && !g.nine.over && !g.nine.rt && g.nine.turn === 0 && MATCH[g.nine.kind] && MATCH[g.nine.kind].brk && !g.shots && !g.anim); }
+  function handSay(g){ return brkHand(g) ? ', your break: drag the white anywhere behind the head string' : g.nine && g.nine.hand ? ', ball in hand: drag the white where you like' : ''; }
   const matchPlan = (m, g, lv) => { const it = m.planGen(g, lv); let r; do { r = it.next(); } while (!r.done); return r.value; };
   // a whole game with no table drawn, the planner at lvA playing first against the planner at lvB: what the levels were measured with (docs/tables.md)
   /* A GAME PLAYED AHEAD, FOR THE BOARDS NO ONE PLAYS (POOL_GAMES, below; Nov 28: "Let's try a variety of pre pogramed pool games again"): the computer
@@ -60400,7 +60407,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function oneTitle(g){
     const N = g.nine, b = BEST[oneKey(g)];
     return 'One-pocket — level ' + g.lv + ' · ' + (N.over ? (N.over === 1 ? (N.stars ? starStr(N.stars) + ' ' : '') + 'you won' : 'the computer won') + ', tap to play again'
-      : N.turn === 0 ? 'your shot' + (N.hand ? ', ball in hand: drag the white where you like' : '') : 'the computer\'s shot')
+      : N.turn === 0 ? 'your shot' + handSay(g) : 'the computer\'s shot')
       + ' · your pocket is ringed gold · you ' + N.pts[0] + ', the computer ' + N.pts[1] + ' (to ' + ONE_TO + ')' + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
   /* BANK POOL (Nov 23: "What next pool game", then "Proceed", to the recommendation of bank pool). An entry of `MATCH` ('bank', id `bankpool`): its
@@ -60470,7 +60477,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function bankTitle(g){
     const N = g.nine, b = BEST[bankKey(g)];
     return 'Bank pool — level ' + g.lv + ' · ' + (N.over ? (N.over === 1 ? (N.stars ? starStr(N.stars) + ' ' : '') + 'you won' : 'the computer won') + ', tap to play again'
-      : N.turn === 0 ? 'your shot' + (N.hand ? ', ball in hand: drag the white where you like' : '') : 'the computer\'s shot')
+      : N.turn === 0 ? 'your shot' + handSay(g) : 'the computer\'s shot')
       + ' · only a ball off a cushion counts · you ' + N.pts[0] + ', the computer ' + N.pts[1] + ' (to ' + BANK_TO + ')' + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
   /* POOL HOCKEY, IN REAL TIME (Nov 22: "You said real time games don't benefit from the pool engine?  Why, shv is real-time.", then "Proceed"). The
@@ -61341,7 +61348,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function strTitle(g){
     const N = g.nine, b = BEST[strKey(g)];
     return 'Straight pool — level ' + g.lv + ' · ' + (N.over ? (N.over === 1 ? (N.stars ? starStr(N.stars) + ' ' : '') + 'you won' : 'the computer won') + ', tap to play again'
-      : N.turn === 0 ? 'your shot' + (N.hand ? ', ball in hand: drag the white where you like' : '') : 'the computer\'s shot')
+      : N.turn === 0 ? 'your shot' + handSay(g) : 'the computer\'s shot')
       + ' · you ' + N.pts[0] + ', the computer ' + N.pts[1] + ' (to ' + STR_TO + ')' + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
   // eight-ball's marks: the 8 when it is on (10) and never otherwise (−5); a ball of its group down (from level 3, more for the shot it leaves); a fair hit; a foul
@@ -61363,7 +61370,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const N = g.nine, b = BEST[eightKey(g)], left = k => N.grp[k] ? GRP_NAME[N.grp[k]] + ', ' + g.balls.filter(x => !x.cue && !x.sunk && grpOf(x.n) === N.grp[k]).length + ' left' : 'open';
     const on = N.over ? [] : eightOn(g, N.turn), on8 = on.length === 1 && on[0].n === 8;
     return '8-ball — level ' + g.lv + ' · ' + (N.over ? (N.over === 1 ? (N.stars ? starStr(N.stars) + ' ' : '') + 'you won the rack' : 'the computer won the rack') + ', tap to rack again'
-      : N.turn === 0 ? 'your shot' + (N.hand ? ', ball in hand: drag the white where you like' : '') : 'the computer\'s shot')
+      : N.turn === 0 ? 'your shot' + handSay(g) : 'the computer\'s shot')
       + (N.over ? '' : on8 ? ' · the 8 is on' : N.grp[N.turn] ? ' · the ' + GRP_NAME[N.grp[N.turn]] + ' are on' : ' · the table is open')
       + ' · you: ' + left(0) + ' · the computer: ' + left(1) + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
@@ -62526,7 +62533,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function nineTitle(g){
     const N = g.nine, low = lowOf(g.balls), b = BEST[nineKey(g)];
     return '9-ball — level ' + g.lv + ' · ' + (N.over ? (N.over === 1 ? starStr(N.stars) + ' you won the rack' : 'the computer won the rack') + ', tap to rack again'
-      : N.turn === 0 ? 'your shot' + (N.hand ? ', ball in hand: drag the white where you like' : '') : 'the computer\'s shot')
+      : N.turn === 0 ? 'your shot' + handSay(g) : 'the computer\'s shot')
       + (low && !N.over ? ' · the ' + low.n + ' is on' : '') + ' · fouls: you ' + N.fouls[0] + ', the computer ' + N.fouls[1] + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '')
       + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
@@ -63802,7 +63809,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
          on another board still selects it. */
       if (u == null){ if (!xy) return false; DRAG = { g, moved: false, ball: null, dx: 0, dz: 0, xy }; clearTimeout(HOLD_TM); return true; }
       // (nine-ball: only the white, and only in hand)
-      const [x, z] = toTable(u, v), hit = g.ch ? null : g.balls.filter(b => g.nine && g.nine.kind === 'chain' ? b.mov : !b.sunk && (!g.nine || (b.cue && g.nine.hand))).find(b => Math.hypot(b.x - x, b.z - z) < R * (g.nine ? 1.6 : 1.15));
+      const [x, z] = toTable(u, v), hit = g.ch ? null : g.balls.filter(b => g.nine && g.nine.kind === 'chain' ? b.mov : !b.sunk && (!g.nine || (b.cue && (g.nine.hand || brkHand(g))))).find(b => Math.hypot(b.x - x, b.z - z) < R * (g.nine ? 1.6 : 1.15));
       DRAG = { g, moved: false, ball: hit || null, dx: hit ? hit.x - x : 0, dz: hit ? hit.z - z : 0, xy: xy || null };
       clearTimeout(HOLD_TM);   // (no hold of the game's since Nov 28: the field's own long press)
       return true;
@@ -63823,7 +63830,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       /* (domino chains: a ball of the tray goes where the finger is; on the cloth where it is free, off it back toward the tray, Dec 5) */
       if (DRAG.ball && g.nine && g.nine.kind === 'chain'){ const b = DRAG.ball, nx = x + DRAG.dx, nz = z + DRAG.dz, on = Math.abs(nx) <= LX / 2 - R && Math.abs(nz) <= LZ / 2 - R;
         if (!on || free(g.balls, nx, nz, b)){ b.x = nx; b.z = nz; b.sunk = !on; b.tray = !on; g.dirty = true; } }
-      else if (DRAG.ball){ const nx = g.nine && kindOf(g).kitchen ? HEAD[0] : x + DRAG.dx, nz = z + DRAG.dz; if ((!g.nine || (Math.abs(nx) <= XL && Math.abs(nz) <= ZL)) && free(g.balls, nx, nz, DRAG.ball)){ DRAG.ball.x = nx; DRAG.ball.z = nz; g.dirty = true; } }
+      else if (DRAG.ball){ const nx = g.nine && kindOf(g).kitchen ? HEAD[0] : brkHand(g) ? Math.min(HEAD[0], x + DRAG.dx) : x + DRAG.dx, nz = z + DRAG.dz; if ((!g.nine || (Math.abs(nx) <= XL && Math.abs(nz) <= ZL)) && free(g.balls, nx, nz, DRAG.ball)){ DRAG.ball.x = nx; DRAG.ball.z = nz; g.dirty = true; } }
       /* THE HAND MOVES THE STICK (Nov 21: "to move the pool stick, the player should move the stick, not the other side of the ball."): a drag used to
          aim the shot at the finger, so the cue swung about on the far side of the white from the hand. Now the cue lies from the white toward the
          finger, as a stick held there, and the shot goes the other way: the aim is at the finger's place mirrored through the white. A tap on a
