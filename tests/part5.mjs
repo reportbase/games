@@ -1837,6 +1837,26 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE; D.setPower(D.gameAt(L.c, L.r), D.POWER_0); });
   }
 
+  // A BALL FALLS INTO ITS POCKET (Dec 22: "The animation for balls falling in pockets is unnatural.  Its like they are falling in a drain and the balls get
+  // tiny."): from any side and speed it is wholly under the cloth within a quarter of a second, never thrown about, never through the cloth beside the
+  // hole; on the table it is drawn at its own size, lower and darker; a shot that ends with the ball going down waits for it.
+  {
+    current = 'pocket drop';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'eightball'))); await drawn(page, 1000); await page.evaluate(() => window.__settle && window.__settle());
+    const pd = await page.evaluate(() => {
+      const S = window.FIELD_APPS.find(a => a.id === 'stackpool')._debug, D = window.getFieldApp()._debug, out = { n: 0, bad: 0, most: 0 }, q = 0.85;
+      for (const rad of [0.28, 0.45]) for (let a = 0; a < 12; a++) for (const v of [0.5, 4, 12, 30, 55]) for (const off of [-0.6, 0, 0.6]){ const A = a * Math.PI / 6, w = S.dropOf(-0.8 * Math.cos(A), 0, -0.8 * Math.sin(A), v * Math.cos(A + off), 0, v * Math.sin(A + off), rad, 0, 0, q); out.n++; out.most = Math.max(out.most, w.length / S.DROP_HZ);
+        let ok = w[w.length - 1][2] <= -2 * rad; for (let k = 1; k < w.length; k++){ const [x, z, y] = w[k], c = y + rad, d = Math.hypot(x, z); if (Math.hypot(x - w[k - 1][0], z - w[k - 1][1], y - w[k - 1][2]) * S.DROP_HZ > 75 || (y < -0.001 && Math.abs(c) < rad && d + Math.sqrt(rad * rad - c * c) > q + 0.03)) ok = false; } if (!ok) out.bad++; }
+      const L = D.LIVE, g = D.gameAt(L.c, L.r), was = g.balls, o = g.balls.find(b => b.n === 3); g.balls = g.balls.map(b => ({ ...b })); const w = g.balls.find(b => b.cue), b3 = g.balls.find(b => b.n === 3); Object.assign(b3, { x: 9, z: 4 }); Object.assign(w, { x: 7, z: 2 });
+      const s = S.strikeOf(Math.PI / 4, 0, 0, 14, 0.6, 0), F = S.simulate(g.balls, s.u, s.speed, s.w, s.vy), sk = F.sunk.find(p => p.n === 3), at = dt => { g.anim = { s: F, id: {}, wait: true, t0: performance.now() - (sk.t + dt) * 1000, speed: 1, heard: 1e9, rk: 1e9, rot0: g.rot.slice() }; return D.itemsOf(D.liveView(g)).filter(i => i.kind === 'tsB3')[0]; };
+      const up = at(-0.05), dn = at(0.1), gone = at(0.4); out.seen = [!!up && !!dn && dn.scale === up.scale, !!dn && dn.lift < up.lift, !!dn && dn.color < up.color, !gone].join();
+      const F1 = { ...F, frames: F.frames.slice(0, Math.floor(sk.t * 60) + 2), heights: F.heights.slice(0, Math.floor(sk.t * 60) + 2) }, shots = g.shots; g.anim = { s: F1, id: {}, wait: false, t0: performance.now() - (sk.t + 0.1) * 1000, speed: 1, heard: 1e9, rk: 1e9, rot0: g.rot.slice() }; D.liveView(g); out.waits = !!g.anim;
+      g.anim = null; g.balls = was; g.dirty = true; return out; });
+    const ok = pd.n === 360 && pd.bad === 0 && pd.most <= 0.27 && pd.seen === 'true,true,true,true' && pd.waits;
+    if (!ok) failures.push('[pocket drop] ' + JSON.stringify(pd));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} a ball falls into its pocket: ${pd.n} ways in, all under the cloth within ${pd.most.toFixed(2)} s, none thrown about; drawn at its own size, lower and darker, then gone; the shot waits for it`);
+  }
+
   // DOMINO CHAINS (Dec 5: built in wander as play-chain.html, then "I never want games in wander" and "Yes" to building it here): a board made
   // from its pocket backwards with a solution the engine plays; the tray's balls on the rail, a drag puts one on the cloth and back; a shot with
   // the tray not emptied fails and puts the balls back as set; the board's own solution sinks the gold with every ball moved, three stars at the

@@ -2948,3 +2948,18 @@ power setting, the break is unnatural."
   hangs, but the spread is 6.0 to 11.0, a real table's, which is what looked wrong before.
 - **The pars** again: 56%, 48%, 51%, 47%, 50%.
 - **Checked** (part 5): in "stack pool", sixteen full-power breaks with no ball flung about, and the pull; "the power is the player's", a real press on the bar.
+
+### A ball falls into its pocket (Dec 22)
+
+"The animation for balls falling in pockets is unnatural.  Its like they are falling in a drain and the balls get tiny." The drop of Nov 28 slid a potted
+ball to the pocket's middle while it turned round it and shrank to a third of its size over half a second. It falls now (`dropOf`, stepped 240 times a
+second, called by `sinking`), wherever the pool games play a shot by the clock.
+- **The fall**: from the last picture the flight has of the ball, at its speed there and its own size. It rolls on over the pocket's edge, turns down about
+  it as its weight goes past, knocks softly on the far side if it is fast, and is gone once wholly under the cloth, which hides what of it is below; it
+  goes darker as it sinks (`pos[i][3]`, which was its size, is the light left). The pull is half a table's (`DROP_G`), since at the whole of it a ball
+  is out of sight in a tenth of a second.
+- **A shot waits for it** (`dropsEnd`): a shot whose last mover was the ball going down had ended before the drop was seen.
+- **Measured** in Node, 345 balls potted at speeds of 0.4 to 54: under the cloth in 0.16 to 0.22 s, none through the cloth beside the hole by more than
+  0.001, none moved faster than 56. Looked at in a headless browser, a corner and a side pocket. Not played on a phone.
+- Zero-g pool's own drop, into the corner of its cube, still shrinks: it has no cloth to go under.
+- **Checked** (part 5, "a ball falls into its pocket").
