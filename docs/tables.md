@@ -2898,3 +2898,9 @@ Asked which way to read it (the rack a shape, the break throwing the balls up in
   rose; a hard hit can press two balls into each other for a moment, up to 43% of a radius at worst; no ball left lying on another at the end.
 - **Checked** (part 5, "stack pool"): what the check's own comment lists. Looked at in a headless browser: all eight shapes, a break and what it
   left. Not played on a phone.
+
+### The slingshot's smoke check reads the puzzle's title (Dec 22)
+
+"Fix slingshot check". It had failed on `main` since the first nine boards became puzzles (Dec 6): the check plays the first board and still looked
+for "Slingshot — level …", where the title now says "Slingshot puzzle 1 of 9: Three in three …". Every other value it reads was right, so the
+check was brought up to the title and the game left as it is.
