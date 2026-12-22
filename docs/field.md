@@ -972,3 +972,8 @@ the app's floor (35° or more), so no view could stand at a piece. `applyCamera`
 `cameraOverride()`: null leaves the field's view; `{ eye, look, fov, near }` in the world stands the camera at `eye` looking at `look`, with that
 field of view and near plane (70° and 0.02 by default). The field's own view (its pan, turn and zoom, `st`) is untouched underneath and is back
 the frame the app gives null; the near plane goes back to 0.1. Picking (`raycastGround`) uses the camera as drawn, so a tap lands where it is seen.
+
+### The names' popup in rem (Dec 22)
+
+The full smoke test ("Run the full suite") found the buttons' names (`#ringName`, Dec 6, as draw's) set in 12px/16px, so a larger system text size did not carry
+them as it does all other text (Oct 24: "font size is way to small. its not respecting system font size."). .75rem/1rem now, the same at the usual size.

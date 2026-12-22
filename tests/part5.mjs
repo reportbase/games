@@ -2571,11 +2571,15 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const cz = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^Cauchy/.test(i.label())), n = {};
       for (let k = 0; k < 4; k++){ it.on(); const out = []; if (D.FPV.V) D.fpvCauchy(out, D.FPV.V); n[D.FPV.cz] = out.length; } return n; });
     const czOk = cz.off === 0 && cz.fan >= 2 && cz.fan <= 48 && cz.heat > 0 && cz.rings > 20;   // (the heat as little as a few pieces when the ball faces a cushion close by: 4 seen on 8-ball)
+    // (dragged boards away from the one brought in, it rides one in sight: until Dec 22 it took the one beside the board brought in and never began)
+    const away = await page.evaluate(async () => { const A = window.getFieldApp(), F = A._debug.FPV, W = window.FIELD_WORLD, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())), [SX, SZ] = W.spacing(), T = W.target;
+      if (F.on) it.on(); const x = T.boardX + 4 * SX, z = T.boardZ + 3 * SZ; W.viewTo({ x, z, yaw: 0, pitch: 58, zoom: W.zoomFor(1.6 * W.boardW()) }); await window.__settle(); it.on();
+      for (let k = 0; k < 40 && !F.V; k++) await new Promise(r => requestAnimationFrame(r)); return { seen: !!F.V, off: F.cell ? Math.max(Math.abs(F.cell.gx - x / SX), Math.abs(F.cell.gz - z / SZ)) : null }; });
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'bumperpool'))); await drawn(page, 1500);
     const after = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); return { label: it.label(), cam: A.cameraOverride() }; });
-    const ok = moved.d > 0.5 && czOk && after.label === 'First person: off' && after.cam === null;
-    if (!ok) failures.push('[first person] ' + JSON.stringify({ at0, moved, cz, after, rides }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} First person on 8-ball watches the board play itself (the white moved ${moved.d.toFixed(2)}), the menu's Cauchy shows the fan, the heat and the rings (${JSON.stringify(cz)}), and another game brought up turns it off (${after.label})`);
+    const ok = !!at0.w && moved.d > 0.5 && czOk && away.seen && away.off <= 2 && after.label === 'First person: off' && after.cam === null;
+    if (!ok) failures.push('[first person] ' + JSON.stringify({ at0, moved, cz, away, after, rides }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} First person on 8-ball watches the board play itself (the white moved ${moved.d.toFixed(2)}), the menu's Cauchy shows the fan, the heat and the rings (${JSON.stringify(cz)}), dragged boards away it rides one in sight (${away.seen}), and another game brought up turns it off (${after.label})`);
   }
   {
     // (Dec 16: "should the user be able to move the cue ball when breaking …", "yes": on your break the white drags anywhere behind the head string,

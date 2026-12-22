@@ -62984,13 +62984,16 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      none (`fpvPick`). Its view is kept for the camera, and the camera is put over that board wherever it lies. Until now it rode the board you
      were on, set your kept game aside, kept its own cache and (for a day) chose only the strong players' games; all that is gone.) */
   function fpvPick(){
-    const W = window.FIELD_WORLD, T = W.target, [SX, SZ] = W.spacing(), gx = Math.round(T.boardX / SX), gz = Math.round(T.boardZ / SZ);
+    // (from where the view looks, Dec 22: it went by the board last brought in, `target.boardX`, which a drag over the field leaves behind; the board
+    //  beside that one, off the screen, is asked for nothing, so there was no view to ride and First person never began)
+    const W = window.FIELD_WORLD, [SX, SZ] = W.spacing(), yaw = (W.st.yaw || 0) * Math.PI / 180, back = W.back();
+    const gx = Math.round((W.st.camX + back * Math.sin(yaw)) / SX), gz = Math.round((W.st.camZ + back * Math.cos(yaw)) / SZ);
     for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0]]){
       const f = W.cellAt((gx + dx) * SX, (gz + dz) * SZ); if (!f) continue;
       const mine = (LIVE && LIVE.c === f.c && LIVE.r === f.r) || GAMES.has(gkey(f.c, f.r)); if (mine) continue;
       return { c: f.c, r: f.r, gx: gx + dx, gz: gz + dz };
     }
-    const f = framedCell(); return f ? { c: f.c, r: f.r, gx, gz } : null;
+    const f = W.cellAt(gx * SX, gz * SZ); return f ? { c: f.c, r: f.r, gx, gz } : null;
   }
   const FPV_BARE = { B: [], pos: [], ch: null };
   function viewOf(c, r, bp){
