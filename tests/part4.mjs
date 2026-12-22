@@ -751,7 +751,12 @@ try {
         await page.mouse.move(P.mid[0], P.mid[1] - 120); await page.mouse.down();
         for (let k = 1; k <= 10; k++){ await page.mouse.move(P.mid[0], P.mid[1] - 120 + k * 30); await page.waitForTimeout(30); }
         await frame(page, 300); const z1 = (await rd()).cur[4]; await page.mouse.up(); await frame(page, 300);
-        real.clickDrop = z1 < z0; }
+        real.clickDrop = z1 < z0;
+        // (and back up over the stack: pulled down it can lie wedged between the cubes dropped before and the pit's side, one time in twelve, and then
+        //  nothing slides it either way; Dec 22, "Run the full suite")
+        await page.mouse.move(P.mid[0], P.mid[1] + 180); await page.mouse.down();
+        for (let k = 1; k <= 10; k++){ await page.mouse.move(P.mid[0], P.mid[1] + 180 - k * 30); await page.waitForTimeout(30); }
+        await page.mouse.up(); await frame(page, 300); }
       const s5 = await rd();
       // a drag across the board slides it (one way or the other, as far as the pit lets it)
       P = await pts();

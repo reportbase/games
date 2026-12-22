@@ -3010,6 +3010,14 @@ three-cushion's pocketless table.
   A flight takes 6 ms in the page here, the preview 4: which balls touch is only asked once two could have met.
 - **Checked** (part 5, "burst pool"): what the check's own comment lists. Looked at in a headless browser at a phone's size. Not played on a phone, its sound not listened to.
 
+### A board no one plays shows its own game's balls (Dec 22)
+
+Found by the full smoke test ("Run the full suite"), burst pool's check: crowd pool, stack pool, weak spot, burst pool, domino chains and pool golf keep the shot
+a board no one plays goes on showing in one place (`CR_VIEW`), and kept it by the board's number alone. After a change from one of the six to another the boards around
+you could still show the last game's balls, and after a change of difficulty the last level's. It is kept by the game and the level too. Checked (part 5, "burst pool":
+four games on the same board, one after another). In the same run blockout's sideways drag failed: its piece, pulled down by the step before, can lie wedged between the
+cubes and the pit's side (21 of 259 tries), so nothing was wrong with the drag; the check lifts it first (0 of 207).
+
 ### A ball falls into its pocket (Dec 22)
 
 "The animation for balls falling in pockets is unnatural.  Its like they are falling in a drain and the balls get tiny." The drop of Nov 28 slid a potted
