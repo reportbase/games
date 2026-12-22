@@ -61845,18 +61845,17 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const onSink = (b, k) => sunk.push({ n: b.n, pocket: k, t }), onRail = b => { cushions.push({ n: b.n, t, w: Math.hypot(b.vx, b.vz) }); if (b.cue && !first) rails++; };
     const meets = (a, b) => { if (first || !(a.cue || b.cue)) return; const c = a.cue ? a : b, o = a.cue ? b : a; first = { n: o.n, rails, overlap: 1, cut: 0, slope: 0, ghost: [c.x, c.z] }; };
     const log = (A, Bb, ia, ib, ra) => { meets(A, Bb); contacts.push({ t: t - ra.tau, x: (A.x + Bb.x) / 2, z: (A.z + Bb.z) / 2, hv: ia.v + ib.v, hvC: ra.hvC, a: A.n, b: Bb.n, w: Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz), va: [0, 0], vb: [0, 0] }); };
-    let held = B.some(b => b.held), aloft = true, slow = 1; snap();
+    let held = B.some(b => b.held), aloft = true; snap();
     for (let f = 0; f < 60 * 45; f++){
-      // (the fall takes a real table half a second, so it is shown slowed: at a quarter speed while more than two fifths of the balls are up, at
-      //  half while a tenth are, and never slowed again after. `t` is the picture's clock, so the sounds keep to what is seen)
-      if (slow > 1){ const up = B.filter(b => !b.sunk && b.y > 0.02).length / n; slow = up > 0.4 ? slow : up > 0.1 ? Math.min(slow, 2) : 1; }
-      for (let s = 0, S = SUB / slow; s < S; s++){
-        t += h * SUB / S;
+      // (one speed from the strike to the last ball at rest, as every pool game here. The fall was shown slowed at first, and the balls seemed to
+      //  spurt as it went back: Dec 22, "It unnaturally accelerates ball speed after all balls on the table")
+      for (let s = 0; s < SUB; s++){
+        t += h;
         if (held){   // the rack stands as it was set until a ball comes against it
           const free = B.filter(b => !b.held); own(free, h, onSink, onRail); pairs(free, log);
           for (const a of free){ if (a.sunk || !held) continue; const o = B.find(b => b.held && (b.x - a.x) ** 2 + (a.y <= 0 && b.y <= 0 ? 0 : b.y + b.r - a.y - a.r) ** 2 + (b.z - a.z) ** 2 <= (a.r + b.r + STK_SLOP) ** 2);
             if (o){ held = false; meets(a, o); } }
-          if (!held){ for (const b of B) delete b.held; slow = 4; }
+          if (!held) for (const b of B) delete b.held;
           continue;
         }
         aloft = B.some(b => !b.sunk && (b.y > 0 || b.vy > 0));

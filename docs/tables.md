@@ -2885,8 +2885,7 @@ Asked which way to read it (the rack a shape, the break throwing the balls up in
   a touch slower than the engine's `BOUNCE`, the grip the engine's `gripOf`; the cloth, the cushions, the pockets and the fall are its `own`. With
   every ball down it is the engine's tick, and a shot with none up is its `simulate`, to the bit.
 - **A rack stands until it is touched** (`held`). This is the game's, not the physics': most of these shapes would not stand by themselves.
-- **Slowed while it falls**: it comes down in about half a second of a real table's time, too quick to see, so it is shown at a quarter speed while
-  more than two fifths of the balls are up, at half while a tenth are, then as it is. Only the picture's clock changes.
+- **One speed all through** (it was slowed while it fell, until the note below): the rack comes down in about half a second, as on a real table.
 - **A ball on the rail's wood** bounces and rolls on off the table; off the table it comes back to the nearest free place round the foot spot, the
   white round the head spot (`stkRespot`), since crowd pool's line of forty places can be full.
 - **The strike does not wait** (`shoot`, `g.anim.wait`): the preview has the white's way to the rack, shown at once, and the whole flight comes from a
@@ -2904,3 +2903,12 @@ Asked which way to read it (the rack a shape, the break throwing the balls up in
 "Fix slingshot check". It had failed on `main` since the first nine boards became puzzles (Dec 6): the check plays the first board and still looked
 for "Slingshot — level …", where the title now says "Slingshot puzzle 1 of 9: Three in three …". Every other value it reads was right, so the
 check was brought up to the title and the game left as it is.
+
+### Stack pool: no spurt once the balls are down (Dec 22)
+
+"It unnaturally accelerates ball speed after all balls on the table". The fall had been shown at a quarter speed, then at half, then as it is, and each
+step back up looked like the balls being pushed. The slowing is taken out: one speed from the strike to the last ball at rest, as every pool game here.
+- **Measured** (in Node, the eight shapes at levels 1, 3 and 5; the balls' mean speed as pictured, four pictures after against the four before, from a
+  fifth of a second into the fall): the most it rose was 1.8 to 2.1 times before, 0.93 to 1.15 now. Every ball ends where it did, to the bit, so the
+  pars stand. The last ball is down 0.5 to 0.8 s after the strike (1.2 to 2.0 before) and a break is over in 4 to 6 s.
+- **Checked** (part 5, "stack pool"): the same measure on one break, under 1.4.
