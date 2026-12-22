@@ -2949,6 +2949,33 @@ power setting, the break is unnatural."
 - **The pars** again: 56%, 48%, 51%, 47%, 50%.
 - **Checked** (part 5): in "stack pool", sixteen full-power breaks with no ball flung about, and the pull; "the power is the player's", a real press on the bar.
 
+### Weak spot: a building on legs, and one of them holds it up (Dec 22)
+
+"stack pool is very cool, never seen anything like that". Of three ways offered to go on (new shapes; aim for a weak spot, a few balls holding up the
+rest; the break seen again in slow motion), "Yes, build the weak spot version". A game of its own, `WEAK_APP` (`TRICK_APP.weak`), id `weakspot`, an entry
+of `MATCH` ('weak') after stack pool, so the game Tom likes stays as it was: its flight is the same to the bit.
+- **The buildings** (`wkPlan`, `wkBuild`): a block, a stair, a crane, a castle, a bridge, a temple, a cross and a horseshoe, in turn, 34 to 117 balls by the
+  level, held two balls off the cloth (the white goes under) by four to eight legs, the black balls.
+- **They are lightly stuck together** (`held` 2; `wkSolve`, `wkFall`, ON THE WORKERS TOO). A push that would send a ball off faster than `WK_STICK` (8)
+  knocks it loose, that much slower; the tick is solved again with it loose until no more come. A ball with nothing left of what it rested on falls. A
+  piece stands while its weight is over the feet it has left, and comes down whole, leaning that way, when it is not. The rest stays for the next shot.
+- **The weak leg**: the one without which none of it stands (at level 1, on Easy, there can be two). It is on the side where the building is heavy and
+  its legs are few. The first try chose legs by chance as the board was made: 5 to 200 ms a board here, far too long for a field of boards on a phone, and
+  half the shots at other legs brought it all down too (three quarters at full power). So the layouts are worked out ahead by `tools/bake-weak.mjs` (`WK_LAID`,
+  six to a building and level, each also in the mirror) and the ones kept are those that play best.
+- **Measured** (the tool, in Node, all 240 layouts): the weak leg struck at a quarter, half and three quarters of its width at powers 16, 31 and 60 brought all of
+  it down 2,169 times of 2,169. Of shots spread over the rest of the building 31 in a hundred did at half power, 58 at full: a hard shot can
+  go through two legs. By level, at half power: 34, 37, 27, 31 and 23 at levels 1 to 5.
+- **Played at random** (in Node, 529 shots, up to four on a board, at powers 12 to 60, on buildings as the shots before had left them): no ball left hanging or lying on another, none that
+  jumped, nothing still standing had moved. The slowest flight took 1.6 s to work out, three at a time on a slow machine; in the page a worker does it while the white is on its way.
+- **The rules** are crowd pool's (`crFinish`): 7, 7, 6, 6, 5 shots, and `WK_MORE` (2) more for all of it down at the first. Balls still standing cannot be sunk.
+  Par (`CR_SPEC`) is what the computer's steady hand sank having struck the weak leg first (`wkAim`, `crAuto`, all eight buildings a level): 13 of 38 balls on average at level 1, 20 of 42, 21 of 69, 27 of 70 and 30 of 77 at level 5; a building of twice the balls gives only a few more, so par is a number for the level (`base`: 8, 13, 11, 16, 18) and 0.15 of the balls.
+- **"Show the weak leg"** in the menu turns it yellow for one of the shots (`wkShow`, `wkWeak`; worked out from what stands, so it is right later on too).
+- **A board no one plays** shows the shot at the building's middle, not its answer.
+- **Checked** (part 5, "weak spot"): what the check's own comment lists. Looked at in a headless browser: a wrong leg and the right one, picture by picture.
+  Not played on a phone.
+- After a change to `wkPlan`, `wkSolve`, `wkFall` or the pool engine, `node tools/bake-weak.mjs --check` plays every layout again; without `--check` it makes new ones.
+
 ### A ball falls into its pocket (Dec 22)
 
 "The animation for balls falling in pockets is unnatural.  Its like they are falling in a drain and the balls get tiny." The drop of Nov 28 slid a potted

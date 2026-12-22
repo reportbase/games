@@ -1820,6 +1820,44 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} stack pool: eight shapes at five levels stand clear (${sk && sk.shapes}), a miss leaves the rack standing, each break brings all of it down, the same twice and on a worker, no spurt as they land (${sk && sk.spurt && sk.spurt.toFixed(2)}) nor as they come down (${sk && sk.spread && sk.spread.toFixed(2)}), none flung about at full power, the preview the flight's own start and a late flight going on from it, a flat table the engine's to the bit, a ball off the table back, the real Space breaks it`);
   }
 
+  // WEAK SPOT (Dec 22: "Yes, build the weak spot version"): stack pool's balls in a building on legs. Every building stands as it is set up, and has one
+  // foot (two at most at level 1) without which none of it does; that leg struck brings all of it to the cloth, another leaves most of it standing just
+  // where it was, for the next shot; a miss leaves it alone; a shot is the same twice over and on a worker; all down at the first shot is two shots more;
+  // the menu's "Show the weak leg" turns it yellow for a shot; the real Space shoots.
+  {
+    current = 'weakspot';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'weakspot')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const wk = await page.evaluate(async () => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Weak spot' }, idxOf = (k, lv, n = 0) => { let i = k; for (;; i += 8) if (D.levelAt(i) === lv && n-- <= 0) return i; };
+      const shot = (a, p) => { const s = D.strikeOf(a, 0, 0, p, 0.6, 0); return [s.u, s.speed, s.w, s.vy]; }, fin = s => s.final.map(b => b.sunk ? 's' : b.x + ',' + b.y + ',' + b.z + (b.held || '')).join(';'), up = B => B.filter(b => b.held).length;
+      out.laid = D.WK_LAID.length + ',' + Math.min(...D.WK_LAID.map(L => L.length)); let bad = [], few = 1e9, many = 0;
+      for (const lv of [2, 3, 4, 5]) for (let k = 0; k < 8; k++) for (const n of [0, 1]){ const i = idxOf(k, lv, n), B = D.rackWk(i), w = D.wkWeak(B), C = B.map(b => ({ ...b, m0: b.m })); few = Math.min(few, B.length - 1); many = Math.max(many, B.length - 1);
+        if (w.left || w.feet.length !== 1 || D.wkAim(B) == null || D.wkFall(C, D.wkBonds(C))) bad.push(D.WK_SHAPES[k] + lv);
+        for (let a = 1; a < B.length; a++) for (let b = 1; b < a; b++) if (Math.hypot(B[a].x - B[b].x, B[a].y - B[b].y, B[a].z - B[b].z) < 2 * B[a].r - 1e-9){ bad.push('overlap' + k); a = b = 1e9; } }
+      out.bad = bad.join(); out.n = [few, many];
+      out.fell = [1, 2, 6].map(k => { const B = D.rackWk(idxOf(k, 2)), s = D.simStk(B, ...shot(D.wkAim(B), 31)); return +(up(B) > 20 && s.final.every(b => b.sunk || (b.y === 0 && !b.held))); }).join('');
+      // (another leg: of the crane's, the shots across it until one leaves most of it up; what stands has not moved, and the next shot at the weak leg fells it)
+      const B = D.rackWk(idxOf(2, 2)), mid = D.stkAim(B); let part = null; for (const da of [0, 0.06, -0.06, 0.12, -0.12]){ const s = D.simStk(B, ...shot(mid + da, 24)); if (up(s.final) > 0.6 * up(B)){ part = s; break; } }
+      out.part = !!part && up(part.final) < up(B) && part.final.every((b, i) => !b.held || (b.x === B[i].x && b.y === B[i].y && b.z === B[i].z && b.m === B[i].m)) && part.final.every(b => b.held || b.sunk || b.y === 0);
+      if (part){ const C = part.final.map(b => ({ ...b })), l = D.wkWeak(C); out.next = l.left < up(C) * 0.5; const g = { balls: B, nine: { ...D.MATCH.weak.fresh(), kind: 'weak' }, lv: 2, idx: 1, potted: 0, shots: 1, auto: true }, L0 = D.crLeft(g); D.crFinish(g, part); out.kept = g.nine.left === L0 - 1 && up(g.balls) > 0 && /still standing/.test(g.nine.said); }
+      { const s = D.simStk(B, ...shot(D.wkAim(B), 31)), s2 = D.simStk(B, ...shot(D.wkAim(B), 31)), g = { balls: B, nine: { ...D.MATCH.weak.fresh(), kind: 'weak' }, lv: 2, idx: 1, potted: 0, shots: 1, auto: true }, L0 = D.crLeft(g); D.crFinish(g, s); out.same = fin(s) === fin(s2);
+        out.more = g.nine.left - L0 + (s.sunk.some(q => q.n === 0) ? 1 : 0); }
+      const miss = D.simStk(B, ...shot(Math.PI / 2, 20)); out.miss = miss.final.every((b, i) => b.cue || (b.held === 2 && b.x === B[i].x && b.y === B[i].y));
+      const m = D.MATCH.weak, wake = () => {}, i0 = idxOf(1, 3); let t = performance.now(), V = D.crowdView(i0, m, t, wake); t += 1500; for (let k = 0; k < 400 && !V.trail; k++){ V = D.crowdView(i0, m, t, wake); await new Promise(r => setTimeout(r, 25)); t += 30; }
+      const W = D.rackWk(i0), G = D.CR_VIEW.get(i0); out.worker = !!(G && G.s) && fin(G.s) === fin(D.simStk(W, ...shot(m.cue(W).ang, 52)));
+      const g = D.gameAt(D.LIVE.c, D.LIVE.r), L0 = D.crLeft(g); A.menu[0].items.find(i => i.label === 'Show the weak leg').on(); out.shown = g.nine.left === L0 - 1 && g.balls.filter(b => b.face === 1 && b.leg != null).length === 2 * D.wkWeak(g.balls).feet.length;
+      A.menu[0].items.find(i => i.label === 'Show the weak leg').on(); out.once = g.nine.left === L0 - 1; out.title = /^Weak spot — level \d · \d+ shots left · 0 of \d+ down · par \d+/.test(D.titleOf(g));
+      g.ang = D.wkAim(g.balls); D.setPower(g, D.POWER_0); return out;
+    });
+    const gW = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim, held: g.balls.filter(b => b.held).length, up: g.balls.filter(b => !b.sunk && b.y > 0).length, left: g.nine.left, said: g.nine.said } : null; });
+    const w0 = await gW(); await page.keyboard.press('Space'); await drawn(page, 300); let w1 = await gW(); const s1 = w1; for (let k = 0; k < 60 && w1.anim; k++){ await drawn(page, 500); w1 = await gW(); }
+    const ok = wk && wk.app && wk.laid === '40,6' && !wk.bad && wk.fell === '111' && wk.part && wk.next && wk.kept && wk.same && wk.more === 1 && wk.miss && wk.worker && wk.shown && wk.once && wk.title
+      && w0 && w0.held > 20 && s1.shots === 1 && !w1.anim && w1.held === 0 && w1.up === 0 && /at once/.test(w1.said);
+    if (!ok) failures.push('[weakspot] ' + JSON.stringify({ wk, w0, s1, w1 }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} weak spot: eight buildings at levels 2 to 5 (${wk && wk.n && wk.n.join(' to ')} balls) stand and have one leg that fells them, that leg brings all of it down (${wk && wk.fell}), another leaves most standing where it was for the next shot, a miss leaves it alone, the same twice and on a worker, two shots more for all of it at once, the weak leg shown for a shot, the real Space brings it down`);
+  }
+
   // THE POWER IS THE PLAYER'S (Dec 22: "The power bar resets when I move to a new board.  Only the player should be able to change it.   The default power
   // bar setting should be 50%."): half the bar the first time; a real press on the bar sets it for the board, the next board, another game and the next
   // visit; the computer strikes at its own power and the player's is back for the player's shot; a solution asked for lends its power for one shot.
