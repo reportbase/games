@@ -1858,6 +1858,40 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} weak spot: eight buildings at levels 2 to 5 (${wk && wk.n && wk.n.join(' to ')} balls) stand and have one leg that fells them, that leg brings all of it down (${wk && wk.fell}), another leaves most standing where it was for the next shot, a miss leaves it alone, the same twice and on a worker, two shots more for all of it at once, the weak leg shown for a shot, the real Space brings it down`);
   }
 
+  // BURST POOL (Dec 22: "yes, let's use the pool balls to explore the ideas of the paper"): a ball is a hundred motions that cancel. Its parts add to nothing and
+  // half of those headed for a rail land within one distance of it either side; a soft hit opens nothing and a hard one opens the ball; a ball takes in
+  // about a sixth of a touching one's parts, grows by them and stays shut, and between two it opens; a shot is the same twice over and on a worker, its
+  // preview the flight's own start; the shots, stars and marks are kept as they should be, the white as it was; the real Space shoots.
+  {
+    current = 'burstpool';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'burstpool')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const bp = await page.evaluate(async () => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Burst pool' }, idxOf = lv => { let i = 0; while (D.levelAt(i) !== lv) i++; return i; }, R = D.rackBst(0)[0].r;
+      const shot = (a, p) => { const s = D.strikeOf(a, 0, 0, p, 0.6, 0); return [s.u, s.speed, s.w, s.vy]; }, fin = s => s.final.map(b => [b.open ? 'o' : b.sunk ? 's' : '', b.x, b.z, b.m, b.took].join()).join(';'), ball = (n, x, z, more) => ({ ...D.rackBst(0)[n], n, x, z, ...more });
+      { const U = D.bstWays(0.123); out.nought = Math.hypot(U.reduce((s, u) => s + u[0], 0), U.reduce((s, u) => s + u[1], 0)) < 1e-12 && U.length === 100; }
+      out.racks = [2, 3, 4, 5].map(lv => { const B = D.rackBst(idxOf(lv)); return B.every((a, i) => Math.abs(a.x) < 10 - R && Math.abs(a.z) < 5 - R && B.every((b, j) => j >= i || Math.hypot(a.x - b.x, a.z - b.z) > 2 * R)) ? B.length - 1 : 'bad'; }).join();
+      const full = [0, 3, { took: D.BST_FULL }], still = shot(Math.PI, 1);   // (a ball already full opens where it stands, before anything moves)
+      { const s = D.simBurst([ball(0, -8, -4), ball(1, ...full)], ...still), o = s.bursts[0], U = D.bstWays(0.618), d = 2; let up = 0, half = 0; U.forEach(([c, q]) => { if (q > 0){ up++; if (Math.abs(d * c / q) <= d) half++; } }); out.half = half / up; out.all = s.bursts.length === 1 && o.on.every(n => n <= 0) && o.end.every(e => e > o.t); }
+      { const one = D.simBurst([ball(0, -8, -4), ball(1, ...full), ball(2, 2 * R + 0.001, 3)], ...still), b = one.final[2]; out.took = b.took; out.shut = !b.open && Math.abs(b.m - 1 - b.took / 100) < 1e-9 && Math.abs(b.r - R * Math.cbrt(b.m)) < 1e-9;
+        out.two = D.simBurst([ball(0, -8, -4), ball(1, ...full), ball(2, 2 * R + 0.001, 3), ball(3, 4 * R + 0.002, 3, { took: D.BST_FULL })], ...still).bursts.length; }
+      const line = [ball(0, -5, 0), ball(1, 0, 0), ball(2, 3, 3)]; out.soft = D.simBurst(line, ...shot(0, 14)).bursts.length; out.hard = D.simBurst(line, ...shot(0, 31)).bursts.length;
+      const i3 = idxOf(3), B = D.rackBst(i3), a0 = shot(D.bstAim(B), 40), s = D.simBurst(B, ...a0), p = D.simBurst(B, ...a0, true); out.same = fin(s) === fin(D.simBurst(B, ...a0));
+      out.prev = p.bursts.length > 0 && p.bursts[0].t === s.bursts[0].t && p.frames.length < s.frames.length && p.frames.every((f, k) => f.every((x, j) => Object.is(x, s.frames[k][j])));
+      { const g = { balls: B, nine: { ...D.MATCH.burst.fresh(), kind: 'burst' }, lv: 3, idx: i3, potted: 0, shots: 1, auto: true }, L0 = D.crLeft(g); D.bstFinish(g, s); const w = g.balls[0]; out.rule = g.nine.left === L0 - 1 && g.nine.sank === s.bursts.length && g.nine.mark === s.bursts && w.r === R && w.m === 1 && !w.took && /opened, \d+ of their \d+ parts/.test(g.nine.said); }
+      const m = D.MATCH.burst, wake = () => {}; let t = performance.now(), V = D.crowdView(i3, m, t, wake); t += 1500; for (let k = 0; k < 400 && !V.trail; k++){ V = D.crowdView(i3, m, t, wake); await new Promise(r => setTimeout(r, 25)); t += 30; }
+      const G = D.CR_VIEW.get(i3); out.worker = !!(G && G.s) && fin(G.s) === fin(D.simBurst(B, ...shot(m.cue(B).ang, 52)));
+      { const it = A.menu[0].items.find(i => typeof i.label === 'function' && /^Curve: /.test(i.label())), l0 = it.label(); it.on(); const l1 = it.label(); it.on(); out.curve = l1 !== l0 && it.label() === l0; }
+      const g = D.gameAt(D.LIVE.c, D.LIVE.r); out.title = /^Burst pool — level \d · \d shots left · 0 of \d+ opened · par \d/.test(D.titleOf(g)); g.ang = D.bstAim(g.balls); D.setPower(g, D.POWER_0); return out;
+    });
+    const gB = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim, left: g.nine.left, open: g.nine.sank, said: g.nine.said, marks: (g.nine.mark || []).length } : null; });
+    const b0 = await gB(); await page.keyboard.press('Space'); await drawn(page, 300); let b1 = await gB(); const s1 = b1; for (let k = 0; k < 60 && b1.anim; k++){ await drawn(page, 500); b1 = await gB(); }
+    const ok = bp && bp.app && bp.nought && bp.racks === '9,10,11,12' && bp.half === 0.5 && bp.all && bp.took >= 14 && bp.took <= 18 && bp.shut && bp.two === 3 && bp.soft === 0 && bp.hard === 1 && bp.same && bp.prev && bp.rule && bp.worker && bp.curve && bp.title
+      && b0 && b0.shots === 0 && s1.shots === 1 && !b1.anim && b1.open >= 1 && b1.marks === b1.open && b1.left === b0.left - 1;
+    if (!ok) failures.push('[burstpool] ' + JSON.stringify({ bp, b0, s1, b1 }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} burst pool: a ball's hundred parts add to nothing and half of those for a rail land within one distance of it (${bp && bp.half}), a soft hit opens nothing and a hard one the ball, a touching ball takes in ${bp && bp.took} and stays shut, between two it opens, the same twice and on a worker, the preview the flight's own start, the rules and the curve's switch, the real Space opens ${b1 && b1.open}`);
+  }
+
   // THE POWER IS THE PLAYER'S (Dec 22: "The power bar resets when I move to a new board.  Only the player should be able to change it.   The default power
   // bar setting should be 50%."): half the bar the first time; a real press on the bar sets it for the board, the next board, another game and the next
   // visit; the computer strikes at its own power and the player's is back for the player's shot; a solution asked for lends its power for one shot.
