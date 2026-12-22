@@ -1770,7 +1770,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
   // built up off the cloth. Every shape at every level stands clear of itself with its foot on the cloth; a shot that misses leaves it standing; the
   // break brings it all down, no energy won on the way, the same twice over and the same on a worker; with every ball down a shot is the engine's own
   // to the bit; a ball off the table comes back to a free place; a board no one plays breaks its shape; the real Space breaks it here.
-  // The balls never spurt once the rack is falling (Dec 22: "It unnaturally accelerates ball speed after all balls on the table").
+  // The balls never spurt once the rack is falling (Dec 22: "It unnaturally accelerates ball speed after all balls on the table"; "the balls seem to increase speed as they down").
   {
     current = 'stackpool';
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'stackpool')));
@@ -1789,22 +1789,28 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       // (the balls' mean speed as pictured, four pictures after against the four before, from a fifth of a second into the fall: it doubled when the fall was shown slowed)
       const mean = k => { const a = s1.frames[k - 1], b = s1.frames[k]; let v = 0, c = 0; s1.heights[k].forEach((y, i) => { if (isNaN(a[2 * i]) || isNaN(b[2 * i])) return; v += Math.hypot(b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1], y - s1.heights[k - 1][i]); c++; }); return c ? v / c * 60 : 0; };
       out.spurt = 0; for (let k = s1.heights.findIndex(h => h.some((y, i) => Math.abs(y - s1.heights[0][i]) > 1e-6)) + 12; k + 4 < s1.frames.length; k++){ let a = 0, b = 0; for (let j = 0; j < 4; j++){ a += mean(k - 1 - j); b += mean(k + 1 + j); } if (a > 4) out.spurt = Math.max(out.spurt, b / a); }
+      // (and the fall's height does not turn into speed across the cloth: the mean of it at its most, against the break's own, 2 to 4 pictures after the hit)
+      const across = k => { const a = s1.frames[k - 1], b = s1.frames[k]; let v = 0, c = 0; for (let i = 0; i < b.length / 2; i++){ const d = Math.hypot(b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); if (B[i].cue || isNaN(d)) continue; v += d; c++; } return c ? v / c * 60 : 0; };
+      const hit = s1.heights.findIndex(h => h.some((y, i) => Math.abs(y - s1.heights[0][i]) > 1e-6)); let most = 0; for (let k = hit + 5; k < s1.frames.length; k++) most = Math.max(most, across(k)); out.spread = most / ((across(hit + 2) + across(hit + 3) + across(hit + 4)) / 3);
       const pv = D.stkPrev(B, ...shot(D.stkAim(B), 52)); out.prev = !!pv.first && pv.frames.length < 30 && pv.frames.every((f, i) => f[0] === s1.frames[i][0]);
       const flat = s1.final.map(b => ({ ...b })); D.stkRespot(flat); const F = flat.filter(b => !b.sunk); out.flat = fin(D.simStk(flat, ...shot(0.3, 30))) === fin(D.simulate(flat, ...shot(0.3, 30)));
       const off = flat.find(b => !b.cue && !b.sunk); off.sunk = off.off = true; off.x = 40; D.stkRespot(flat); out.back = !off.sunk && flat.every(b => b === off || b.sunk || Math.hypot(b.x - off.x, b.z - off.z) >= b.r + off.r - 1e-9);
       const m = D.MATCH.stack, wake = () => {}, i0 = idxOf(3, 4); let V, t = performance.now(); V = D.crowdView(i0, m, t, wake); out.stands = V.pos.some(p => p && p[2] > 1); t += 1500;
       for (let k = 0; k < 400 && !V.trail; k++){ V = D.crowdView(i0, m, t, wake); await new Promise(r => setTimeout(r, 25)); t += 30; }
       const W = D.rackStk(i0), here = D.simStk(W, ...shot(m.cue(W).ang, 52)), G = D.CR_VIEW.get(i0); out.worker = !!(G && G.s) && fin(G.s) === fin(here);
+      // (a flight that comes 0.4 s after the preview ran out goes on from the picture held; one that comes sooner changes no clock)
+      const late = { s: pv, t0: 1000, heard: 9, wait: true }, soon = { s: pv, t0: 1000, heard: 0, wait: true }, run = (pv.frames.length - 1) / 60 * 1000; D.stkLand(late, s1, 1000 + run + 400); D.stkLand(soon, s1, 1000 + run / 2);
+      out.join = Math.abs(late.t0 - 1400) < 1e-6 && late.heard <= run / 1000 + 1e-6 && late.s === s1 && !late.wait && soon.t0 === 1000 && !soon.wait;
       out.title = /^Stack pool — level \d · \d+ shots left · 0 of \d+ down · par \d+/.test(D.titleOf(D.gameAt(D.LIVE.c, D.LIVE.r)));
       return out;
     });
     const gK = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim, wait: !!(g.anim && g.anim.wait), up: g.balls.filter(b => !b.sunk && b.y > 0).length, left: g.nine.left } : null; });
     const k0 = await gK(); await page.keyboard.press('Space'); await drawn(page, 300); const k1 = await gK(); let k2 = k1;
     for (let k = 0; k < 60 && k2.anim; k++){ await drawn(page, 500); k2 = await gK(); }
-    const ok = sk && sk.app && sk.shapes === '8,0,19,135' && sk.miss && sk.down === '11111111' && sk.same && sk.spurt > 0.5 && sk.spurt < 1.4 && sk.prev && sk.flat && sk.back && sk.stands && sk.worker && sk.title
+    const ok = sk && sk.app && sk.shapes === '8,0,19,135' && sk.miss && sk.down === '11111111' && sk.same && sk.spurt > 0.5 && sk.spurt < 1.4 && sk.spread > 0.5 && sk.spread < 1.5 && sk.prev && sk.flat && sk.back && sk.stands && sk.worker && sk.join && sk.title
       && k0 && k0.up > 10 && k1.shots === 1 && !k2.anim && k2.up === 0 && k2.left >= 9;
     if (!ok) failures.push('[stackpool] ' + JSON.stringify({ sk, k0, k1, k2 }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} stack pool: eight shapes at five levels stand clear (${sk && sk.shapes}), a miss leaves the rack standing, each break brings all of it down, the same twice and on a worker, no spurt as they land (${sk && sk.spurt && sk.spurt.toFixed(2)}), the preview the flight's own start, a flat table the engine's to the bit, a ball off the table back, the real Space breaks it`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} stack pool: eight shapes at five levels stand clear (${sk && sk.shapes}), a miss leaves the rack standing, each break brings all of it down, the same twice and on a worker, no spurt as they land (${sk && sk.spurt && sk.spurt.toFixed(2)}) nor as they come down (${sk && sk.spread && sk.spread.toFixed(2)}), the preview the flight's own start and a late flight going on from it, a flat table the engine's to the bit, a ball off the table back, the real Space breaks it`);
   }
 
   // DOMINO CHAINS (Dec 5: built in wander as play-chain.html, then "I never want games in wander" and "Yes" to building it here): a board made

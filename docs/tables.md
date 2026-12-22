@@ -2885,14 +2885,13 @@ Asked which way to read it (the rack a shape, the break throwing the balls up in
   a touch slower than the engine's `BOUNCE`, the grip the engine's `gripOf`; the cloth, the cushions, the pockets and the fall are its `own`. With
   every ball down it is the engine's tick, and a shot with none up is its `simulate`, to the bit.
 - **A rack stands until it is touched** (`held`). This is the game's, not the physics': most of these shapes would not stand by themselves.
-- **One speed all through** (it was slowed while it fell, until the note below): the rack comes down in about half a second, as on a real table.
+- **One speed all through** (it was slowed while it fell) and **a gentler fall** (`STK_G`): the two notes below.
 - **A ball on the rail's wood** bounces and rolls on off the table; off the table it comes back to the nearest free place round the foot spot, the
   white round the head spot (`stkRespot`), since crowd pool's line of forty places can be full.
 - **The strike does not wait** (`shoot`, `g.anim.wait`): the preview has the white's way to the rack, shown at once, and the whole flight comes from a
   worker and takes its place. While balls are up the aim shows that way alone (`prev` on the entry, `stkPrev`).
-- **The rules** are crowd pool's (`crFinish`, `crTitle`, `crPlanGen`), what differs by kind in `CR_SPEC`: 12, 12, 11, 11, 10 shots; par 0.6, 0.58, 0.57,
-  0.57, 0.56 of the rack, what the computer's steady hand sank (`crAuto`, all eight shapes a level: 59%, 58%, 58%, 56% at levels 2–5; level 1 not
-  measured).
+- **The rules** are crowd pool's (`crFinish`, `crTitle`, `crPlanGen`), what differs by kind in `CR_SPEC`: 12, 12, 11, 11, 10 shots; par 0.51, 0.51, 0.47,
+  0.52, 0.46 of the rack, what the computer's steady hand sank (`crAuto`, all eight shapes a level, measured again with the gentler fall).
 - **Measured** (in Node, each shape at levels 1, 3 and 5): a break takes 50 to 220 ms to fly; from one picture to the next the balls' energy never
   rose; a hard hit can press two balls into each other for a moment, up to 43% of a radius at worst; no ball left lying on another at the end.
 - **Checked** (part 5, "stack pool"): what the check's own comment lists. Looked at in a headless browser: all eight shapes, a break and what it
@@ -2912,3 +2911,19 @@ step back up looked like the balls being pushed. The slowing is taken out: one s
   fifth of a second into the fall): the most it rose was 1.8 to 2.1 times before, 0.93 to 1.15 now. Every ball ends where it did, to the bit, so the
   pars stand. The last ball is down 0.5 to 0.8 s after the strike (1.2 to 2.0 before) and a break is over in 4 to 6 s.
 - **Checked** (part 5, "stack pool"): the same measure on one break, under 1.4.
+
+### Stack pool: the heap comes down gently (Dec 22)
+
+"It looks unnatural,  the balls seem to increase speed as they down." With the slowing gone (the note above) it was the fall itself. No ball was pushed
+(none gains speed as it lands, the energy only falls), but at a real table's pull the heap's height turns into speed across the cloth: the balls left the
+break at 2 to 6 across the cloth on average and were at 6 to 11 a quarter of a second later, while still coming down.
+- **A quarter of the pull** (`STK_G`), for the balls while any is up; the cloth's grip, the cushions and the flat table are as they were. Tried: 1, 0.5, 0.25
+  and 0.15 of the pull, restitution 0.9 and 0.5, and four times the grip between balls; the deader knocks alone hardly helped. This is the game's, not a
+  real table's.
+- **Measured** (level 3, the balls' mean speed across the cloth, just after the hit and at its most after): 2.4 to 3.8, 3.4 to 3.6, 3.6 to 5.0, 3.7 to 5.1,
+  4.3 to 4.4, 4.2 to 5.5, 5.5 to 6.7, and the spiral, the tallest, 1.8 to 4.0 (it was 2.8 to 7.1, 3.5 to 6.7, 3.7 to 8.9, 3.9 to 10.6, 4.1 to 5.9, 4.3 to
+  9.4, 5.7 to 10.6, 1.8 to 10.0). The last ball is down 1.0 to 2.1 s after the strike, at levels 1, 3 and 5; none is left on another.
+- **The pars**, since a gentler break sinks fewer: 51%, 51%, 47%, 52%, 46% at levels 1–5 (level 1 on Easy, the only place it comes).
+- **A late flight no longer skips** (`stkLand`): when the worker was still flying the break as the white reached the rack, the picture was held and then
+  joined the fall as far on as it had waited. It goes on from the picture held. The hold itself is still there on a slow device.
+- **Checked** (part 5, "stack pool"): the cube's spread under 1.5 times the break's own, and the late flight's clock.

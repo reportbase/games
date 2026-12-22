@@ -61678,7 +61678,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const crNew = () => ({ turn: 0, hand: false, fouls: [0, 0], left: 0, sank: 0, over: 0, stars: 0, said: '', plan: null, thinkAt: 0, planAt: 0 });
   // (crowd pool's rules serve stack pool too, Dec 22: what differs, by the game's kind)
   const CR_SPEC = { crowd: { name: 'Crowd pool', shots: CROWD_SHOTS, par: CROWD_PAR, respot: B => respot(B) },
-                    stack: { name: 'Stack pool', shots: [12, 12, 11, 11, 10], par: [0.6, 0.58, 0.57, 0.57, 0.56], respot: B => stkRespot(B) } };   // (stack pool's par measured the same way, crAuto on all eight shapes a level: 59%, 58%, 58%, 56% at levels 2–5; level 1 not measured)
+                    stack: { name: 'Stack pool', shots: [12, 12, 11, 11, 10], par: [0.51, 0.51, 0.47, 0.52, 0.46], respot: B => stkRespot(B) } };   // (stack pool's par measured the same way, crAuto on all eight shapes a level, again on Dec 22 when the heap's fall was made gentler, `STK_G`)
   const crSpec = g => CR_SPEC[g.nine.kind] || CR_SPEC.crowd;
   const crKey = g => kindOf(g).best + g.idx + '@' + g.lv;
   const crPar = g => Math.round(crSpec(g).par[crLv(g) - 1] * crTotal(g));
@@ -61745,7 +61745,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        and how small they are (`STK_BR`, 0.8 of a pool ball across down to 0.62; their weight as their size cubed, the same stuff as the white).
      - THE FLIGHT (`simStk`, ON THE WORKERS TOO). Wander's engine is a table's: a ball off the cloth falls and bounces but cannot lie on another.
        So while any ball is up, the balls' touches are worked out here, together: every pair that touches (`stkTouch`), its push and the cloth's
-       under it found by going round them all STK_IT times until they agree (`stkSolve`), then the balls' grip, the engine's own (`gripOf`). The
+       under it found by going round them all STK_IT times until they agree (`stkSolve`; the pull a quarter of a table's, `STK_G`), then the balls' grip, the engine's own (`gripOf`). The
        rest of the step is the engine's (`own`: the cloth, the cushions, the pockets, the fall), with the cloth gripping a ball by the weight
        lying on it. Once every ball is down the table is the engine's alone, and a shot with none up is its `simulate`, to the bit.
      - A RACK STANDS UNTIL IT IS TOUCHED (`held`): polished balls would not stay in most of these shapes, or even in a pyramid without a frame round
@@ -61786,6 +61786,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // the break: the white at the shape's middle
   const stkAim = B => { const w = B.find(b => b.cue && !b.sunk), o = B.filter(b => b.held); if (!w || !o.length) return crAim(B);
     return Math.atan2(o.reduce((s, b) => s + b.z, 0) / o.length - w.z, o.reduce((s, b) => s + b.x, 0) / o.length - w.x); };
+  // the whole flight come for a shot whose preview is showing: the clock is put back by as long as the last picture was held, or the fall would be
+  // joined part way down, a lurch as long as the wait
+  function stkLand(an, s, at){ const end = an.t0 + (an.s.frames.length - 1) / 60 * 1000; if (at > end){ an.t0 += at - end; an.heard = Math.min(an.heard, (at - an.t0) / 1000); } an.s = s; an.wait = false; }
   function stkRespot(balls){
     const put = (b, x0) => { let at = null, best = Infinity;
       for (let x = -LX / 2 + 0.5; x < LX / 2; x += 0.25) for (let z = -LZ / 2 + 0.5; z < LZ / 2; z += 0.25){ const d = (x - x0) ** 2 + z * z; if (d < best && free(balls, x, z, b)){ best = d; at = [x, z]; } }
@@ -61795,10 +61798,12 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   // >>> ON THE WORKERS TOO
   // stack pool's flight (STACK POOL, below): the pool engine with balls that lie on one another
-  const STK_IT = 10, STK_SLOP = 0.004, STK_E = 0.9;
+  // (STK_G: the heap comes down at a quarter of the pull. At a real table's the height of it turned into speed across the cloth, two and three times
+  //  what the break had given the balls, and it looked wrong: Dec 22, "It looks unnatural,  the balls seem to increase speed as they down.")
+  const STK_IT = 10, STK_SLOP = 0.004, STK_E = 0.9, STK_G = 0.25 * G;
   // the solver's step on every contact found: `C` the contacts, each ball's motion (and the table under it) made to agree
   function stkSolve(B, C, h){
-    for (const b of B){ if (b.sunk) continue; b.vy = (b.vy || 0) - G * h; b.jf = 0; b.fl = b.y <= 0 && b.vy <= 0; }
+    for (const b of B){ if (b.sunk) continue; b.vy = (b.vy || 0) - STK_G * h; b.jf = 0; b.fl = b.y <= 0 && b.vy <= 0; }
     for (const c of C){ const a = c.a, b = c.b, n = c.n;
       const vn = (b.vx - a.vx) * n[0] + (b.vy - a.vy) * n[1] + (b.vz - a.vz) * n[2];
       c.vn = vn; c.want = vn < -BOUNCE ? -STK_E * vn : 0; c.J = 0; c.im = 1 / (1 / a.m + 1 / b.m); }
@@ -61820,7 +61825,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       a.vx += fx / a.m; a.vy += fy / a.m; a.vz += fz / a.m; b.vx -= fx / b.m; b.vy -= fy / b.m; b.vz -= fz / b.m;
       const tx = n[1] * fz - n[2] * fy, ty = n[2] * fx - n[0] * fz, tz = n[0] * fy - n[1] * fx, ka = 2.5 / (a.m * a.r), kb = 2.5 / (b.m * b.r);
       a.wx += ka * tx; a.wy += ka * ty; a.wz += ka * tz; b.wx += kb * tx; b.wy += kb * ty; b.wz += kb * tz; }
-    for (const b of B) if (b.fl && !b.sunk && b.vy < G * h) b.vy = 0;   // (on the cloth, and not thrown off it)
+    for (const b of B) if (b.fl && !b.sunk && b.vy < STK_G * h) b.vy = 0;   // (on the cloth, and not thrown off it)
   }
   // every pair that touches or will within the step (two on the cloth as the engine reads them, flat; else centre to centre in the air)
   function stkTouch(B, h, out){
@@ -62783,9 +62788,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (!g || g.anim || g.rp || (g.nine && g.nine.rt)) return false;
     /* (Dec 22, stack pool: a hundred balls coming down take a fifth of a second to fly here, more on a phone, and the page stood still at the strike.
        The preview already has the white's way to the ball it meets, so that is shown at once and the whole flight, which begins with the same
-       pictures, is asked of another core and put in its place when it comes; `wait` holds the last picture until then.) */
+       pictures, is asked of another core and put in its place when it comes; `wait` holds the last picture until then, and the flight goes on from that picture, `stkLand`.) */
     const shot = shotOf(g), m0 = g.nine && kindOf(g), far = m0 && m0.prev && stkUp(g.balls), id = {};
-    const ask = far && simAsk([g.balls, ...shot], sm => { const an = g.anim; if (an && an.id === id){ an.s = sm || simM(g.balls, ...shot); an.wait = false; } }, m0.wsim(g.balls).fn);
+    const ask = far && simAsk([g.balls, ...shot], sm => { const an = g.anim; if (an && an.id === id) stkLand(an, sm || simM(g.balls, ...shot), performance.now()); }, m0.wsim(g.balls).fn);
     const s = ask ? m0.prev(g.balls, ...shot) : simM(g.balls, ...shot); if (!s) return false;
     if (g.nine) (g.log || (g.log = [])).push({ balls: g.balls.map(b => ({ ...b })), shot, turn: g.nine.turn, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: { ...g.tip }, chalk: g.chalk } });
     g.history.push({ balls: g.balls.map(b => ({ ...b })), potted: g.potted, shots: g.shots, rot: g.rot.slice() });
@@ -64207,7 +64212,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       const cols = ['#e8c12a', '#2a5fc8', '#c8312b', '#6a2bb0', '#e07a1f', '#1f8a3a', '#7a1f1f', '#111111'];
       let k = 0; for (let row = 0; row < 5; row++) for (let j = 0; j < 5 - row; j++) dot(ctx, sz * (0.6 + (j - (4 - row) / 2) * 0.095), sz * (0.66 - row * 0.082), sz * 0.05, cols[(k++ * 5) % cols.length]);
       dot(ctx, sz * 0.2, sz * 0.64, sz * 0.05, '#f2f0ea'); },
-    debug: { rackStk, simStk, simulate, strikeOf, stkPlaces, stkPrev, stkRespot, stkAim, stkUp, STK_SHAPES, STK_BR, CR_SPEC, crFinish, crPlanGen, crAuto, crTitle, crPar, crLeft, crowdView, CR_VIEW, SIM_N } });
+    debug: { rackStk, stkLand, simStk, simulate, strikeOf, stkPlaces, stkPrev, stkRespot, stkAim, stkUp, STK_SHAPES, STK_BR, CR_SPEC, crFinish, crPlanGen, crAuto, crTitle, crPar, crLeft, crowdView, CR_VIEW, SIM_N } });
   app.chain = matchApp(MATCH.chain, { name: 'Domino chains', hint: 'drag the tray\'s balls onto the cloth, then one shot sets off every ball, the gold into the ringed pocket',
     level: 'How long the chain is, how many of its balls you place and how many reds stand in the way; a step harder farther out.', again: 'Start this board again', againTip: 'The tray full again, the tries at nothing.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
