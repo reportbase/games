@@ -1980,6 +1980,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const sp = await page.evaluate(() => { const D = window.getFieldApp()._debug, W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), L = window.LAB;
       const P = (x, z) => { const pv = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(x)) * bW * (L.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(z)) * bW * (L.cellH || 1)).project(W.camera); return [(pv.x + 1) / 2 * innerWidth, (1 - pv.y) / 2 * innerHeight]; };
       return { a: P(0, 0), b: P(-3, 0) }; });
+    // (the board played here is the first, a puzzle since Dec 6, and its title says so)
     const s0 = await gS();
     await page.mouse.move(sp.a[0], sp.a[1]); await page.mouse.down(); await page.mouse.up(); await drawn(page, 600);   // (a press let go where it was)
     const sTap = await gS();
@@ -1996,7 +1997,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       return [!!R, R && R.S.kind, !!V && V.pos.filter(Boolean).length > 3, !!TH && TH.length >= 1 && way > 5, !V || V.slPath == null || Array.isArray(V.slPath), tw.length > 5].join(); });
     const ok = sl && sl.app && sl.rack === 'true,true,true,true' && sl.bend && sl.orbit && sl.auto === 'true,true,true' && sl.gain && sl.trueOrbit === 'true,true,true' && /^(true:true ?)+$/.test(sl.puz) && s0 && s0.throws === 0 && sTap && sTap.throws === 0
       && sAim && sAim.aim && sAim.aim[0] > 3 && Math.abs(sAim.aim[1]) < 0.5 * sAim.aim[0] && sAim.path > 5 && sAim.cue && Math.abs(sAim.cue.ang - Math.atan2(sAim.aim[1], sAim.aim[0])) < 1e-9 && sAim.cue.power > 10 && sThr && sThr.throws === 1
-      && sNext && sNext.tee >= 0 && sNext.tee !== s0.tee && sNext.rolling && sNext.onBoard >= 1 && /^Slingshot — level \d · \d+ of \d+ holes filled · 1 throws/.test(sNext.title) && srec === 'true,sling,true,true,true,true';
+      && sNext && sNext.tee >= 0 && sNext.tee !== s0.tee && sNext.rolling && sNext.onBoard >= 1 && /^Slingshot puzzle 1 of 9: [^·]+ · \d+ of \d+ holes filled · 1 throws/.test(sNext.title) && srec === 'true,sling,true,true,true,true';
     if (!ok) failures.push('[slingshot] ' + JSON.stringify({ sl, s0, sTap, sAim, sThr, sNext, srec }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} slingshot: the rack on the tee and in the tray, a throw past a well bent and a slow one carried round it, the steady hand fills every hole at levels 1, 3, 5, a press let go throws nothing, a real drag aims along the cue (turned by a third of the finger's turn about the ball, as the pool games') with its way dotted and the cue behind the ball along it, and letting go throws, the next ball onto the tee while the first still rolls (quick shots), a board no one plays is a recording showing each throw's way and its true orbit; the true orbit on its circle while the ball spirals in; every puzzle solved by its kept throws, and not with the wells taken away (${sl && sl.puz})`);
   }
