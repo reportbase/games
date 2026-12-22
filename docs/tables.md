@@ -2976,6 +2976,40 @@ of `MATCH` ('weak') after stack pool, so the game Tom likes stays as it was: its
   Not played on a phone.
 - After a change to `wkPlan`, `wkSolve`, `wkFall` or the pool engine, `node tools/bake-weak.mjs --check` plays every layout again; without `--check` it makes new ones.
 
+### Burst pool: a ball is a hundred motions that cancel (Dec 22)
+
+"read the wander read write paper.    seems like each pool ball could be treated as cancelled relation space, say 100 relations that cancel each other out."
+Tried first (in Node): a ball made of parts spread evenly behaves as the engine's solid ball over 2,000 hits, the same to rounding, and what its parts do
+among themselves stays hidden as long as it sums to nothing. So as long as it holds, a cancelled ball is just a ball; the game is in undoing it. "yes,
+let's use the pool balls to explore the ideas of the paper". A game of its own, `BURST_APP` (`TRICK_APP.burst`), id `burstpool`, an entry of `MATCH` ('burst') on
+three-cushion's pocketless table.
+- **A ball** is `BST_N` (100) parts, fifty pairs of opposite ways even in turn (`bstWays`), so they add to nothing, exactly.
+- **It opens** (`simBurst`, ON THE WORKERS TOO) when one touch changes its speed by more than `BST_JOLT` (18; a full hit at the bar's half does, a soft one does not)
+  or when it has taken in `BST_FULL` (20) parts. The parts leave at `BST_C` (40) with the ball's own motion added: evenly from a ball at rest, more of them ahead
+  from one struck hard. A part goes through other parts to the first ball in its way, which takes in its weight and motion, or to a cushion.
+- **A ball grows** by what it takes in (`bstR`, up to 6% wider). It has to: the engine takes a ball's weight from its size, and without it the total motion was off by up to 6%.
+  Gold dots round a ball count the parts it holds, kept from shot to shot. The white gives up its own between shots and never opens.
+- **The chain**: a ball takes in 100·asin(r/d)/π of an open one's parts at rest, 17 touching, 11 with their middles one and a half balls apart, 5 at three. So one neighbour does not open a ball and
+  two do, and gathered past a certain closeness they all go together. Opening at 12 parts a single shot always emptied the table, at 30 almost never; at 20 it is
+  one or two at first, then an avalanche of 5 to 12 as the balls fill.
+- **The rules** (`bstFinish`): open every ball. 8 to 12 balls in one to four groups, farther apart by level (`BST_SHAPE`); 5, 6, 6, 6, 6 shots; par 2, 3, 3, 3, 3, three stars, one over
+  two, else one; none if some are left. Par is what the computer's hand needed (`bstPlanGen`, 5 to 12 boards a level): 2.0, 3.1, 2.8, 2.5 and 3.0 on average.
+- **Seen ahead**: the shot up to the first ball that opens, ringed gold if it will; what the parts go on to do is not shown.
+- **On the cushions** (`bstSeen`): each part that gets there is a dot, in its ball's colour, piled where it landed. The white dots are where the parts would have
+  piled had no ball stood in the way ("Curve" in the menu switches them). A shot's marks stay until the next.
+- **What of the paper is in it** (wander, papers/reads-and-writes.md), and what is not:
+  - *A thing is a write, and its faces may cancel* (§4, §13): the ball. That a ball is a hundred equal ways is the game's choice, not the paper's: how faces
+    aggregate is open there (R1671).
+  - *A read holds the relation space in K slots of equal weight* (§3), and its weight is 1/(1 + s²) (§1): the marks. Even ways onto a straight rail pile up as that
+    curve, and half of those headed for it land within one distance of the ball either side, a = b (the nexus, §2): 0.5 exactly, checked.
+  - *b = r/d read from where you stand* (§14): how many parts a neighbour takes in.
+  - *A kick makes nothing new, it passes something on* (§4, §14): the parts carry exactly what the ball had. On a table without cloth the total motion, parts and all,
+    is kept to a billionth at every step of forty shots, and the total weight likewise.
+  - All of it is ordinary mechanics; it shows the paper's ideas and is no test of them.
+- **Played at random** (in Node, 2,825 shots on boards of every level at powers 5 to 60, some with a raised cue): no ball off its place, none full and still shut, none different the second time.
+  A flight takes 6 ms in the page here, the preview 4: which balls touch is only asked once two could have met.
+- **Checked** (part 5, "burst pool"): what the check's own comment lists. Looked at in a headless browser at a phone's size. Not played on a phone, its sound not listened to.
+
 ### A ball falls into its pocket (Dec 22)
 
 "The animation for balls falling in pockets is unnatural.  Its like they are falling in a drain and the balls get tiny." The drop of Nov 28 slid a potted
