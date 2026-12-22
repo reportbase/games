@@ -5,7 +5,9 @@ Stockfish with a Claude coach, checkers, Go, Tetris, Pac-Man, Sokoban, …), ser
 by GitHub Pages at https://reportbase.github.io/games/. The owner works through
 Claude Code: changes go on a branch, as a PR. **Merge it when the edits are done** (Nov 22: "Auto merge when
 done with edits"): open the PR and squash-merge it without asking, then say what was merged and what was and
-was not tested; until then the owner merged. Merging to `main` publishes.
+was not tested; until then the owner merged. Merging to `main` publishes. `.claude/settings.json` allows
+the two commands for it without a prompt (Dec 22: "Add the merge rule"), each run by itself and written as there: `gh api -X POST
+repos/reportbase/games/pulls/N/ccr/ready_for_review …`, then `gh api -X PUT repos/reportbase/games/pulls/N/merge …`.
 
 This file holds the rules: what each file is, how the page is put together, what every game
 follows, how to test. The dated notes of what was built and why (the owner's words, the names to

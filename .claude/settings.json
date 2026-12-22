@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api -X POST repos/reportbase/games/pulls/*/ccr/ready_for_review *)",
+      "Bash(gh api -X PUT repos/reportbase/games/pulls/*/merge *)"
+    ]
+  }
+}
