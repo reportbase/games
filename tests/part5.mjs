@@ -1770,6 +1770,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
   // built up off the cloth. Every shape at every level stands clear of itself with its foot on the cloth; a shot that misses leaves it standing; the
   // break brings it all down, no energy won on the way, the same twice over and the same on a worker; with every ball down a shot is the engine's own
   // to the bit; a ball off the table comes back to a free place; a board no one plays breaks its shape; the real Space breaks it here.
+  // The balls never spurt once the rack is falling (Dec 22: "It unnaturally accelerates ball speed after all balls on the table").
   {
     current = 'stackpool';
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'stackpool')));
@@ -1785,6 +1786,9 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const B = D.rackStk(idxOf(1, 3)), miss = D.simStk(B, ...shot(Math.PI / 2, 20)); out.miss = miss.final.every((b, i) => b.cue || (b.x === B[i].x && b.y === B[i].y && b.z === B[i].z));
       out.down = D.STK_SHAPES.map((_, k) => { const C = D.rackStk(idxOf(k, 3)), s = D.simStk(C, ...shot(D.stkAim(C), 52)), top = Math.max(...s.heights[0]); return +(s.final.every(b => b.sunk || b.y === 0) && Math.max(...s.heights.map(h => Math.max(...h))) < top + 1.5); }).join('');
       const s1 = D.simStk(B, ...shot(D.stkAim(B), 52)), s2 = D.simStk(B, ...shot(D.stkAim(B), 52)); out.same = fin(s1) === fin(s2) && s1.frames.length === s2.frames.length;
+      // (the balls' mean speed as pictured, four pictures after against the four before, from a fifth of a second into the fall: it doubled when the fall was shown slowed)
+      const mean = k => { const a = s1.frames[k - 1], b = s1.frames[k]; let v = 0, c = 0; s1.heights[k].forEach((y, i) => { if (isNaN(a[2 * i]) || isNaN(b[2 * i])) return; v += Math.hypot(b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1], y - s1.heights[k - 1][i]); c++; }); return c ? v / c * 60 : 0; };
+      out.spurt = 0; for (let k = s1.heights.findIndex(h => h.some((y, i) => Math.abs(y - s1.heights[0][i]) > 1e-6)) + 12; k + 4 < s1.frames.length; k++){ let a = 0, b = 0; for (let j = 0; j < 4; j++){ a += mean(k - 1 - j); b += mean(k + 1 + j); } if (a > 4) out.spurt = Math.max(out.spurt, b / a); }
       const pv = D.stkPrev(B, ...shot(D.stkAim(B), 52)); out.prev = !!pv.first && pv.frames.length < 30 && pv.frames.every((f, i) => f[0] === s1.frames[i][0]);
       const flat = s1.final.map(b => ({ ...b })); D.stkRespot(flat); const F = flat.filter(b => !b.sunk); out.flat = fin(D.simStk(flat, ...shot(0.3, 30))) === fin(D.simulate(flat, ...shot(0.3, 30)));
       const off = flat.find(b => !b.cue && !b.sunk); off.sunk = off.off = true; off.x = 40; D.stkRespot(flat); out.back = !off.sunk && flat.every(b => b === off || b.sunk || Math.hypot(b.x - off.x, b.z - off.z) >= b.r + off.r - 1e-9);
@@ -1797,10 +1801,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const gK = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim, wait: !!(g.anim && g.anim.wait), up: g.balls.filter(b => !b.sunk && b.y > 0).length, left: g.nine.left } : null; });
     const k0 = await gK(); await page.keyboard.press('Space'); await drawn(page, 300); const k1 = await gK(); let k2 = k1;
     for (let k = 0; k < 60 && k2.anim; k++){ await drawn(page, 500); k2 = await gK(); }
-    const ok = sk && sk.app && sk.shapes === '8,0,19,135' && sk.miss && sk.down === '11111111' && sk.same && sk.prev && sk.flat && sk.back && sk.stands && sk.worker && sk.title
+    const ok = sk && sk.app && sk.shapes === '8,0,19,135' && sk.miss && sk.down === '11111111' && sk.same && sk.spurt > 0.5 && sk.spurt < 1.4 && sk.prev && sk.flat && sk.back && sk.stands && sk.worker && sk.title
       && k0 && k0.up > 10 && k1.shots === 1 && !k2.anim && k2.up === 0 && k2.left >= 9;
     if (!ok) failures.push('[stackpool] ' + JSON.stringify({ sk, k0, k1, k2 }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} stack pool: eight shapes at five levels stand clear (${sk && sk.shapes}), a miss leaves the rack standing, each break brings all of it down, the same twice and on a worker, the preview the flight's own start, a flat table the engine's to the bit, a ball off the table back, the real Space breaks it`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} stack pool: eight shapes at five levels stand clear (${sk && sk.shapes}), a miss leaves the rack standing, each break brings all of it down, the same twice and on a worker, no spurt as they land (${sk && sk.spurt && sk.spurt.toFixed(2)}), the preview the flight's own start, a flat table the engine's to the bit, a ball off the table back, the real Space breaks it`);
   }
 
   // DOMINO CHAINS (Dec 5: built in wander as play-chain.html, then "I never want games in wander" and "Yes" to building it here): a board made
