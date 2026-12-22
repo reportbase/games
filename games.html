@@ -61678,7 +61678,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const crNew = () => ({ turn: 0, hand: false, fouls: [0, 0], left: 0, sank: 0, over: 0, stars: 0, said: '', plan: null, thinkAt: 0, planAt: 0 });
   // (crowd pool's rules serve stack pool too, Dec 22: what differs, by the game's kind)
   const CR_SPEC = { crowd: { name: 'Crowd pool', shots: CROWD_SHOTS, par: CROWD_PAR, respot: B => respot(B) },
-                    stack: { name: 'Stack pool', shots: [12, 12, 11, 11, 10], par: [0.51, 0.51, 0.47, 0.52, 0.46], respot: B => stkRespot(B) } };   // (stack pool's par measured the same way, crAuto on all eight shapes a level, again on Dec 22 when the heap's fall was made gentler, `STK_G`)
+                    stack: { name: 'Stack pool', shots: [12, 12, 11, 11, 10], par: [0.56, 0.48, 0.51, 0.47, 0.5], respot: B => stkRespot(B) } };   // (stack pool's par measured the same way, crAuto on all eight shapes a level, again on Dec 22 as the heap's fall was changed, `stkPull`)
   const crSpec = g => CR_SPEC[g.nine.kind] || CR_SPEC.crowd;
   const crKey = g => kindOf(g).best + g.idx + '@' + g.lv;
   const crPar = g => Math.round(crSpec(g).par[crLv(g) - 1] * crTotal(g));
@@ -61745,7 +61745,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        and how small they are (`STK_BR`, 0.8 of a pool ball across down to 0.62; their weight as their size cubed, the same stuff as the white).
      - THE FLIGHT (`simStk`, ON THE WORKERS TOO). Wander's engine is a table's: a ball off the cloth falls and bounces but cannot lie on another.
        So while any ball is up, the balls' touches are worked out here, together: every pair that touches (`stkTouch`), its push and the cloth's
-       under it found by going round them all STK_IT times until they agree (`stkSolve`; the pull a quarter of a table's, `STK_G`), then the balls' grip, the engine's own (`gripOf`). The
+       under it found by going round them all STK_IT times until they agree (`stkSolve`; the pull gentler than a table's, `stkPull`), then the balls' grip, the engine's own (`gripOf`). The
        rest of the step is the engine's (`own`: the cloth, the cushions, the pockets, the fall), with the cloth gripping a ball by the weight
        lying on it. Once every ball is down the table is the engine's alone, and a shot with none up is its `simulate`, to the bit.
      - A RACK STANDS UNTIL IT IS TOUCHED (`held`): polished balls would not stay in most of these shapes, or even in a pyramid without a frame round
@@ -61799,11 +61799,15 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // >>> ON THE WORKERS TOO
   // stack pool's flight (STACK POOL, below): the pool engine with balls that lie on one another
   // (STK_G: the heap comes down at a quarter of the pull. At a real table's the height of it turned into speed across the cloth, two and three times
-  //  what the break had given the balls, and it looked wrong: Dec 22, "It looks unnatural,  the balls seem to increase speed as they down.")
-  const STK_IT = 10, STK_SLOP = 0.004, STK_E = 0.9, STK_G = 0.25 * G;
+  //  what the break had given the balls, and it looked wrong: Dec 22, "It looks unnatural,  the balls seem to increase speed as they down." At a
+  //  quarter a hard break threw the whole heap off the cloth and it hung there: "At high power setting, the break is unnatural." So the pull grows
+  //  with the white's speed as it meets the rack, past half the bar's (STK_V): about half a table's at full power. Its square was tried, which plays the
+  //  half-power break faster, but the balls then spread as fast as at a real table's pull)
+  const STK_IT = 10, STK_SLOP = 0.004, STK_E = 0.9, STK_G = 0.25 * G, STK_V = 31;
+  const stkPull = v => Math.min(G, STK_G * Math.max(1, v / STK_V));
   // the solver's step on every contact found: `C` the contacts, each ball's motion (and the table under it) made to agree
-  function stkSolve(B, C, h){
-    for (const b of B){ if (b.sunk) continue; b.vy = (b.vy || 0) - STK_G * h; b.jf = 0; b.fl = b.y <= 0 && b.vy <= 0; }
+  function stkSolve(B, C, h, pull){
+    for (const b of B){ if (b.sunk) continue; b.vy = (b.vy || 0) - pull * h; b.jf = 0; b.fl = b.y <= 0 && b.vy <= 0; }
     for (const c of C){ const a = c.a, b = c.b, n = c.n;
       const vn = (b.vx - a.vx) * n[0] + (b.vy - a.vy) * n[1] + (b.vz - a.vz) * n[2];
       c.vn = vn; c.want = vn < -BOUNCE ? -STK_E * vn : 0; c.J = 0; c.im = 1 / (1 / a.m + 1 / b.m); }
@@ -61825,7 +61829,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       a.vx += fx / a.m; a.vy += fy / a.m; a.vz += fz / a.m; b.vx -= fx / b.m; b.vy -= fy / b.m; b.vz -= fz / b.m;
       const tx = n[1] * fz - n[2] * fy, ty = n[2] * fx - n[0] * fz, tz = n[0] * fy - n[1] * fx, ka = 2.5 / (a.m * a.r), kb = 2.5 / (b.m * b.r);
       a.wx += ka * tx; a.wy += ka * ty; a.wz += ka * tz; b.wx += kb * tx; b.wy += kb * ty; b.wz += kb * tz; }
-    for (const b of B) if (b.fl && !b.sunk && b.vy < STK_G * h) b.vy = 0;   // (on the cloth, and not thrown off it)
+    for (const b of B) if (b.fl && !b.sunk && b.vy < pull * h) b.vy = 0;   // (on the cloth, and not thrown off it)
   }
   // every pair that touches or will within the step (two on the cloth as the engine reads them, flat; else centre to centre in the air)
   function stkTouch(B, h, out){
@@ -61850,7 +61854,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const onSink = (b, k) => sunk.push({ n: b.n, pocket: k, t }), onRail = b => { cushions.push({ n: b.n, t, w: Math.hypot(b.vx, b.vz) }); if (b.cue && !first) rails++; };
     const meets = (a, b) => { if (first || !(a.cue || b.cue)) return; const c = a.cue ? a : b, o = a.cue ? b : a; first = { n: o.n, rails, overlap: 1, cut: 0, slope: 0, ghost: [c.x, c.z] }; };
     const log = (A, Bb, ia, ib, ra) => { meets(A, Bb); contacts.push({ t: t - ra.tau, x: (A.x + Bb.x) / 2, z: (A.z + Bb.z) / 2, hv: ia.v + ib.v, hvC: ra.hvC, a: A.n, b: Bb.n, w: Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz), va: [0, 0], vb: [0, 0] }); };
-    let held = B.some(b => b.held), aloft = true; snap();
+    let held = B.some(b => b.held), aloft = true, pull = STK_G; snap();
     for (let f = 0; f < 60 * 45; f++){
       // (one speed from the strike to the last ball at rest, as every pool game here. The fall was shown slowed at first, and the balls seemed to
       //  spurt as it went back: Dec 22, "It unnaturally accelerates ball speed after all balls on the table")
@@ -61860,12 +61864,12 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
           const free = B.filter(b => !b.held); own(free, h, onSink, onRail); pairs(free, log);
           for (const a of free){ if (a.sunk || !held) continue; const o = B.find(b => b.held && (b.x - a.x) ** 2 + (a.y <= 0 && b.y <= 0 ? 0 : b.y + b.r - a.y - a.r) ** 2 + (b.z - a.z) ** 2 <= (a.r + b.r + STK_SLOP) ** 2);
             if (o){ held = false; meets(a, o); } }
-          if (!held) for (const b of B) delete b.held;
+          if (!held){ for (const b of B) delete b.held; pull = stkPull(Math.hypot(cue.vx, cue.vz)); }
           continue;
         }
         aloft = B.some(b => !b.sunk && (b.y > 0 || b.vy > 0));
         if (!aloft){ own(B, h, onSink, onRail); pairs(B, log); continue; }   // (all down: the engine's tick)
-        stkTouch(B, h, C); stkSolve(B, C, h);
+        stkTouch(B, h, C); stkSolve(B, C, h, pull);
         let loud = null;
         for (const c of C) if (c.J > 0 && c.vn < -BOUNCE){ meets(c.a, c.b); (loud || (loud = [])).push(c); }
         if (loud) for (const c of loud.sort((p, q) => p.vn - q.vn).slice(0, 2)) contacts.push({ t, x: c.a.x + c.n[0] * c.a.r, z: c.a.z + c.n[2] * c.a.r, hv: 1, hvC: 1, a: c.a.n, b: c.b.n, w: -c.vn, va: [c.a.vx, c.a.vz], vb: [c.b.vx, c.b.vz] });
@@ -61873,12 +61877,18 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
           if (b.fl){ const more = b.jf / (b.m * G) - h; if (more > 0) cloth(b, more); }   // the weight on it: the cloth grips it that much more
           if (b.y > 0 || b.vy > 0) b.vy += G * h;                                          // (`own` takes the fall's pull off again)
         }
+        // past the rail's line while up. Wholly past it, it is off the table; the engine's own rule asks the cushions, and at a pocket's mouth there is
+        // none, so a ball that flew over a side pocket went on out over nothing and was put back at the rail in one picture when it came low (Dec 22,
+        // "At high power setting, the break is unnatural."). Over a pocket's hole it goes down it; come down on the rail's wood, it bounces and rolls
+        // on outward. Before `own`, whose cushions would push a ball that sank to their height back in from wherever it is.
+        for (const b of B){ if (b.sunk || !(b.y > 0)) continue; const ox = Math.abs(b.x) - X0, oz = Math.abs(b.z) - Z0; if (ox <= 0 && oz <= 0) continue;
+          const low = b.y <= CUSH_H, lands = !low && b.y + (b.vy - G * h) * h <= CUSH_H, hole = HOLES.find(q => (b.x - q.c[0]) ** 2 + (b.z - q.c[1]) ** 2 < q.r * q.r);
+          if (hole){ if (low || lands){ b.sunk = true; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; onSink(b, hole.name); } continue; }
+          if (Math.max(ox, oz) > b.r){ b.sunk = b.off = true; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; onSink(b, -1); continue; }
+          if (lands){ b.y = CUSH_H + 1e-6; b.vy = Math.max(0.4 * Math.abs(b.vy), G * h); if (ox > oz) b.vx = Math.sign(b.x) * Math.max(2, Math.abs(b.vx)); else b.vz = Math.sign(b.z) * Math.max(2, Math.abs(b.vz)); } }
         own(B, h, onSink, onRail);
         for (const c of C) if (c.pen > STK_SLOP){ const a = c.a, b = c.b, k = 0.3 * (c.pen - STK_SLOP) / (1 / a.m + 1 / b.m), nx = c.n[0] * k, ny = c.n[1] * k, nz = c.n[2] * k; if (a.sunk || b.sunk) continue;
           a.x -= nx / a.m; a.z -= nz / a.m; b.x += nx / b.m; b.z += nz / b.m; if (a.y > 0) a.y = Math.max(0, a.y - ny / a.m); if (b.y > 0) b.y = Math.max(0, b.y + ny / b.m); }
-        // come down on the rail's wood: it bounces there and rolls on outward, off the table
-        for (const b of B) if (!b.sunk && b.y > 0 && b.y <= CUSH_H && b.vy < 0){ const ox = Math.abs(b.x) - X0, oz = Math.abs(b.z) - Z0; if (ox <= 0 && oz <= 0) continue;
-          b.y = CUSH_H + 1e-6; b.vy = -0.4 * b.vy; if (ox > oz) b.vx = Math.sign(b.x) * Math.max(2, Math.abs(b.vx)); else b.vz = Math.sign(b.z) * Math.max(2, Math.abs(b.vz)); }
       }
       snap(); if (only && first) break;
       let v = 0; for (const b of B) if (!b.sunk) v = Math.max(v, Math.abs(b.vx) + Math.abs(b.vz) + (b.y > 0 ? Math.abs(b.vy) : 0) + (b.y > 0 ? 0 : Math.abs(slipOf(b)[0]) + Math.abs(slipOf(b)[1])));
@@ -62095,7 +62105,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // (and the tray's balls put where the board was made: the solution's table)
   function chnSolved(g){ const L = chnSoon(g.idx, g.lv); if (!L) return false;
     for (const b of g.balls) if (b.mov){ const o = L.B.find(q => q.n === b.n); Object.assign(b, { x: o.x, z: o.z, sunk: false, tray: false }); }
-    g.ang = L.sol.a; setPower(g, L.sol.p); setTip(g, 0, 0); g.elev = 0; g.dirty = true; return true; }
+    g.ang = L.sol.a; setPower(g, L.sol.p); g.lent = true; setTip(g, 0, 0); g.elev = 0; g.dirty = true; return true; }
   function chnTitle(g){
     const N = g.nine, b = BEST[chnKey(g)], t = g.balls.filter(q => q.tray).length;
     return 'Domino chains — level ' + g.lv + ' · ' + (N.over ? starStr(N.stars) + ' solved in ' + N.tries + (N.tries === 1 ? ' try' : ' tries') + ', tap to play again'
@@ -62714,7 +62724,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function fresh(c, r){
     const idx = boardIdx(c, r), free = FREEPLAY.has(gkey(c, r)), S = setupOf(idx, free, true); if (!S) return null;
     const cue = cueOf(S);
-    const g = { c, r, idx, lv: S.lv || 0, free, ch: S.ch, name: S.name, balls: S.B, start: S.B.map(b => ({ ...b })), total: S.B.length - 1, ...cue, chalk: true,
+    const g = { c, r, idx, lv: S.lv || 0, free, ch: S.ch, name: S.name, balls: S.B, start: S.B.map(b => ({ ...b })), total: S.B.length - 1, ...cue, power: POWER.v, chalk: true,
                 see: S.ch ? S.ch.see : 3, tries: 0, solvedIn: 0, lastWhy: null, potted: 0, shots: 0, history: [], anim: null, sim: null, dirty: true,
                 rot: S.B.map(b => rotStart(idx, b.n)), stage: 0 };
     g.rot0 = g.rot.slice();
@@ -62795,7 +62805,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (g.nine) (g.log || (g.log = [])).push({ balls: g.balls.map(b => ({ ...b })), shot, turn: g.nine.turn, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: { ...g.tip }, chalk: g.chalk } });
     g.history.push({ balls: g.balls.map(b => ({ ...b })), potted: g.potted, shots: g.shots, rot: g.rot.slice() });
     if (g.nine) g.nine.hand = false;
-    g.shots++; g.anim = { s, id, wait: !!ask, t0: performance.now(), speed: shot[1], heard: -1, rk: 0, rot0: g.rot.slice() }; try { ARCADE.audio(); } catch {}
+    g.lent = false; g.shots++; g.anim = { s, id, wait: !!ask, t0: performance.now(), speed: shot[1], heard: -1, rk: 0, rot0: g.rot.slice() }; try { ARCADE.audio(); } catch {}
     return true;
   }
   function finish(g){
@@ -62836,6 +62846,15 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     g.tip = l < 0.03 ? { x: 0, y: 0 } : { x: Math.round(fx * 100) / 100, y: Math.round(fy * 100) / 100 }; g.dirty = true; };
   const nudge = (g, deg) => { if (g.anim) return; g.ang += deg * D; g.dirty = true; };
   const setPower = (g, p) => { g.power = Math.max(2, Math.min(60, Math.round(p * 2) / 2)); g.dirty = true; };
+  /* THE POWER IS THE PLAYER'S (Dec 22: "The power bar resets when I move to a new board.  Only the player should be able to change it.   The default
+     power bar setting should be 50%."). One power for every board of every pool game (`POWER.v`, kept in localStorage `trickshots.power`; half the bar,
+     31, the first time), changed by the player alone: the bar, the row's − and +, the keys (`myPower`). A new board had come with its game's own
+     (52 for a break, 16 for bumper pool), and the computer's shot left its power on the bar. Now the computer strikes at its own and the player's is
+     back for the player's shot (`ownPower`, each frame the board waits for one). A solution the player asks to see sets the shot's power for
+     that one shot (`g.lent`). Until then the bar's last pull was kept (`PULL`, Nov 28) but no new board took it. */
+  const POWER_0 = 31, POWER = { v: (() => { const v = +ARCADE.load('trickshots.power', String(POWER_0)); return v >= 2 && v <= 60 ? v : POWER_0; })() };
+  const myPower = (g, p) => { setPower(g, p); g.lent = false; if (POWER.v !== g.power){ POWER.v = g.power; try { ARCADE.save('trickshots.power', String(POWER.v)); } catch {} } };
+  const ownPower = g => { if (g.power !== POWER.v && !g.lent && !g.anim && !g.rp && !(g.nine && (g.nine.turn || g.nine.rt))) setPower(g, POWER.v); };
   const setElev = (g, e) => { g.elev = Math.max(0, Math.min(80, Math.round(e))); g.dirty = true; };
   function aimAt(g, x, z){ const c = g.balls.find(b => b.cue && !b.sunk); if (!c || (x === c.x && z === c.z)) return; const a = Math.atan2(z - c.z, x - c.x); if (isFinite(a)){ g.ang = a; g.dirty = true; } }
   // the spins in the row's Spin tile, in turn (the round inset's places, as fx right and fy up in the white's half-width)
@@ -62880,6 +62899,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      the shot seen ahead (the preview, as far as `see` reaches). */
   function liveView(g){
     if (g.rp) return rpView(g);
+    ownPower(g);
     let pos = g.balls.map(b => b.sunk ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [b.x, b.z, b.ditch ? BWL_SINK : b.cup != null ? TT_SIT : b.y || 0]);   // (the tilt table: a ball in a hole sits in it, `cup`, Dec 6)   // (domino chains: a ball in the tray is drawn on the rail)   // (bowling: a ball in the ditch lies sunk in it)
     if (g.nine && g.nine.kind === 'avalanche') pos = pos.map((p, i) => p || avFallPos(g.balls[i], g.nine.t));   // (avalanche: a ball falling into its hole)
     if (g.nine && g.nine.rt) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, av: g.nine.kind === 'avalanche' ? { t: g.nine.t, flash: g.nine.flash || [], over: g.nine.over, started: g.nine.started } : null, dm: g.nine.kind === 'demolition' ? { C: g.nine.C, pend: g.nine.pend } : null, slPath: g.nine.sl ? slPreview(g) : null, slTrue: g.nine.sl ? slTruePath(g) : null, slCue: g.nine.sl ? slCueOf(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
@@ -63373,7 +63393,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (k.dim) return false;
     if (k.label === 'stroke') return shoot(g);
     if (k.label === 'left') nudge(g, -0.5); else if (k.label === 'right') nudge(g, 0.5);
-    else if (k.label === 'softer') setPower(g, g.power - 1); else if (k.label === 'harder') setPower(g, g.power + 1);
+    else if (k.label === 'softer') myPower(g, g.power - 1); else if (k.label === 'harder') myPower(g, g.power + 1);
     else if (k.label === 'spin') nextSpin(g);
     touch(); return true;
   }
@@ -63386,7 +63406,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     switch (i){
       case 0: return shoot(g);
       case 1: nudge(g, -0.1); break; case 2: nudge(g, 0.1); break;
-      case 3: setPower(g, g.power - 1); break; case 4: setPower(g, g.power + 1); break;
+      case 3: myPower(g, g.power - 1); break; case 4: myPower(g, g.power + 1); break;
       case 5: nextSpin(g); break;
       case 6: setElev(g, g.elev - 5); break; case 7: setElev(g, g.elev + 5); break;
       case 8: if (g.ch) return false; g.see = g.see === Infinity ? 0 : g.see >= 5 ? Infinity : g.see + 1; break;
@@ -63409,9 +63429,6 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      board framed, and while a shot plays (`ctlSync`, each frame from the framed board's viewOf). */
   // (shown only while the board played is CTL_PX across or more, and gone once it has not been drawn for CTL_GONE ms: 1.2 s, since
   //  on a slow machine a frame can take most of a second, and at 0.45 s the controls blinked out between frames, Oct 23)
-  /* THE PULL REMEMBERED (Nov 28: "Default pull is 50%.   Save last pull value.   Tapping board pulls default value."): the bar's last pull that shot
-     is kept (localStorage trickshots.pull; half the bar the first time) and the bar shows it while it rests; a tap on your table shoots at it. */
-  const PULL = { f: (() => { const v = +ARCADE.load('trickshots.pull', '0.5'); return isFinite(v) && v > 0.03 && v <= 1 ? v : 0.5; })() };
   const CTL = { el: null, tip: null, pull: null, fill: null, label: null, drawn: '', g: null, pulling: null, seen: 0 }, CTL_PX = 300, CTL_GONE = 1200;
   function ctlEnsure(){
     if (CTL.el || typeof document === 'undefined') return CTL.el;
@@ -63453,7 +63470,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const downs = new Set();
     addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; downs.add(e.pointerId); if (downs.size < 2) return;
       clearTimeout(HOLD_TM); const d = DRAG;
-      if (d && d.pull && !d.pull.done){ d.pull.done = true; CTL.pulling = null; CTL.pull.style.display = 'none'; CTL.fill.style.height = '0'; setPower(d.g, d.pull.was); }
+      if (d && d.pull && !d.pull.done){ d.pull.done = true; CTL.pulling = null; CTL.pull.style.display = 'none'; CTL.fill.style.height = '0'; myPower(d.g, d.pull.was); }
       if (d && !d.rt){ if (d.spinHold) CTL.spin = false; DRAG = null; ateAt = performance.now(); touch(); } }, true);
     const lift = e => { downs.delete(e.pointerId); };
     addEventListener('pointerup', lift, true); addEventListener('pointercancel', lift, true);
@@ -63466,7 +63483,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     tip.addEventListener('pointermove', e => { if (tipDrag) tipAt(e); });
     tip.addEventListener('pointerup', () => { tipDrag = false; }); tip.addEventListener('pointercancel', () => { tipDrag = false; });
     const pullTo = e => { const P = CTL.pulling, g = CTL.g; if (!P || !g) return; const r = pull.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientY - P.y0) / (r.height * 0.9)));
-      P.f = f; fill.style.height = (f * 100) + '%'; setPower(g, 2 + 58 * f); try { window.fieldWake && window.fieldWake(); } catch {} };
+      P.f = f; fill.style.height = (f * 100) + '%'; myPower(g, 2 + 58 * f); try { window.fieldWake && window.fieldWake(); } catch {} };
     /* THE BAR SETS THE POWER, IT DOES NOT STRIKE (Dec 12, of pool golf: "the power bar should not launch the ball", then "change all boards"): on
        every pool table a press puts the power where the finger is on the bar, from its top, a drag moves it, and letting go keeps it
        (remembered as the pull was); the shot is a tap on the table or the white, the row's Shoot (pool golf's ⛳) or Space, at that power. Since
@@ -63474,9 +63491,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     pull.addEventListener('pointerdown', e => { const g = CTL.g; if (!g || g.anim) return; CTL.pulling = { y0: pull.getBoundingClientRect().top, was: g.power, f: 0 }; try { pull.setPointerCapture(e.pointerId); } catch {} try { ARCADE.audio(); } catch {} pullTo(e); e.preventDefault(); });
     pull.addEventListener('pointermove', e => { if (CTL.pulling) pullTo(e); });
     const pullEnd = go => { const P = CTL.pulling, g = CTL.g; if (!P) return; CTL.pulling = null;
-      if (g && go){ PULL.f = P.f; try { ARCADE.save('trickshots.pull', String(PULL.f)); } catch {} } else if (g) setPower(g, P.was);   // (kept, not struck)
+      if (g && !go) myPower(g, P.was);   // (let go, it is kept and not struck; a press taken away puts it back)
       if (g) fill.style.height = ((g.power - 2) / 58 * 100) + '%'; touch(); };
-    fill.style.height = (PULL.f * 100) + '%';
+    fill.style.height = ((POWER.v - 2) / 58 * 100) + '%';
     pull.addEventListener('pointerup', () => pullEnd(true)); pull.addEventListener('pointercancel', () => pullEnd(false));
     return el;
   }
@@ -63510,7 +63527,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     CTL.el.style.display = at ? 'flex' : 'none';
     if (at){ CTL.el.style.left = Math.round(Math.max(4, Math.min(innerWidth - 96, at[0] - 46))) + 'px'; CTL.el.style.top = Math.round(Math.max(4, Math.min(innerHeight - 120, at[1] - 46))) + 'px'; ctlDraw(g); }
     { const mine = g && !g.anim && !ED.on && !(g.nine && (g.nine.turn || g.nine.over || g.nine.rt));
-      if (!CTL.pulling && g) CTL.fill.style.height = ((g.power - 2) / 58 * 100) + '%';   // (the bar shows the game's power, the row's − and + too)
+      if (!CTL.pulling && g) CTL.fill.style.height = (((g.lent ? g.power : POWER.v) - 2) / 58 * 100) + '%';   // (the bar shows the player's power, the computer's shot or not)
       CTL.pull.style.display = CTL.pulling || mine ? 'block' : 'none'; if (CTL.spinBtn){ CTL.spinBtn.style.display = mine ? 'block' : 'none'; CTL.spinBtn.style.borderColor = CTL.spin ? 'rgba(232,200,106,.95)' : 'rgba(255,255,255,.7)'; } }
     cutSync(g, w);
   }
@@ -63839,7 +63856,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (g.nine && (g.nine.turn || g.nine.over)) return;      // (the computer's shot, or the rack over: the keys are not the cue's)
     const k = e.key; let did = true;
     if (k === 'ArrowLeft' || k === 'ArrowRight') nudge(g, (k === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1 : 0.05));
-    else if (k === 'ArrowUp' || k === 'ArrowDown') setPower(g, g.power + (k === 'ArrowUp' ? 0.5 : -0.5));
+    else if (k === 'ArrowUp' || k === 'ArrowDown') myPower(g, g.power + (k === 'ArrowUp' ? 0.5 : -0.5));
     else if (k === ' ' || k === 'Enter'){ if (g.anim) finish(g); else shoot(g); }
     else if (k === 'z' || k === 'Z') undo(g);
     else if (k === '[' || k === ']') setTip(g, g.tip.x + (k === ']' ? 0.05 : -0.05), g.tip.y);
@@ -63866,7 +63883,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
             const same = T && T.every((b, i) => { const m = g.balls[i]; return m && !!m.sunk === !!b.sunk && (b.sunk || Math.hypot(m.x - b.x, m.z - b.z) < 0.01); });
             if (!same) return say('The white has left the reference run: Start this board again to see the run from its first shot.', 3200);
             o = g.ch.sols[g.stage]; }
-          g.ang = o.a * D; g.power = o.p; g.elev = o.el || 0; setTip(g, ...(o.tip || [0, 0])); g.chalk = true; touch(); } },
+          g.ang = o.a * D; g.power = o.p; g.lent = true; g.elev = o.el || 0; setTip(g, ...(o.tip || [0, 0])); g.chalk = true; touch(); } },
       { label: 'Next trick shot', title: 'The next board along: the corner\'s fifteen, then out ring by ring.', on(){ const g = liveGame(); if (g) nextBoardOf(g); } },
       { label: () => { const f = framedCell(); return f && FREEPLAY.has(gkey(f.c, f.r)) ? 'Back to this board\'s trick shot' : 'Free play on this board'; },
         title: 'Free play: one of wander\'s tables (the rack, the row of four, the jump, the massé, or fifteen balls scattered), the balls yours to move and the shots to undo.',
@@ -64040,7 +64057,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (const [x, y, c] of [[0.25, 0.6, '#f2f0ea'], [0.66, 0.42, '#e3c33b'], [0.74, 0.55, '#d23a2f']]){ ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, sz * 0.045, 0, 7); ctx.fill(); }
     },
     _debug: { simAsk, SIMS, SIM_N, WK, workers, bakeGame, bakedCheck, bakedMiss, POOL_GAMES, simulate, strikeOf, sightOf, firstStop, spinChecks, CHALLENGES, LAYOUTS, setupOf, cueOf, recSoon, shownOf, viewOf, liveView, itemsOf, tilesOf, titleOf, paint,
-              fresh, gameAt, shoot, finish, undo, aimAt, nudge, setPower, setElev, setTip, onTile, boardIdx, cellOfIdx, toTable, Ub, Vb, Sb, GAMES, RECS, BEST, SET, heard,
+              fresh, gameAt, shoot, finish, undo, aimAt, nudge, setPower: myPower, POWER, POWER_0, ownPower, setElev, setTip, onTile, boardIdx, cellOfIdx, toTable, Ub, Vb, Sb, GAMES, RECS, BEST, SET, heard,
               grip: mu => { muB = mu ?? null; }, R, LX, LZ, POCKETS, ASP, D,
               makePuzzle, genOnce, runGen, trial, windowOf, GEN_LV, PUZ, JOBS, WK, workerSrc, plainOf, puzzleOf, goalFor, pump, puzzleSoon, levelAt, levelOf: (c, r) => levelAt(boardIdx(c, r)), ringOf,
               starsOf, roll, rotsOf, rotStart, FREEPLAY, CTL, ctlSync, nextBoardOf, DL, runSim, genRun,
@@ -64212,7 +64229,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       const cols = ['#e8c12a', '#2a5fc8', '#c8312b', '#6a2bb0', '#e07a1f', '#1f8a3a', '#7a1f1f', '#111111'];
       let k = 0; for (let row = 0; row < 5; row++) for (let j = 0; j < 5 - row; j++) dot(ctx, sz * (0.6 + (j - (4 - row) / 2) * 0.095), sz * (0.66 - row * 0.082), sz * 0.05, cols[(k++ * 5) % cols.length]);
       dot(ctx, sz * 0.2, sz * 0.64, sz * 0.05, '#f2f0ea'); },
-    debug: { rackStk, stkLand, simStk, simulate, strikeOf, stkPlaces, stkPrev, stkRespot, stkAim, stkUp, STK_SHAPES, STK_BR, CR_SPEC, crFinish, crPlanGen, crAuto, crTitle, crPar, crLeft, crowdView, CR_VIEW, SIM_N } });
+    debug: { rackStk, stkLand, simStk, simulate, strikeOf, stkPlaces, stkPrev, stkRespot, stkAim, stkUp, STK_SHAPES, STK_BR, STK_G, stkPull, CR_SPEC, crFinish, crPlanGen, crAuto, crTitle, crPar, crLeft, crowdView, CR_VIEW, SIM_N } });
   app.chain = matchApp(MATCH.chain, { name: 'Domino chains', hint: 'drag the tray\'s balls onto the cloth, then one shot sets off every ball, the gold into the ringed pocket',
     level: 'How long the chain is, how many of its balls you place and how many reds stand in the way; a step harder farther out.', again: 'Start this board again', againTip: 'The tray full again, the tries at nothing.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);

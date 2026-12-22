@@ -1792,6 +1792,11 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       // (and the fall's height does not turn into speed across the cloth: the mean of it at its most, against the break's own, 2 to 4 pictures after the hit)
       const across = k => { const a = s1.frames[k - 1], b = s1.frames[k]; let v = 0, c = 0; for (let i = 0; i < b.length / 2; i++){ const d = Math.hypot(b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); if (B[i].cue || isNaN(d)) continue; v += d; c++; } return c ? v / c * 60 : 0; };
       const hit = s1.heights.findIndex(h => h.some((y, i) => Math.abs(y - s1.heights[0][i]) > 1e-6)); let most = 0; for (let k = hit + 5; k < s1.frames.length; k++) most = Math.max(most, across(k)); out.spread = most / ((across(hit + 2) + across(hit + 3) + across(hit + 4)) / 3);
+      // (Dec 22, "At high power setting, the break is unnatural.": at full power no ball moves faster than the white was struck, nor is out past the rails by
+      //  more than a pocket: a ball over a side pocket flew on over nothing and was put back at the rail in one picture; and the pull grows with the break)
+      out.wild = 0; for (const lv of [3, 4]) for (let k = 0; k < 8; k++){ const C = D.rackStk(idxOf(k, lv)), s = D.simStk(C, ...shot(D.stkAim(C), 60)); for (let f = 1; f < s.frames.length; f++) for (let i = 0; i < C.length; i++){ const a = s.frames[f - 1], b = s.frames[f]; if (isNaN(a[2 * i]) || isNaN(b[2 * i])) continue;
+        if (Math.hypot(b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]) * 60 > 70 || Math.abs(b[2 * i + 1]) > 6.2 || Math.abs(b[2 * i]) > 11.2) out.wild++; } }
+      out.pull = [20, 31, 62].map(v => D.stkPull(v) / D.STK_G).join();
       const pv = D.stkPrev(B, ...shot(D.stkAim(B), 52)); out.prev = !!pv.first && pv.frames.length < 30 && pv.frames.every((f, i) => f[0] === s1.frames[i][0]);
       const flat = s1.final.map(b => ({ ...b })); D.stkRespot(flat); const F = flat.filter(b => !b.sunk); out.flat = fin(D.simStk(flat, ...shot(0.3, 30))) === fin(D.simulate(flat, ...shot(0.3, 30)));
       const off = flat.find(b => !b.cue && !b.sunk); off.sunk = off.off = true; off.x = 40; D.stkRespot(flat); out.back = !off.sunk && flat.every(b => b === off || b.sunk || Math.hypot(b.x - off.x, b.z - off.z) >= b.r + off.r - 1e-9);
@@ -1807,10 +1812,29 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const gK = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim, wait: !!(g.anim && g.anim.wait), up: g.balls.filter(b => !b.sunk && b.y > 0).length, left: g.nine.left } : null; });
     const k0 = await gK(); await page.keyboard.press('Space'); await drawn(page, 300); const k1 = await gK(); let k2 = k1;
     for (let k = 0; k < 60 && k2.anim; k++){ await drawn(page, 500); k2 = await gK(); }
-    const ok = sk && sk.app && sk.shapes === '8,0,19,135' && sk.miss && sk.down === '11111111' && sk.same && sk.spurt > 0.5 && sk.spurt < 1.4 && sk.spread > 0.5 && sk.spread < 1.5 && sk.prev && sk.flat && sk.back && sk.stands && sk.worker && sk.join && sk.title
+    const ok = sk && sk.app && sk.shapes === '8,0,19,135' && sk.miss && sk.down === '11111111' && sk.same && sk.spurt > 0.5 && sk.spurt < 1.4 && sk.spread > 0.5 && sk.spread < 1.8 && sk.wild === 0 && sk.pull === '1,1,2' && sk.prev && sk.flat && sk.back && sk.stands && sk.worker && sk.join && sk.title
       && k0 && k0.up > 10 && k1.shots === 1 && !k2.anim && k2.up === 0 && k2.left >= 9;
     if (!ok) failures.push('[stackpool] ' + JSON.stringify({ sk, k0, k1, k2 }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} stack pool: eight shapes at five levels stand clear (${sk && sk.shapes}), a miss leaves the rack standing, each break brings all of it down, the same twice and on a worker, no spurt as they land (${sk && sk.spurt && sk.spurt.toFixed(2)}) nor as they come down (${sk && sk.spread && sk.spread.toFixed(2)}), the preview the flight's own start and a late flight going on from it, a flat table the engine's to the bit, a ball off the table back, the real Space breaks it`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} stack pool: eight shapes at five levels stand clear (${sk && sk.shapes}), a miss leaves the rack standing, each break brings all of it down, the same twice and on a worker, no spurt as they land (${sk && sk.spurt && sk.spurt.toFixed(2)}) nor as they come down (${sk && sk.spread && sk.spread.toFixed(2)}), none flung about at full power, the preview the flight's own start and a late flight going on from it, a flat table the engine's to the bit, a ball off the table back, the real Space breaks it`);
+  }
+
+  // THE POWER IS THE PLAYER'S (Dec 22: "The power bar resets when I move to a new board.  Only the player should be able to change it.   The default power
+  // bar setting should be 50%."): half the bar the first time; a real press on the bar sets it for the board, the next board, another game and the next
+  // visit; the computer strikes at its own power and the player's is back for the player's shot; a solution asked for lends its power for one shot.
+  {
+    current = 'the power';
+    const app = id => page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id);
+    await app('nineball'); await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const pg = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.gameAt(L.c, L.r); return { p: g.power, v: D.POWER.v, half: D.POWER_0, kept: localStorage.getItem('trickshots.power'), next: D.gameAt(L.c + 1, L.r + 1).power, fill: parseFloat(document.querySelector('#tsPull div').style.height) }; });
+    await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE; D.setPower(D.gameAt(L.c, L.r), D.POWER_0); }); await drawn(page, 500); const p0 = await pg();
+    const bar = await page.evaluate(() => { const e = document.getElementById('tsPull'), r = e.getBoundingClientRect(); return e.style.display !== 'none' ? [r.left + r.width / 2, r.top + r.height * 0.75] : null; });
+    if (bar){ await page.mouse.move(...bar); await page.mouse.down(); await drawn(page, 200); await page.mouse.up(); } await drawn(page, 500); const p1 = await pg();
+    const comp = await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = D.gameAt(L.c, L.r), mine = D.POWER.v, t = g.nine.turn; g.nine.turn = 1; g.power = 13; D.ownPower(g); const a = g.power; g.nine.turn = 0; D.ownPower(g); const b = g.power; g.power = 9; g.lent = true; D.ownPower(g); const c = g.power; g.lent = false; D.ownPower(g); g.nine.turn = t; return [a === 13, b === mine, c === 9, g.power === mine, D.POWER.v === mine].join(); });
+    await app('stackpool'); await drawn(page, 1000); const p2 = await pg();
+    const ok = p0.half === 31 && p0.p === 31 && Math.abs(p0.fill - 50) < 1 && !!bar && p1.p > 40 && p1.p === p1.v && p1.kept === String(p1.v) && p1.next === p1.v && Math.abs(p1.fill - (p1.v - 2) / 58 * 100) < 1 && comp === 'true,true,true,true,true' && p2.p === p1.v && p2.next === p1.v;
+    if (!ok) failures.push('[the power] ' + JSON.stringify({ p0, bar, p1, comp, p2 }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} the power is the player's: half the bar at first, a real press on the bar sets it (${p1.p}) for the next board and another game and keeps it, the computer's shot and a solution's leave it as it was`);
+    await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE; D.setPower(D.gameAt(L.c, L.r), D.POWER_0); });
   }
 
   // DOMINO CHAINS (Dec 5: built in wander as play-chain.html, then "I never want games in wander" and "Yes" to building it here): a board made

@@ -2885,13 +2885,13 @@ Asked which way to read it (the rack a shape, the break throwing the balls up in
   a touch slower than the engine's `BOUNCE`, the grip the engine's `gripOf`; the cloth, the cushions, the pockets and the fall are its `own`. With
   every ball down it is the engine's tick, and a shot with none up is its `simulate`, to the bit.
 - **A rack stands until it is touched** (`held`). This is the game's, not the physics': most of these shapes would not stand by themselves.
-- **One speed all through** (it was slowed while it fell) and **a gentler fall** (`STK_G`): the two notes below.
+- **One speed all through** (it was slowed while it fell) and **a gentler fall** (`stkPull`): the notes below.
 - **A ball on the rail's wood** bounces and rolls on off the table; off the table it comes back to the nearest free place round the foot spot, the
   white round the head spot (`stkRespot`), since crowd pool's line of forty places can be full.
 - **The strike does not wait** (`shoot`, `g.anim.wait`): the preview has the white's way to the rack, shown at once, and the whole flight comes from a
   worker and takes its place. While balls are up the aim shows that way alone (`prev` on the entry, `stkPrev`).
-- **The rules** are crowd pool's (`crFinish`, `crTitle`, `crPlanGen`), what differs by kind in `CR_SPEC`: 12, 12, 11, 11, 10 shots; par 0.51, 0.51, 0.47,
-  0.52, 0.46 of the rack, what the computer's steady hand sank (`crAuto`, all eight shapes a level, measured again with the gentler fall).
+- **The rules** are crowd pool's (`crFinish`, `crTitle`, `crPlanGen`), what differs by kind in `CR_SPEC`: 12, 12, 11, 11, 10 shots; par 0.56, 0.48, 0.51,
+  0.47, 0.5 of the rack, what the computer's steady hand sank (`crAuto`, all eight shapes a level, measured again as the fall was changed).
 - **Measured** (in Node, each shape at levels 1, 3 and 5): a break takes 50 to 220 ms to fly; from one picture to the next the balls' energy never
   rose; a hard hit can press two balls into each other for a moment, up to 43% of a radius at worst; no ball left lying on another at the end.
 - **Checked** (part 5, "stack pool"): what the check's own comment lists. Looked at in a headless browser: all eight shapes, a break and what it
@@ -2927,3 +2927,24 @@ break at 2 to 6 across the cloth on average and were at 6 to 11 a quarter of a s
 - **A late flight no longer skips** (`stkLand`): when the worker was still flying the break as the white reached the rack, the picture was held and then
   joined the fall as far on as it had waited. It goes on from the picture held. The hold itself is still there on a slow device.
 - **Checked** (part 5, "stack pool"): the cube's spread under 1.5 times the break's own, and the late flight's clock.
+
+### The power is the player's; stack pool's hard break (Dec 22)
+
+"The power bar resets when I move to a new board.  Only the player should be able to change it.   The default power bar setting should be 50%.   At high
+power setting, the break is unnatural."
+- **One power for every board of every pool game** (`POWER.v`, localStorage `trickshots.power`; 31, half the bar, the first time), changed by the player
+  alone: the bar, the row's − and +, the keys (`myPower`). A new board had come with its game's own (52 for a break, 16 for bumper pool and pool golf),
+  and the computer's shot left its power on the bar. The computer still strikes at its own; the player's is back for the player's shot (`ownPower`).
+  A solution the player asks to see lends its power for one shot (`g.lent`). This takes the place of the bar's last pull (`PULL`, Nov 28), which was kept
+  but which no new board took. An entry's `cue` power is now only for the boards no one plays and the checks.
+- **A ball flung about.** Of 266 breaks, 13 (11 of them at full power) had a ball move farther in one picture than the white could: knocked up over a pocket's mouth,
+  where there is no cushion for the engine's off-the-table rule to ask, it flew on out over nothing, as far as 7 past the rail, and was put back at the
+  rail as it came low. Now, past the rail's line, it goes down the pocket if it is over the hole, is off the table if it is wholly past, and bounces
+  on the wood between. None in 293 breaks after.
+- **A heap that hung.** At a quarter of a table's pull (the note above) a full-power hit threw the whole heap off the cloth and it stayed up, some 0.4 s.
+  The pull now grows with the white's speed as it meets the rack, past half the bar's (`stkPull`): a quarter up to 31, about half at 60. Level 3 at
+  full power, a quarter against this: balls lifted 12, 7, 27, 17, 23, 1, 20, 1 (by shape) against 6, 3, 14, 6, 17, 0, 10, 0; the last ball down in
+  1.1 to 1.4 s against 0.8 to 1.1. The mean speed across the cloth at its most is 5.1 to 9.0 (3.8 to 7.0). The square of the speed was tried: nothing
+  hangs, but the spread is 6.0 to 11.0, a real table's, which is what looked wrong before.
+- **The pars** again: 56%, 48%, 51%, 47%, 50%.
+- **Checked** (part 5): in "stack pool", sixteen full-power breaks with no ball flung about, and the pull; "the power is the player's", a real press on the bar.
