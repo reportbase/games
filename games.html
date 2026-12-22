@@ -60238,7 +60238,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
                 planGen: g => chnPlanGen(g), title: g => chnTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, show: idx => chnShow(idx), app: null },
     pgolf:    { key: 'pgolf', pre: 'f', best: 'pg:', games: new Map(), rack: idx => rackPg(idx), cue: B => ({ ang: pgAim(B), power: 16, elev: 0 }), fresh: () => pgNew(), see: () => [3, 2, 2, 1, 1], finish: (g, s) => pgFinish(g, s),
                 planGen: g => pgPlanGen(g), title: g => pgTitle(g), sim: (...a) => simPg(...a), wsim: B => ({ fn: 'simPgOn', more: [pgFlight(pgLayOf(B))] }), brk: false, recShots: () => 1, loop: true, show: idx => pgShow(idx),
-                bare: true, holes: B => { const L = pgLayOf(B); return L ? [L.cup] : []; }, app: null },   // (pool golf: a golf hole on the pool table and its engine, Dec 12)
+                bare: true, holes: B => { const L = pgLayOf(B); return L ? [[L.cup[0], L.cup[1], L.cupR]] : []; }, app: null },   // (pool golf: a golf hole on the pool table and its engine, Dec 12)
   };
   const M = () => { try { const A = window.getFieldApp(); for (const k in MATCH) if (MATCH[k].app === A) return MATCH[k]; } catch {} return null; };
   const matchState = m => Object.assign(m.fresh(), { kind: m.key }), kindOf = g => MATCH[g.nine.kind];
@@ -62149,7 +62149,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        stands across the ball's way, it slows less and is turned round the rim (the rim pushes toward the cup's middle, so it swings across the
        line it came on, as a horseshoe does): 0.35 off the line at 9.6 it leaves at 7.7, turned 19°. It leaves rolling. No angle: a pair and a dot.
      - THE DROP SEEN: the white was the only ball moving, so its flight ended in the frame it dropped and the pool games' drop (`sinking`: into
-       the hole's middle, a turn, a third its size and under the cloth, `DROP_T`) never played; the flight holds its last frame `PG_HOLD` more.
+       the hole's middle, down over its edge, `dropOf`) never played; the flight holds its last frame `PG_HOLD` more.
      - A board's hole and par take a few hundred flights, so they are made on the workers (`pgSoon`, `pgNext`: the board you are on first),
        and a board shows its bare table meanwhile; a board no one plays shows the steady player's first stroke.
      - The flight runs on the workers too (`simPgOn`, handed the hole's posts, cup and slope). */
@@ -62761,24 +62761,50 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const w = B.find(b => b.cue && !b.sunk); if (w) behindCue({ ...g, balls: B, ang: L.cue.ang, anim: null, rp: null }, g);
     touch();
   }
-  /* A BALL DROPS INTO ITS POCKET (Nov 28: "Show a better animation for when a ball falls into a pocket."): a ball potted used to vanish in the frame
-     it went down. Now for `DROP_T` after it the ball is still drawn, sliding from where it went down into the pocket's middle while it turns once
-     round it, shrinking to a third of its size and sinking below the cloth, eased out, so it is seen to drop through. `pos[i][3]` is the size
-     the drawing gives it (`itemsOf`). Applied wherever a shot is played by the clock: yours and the computer's, a replay, the boards no one plays. */
-  const DROP_T = 0.5;
+  /* A BALL DROPS INTO ITS POCKET (Nov 28: "Show a better animation for when a ball falls into a pocket."). Until Dec 22 it slid to the pocket's middle
+     while it turned once round it and shrank to a third of its size: "The animation for balls falling in pockets is unnatural.  Its like they are
+     falling in a drain and the balls get tiny." Now it falls (`dropOf`): from the last picture the flight has of it, at the speed it had there and
+     its own size, it rolls on over the pocket's edge, tips down round it as its weight goes past, knocks on the far side if it is fast, and is gone
+     once it is wholly below the cloth, which hides what of it is under. The pull is half a table's (DROP_G): at the whole of it a ball is out of
+     sight in a tenth of a second. `pos[i][3]` is how much light it has left (`itemsOf`), less the deeper it is. Stepped once for each ball
+     potted and kept with it (`sk.fall`). Wherever a shot is played by the clock: yours and the computer's, a replay, the boards no one plays. */
+  const DROP_T = 0.5, DROP_G = 0.5, DROP_HZ = 240;
   // the holes a game's balls drop into, by their numbers: the six pockets, bumper pool's two, an entry's own (`holes`: the tilt table's, Dec 6)
   const holePts = B => { const m = M(); return m && m.holes ? m.holes(B) : m && m.bumper ? BP_POCK : POCKETS; };
+  // the fall of a ball of radius r from (x, y, z) at (vx, vy, vz) into the hole of radius q about (px, pz): [x, z, y] each 1/DROP_HZ s until it is under
+  function dropOf(x, y, z, vx, vy, vz, r, px, pz, q){
+    const h = 1 / DROP_HZ, out = [[x, z, y]], wall = Math.max(0.02, q - r), slow = 5;
+    { const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz) || 1, v = (vx * dx + vz * dz) / d; if (d > wall && v < slow){ vx += (slow - v) * dx / d; vz += (slow - v) * dz / d; } }   // (it is in the engine's hole, so it goes on toward the middle, at a slow ball's speed at least)
+    let knocked = false;
+    for (let n = 0; n < DROP_T * DROP_HZ && y > -2 * r; n++){
+      let dx = x - px, dz = z - pz, d = Math.hypot(dx, dz) || 1e-9; dx /= d; dz /= d;
+      if (d > wall){ vx -= 60 * dx * h; vz -= 60 * dz * h; }   // (the pocket's slope: none is left standing on its edge)
+      vy -= DROP_G * G * h; x += vx * h; z += vz * h; y += vy * h;
+      dx = x - px; dz = z - pz; d = Math.hypot(dx, dz) || 1e-9; dx /= d; dz /= d;
+      const c = y + r, over = q - d, vr = vx * dx + vz * dz;   // (its middle's height over the cloth, how far its middle is past the edge, and its speed outward)
+      if (d > wall && vr > 0){ knocked = true; vx -= 1.35 * vr * dx; vz -= 1.35 * vr * dz; vx *= 0.8; vz *= 0.8; }   // the far side: a soft knock
+      if (knocked || c <= 0){ if (d > wall){ const e = Math.min(d - wall, 12 * h); x -= dx * e; z -= dz * e; } }   // (eased in off the side, never put there at once)
+      else if (over <= 0){ if (y < 0){ y = 0; vy = Math.max(0, vy); } }   // on the cloth yet
+      else if (over < r){ const l = Math.hypot(over, c);   // on the edge: it turns about it, kept its radius away
+        if (l < r){ const nx = -dx * over / l, nz = -dz * over / l, ny = c / l, e = r - l, vn = vx * nx + vz * nz + vy * ny; x += nx * e; z += nz * e; y += ny * e; if (vn < 0){ vx -= vn * nx; vz -= vn * nz; vy -= vn * ny; } } }
+      out.push([x, z, y]);
+    }
+    return out;
+  }
+  // (when the last ball potted is out of sight: a shot whose last mover is the ball going down is not over before it)
+  const dropsEnd = s => s.sunk.reduce((m, q) => q.pocket >= 0 ? Math.max(m, q.t + 0.25) : m, 0);
   function sinking(s, B, pos, el, hz){
     if (!s || !s.sunk || !s.sunk.length) return pos;
     const P = holePts(B), fr = s.frames;
     for (const sk of s.sunk){
       if (!(sk.pocket >= 0) || !P[sk.pocket] || el < sk.t || el > sk.t + DROP_T) continue;
       const i = B.findIndex(b => b.n === sk.n); if (i < 0 || pos[i]) continue;
-      let k = Math.min(fr.length - 1, Math.floor(sk.t * hz)); while (k > 0 && isNaN(fr[k][2 * i])) k--;
-      const x0 = fr[k][2 * i], z0 = fr[k][2 * i + 1]; if (isNaN(x0)) continue;
-      const [px, pz] = P[sk.pocket], u = (el - sk.t) / DROP_T, e = 1 - (1 - u) * (1 - u), a = e * Math.PI * 1.2, c = Math.cos(a), sn = Math.sin(a);
-      const dx = (x0 - px) * (1 - e), dz = (z0 - pz) * (1 - e);
-      pos[i] = [px + dx * c - dz * sn, pz + dx * sn + dz * c, -R * 0.9 * e, 1 - 0.67 * e];
+      const r = B[i].r || R;
+      if (!sk.fall){ let k = Math.min(fr.length - 1, Math.floor(sk.t * hz) + 1); while (k > 0 && isNaN(fr[k][2 * i])) k--;
+        const at = f => [fr[f][2 * i], fr[f][2 * i + 1], s.heights && s.heights[f] ? Math.max(0, s.heights[f][i]) : 0], a = at(k), b = k > 0 ? at(k - 1) : a, H = P[sk.pocket];
+        sk.fall = isNaN(a[0]) ? { t0: 0, way: [] } : { t0: k / hz, way: dropOf(a[0], a[2], a[1], (a[0] - b[0]) * hz, (a[2] - b[2]) * hz, (a[1] - b[1]) * hz, r, H[0], H[1], H[2] || POCK) }; }
+      const p = sk.fall.way[Math.round((el - sk.fall.t0) * DROP_HZ)];
+      if (p) pos[i] = [p[0], p[1], p[2], 1 - 0.75 * Math.min(1, Math.max(0, -p[2] / (2 * r)))];
     }
     return pos;
   }
@@ -62909,7 +62935,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (; an.rk < k; an.rk++){ const a = fr[an.rk], b = fr[an.rk + 1], h = an.s.heights[an.rk + 1];   // each frame since the last drawn, rolled
         for (let i = 0; i < g.balls.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) g.rot[i] = roll(g.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
       pos = sinking(an.s, g.balls, g.balls.map((b, i) => isNaN(fr[k][2 * i]) ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [fr[k][2 * i], fr[k][2 * i + 1], an.s.heights[k][i]]), el, 60);
-      if (k >= fr.length - 1 && !an.wait && (!g.ch || el > (fr.length - 1) / 60 + 0.9)){ finish(g); behindCue(g); return liveView(g); }   // a try's end held a moment
+      if (k >= fr.length - 1 && !an.wait && el > dropsEnd(an.s) && (!g.ch || el > (fr.length - 1) / 60 + 0.9)){ finish(g); behindCue(g); return liveView(g); }   // a try's end held a moment
       return { B: g.balls, pos, ch: g.ch, rot: g.rot, trail: { fr, k, hz: 60 }, lv: g.lv };
     }
     return { B: g.balls, pos, ch: g.ch, rot: g.rot, lv: g.lv, live: true, sim: SET.paths === 'off' ? null : previewOf(g), hz: 60, see: g.see, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: g.tip, chalk: g.chalk }, paths: SET.paths };
@@ -63150,8 +63176,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     V.B.forEach((b, i) => {
       const p = V.pos[i]; if (!p) return; const hgt = p[2] || 0;
       if (hgt > 0.01) out.push({ kind: 'tsShadow', u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * (b.r || R)), color: 0x000000 });
-      const sz = p[3] == null ? 1 : p[3];   // (a ball dropping into its pocket shrinks: `sinking`)
-      out.push({ kind: 'tsB' + (b.face || b.n), u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * (b.r || R) * sz), lift: Sb((b.r || R) * sz + hgt), rot: V.rot ? V.rot[i] : null, color: 0xffffff });
+      const lit = p[3] == null ? 255 : Math.round(255 * p[3]);   // (a ball dropping into its pocket goes into the dark: `sinking`)
+      out.push({ kind: 'tsB' + (b.face || b.n), u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * (b.r || R)), lift: Sb((b.r || R) + hgt), rot: V.rot ? V.rot[i] : null, color: lit * 0x10101 });
     });
     if (FPV.on && V === FPV.V) fpvCauchy(out, V);   // (the ball's read, in First person: THE CAUCHY IN THE BALL'S FORWARD HORIZON)
     frameItems(out, V);
@@ -64229,7 +64255,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       const cols = ['#e8c12a', '#2a5fc8', '#c8312b', '#6a2bb0', '#e07a1f', '#1f8a3a', '#7a1f1f', '#111111'];
       let k = 0; for (let row = 0; row < 5; row++) for (let j = 0; j < 5 - row; j++) dot(ctx, sz * (0.6 + (j - (4 - row) / 2) * 0.095), sz * (0.66 - row * 0.082), sz * 0.05, cols[(k++ * 5) % cols.length]);
       dot(ctx, sz * 0.2, sz * 0.64, sz * 0.05, '#f2f0ea'); },
-    debug: { rackStk, stkLand, simStk, simulate, strikeOf, stkPlaces, stkPrev, stkRespot, stkAim, stkUp, STK_SHAPES, STK_BR, STK_G, stkPull, CR_SPEC, crFinish, crPlanGen, crAuto, crTitle, crPar, crLeft, crowdView, CR_VIEW, SIM_N } });
+    debug: { dropOf, sinking, DROP_T, DROP_HZ, rackStk, stkLand, simStk, simulate, strikeOf, stkPlaces, stkPrev, stkRespot, stkAim, stkUp, STK_SHAPES, STK_BR, STK_G, stkPull, CR_SPEC, crFinish, crPlanGen, crAuto, crTitle, crPar, crLeft, crowdView, CR_VIEW, SIM_N } });
   app.chain = matchApp(MATCH.chain, { name: 'Domino chains', hint: 'drag the tray\'s balls onto the cloth, then one shot sets off every ball, the gold into the ringed pocket',
     level: 'How long the chain is, how many of its balls you place and how many reds stand in the way; a step harder farther out.', again: 'Start this board again', againTip: 'The tray full again, the tries at nothing.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
