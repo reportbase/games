@@ -62191,12 +62191,14 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // a board no one plays: its break, flown once (CR_VIEW, a few dozen boards kept) and played again and again
   const CR_VIEW = new Map();
   function crowdView(idx0, m, now, wake){
-    let G = CR_VIEW.get(idx0);
-    if (G){ CR_VIEW.delete(idx0); CR_VIEW.set(idx0, G); }
+    /* (kept by the game and the level too, Dec 22: by the board's number alone six games shared them, so after a change of game a board still showed
+        the last one's balls, and after a change of level the last level's. Found by the full suite, "Run the full suite") */
+    const key = m.pre + idx0 + '@' + levelAt(idx0); let G = CR_VIEW.get(key);
+    if (G){ CR_VIEW.delete(key); CR_VIEW.set(key, G); }
     else { const S = m.show ? m.show(idx0) : (B => ({ B, ang: m.cue(B).ang, p: 52 }))(m.rack(idx0));   // (domino chains: its own solution, Dec 5)
       if (!S){ wake(); return { B: [], pos: [], ch: null, lv: levelAt(idx0) }; }
       const B = S.B; G = { B, lv: levelAt(idx0), rot0: B.map(b => rotStart(idx0, b.face || b.n)), phase: 'aim', at: now, s: null, ang: S.ang, p: S.p }; G.rot = G.rot0.slice();
-      CR_VIEW.set(idx0, G); if (CR_VIEW.size > 40) CR_VIEW.delete(CR_VIEW.keys().next().value); }
+      CR_VIEW.set(key, G); if (CR_VIEW.size > 40) CR_VIEW.delete(CR_VIEW.keys().next().value); }
     const B = G.B, still = () => B.map(b => b.sunk ? null : [b.x, b.z, b.y || 0]), rest = { B, pos: still(), ch: null, rot: G.rot, lv: G.lv };
     if (G.phase === 'aim'){
       if (now - G.at < BG_AIM * 1000){ wake(); return { ...rest, cue: { ang: G.ang, power: G.p, elev: 0, tip: { x: 0, y: 0 }, chalk: true }, paths: 'off' }; }

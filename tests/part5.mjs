@@ -1803,7 +1803,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const off = flat.find(b => !b.cue && !b.sunk); off.sunk = off.off = true; off.x = 40; D.stkRespot(flat); out.back = !off.sunk && flat.every(b => b === off || b.sunk || Math.hypot(b.x - off.x, b.z - off.z) >= b.r + off.r - 1e-9);
       const m = D.MATCH.stack, wake = () => {}, i0 = idxOf(3, 4); let V, t = performance.now(); V = D.crowdView(i0, m, t, wake); out.stands = V.pos.some(p => p && p[2] > 1); t += 1500;
       for (let k = 0; k < 400 && !V.trail; k++){ V = D.crowdView(i0, m, t, wake); await new Promise(r => setTimeout(r, 25)); t += 30; }
-      const W = D.rackStk(i0), here = D.simStk(W, ...shot(m.cue(W).ang, 52)), G = D.CR_VIEW.get(i0); out.worker = !!(G && G.s) && fin(G.s) === fin(here);
+      const W = D.rackStk(i0), here = D.simStk(W, ...shot(m.cue(W).ang, 52)), G = D.CR_VIEW.get(m.pre + i0 + '@' + D.levelAt(i0)); out.worker = !!(G && G.s) && fin(G.s) === fin(here);
       // (a flight that comes 0.4 s after the preview ran out goes on from the picture held; one that comes sooner changes no clock)
       const late = { s: pv, t0: 1000, heard: 9, wait: true }, soon = { s: pv, t0: 1000, heard: 0, wait: true }, run = (pv.frames.length - 1) / 60 * 1000; D.stkLand(late, s1, 1000 + run + 400); D.stkLand(soon, s1, 1000 + run / 2);
       out.join = Math.abs(late.t0 - 1400) < 1e-6 && late.heard <= run / 1000 + 1e-6 && late.s === s1 && !late.wait && soon.t0 === 1000 && !soon.wait;
@@ -1845,7 +1845,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
         out.more = g.nine.left - L0 + (s.sunk.some(q => q.n === 0) ? 1 : 0); }
       const miss = D.simStk(B, ...shot(Math.PI / 2, 20)); out.miss = miss.final.every((b, i) => b.cue || (b.held === 2 && b.x === B[i].x && b.y === B[i].y));
       const m = D.MATCH.weak, wake = () => {}, i0 = idxOf(1, 3); let t = performance.now(), V = D.crowdView(i0, m, t, wake); t += 1500; for (let k = 0; k < 400 && !V.trail; k++){ V = D.crowdView(i0, m, t, wake); await new Promise(r => setTimeout(r, 25)); t += 30; }
-      const W = D.rackWk(i0), G = D.CR_VIEW.get(i0); out.worker = !!(G && G.s) && fin(G.s) === fin(D.simStk(W, ...shot(m.cue(W).ang, 52)));
+      const W = D.rackWk(i0), G = D.CR_VIEW.get(m.pre + i0 + '@' + D.levelAt(i0)); out.worker = !!(G && G.s) && fin(G.s) === fin(D.simStk(W, ...shot(m.cue(W).ang, 52)));
       const g = D.gameAt(D.LIVE.c, D.LIVE.r), L0 = D.crLeft(g); A.menu[0].items.find(i => i.label === 'Show the weak leg').on(); out.shown = g.nine.left === L0 - 1 && g.balls.filter(b => b.face === 1 && b.leg != null).length === 2 * D.wkWeak(g.balls).feet.length;
       A.menu[0].items.find(i => i.label === 'Show the weak leg').on(); out.once = g.nine.left === L0 - 1; out.title = /^Weak spot — level \d · \d+ shots left · 0 of \d+ down · par \d+/.test(D.titleOf(g));
       g.ang = D.wkAim(g.balls); D.setPower(g, D.POWER_0); return out;
@@ -1861,7 +1861,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
   // BURST POOL (Dec 22: "yes, let's use the pool balls to explore the ideas of the paper"): a ball is a hundred motions that cancel. Its parts add to nothing and
   // half of those headed for a rail land within one distance of it either side; a soft hit opens nothing and a hard one opens the ball; a ball takes in
   // about a sixth of a touching one's parts, grows by them and stays shut, and between two it opens; a shot is the same twice over and on a worker, its
-  // preview the flight's own start; the shots, stars and marks are kept as they should be, the white as it was; the real Space shoots.
+  // preview the flight's own start; the shots, stars and marks are kept as they should be, the white as it was; a board no one plays has its own game's balls; the real Space shoots.
   {
     current = 'burstpool';
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'burstpool')));
@@ -1880,16 +1880,18 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       out.prev = p.bursts.length > 0 && p.bursts[0].t === s.bursts[0].t && p.frames.length < s.frames.length && p.frames.every((f, k) => f.every((x, j) => Object.is(x, s.frames[k][j])));
       { const g = { balls: B, nine: { ...D.MATCH.burst.fresh(), kind: 'burst' }, lv: 3, idx: i3, potted: 0, shots: 1, auto: true }, L0 = D.crLeft(g); D.bstFinish(g, s); const w = g.balls[0]; out.rule = g.nine.left === L0 - 1 && g.nine.sank === s.bursts.length && g.nine.mark === s.bursts && w.r === R && w.m === 1 && !w.took && /opened, \d+ of their \d+ parts/.test(g.nine.said); }
       const m = D.MATCH.burst, wake = () => {}; let t = performance.now(), V = D.crowdView(i3, m, t, wake); t += 1500; for (let k = 0; k < 400 && !V.trail; k++){ V = D.crowdView(i3, m, t, wake); await new Promise(r => setTimeout(r, 25)); t += 30; }
-      const G = D.CR_VIEW.get(i3); out.worker = !!(G && G.s) && fin(G.s) === fin(D.simBurst(B, ...shot(m.cue(B).ang, 52)));
+      const G = D.CR_VIEW.get(m.pre + i3 + '@' + D.levelAt(i3)); out.worker = !!(G && G.s) && fin(G.s) === fin(D.simBurst(B, ...shot(m.cue(B).ang, 52)));
+      // (each game's own balls on the same board, one game after another: they were kept by the board's number alone)
+      out.own = ['stack', 'weak', 'crowd', 'burst'].map(k => { const q = D.MATCH[k]; return +(D.crowdView(i3, q, t, wake).B.map(b => b.x).join() === q.rack(i3).map(b => b.x).join()); }).join('');
       { const it = A.menu[0].items.find(i => typeof i.label === 'function' && /^Curve: /.test(i.label())), l0 = it.label(); it.on(); const l1 = it.label(); it.on(); out.curve = l1 !== l0 && it.label() === l0; }
       const g = D.gameAt(D.LIVE.c, D.LIVE.r); out.title = /^Burst pool — level \d · \d shots left · 0 of \d+ opened · par \d/.test(D.titleOf(g)); g.ang = D.bstAim(g.balls); D.setPower(g, D.POWER_0); return out;
     });
     const gB = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim, left: g.nine.left, open: g.nine.sank, said: g.nine.said, marks: (g.nine.mark || []).length } : null; });
     const b0 = await gB(); await page.keyboard.press('Space'); await drawn(page, 300); let b1 = await gB(); const s1 = b1; for (let k = 0; k < 60 && b1.anim; k++){ await drawn(page, 500); b1 = await gB(); }
-    const ok = bp && bp.app && bp.nought && bp.racks === '9,10,11,12' && bp.half === 0.5 && bp.all && bp.took >= 14 && bp.took <= 18 && bp.shut && bp.two === 3 && bp.soft === 0 && bp.hard === 1 && bp.same && bp.prev && bp.rule && bp.worker && bp.curve && bp.title
+    const ok = bp && bp.app && bp.nought && bp.racks === '9,10,11,12' && bp.half === 0.5 && bp.all && bp.took >= 14 && bp.took <= 18 && bp.shut && bp.two === 3 && bp.soft === 0 && bp.hard === 1 && bp.same && bp.prev && bp.rule && bp.worker && bp.own === '1111' && bp.curve && bp.title
       && b0 && b0.shots === 0 && s1.shots === 1 && !b1.anim && b1.open >= 1 && b1.marks === b1.open && b1.left === b0.left - 1;
     if (!ok) failures.push('[burstpool] ' + JSON.stringify({ bp, b0, s1, b1 }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} burst pool: a ball's hundred parts add to nothing and half of those for a rail land within one distance of it (${bp && bp.half}), a soft hit opens nothing and a hard one the ball, a touching ball takes in ${bp && bp.took} and stays shut, between two it opens, the same twice and on a worker, the preview the flight's own start, the rules and the curve's switch, the real Space opens ${b1 && b1.open}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} burst pool: a ball's hundred parts add to nothing and half of those for a rail land within one distance of it (${bp && bp.half}), a soft hit opens nothing and a hard one the ball, a touching ball takes in ${bp && bp.took} and stays shut, between two it opens, the same twice and on a worker, each game's own balls on a board no one plays, the preview the flight's own start, the rules and the curve's switch, the real Space opens ${b1 && b1.open}`);
   }
 
   // THE POWER IS THE PLAYER'S (Dec 22: "The power bar resets when I move to a new board.  Only the player should be able to change it.   The default power
