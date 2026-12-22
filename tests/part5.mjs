@@ -1340,7 +1340,8 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     // BEHIND THE WHITE (Nov 22: "The board for pool games should be auto rotated so the player is behind the cue ball.    The default tilt should be 40
     // degrees.  The zoom height should be very low so the player is close to the bal[l]."): asked for, the view tilts to 40°, looks along the shot and
     // comes down low, the white in the lower middle of the screen
-    for (let k = 0; k < 80 && (await g9()).anim; k++) await frame(page, 300);
+    // (and the shot kept yours: a break that sinks nothing hands the table to the computer, whose own shot the view does not go behind, Dec 22)
+    for (let k = 0; k < 80; k++){ if (await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r); if (g.anim) return false; g.nine.turn = 0; return true; })) break; await frame(page, 300); }
     // (the view starts raised over the whole table: a game already opens behind the white, so asking from there would show nothing, Nov 29)
     const bh = await page.evaluate(async () => { const A = window.getFieldApp(), D = A._debug, W = window.FIELD_WORLD, L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r);
       W.viewTo({ x: W.target.boardX, z: W.target.boardZ, yaw: (W.st.yaw || 0) + 90, pitch: 68, zoom: W.zoomFor(1.6 * W.boardW()) }); await window.__settle(); const z0 = W.st.zoom;
@@ -1657,7 +1658,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const rS = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); if (!g) return null;
       return { log: g.log ? g.log.length : 0, turn: g.nine.turn, anim: !!g.anim, over: g.nine.over, rp: g.rp ? [g.rp.k, g.rp.paused] : null, pad: [...document.querySelectorAll('#playPad.low button')].map(b => b.textContent).join(''), title: D.titleOf(g) }; });
     const r0 = await rS();
-    for (let k = 0; k < 80; k++){ const q = await rS(); if (!q || q.over || (q.log >= 3 && !q.anim)) break;
+    for (let k = 0; k < 80; k++){ const q = await rS(); if (!q || q.over || (q.log >= Math.max(3, r0.log + 2) && !q.anim)) break;
       if (!q.anim && q.turn === 0) await page.keyboard.press('Space'); else if (q.anim) await page.mouse.click(640, 400);
       await frame(page, 600); }
     const r1 = await rS();
@@ -1810,6 +1811,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       return out;
     });
     const gK = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim, wait: !!(g.anim && g.anim.wait), up: g.balls.filter(b => !b.sunk && b.y > 0).length, left: g.nine.left } : null; });
+    await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE; D.setPower(D.gameAt(L.c, L.r), D.POWER_0); });   // (the power is the player's and stays from game to game: a check before this one leaves it at 4, Dec 22)
     const k0 = await gK(); await page.keyboard.press('Space'); await drawn(page, 300); const k1 = await gK(); let k2 = k1;
     for (let k = 0; k < 60 && k2.anim; k++){ await drawn(page, 500); k2 = await gK(); }
     const ok = sk && sk.app && sk.shapes === '8,0,19,135' && sk.miss && sk.down === '11111111' && sk.same && sk.spurt > 0.5 && sk.spurt < 1.4 && sk.spread > 0.5 && sk.spread < 1.8 && sk.wild === 0 && sk.pull === '1,1,2' && sk.prev && sk.flat && sk.back && sk.stands && sk.worker && sk.join && sk.title
@@ -2034,7 +2036,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const sp = await page.evaluate(() => { const D = window.getFieldApp()._debug, W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), L = window.LAB;
       const P = (x, z) => { const pv = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(x)) * bW * (L.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(z)) * bW * (L.cellH || 1)).project(W.camera); return [(pv.x + 1) / 2 * innerWidth, (1 - pv.y) / 2 * innerHeight]; };
       return { a: P(0, 0), b: P(-3, 0) }; });
-    // (the board played here is the first, a puzzle since Dec 6, and its title says so)
+    // (the board played here is whichever the checks before left in front: the first is a puzzle since Dec 6, others a level's)
     const s0 = await gS();
     await page.mouse.move(sp.a[0], sp.a[1]); await page.mouse.down(); await page.mouse.up(); await drawn(page, 600);   // (a press let go where it was)
     const sTap = await gS();
@@ -2051,7 +2053,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       return [!!R, R && R.S.kind, !!V && V.pos.filter(Boolean).length > 3, !!TH && TH.length >= 1 && way > 5, !V || V.slPath == null || Array.isArray(V.slPath), tw.length > 5].join(); });
     const ok = sl && sl.app && sl.rack === 'true,true,true,true' && sl.bend && sl.orbit && sl.auto === 'true,true,true' && sl.gain && sl.trueOrbit === 'true,true,true' && /^(true:true ?)+$/.test(sl.puz) && s0 && s0.throws === 0 && sTap && sTap.throws === 0
       && sAim && sAim.aim && sAim.aim[0] > 3 && Math.abs(sAim.aim[1]) < 0.5 * sAim.aim[0] && sAim.path > 5 && sAim.cue && Math.abs(sAim.cue.ang - Math.atan2(sAim.aim[1], sAim.aim[0])) < 1e-9 && sAim.cue.power > 10 && sThr && sThr.throws === 1
-      && sNext && sNext.tee >= 0 && sNext.tee !== s0.tee && sNext.rolling && sNext.onBoard >= 1 && /^Slingshot puzzle 1 of 9: [^·]+ · \d+ of \d+ holes filled · 1 throws/.test(sNext.title) && srec === 'true,sling,true,true,true,true';
+      && sNext && sNext.tee >= 0 && sNext.tee !== s0.tee && sNext.rolling && sNext.onBoard >= 1 && /^Slingshot (puzzle \d of 9: [^·]+|— level \d) · \d+ of \d+ holes filled · 1 throws/.test(sNext.title) && srec === 'true,sling,true,true,true,true';
     if (!ok) failures.push('[slingshot] ' + JSON.stringify({ sl, s0, sTap, sAim, sThr, sNext, srec }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} slingshot: the rack on the tee and in the tray, a throw past a well bent and a slow one carried round it, the steady hand fills every hole at levels 1, 3, 5, a press let go throws nothing, a real drag aims along the cue (turned by a third of the finger's turn about the ball, as the pool games') with its way dotted and the cue behind the ball along it, and letting go throws, the next ball onto the tee while the first still rolls (quick shots), a board no one plays is a recording showing each throw's way and its true orbit; the true orbit on its circle while the ball spirals in; every puzzle solved by its kept throws, and not with the wells taken away (${sl && sl.puz})`);
   }
@@ -2562,15 +2564,17 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const at0 = await onClock(page, () => page.evaluate(() => { const F = window.getFieldApp()._debug.FPV, V = F.V, i = V && V.B ? V.B.findIndex(b => b.cue) : -1;
       return { t: performance.now() / 1000, w: i >= 0 && V.pos[i] ? V.pos[i].slice(0, 2) : null }; }), q => !!q.w, 20);
     const moved = await onClock(page, () => page.evaluate(w0 => { const F = window.getFieldApp()._debug.FPV, V = F.V, i = V && V.B ? V.B.findIndex(b => b.cue) : -1, w = i >= 0 && V.pos[i] ? V.pos[i] : null;
-      return { t: performance.now() / 1000, d: w ? Math.hypot(w[0] - w0[0], w[1] - w0[1]) : 1 }; }, at0.w), q => q.d > 0.5, 40);
+      return { t: performance.now() / 1000, d: w ? Math.hypot(w[0] - w0[0], w[1] - w0[1]) : 1 }; }, at0.w || [0, 0]), q => q.d > 0.5, 40);
+    // (what it rides, said when it never shows: in the full run it had no view of its board, alone it always has, Dec 22)
+    const rides = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, F = D.FPV, W = window.FIELD_WORLD; return { app: A.id, on: F.on, seen: !!F.V, cell: F.cell, vkey: F.Vkey, live: D.LIVE, games: [...D.GAMES.keys()], at: [W.target.boardX, W.target.boardZ], spacing: W.spacing(), view: [W.st.yaw, W.st.pitch, W.st.zoom], full: !!(window.fieldFocus && window.fieldFocus.on) }; });
     // (and the menu's Cauchy steps off → fan → heat → rings, each laying its pieces before the ball watched: 24 lines in the fan)
     const cz = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^Cauchy/.test(i.label())), n = {};
-      for (let k = 0; k < 4; k++){ it.on(); const out = []; D.fpvCauchy(out, D.FPV.V); n[D.FPV.cz] = out.length; } return n; });
+      for (let k = 0; k < 4; k++){ it.on(); const out = []; if (D.FPV.V) D.fpvCauchy(out, D.FPV.V); n[D.FPV.cz] = out.length; } return n; });
     const czOk = cz.off === 0 && cz.fan >= 2 && cz.fan <= 48 && cz.heat > 0 && cz.rings > 20;   // (the heat as little as a few pieces when the ball faces a cushion close by: 4 seen on 8-ball)
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'bumperpool'))); await drawn(page, 1500);
     const after = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); return { label: it.label(), cam: A.cameraOverride() }; });
     const ok = moved.d > 0.5 && czOk && after.label === 'First person: off' && after.cam === null;
-    if (!ok) failures.push('[first person] ' + JSON.stringify({ moved, cz, after }));
+    if (!ok) failures.push('[first person] ' + JSON.stringify({ at0, moved, cz, after, rides }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} First person on 8-ball watches the board play itself (the white moved ${moved.d.toFixed(2)}), the menu's Cauchy shows the fan, the heat and the rings (${JSON.stringify(cz)}), and another game brought up turns it off (${after.label})`);
   }
   {
