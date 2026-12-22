@@ -2574,15 +2574,18 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const czOk = cz.off === 0 && cz.fan >= 2 && cz.fan <= 48 && cz.heat > 0 && cz.rings > 20;   // (the heat as little as a few pieces when the ball faces a cushion close by: 4 seen on 8-ball)
     // (it rides a board in sight, dragged boards away from the one brought in, or close behind the white at any heading: until Dec 22 it took the one
     //  to the right of the board brought in, and off the screen that never began; the field itself draws it, `asks`)
+    await page.keyboard.press('Shift');   // (a key, so the opening view is no longer put back over the ones below)
     const away = await page.evaluate(async () => { const A = window.getFieldApp(), F = A._debug.FPV, W = window.FIELD_WORLD, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())), [SX, SZ] = W.spacing(), T = W.target;
-      const own = Object.getOwnPropertyDescriptor(A, 'cellItems'), was = A.cellItems, bad = []; let asks = 0; A.cellItems = function(c, r, bp){ if (F.cell && F.cell.c === c && F.cell.r === r) asks++; return was.call(this, c, r, bp); };
+      const own = Object.getOwnPropertyDescriptor(A, 'cellItems'), was = A.cellItems, bad = []; let asks = 0;
+      F.on && it.on(); A._debug.behind(false);   // (the game's own view behind the white, at its opening and as the computer shoots, would take the place of the ones asked for here)
+      A.cellItems = function(c, r, bp){ if (F.cell && F.cell.c === c && F.cell.r === r) asks++; return was.call(this, c, r, bp); };
       for (const [dx, dz, yaw, pitch, z] of [[4, 3, 0, 58, 1.6], [0, 0, -90, 40, 0.5], [0, 0, 90, 40, 0.5], [0, 0, 180, 40, 0.5], [0, 0, 0, 40, 0.5], [0, 0, -135, 85, 0.5]]){
         if (F.on) it.on(); const x = T.boardX + dx * SX, zz = T.boardZ + dz * SZ; W.viewTo({ x, z: zz, yaw, pitch, zoom: W.zoomFor(z * W.boardW()) });
-        for (let k = 0; k < 2000 && T.active; k++) await new Promise(r => requestAnimationFrame(r));   // (the field's own word that the glide is over: `__settle` takes a camera still for a second for one arrived, and on CI a frame can take longer)
+        for (let k = 0; k < 2000 && T.active; k++) await new Promise(r => requestAnimationFrame(r));   // (the field's own word that the glide is over)
         it.on(); asks = 0;
         for (let k = 0; k < 12; k++) await new Promise(r => requestAnimationFrame(r));
-        if (!F.V || !A.cameraOverride() || asks < 3 || !(Math.max(Math.abs(F.cell.gx - x / SX), Math.abs(F.cell.gz - zz / SZ)) <= 2)) bad.push([dx, dz, yaw, pitch, !!F.V, asks, F.cell]); }
-      if (own) Object.defineProperty(A, 'cellItems', own); else delete A.cellItems; return { seen: !bad.length, bad }; });
+        if (!F.V || !A.cameraOverride() || asks < 3 || !(Math.max(Math.abs(F.cell.gx - x / SX), Math.abs(F.cell.gz - zz / SZ)) <= 2)) bad.push([dx, dz, yaw, pitch, !!F.V, asks, F.cell, W.st.yaw]); }
+      if (own) Object.defineProperty(A, 'cellItems', own); else delete A.cellItems; A._debug.behind(true); return { seen: !bad.length, bad }; });
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'bumperpool'))); await drawn(page, 1500);
     const after = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); return { label: it.label(), cam: A.cameraOverride() }; });
     const ok = !!at0.w && moved.d > 0.5 && czOk && away.seen && after.label === 'First person: off' && after.cam === null;
