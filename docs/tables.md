@@ -2992,7 +2992,20 @@ three-cushion's pocketless table.
 - **The chain**: a ball takes in 100·asin(r/d)/π of an open one's parts at rest, 17 touching, 11 with their middles one and a half balls apart, 5 at three. So one neighbour does not open a ball and
   two do, and gathered past a certain closeness they all go together. Opening at 12 parts a single shot always emptied the table, at 30 almost never; at 20 it is
   one or two at first, then an avalanche of 5 to 12 as the balls fill.
-- **The rules** (`bstFinish`): open every ball. 8 to 12 balls in one to four groups, farther apart by level (`BST_SHAPE`); 5, 6, 6, 6, 6 shots; par 2, 3, 3, 3, 3, three stars, one over
+- **Line balls** (Dec 22, "Yes, add the line balls to Burst pool", the offer being: "The parts don't have to be spread evenly to cancel. They can all lie along one line, half going
+  each way, and still add to nothing."). Two to four of the balls by level, one to a group first, blue (`BST_LINE`) with a white cap at either end of the line.
+  - Their fifty pairs all lie within 12 degrees of the line (`BST_FAN`), so they add to nothing as exactly, and until it opens the ball plays as any other, to the bit. That is
+    the paper's open question made to be played with (R1671): two balls the same from outside, told apart only by opening.
+  - Opened at rest, it sends 50 parts each way: a ball on the line as far off as ten of its radii opens at once, one fourteen off takes 18, one square to the line none. Struck
+    hard, the jets lean with the hit, and one struck along its line sends one jet fast and leaves the other nearly standing. The cloth takes a part still out after two seconds
+    (`BST_LAST`); without that a shot waited for such a one for ever (found playing at random).
+  - The line is carried by the ball (`q`, a quaternion turned by the ball's real spin each tick, `bstTurn`): rolled along the line it tips over, rolled across it stays. Where
+    the line leans up or down, it is taken as it lies on the cloth. A bar on the cloth shows it, on the little map too; the preview shows, in gold, where the jets of the first
+    ball to open will go, and how a line will lie after a soft shot while the aim still reaches that far.
+  - A ball with its stuff really along a line would be harder to turn one way than another; this one turns as a solid ball. Only its motions are on the line.
+  - **Measured** (in Node): par stayed 2, 3, 3, 3, 3; the computer's hand, which does not think of the lines, now needs 2.5, 3.4, 2.9, 3.5 and 3.4 shots on average (5 to 12 boards a level).
+    3,545 random shots: none off its place, none that would not end (the longest 7.7 s), none different the second time. The total motion is kept to a billionth but for the parts the cloth takes.
+- **The rules** (`bstFinish`): open every ball. 8 to 12 balls in one to four groups, farther apart by level (`BST_SHAPE`), two, two, three, three and four of them line balls; 5, 6, 6, 6, 6 shots; par 2, 3, 3, 3, 3, three stars, one over
   two, else one; none if some are left. Par is what the computer's hand needed (`bstPlanGen`, 5 to 12 boards a level): 2.0, 3.1, 2.8, 2.5 and 3.0 on average.
 - **Seen ahead**: the shot up to the first ball that opens, ringed gold if it will; what the parts go on to do is not shown.
 - **On the cushions** (`bstSeen`): each part that gets there is a dot, in its ball's colour, piled where it landed. The white dots are where the parts would have
