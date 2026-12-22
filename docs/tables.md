@@ -2980,9 +2980,10 @@ offered as the next thing, "Yes". A ball a corner catches now flies out of the c
 
 Found by the full smoke test ("Run the full suite"): First person never began. `fpvPick` chose the board to ride by the board last brought in
 (`target.boardX`), which a drag over the field leaves behind; the board beside that one is off the screen, is asked for nothing, and so there was no view to
-ride. It goes by the place the view looks at now. Seen in a headless browser: from boards three or more away it had not begun in 1.8 s, and began at once from the
+ride. The same close behind the white, looking away from the board on its right, the one it always took. It goes by the place the view looks at now, takes a
+board ahead before one behind, and asks for its first view itself. Seen in a headless browser: from boards three or more away it had not begun in 1.8 s, and began at once from the
 board brought in. Checked (part 5, "First person", with a view dragged four boards along and three across).
 
 Four checks beside it in part 5 leaned on what the checks before them left, and passed only alone: stack pool broke at the power of 4 an earlier check had set
 (the power is the player's from game to game since this day), the view behind the white was asked for while the computer shot, the replay's game held its three
-shots already, and the slingshot's title was read as the first board's. Each sets or allows for what it needs.
+shots already (and then left the power's check a rack on the computer's turn), and the slingshot's title was read as the first board's. Each sets or allows for what it needs.

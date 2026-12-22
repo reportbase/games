@@ -1826,7 +1826,8 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
   {
     current = 'the power';
     const app = id => page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id);
-    await app('nineball'); await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    await app('nineball'); await drawn(page, 1500);
+    await page.evaluate(() => { const A = window.getFieldApp(), L = A._debug.LIVE; A.onReset(L.c, L.r); }); await drawn(page, 600); await page.evaluate(() => window.__settle && window.__settle());   // (a fresh rack: the replay's check leaves it the computer's turn, when the bar is away)
     const pg = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.gameAt(L.c, L.r); return { p: g.power, v: D.POWER.v, half: D.POWER_0, kept: localStorage.getItem('trickshots.power'), next: D.gameAt(L.c + 1, L.r + 1).power, fill: parseFloat(document.querySelector('#tsPull div').style.height) }; });
     await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE; D.setPower(D.gameAt(L.c, L.r), D.POWER_0); }); await drawn(page, 500); const p0 = await pg();
     const bar = await page.evaluate(() => { const e = document.getElementById('tsPull'), r = e.getBoundingClientRect(); return e.style.display !== 'none' ? [r.left + r.width / 2, r.top + r.height * 0.75] : null; });
@@ -2571,15 +2572,20 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const cz = await page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^Cauchy/.test(i.label())), n = {};
       for (let k = 0; k < 4; k++){ it.on(); const out = []; if (D.FPV.V) D.fpvCauchy(out, D.FPV.V); n[D.FPV.cz] = out.length; } return n; });
     const czOk = cz.off === 0 && cz.fan >= 2 && cz.fan <= 48 && cz.heat > 0 && cz.rings > 20;   // (the heat as little as a few pieces when the ball faces a cushion close by: 4 seen on 8-ball)
-    // (dragged boards away from the one brought in, it rides one in sight: until Dec 22 it took the one beside the board brought in and never began)
+    // (it rides a board in sight, dragged boards away from the one brought in, or close behind the white at any heading: until Dec 22 it took the one
+    //  to the right of the board brought in, and off the screen that never began; the field itself draws it, `asks`)
     const away = await page.evaluate(async () => { const A = window.getFieldApp(), F = A._debug.FPV, W = window.FIELD_WORLD, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())), [SX, SZ] = W.spacing(), T = W.target;
-      if (F.on) it.on(); const x = T.boardX + 4 * SX, z = T.boardZ + 3 * SZ; W.viewTo({ x, z, yaw: 0, pitch: 58, zoom: W.zoomFor(1.6 * W.boardW()) }); await window.__settle(); it.on();
-      for (let k = 0; k < 40 && !F.V; k++) await new Promise(r => requestAnimationFrame(r)); return { seen: !!F.V, off: F.cell ? Math.max(Math.abs(F.cell.gx - x / SX), Math.abs(F.cell.gz - z / SZ)) : null }; });
+      const own = Object.getOwnPropertyDescriptor(A, 'cellItems'), was = A.cellItems, bad = []; let asks = 0; A.cellItems = function(c, r, bp){ if (F.cell && F.cell.c === c && F.cell.r === r) asks++; return was.call(this, c, r, bp); };
+      for (const [dx, dz, yaw, pitch, z] of [[4, 3, 0, 58, 1.6], [0, 0, -90, 40, 0.5], [0, 0, 90, 40, 0.5], [0, 0, 180, 40, 0.5], [0, 0, 0, 40, 0.5], [0, 0, -135, 85, 0.5]]){
+        if (F.on) it.on(); const x = T.boardX + dx * SX, zz = T.boardZ + dz * SZ; W.viewTo({ x, z: zz, yaw, pitch, zoom: W.zoomFor(z * W.boardW()) }); await window.__settle(); it.on(); asks = 0;
+        for (let k = 0; k < 12; k++) await new Promise(r => requestAnimationFrame(r));
+        if (!F.V || !A.cameraOverride() || asks < 3 || !(Math.max(Math.abs(F.cell.gx - x / SX), Math.abs(F.cell.gz - zz / SZ)) <= 2)) bad.push([dx, dz, yaw, pitch, !!F.V, asks, F.cell]); }
+      if (own) Object.defineProperty(A, 'cellItems', own); else delete A.cellItems; return { seen: !bad.length, bad }; });
     await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'bumperpool'))); await drawn(page, 1500);
     const after = await page.evaluate(() => { const A = window.getFieldApp(), it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())); return { label: it.label(), cam: A.cameraOverride() }; });
-    const ok = !!at0.w && moved.d > 0.5 && czOk && away.seen && away.off <= 2 && after.label === 'First person: off' && after.cam === null;
+    const ok = !!at0.w && moved.d > 0.5 && czOk && away.seen && after.label === 'First person: off' && after.cam === null;
     if (!ok) failures.push('[first person] ' + JSON.stringify({ at0, moved, cz, away, after, rides }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} First person on 8-ball watches the board play itself (the white moved ${moved.d.toFixed(2)}), the menu's Cauchy shows the fan, the heat and the rings (${JSON.stringify(cz)}), dragged boards away it rides one in sight (${away.seen}), and another game brought up turns it off (${after.label})`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} First person on 8-ball watches the board play itself (the white moved ${moved.d.toFixed(2)}), the menu's Cauchy shows the fan, the heat and the rings (${JSON.stringify(cz)}), dragged boards away or close at any heading it rides one in sight (${away.seen}), and another game brought up turns it off (${after.label})`);
   }
   {
     // (Dec 16: "should the user be able to move the cue ball when breaking …", "yes": on your break the white drags anywhere behind the head string,

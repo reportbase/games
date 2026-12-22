@@ -62627,7 +62627,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const FPV = { on: false, n: null, key: null, dir: null, V: null, Vkey: null, prev: new Map() };
   function fpvView(){
     if (!FPV.on) return null;
-    const f = FPV.cell, key = f ? gkey(f.c, f.r) : null, V = FPV.V;
+    const f = FPV.cell, key = f ? gkey(f.c, f.r) : null;
+    if (f && (!FPV.V || FPV.Vkey !== key)) viewOf(f.c, f.r);   // (its first view asked for here, on the screen or not; the camera goes there by it and the field draws it from then on, Dec 22)
+    const V = FPV.V;
     if (!f || !V || FPV.Vkey !== key || !V.B || !V.pos) return FPV.last || null;
     if (FPV.key !== key){ FPV.key = key; FPV.n = null; FPV.dir = null; FPV.prev = new Map(); }
     // each ball still on the table this frame, by its number, and how far it went since the last
@@ -62985,10 +62987,12 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      were on, set your kept game aside, kept its own cache and (for a day) chose only the strong players' games; all that is gone.) */
   function fpvPick(){
     // (from where the view looks, Dec 22: it went by the board last brought in, `target.boardX`, which a drag over the field leaves behind; the board
-    //  beside that one, off the screen, is asked for nothing, so there was no view to ride and First person never began)
+    //  beside that one, off the screen, is asked for nothing, so there was no view to ride and First person never began. And of the boards beside it
+    //  one ahead before one behind: close behind the white it is the board ahead that the field draws)
     const W = window.FIELD_WORLD, [SX, SZ] = W.spacing(), yaw = (W.st.yaw || 0) * Math.PI / 180, back = W.back();
     const gx = Math.round((W.st.camX + back * Math.sin(yaw)) / SX), gz = Math.round((W.st.camZ + back * Math.cos(yaw)) / SZ);
-    for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0]]){
+    const cost = ([dx, dz]) => dx || dz ? Math.hypot(dx * SX, dz * SZ) - 0.9 * (dx * SX * Math.sin(yaw) + dz * SZ * Math.cos(yaw)) : -1;
+    for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0]].sort((a, b) => cost(a) - cost(b))){
       const f = W.cellAt((gx + dx) * SX, (gz + dz) * SZ); if (!f) continue;
       const mine = (LIVE && LIVE.c === f.c && LIVE.r === f.r) || GAMES.has(gkey(f.c, f.r)); if (mine) continue;
       return { c: f.c, r: f.r, gx: gx + dx, gz: gz + dz };
