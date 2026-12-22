@@ -2577,7 +2577,9 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const away = await page.evaluate(async () => { const A = window.getFieldApp(), F = A._debug.FPV, W = window.FIELD_WORLD, it = A.menu[0].items.find(i => typeof i.label === 'function' && /^First person/.test(i.label())), [SX, SZ] = W.spacing(), T = W.target;
       const own = Object.getOwnPropertyDescriptor(A, 'cellItems'), was = A.cellItems, bad = []; let asks = 0; A.cellItems = function(c, r, bp){ if (F.cell && F.cell.c === c && F.cell.r === r) asks++; return was.call(this, c, r, bp); };
       for (const [dx, dz, yaw, pitch, z] of [[4, 3, 0, 58, 1.6], [0, 0, -90, 40, 0.5], [0, 0, 90, 40, 0.5], [0, 0, 180, 40, 0.5], [0, 0, 0, 40, 0.5], [0, 0, -135, 85, 0.5]]){
-        if (F.on) it.on(); const x = T.boardX + dx * SX, zz = T.boardZ + dz * SZ; W.viewTo({ x, z: zz, yaw, pitch, zoom: W.zoomFor(z * W.boardW()) }); await window.__settle(); it.on(); asks = 0;
+        if (F.on) it.on(); const x = T.boardX + dx * SX, zz = T.boardZ + dz * SZ; W.viewTo({ x, z: zz, yaw, pitch, zoom: W.zoomFor(z * W.boardW()) });
+        for (let k = 0; k < 2000 && T.active; k++) await new Promise(r => requestAnimationFrame(r));   // (the field's own word that the glide is over: `__settle` takes a camera still for a second for one arrived, and on CI a frame can take longer)
+        it.on(); asks = 0;
         for (let k = 0; k < 12; k++) await new Promise(r => requestAnimationFrame(r));
         if (!F.V || !A.cameraOverride() || asks < 3 || !(Math.max(Math.abs(F.cell.gx - x / SX), Math.abs(F.cell.gz - zz / SZ)) <= 2)) bad.push([dx, dz, yaw, pitch, !!F.V, asks, F.cell]); }
       if (own) Object.defineProperty(A, 'cellItems', own); else delete A.cellItems; return { seen: !bad.length, bad }; });
