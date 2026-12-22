@@ -2188,6 +2188,18 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       D.finish(g, fake(g, [0, 2])); out.scratch = [g.shots, D.left(g), g.balls[0].sunk, Math.abs(g.balls[0].x - st0.x) < 1e-9].join();
       g = fresh(); D.finish(g, fake(g, g.balls.filter(b => b.n).map(b => b.n))); out.clear = [g.state, g.stars].join();
       g = fresh(); g.shots = 3 * D.parOf(g) - 1; D.finish(g, fake(g, [3])); out.outOf = [g.state, g.stars].join();
+      // a potted ball flies out through its corner (Dec 22: "Its like they are falling in a drain and the balls get tiny."): from where its flight left it,
+      // at its own speed (never hurried past it, but for the slowest), its own size to the end, fading outside, and the shot waits for it
+      { const E = { n: 0, bad: 0, most: 0 };
+        for (const p of [3, 6, 14, 30]) for (let c = 0; c < 8; c++) for (const off of [-0.12, 0, 0.12]){ const C = D.ZG_CORNERS[c], S = D.zgSim([ball(0, C[0] / 2, C[1] / 2, C[2] / 2)], [C[0] + 4 * off, C[1] - 4 * off, C[2]], p, 1.15), q = S.sunk[0]; if (!q) continue; E.n++;
+          const X = D.exitOf(S, q), top = Math.max(3, Math.hypot(...X.v)) * 1.6; E.most = Math.max(E.most, X.T); let last = X.p, ok = X.p.every(Number.isFinite) && D.animEnd(S) >= (X.t0 + X.T) * 60 - 1e-6;
+          for (let k = 1; k <= 200; k++){ const P = D.exitAt(X, X.T * k / 200); if (!(Math.hypot(P.p[0] - last[0], P.p[1] - last[1], P.p[2] - last[2]) / (X.T / 200) <= top)) ok = false; last = P.p; }
+          if (!last.some((x, a) => Math.abs(x) > H + D.ZG_R)) ok = false; if (!ok) E.bad++; }
+        const g = D.newGame(9, 2), b = g.balls[2]; Object.assign(b, { x: 2.5, y: 2.5, z: 2.5 }); g.state = 'play'; const S = D.zgSim([ball(b.n, 2.5, 2.5, 2.5)], [1, 1, 1], 8, 1.15), X = D.exitOf(S, S.sunk[0]);
+        const fr = S.frames.map(f => { const o = new Float32Array(3 * g.balls.length).fill(NaN); o.set(f, 6); return o; }), A2 = { s: { ...S, frames: fr, final: g.balls.map(x => ({ ...x })) }, sp: 1 }; A2.s.sunk = S.sunk.map(q => ({ n: q.n, t: q.t, corner: q.corner }));
+        const at = e => { g.anim = { ...A2, t0: performance.now() - (X.t0 + e) * 1000 }; return D.itemsOf(g, false).filter(i => i.kind === 'zgBall' || /^zgOut/.test(i.kind)); };
+        const inn = at(-0.05), mid = at(X.tc * 0.7), end = at(X.T * 0.9), gone = at(X.T + 0.05);
+        E.seen = [inn.length === 1 && inn[0].kind === 'zgBall', mid.length === 1 && mid[0].scale === inn[0].scale, end.length === 1 && /^zgOut/.test(end[0].kind) && end[0].scale === inn[0].scale, gone.length === 0].join(); out.exit = E; }
       const r = D.autoGame(11, 1, 200, 5); out.auto = r.left === 0 && r.shots > 5;
       out.noPlay = !A.toolTiles && !A.startOnDouble && !A.footStats;
       // the look of training (Nov 29: "Add the glow and the flash, and various speeds."): red, amber, green by the share of par; a game's end a
@@ -2215,10 +2227,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const before = await look(); await page.mouse.click(640, 420); await drawn(page, 600); const after = await look();
     const clickNothing = !!before && !!after && after.shots >= before.shots && !(await page.evaluate(() => !!(window.getFieldApp()._debug.GAMES)));
     const ok = zg && zg.racks === '10,10,20,20,35' && zg.nextGame && zg.headOn && zg.meet && zg.corner && zg.scratch === '2,9,false,true' && zg.clear === 'done,3'
-      && zg.outOf === 'done,0' && zg.auto && zg.noPlay && watched && clickNothing
+      && zg.outOf === 'done,0' && zg.exit.n >= 60 && zg.exit.bad === 0 && zg.exit.seen === 'true,true,true,true' && zg.auto && zg.noPlay && watched && clickNothing
       && zg.glow === 'true,true,true,true' && zg.flash === 'true,true,true' && zg.speeds >= 5 && zg.workers >= 1 && zg.sameOnWorker;
     if (!ok) failures.push('[zerogpool] ' + JSON.stringify({ zg, W, sawAim, sawRun, clickNothing }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} zero-g pool: the racks (${zg && zg.racks}), another rack each game, a head-on hit, a corner pocket, the white down two shots, the cube cleared three stars, out of shots none, the steady player clearing a board, the board brought in aiming, shooting and heard (${W && [W.heard.cue, W.heard.ball, W.heard.wall].join('/')}), a click on it nothing, the glow, the flash, ${zg && zg.speeds} speeds, ${zg && zg.workers} workers flying as the page does`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} zero-g pool: the racks (${zg && zg.racks}), another rack each game, a head-on hit, a corner pocket, ${zg && zg.exit && zg.exit.n} balls out through the corners at their own size, the white down two shots, the cube cleared three stars, out of shots none, the steady player clearing a board, the board brought in aiming, shooting and heard (${W && [W.heard.cue, W.heard.ball, W.heard.wall].join('/')}), a click on it nothing, the glow, the flash, ${zg && zg.speeds} speeds, ${zg && zg.workers} workers flying as the page does`);
   }
 
   // THE POOL GAMES' BOARDS ON THE OTHER CORES (Nov 29: "Yes, do the other pool games next"): a 9-ball board no one plays flies the shot it shows on a

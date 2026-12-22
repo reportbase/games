@@ -2963,3 +2963,15 @@ second, called by `sinking`), wherever the pool games play a shot by the clock.
   0.001, none moved faster than 56. Looked at in a headless browser, a corner and a side pocket. Not played on a phone.
 - Zero-g pool's own drop, into the corner of its cube, still shrinks: it has no cloth to go under.
 - **Checked** (part 5, "a ball falls into its pocket").
+
+### Zero-g pool: out through the corner (Dec 22)
+
+After the table games' drop was mended ("Its like they are falling in a drain and the balls get tiny.") zero-g pool's was the last to shrink its balls;
+offered as the next thing, "Yes". A ball a corner catches now flies out of the cube at its own size (`exitOf`, `exitAt`).
+- **The way out**: from the last picture the flight has of it, at the speed it had there, it bends to the corner (a cubic with its place and speed at both
+  ends), goes through and on for `ZG_OUT_D` (1.8 of the cube's 8) past it, fading once outside (`ZG_FADE`, four kinds, since an item has no opacity of
+  its own); at a lower corner the board hides it as it goes under. Only a ball slower than `ZG_OUT_V` (3) is drawn up to that speed.
+- `SINK_T` is gone: each pot has its own time, and the shot's end (`animEnd`), the gold corner and the pocket's sound follow it. The sound is never
+  shorter than 0.2 s. The shot's frames are unchanged, so the rules see the same shot.
+- **Checked** (part 5, "zero-g pool": 96 balls into the eight corners at four speeds, none jumping, all out of the cube; drawn at its own size, then
+  fading, then gone). Looked at in a headless browser, an upper and a lower corner. Not played on a phone; the sound not listened to.
