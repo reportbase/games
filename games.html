@@ -59698,7 +59698,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     // (and the pieces below the line a board's flight needs, each kit-free, marked ON THE WORKERS TOO: bowling's ditch, bumper pool's bumpers, the pocketless table)
     let more = '', i = b; const O = '  // >>> ON THE WORKERS TOO\n', C = '  // <<< end of ON THE WORKERS TOO';
     while ((i = t.indexOf(O, i)) >= 0){ const j = t.indexOf(C, i); if (j < 0) break; more += t.slice(i + O.length, j); i = j + C.length; }
-    return t.slice(a, b) + more + '\nconst FLY = { simulate, simB, simBpOn, simC, simPgOn };\nonmessage = e => { const d = e.data;'
+    return t.slice(a, b) + more + '\nconst FLY = { simulate, simB, simBpOn, simC, simPgOn, simStk };\nonmessage = e => { const d = e.data;'
       // (a board's flight, Nov 29: the engine's `simulate` on the table it is handed, the frames' buffers handed back, the touches without their balls)
       + ' if (d.simId){ let s = null; try { s = FLY[d.fn || "simulate"](...d.args); if (s) for (const c of s.contacts){ delete c.A; delete c.Bb; } } catch (err) { s = null; }'
       + ' postMessage({ simId: d.simId, s }, s ? [...s.frames, ...s.heights].map(f => f.buffer) : []); return; }'
@@ -60232,6 +60232,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
                 planGen: (g, lv) => bpPlanGen(g, lv), title: g => bpTitle(g), sim: (...a) => simBp(...a), wsim: B => ({ fn: 'simBpOn', more: [bpPostsOf(B)] }), brk: false, recShots: () => BP_REC_SHOTS, bare: true, bumper: true, pick: (g, b) => bpCanPick(g.balls, 0, b), app: null },
     crowd:    { key: 'crowd', pre: 'd', best: 'cr:', games: new Map(), rack: idx => rackCr(idx), cue: B => ({ ang: crAim(B), power: 52, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => crFinish(g, s),
                 planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, app: null },
+    stack:    { key: 'stack', pre: 'z', best: 'sk:', games: new Map(), rack: idx => rackStk(idx), cue: B => ({ ang: stkAim(B), power: 52, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => crFinish(g, s),
+                planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simStk(...a), wsim: () => ({ fn: 'simStk', more: [] }), prev: (...a) => stkPrev(...a), brk: false, recShots: () => 1, loop: true, app: null },   // (stack pool: the rack a shape in three dimensions, Dec 22)
     chain:    { key: 'chain', pre: 'y', best: 'dc:', games: new Map(), rack: idx => rackCh(idx), cue: B => ({ ang: chnAim(B), power: 40, elev: 0 }), fresh: () => chnNew(), see: () => CHN_SEE, finish: (g, s) => chnFinish(g, s),
                 planGen: g => chnPlanGen(g), title: g => chnTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, show: idx => chnShow(idx), app: null },
     pgolf:    { key: 'pgolf', pre: 'f', best: 'pg:', games: new Map(), rack: idx => rackPg(idx), cue: B => ({ ang: pgAim(B), power: 16, elev: 0 }), fresh: () => pgNew(), see: () => [3, 2, 2, 1, 1], finish: (g, s) => pgFinish(g, s),
@@ -61674,16 +61676,20 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     return B;
   }
   const crNew = () => ({ turn: 0, hand: false, fouls: [0, 0], left: 0, sank: 0, over: 0, stars: 0, said: '', plan: null, thinkAt: 0, planAt: 0 });
-  const crKey = g => 'cr:' + g.idx + '@' + g.lv;
-  const crPar = g => Math.round(CROWD_PAR[crLv(g) - 1] * crTotal(g));
-  const crLeft = g => g.nine.left || (g.nine.left = CROWD_SHOTS[crLv(g) - 1]);
+  // (crowd pool's rules serve stack pool too, Dec 22: what differs, by the game's kind)
+  const CR_SPEC = { crowd: { name: 'Crowd pool', shots: CROWD_SHOTS, par: CROWD_PAR, respot: B => respot(B) },
+                    stack: { name: 'Stack pool', shots: [12, 12, 11, 11, 10], par: [0.6, 0.58, 0.57, 0.57, 0.56], respot: B => stkRespot(B) } };   // (stack pool's par measured the same way, crAuto on all eight shapes a level: 59%, 58%, 58%, 56% at levels 2–5; level 1 not measured)
+  const crSpec = g => CR_SPEC[g.nine.kind] || CR_SPEC.crowd;
+  const crKey = g => kindOf(g).best + g.idx + '@' + g.lv;
+  const crPar = g => Math.round(crSpec(g).par[crLv(g) - 1] * crTotal(g));
+  const crLeft = g => g.nine.left || (g.nine.left = crSpec(g).shots[crLv(g) - 1]);
   // the break: the white straight at the triangle's head
   const crAim = B => { const w = B.find(b => b.cue && !b.sunk), o = B.filter(b => !b.cue && !b.sunk).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
     return w && o ? Math.atan2(o.z - w.z, o.x - w.x) : 0; };
   function crFinish(g, s){
     const N = g.nine, pots = s.sunk.filter(p => p.n !== 0 && p.pocket >= 0).length, out = whiteOut(s);
     crLeft(g);
-    g.balls = s.final.map(b => ({ ...b, vx: 0, vz: 0 })); respot(g.balls);
+    g.balls = s.final.map(b => ({ ...b, vx: 0, vz: 0 })); crSpec(g).respot(g.balls);
     N.sank += pots; g.potted += pots; N.left -= out ? 2 : 1;
     N.said = (pots ? pots + (pots === 1 ? ' ball' : ' balls') + ' down' : 'none down') + (out ? '; ' + out + ': back on the head spot, a shot more gone' : '');
     const rest = g.balls.filter(b => !b.cue && !b.sunk).length;
@@ -61695,7 +61701,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   // a pot for each ball and pocket with the white's line to its ghost (the white and the ball touching: their two radii apart) open and cut not too thin
   function crCands(balls){
     const w = balls.find(b => b.cue && !b.sunk), out = []; if (!w) return out;
-    for (const t of balls){ if (t.cue || t.sunk) continue;
+    for (const t of balls){ if (t.cue || t.sunk || t.y > 0) continue;
       for (const P of POCKETS){
         const d = Math.hypot(P[0] - t.x, P[1] - t.z), ux = (t.x - P[0]) / d, uz = (t.z - P[1]) / d, gx = t.x + ux * (w.r + t.r), gz = t.z + uz * (w.r + t.r), dx = gx - w.x, dz = gz - w.z, dw = Math.hypot(dx, dz);
         if (dw < 1e-6) continue;
@@ -61715,7 +61721,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     aims.push(Math.atan2(cz - w.z, cx - w.x), crAim(g.balls));
     let best = null;
     for (const a of aims) for (const p of [24, 44]){
-      const st = strikeOf(a, 0, 0, p, MU_TIP, 0), sm = simulate(g.balls, st.u, st.speed, st.w, st.vy); yield;
+      const st = strikeOf(a, 0, 0, p, MU_TIP, 0), sm = kindOf(g).sim(g.balls, st.u, st.speed, st.w, st.vy); yield;
       if (!sm) continue;
       const score = sm.sunk.filter(q => q.n !== 0 && q.pocket >= 0).length - (whiteOut(sm) ? 2 : 0);
       if (!best || score > best.score) best = { a, p, tip: [0, 0], score };
@@ -61726,21 +61732,168 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function crTitle(g){
     const N = g.nine, b = BEST[crKey(g)], tot = crTotal(g), left = crLeft(g), par = crPar(g);
-    return 'Crowd pool — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.sank + ' of ' + tot + ' down, tap to rack again'
+    return crSpec(g).name + ' — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.sank + ' of ' + tot + ' down, tap to rack again'
       : left + (left === 1 ? ' shot' : ' shots') + ' left · ' + N.sank + ' of ' + tot + ' down') + ' · par ' + par
       + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
-  function crAuto(idx, lv, maxShots = 40){ const g = matchAuto('crowd', idx, lv, lv, maxShots); return { shots: g.shots, sank: g.nine.sank, total: crTotal(g), over: g.nine.over }; }
+  function crAuto(idx, lv, maxShots = 40, kind = 'crowd'){ const g = matchAuto(kind, idx, lv, lv, maxShots); return { shots: g.shots, sank: g.nine.sank, total: crTotal(g), over: g.nine.over }; }
+  /* STACK POOL (Dec 22: "Lets make a new pool game, but pool balls are increased to create a 3d  shapes on the break.", and of the two ways to read
+     it, "The rack is the shape"). An entry of `MATCH` ('stack', id `stackpool`): crowd pool's game (you alone, a fixed count of shots, sink as many
+     as you can) with the rack built up off the cloth. The white breaks a pyramid, a cube, a ball, a tower, a stepped temple, a wheel on its edge,
+     a diamond on its point or a spiral stair; it comes down and spills, and what is left on the table is played as any pool.
+     - THE SHAPES (`stkPlaces`): the board's number says which (all eight in turn), its level how many balls (19 to 43 at level 1, 80 to 135 at 5)
+       and how small they are (`STK_BR`, 0.8 of a pool ball across down to 0.62; their weight as their size cubed, the same stuff as the white).
+     - THE FLIGHT (`simStk`, ON THE WORKERS TOO). Wander's engine is a table's: a ball off the cloth falls and bounces but cannot lie on another.
+       So while any ball is up, the balls' touches are worked out here, together: every pair that touches (`stkTouch`), its push and the cloth's
+       under it found by going round them all STK_IT times until they agree (`stkSolve`), then the balls' grip, the engine's own (`gripOf`). The
+       rest of the step is the engine's (`own`: the cloth, the cushions, the pockets, the fall), with the cloth gripping a ball by the weight
+       lying on it. Once every ball is down the table is the engine's alone, and a shot with none up is its `simulate`, to the bit.
+     - A RACK STANDS UNTIL IT IS TOUCHED (`held`): polished balls would not stay in most of these shapes, or even in a pyramid without a frame round
+       its foot, so nothing in it moves until a ball comes against it. Miss it and it stands as it was.
+     - SEEN AHEAD: while balls are up, the white's way to the ball it meets and no more (`stkPrev`); after that as crowd pool.
+     - THE RULES are crowd pool's (`crFinish` …), its numbers here (`CR_SPEC`); balls knocked off the table come back to the nearest free places
+       round the foot spot, the white round the head spot (`stkRespot`). */
+  const STK_SHAPES = ['pyramid', 'cube', 'ball', 'tower', 'temple', 'ring', 'diamond', 'spiral'];
+  const STK_BR = [0.36, 0.34, 0.32, 0.3, 0.28];   // (a pool ball is 0.45)
+  function stkPlaces(kind, lv, r){
+    const s = 2 * r + 0.002, k = lv - 1, P = [], sq = (m, y) => { for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) P.push([(i - (m - 1) / 2) * s, y, (j - (m - 1) / 2) * s]); };
+    if (kind === 'pyramid'){ const m = [5, 6, 7, 7, 8][k];   // three-sided, each ball in the dip of three
+      for (let q = 0; q < m; q++) for (let i = 0; i < m - q; i++) for (let j = 0; j <= i; j++) P.push([(i - (m - q - 1) * 2 / 3) * s * 0.8660254038, q * s * 0.8164965809, (j - i / 2) * s]); }
+    if (kind === 'cube'){ const m = [3, 4, 4, 5, 5][k]; for (let q = 0; q < m; q++) sq(m, q * s); }
+    if (kind === 'temple'){ const m = [4, 5, 5, 6, 6][k]; for (let q = 0; q < m; q++) sq(m - q, q * s * Math.SQRT1_2); }   // four-sided, each in the dip of four
+    if (kind === 'diamond'){ const m = [3, 4, 4, 5, 5][k]; for (let q = 1; q < 2 * m; q++) sq(q <= m ? q : 2 * m - q, (q - 1) * s * Math.SQRT1_2); }
+    if (kind === 'ball'){ const rad = [1.75, 2.05, 2.3, 2.55, 2.75][k] * s, dy = s * Math.SQRT1_2, L = Math.floor(rad / dy);
+      for (let q = -L; q <= L; q++) for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++){ const o = q & 1 ? 0.5 : 0, x = (i + o) * s, z = (j + o) * s; if (x * x + z * z + (q * dy) ** 2 <= rad * rad) P.push([x, (q + L) * dy, z]); } }
+    if (kind === 'tower' || kind === 'spiral'){
+      const m = kind === 'tower' ? [7, 8, 9, 10, 11][k] : 0;
+      if (m){ const tall = [5, 6, 7, 8, 9][k], ro = s / 2 / Math.sin(Math.PI / m) * 1.02, half = 2 * ro * Math.sin(Math.PI / m / 2), dy = Math.sqrt(s * s - half * half);   // rings, each ball over the gap of the ring below
+        for (let q = 0; q < tall; q++) for (let i = 0; i < m; i++){ const a = 2 * Math.PI * (i + (q & 1) / 2) / m; P.push([ro * Math.cos(a), q * dy, ro * Math.sin(a)]); } }
+      else { const tall = [6, 7, 9, 10, 12][k], arm = [3, 3, 4, 4, 4][k], dy = s, tw = Math.PI / 5;   // a post of balls with two arms winding up it
+        for (let q = 0; q < tall; q++){ P.push([0, q * dy, 0]); for (const g of [0, Math.PI]) for (let i = 1; i <= arm; i++) P.push([i * s * Math.cos(q * tw + g), q * dy, i * s * Math.sin(q * tw + g)]); } } }
+    if (kind === 'ring'){ const m = [12, 14, 16, 18, 20][k], ro = s / 2 / Math.sin(Math.PI / m) * 1.002, deep = [3, 3, 3, 4, 4][k];   // a wheel standing on its edge, across the table
+      for (let q = 0; q < deep; q++) for (let i = 0; i < m; i++){ const a = 2 * Math.PI * (i + 0.5) / m; P.push([(q - (deep - 1) / 2) * s, ro * Math.cos(Math.PI / m) - ro * Math.cos(a), ro * Math.sin(a)]); } }
+    return P;
+  }
+  function rackStk(idx){
+    const lv = Math.max(1, Math.min(5, levelAt(idx || 0))), kind = STK_SHAPES[(idx || 0) % STK_SHAPES.length], rnd = rng((idx || 0) * 7919 + 71), r = STK_BR[lv - 1];
+    const x0 = 2.6 + 1.2 * rnd(), B = [ballOf(0, HEAD[0], (rnd() - 0.5) * 1.6)];
+    for (const [x, y, z] of stkPlaces(kind, lv, r)){ const n = B.length, face = 1 + Math.floor(rnd() * 15);
+      B.push({ ...ballOf(n, x0 + x, z), y: y < 1e-9 ? 0 : y, r, m: (r / R) ** 3, face, col: COLS[face], stripe: face >= 9, held: true }); }
+    return B;
+  }
+  const stkUp = B => B.some(b => !b.sunk && b.y > 0);
+  const stkPrev = (B, ...shot) => stkUp(B) ? simStk(B, ...shot, true) : simulate(B, ...shot);
+  // the break: the white at the shape's middle
+  const stkAim = B => { const w = B.find(b => b.cue && !b.sunk), o = B.filter(b => b.held); if (!w || !o.length) return crAim(B);
+    return Math.atan2(o.reduce((s, b) => s + b.z, 0) / o.length - w.z, o.reduce((s, b) => s + b.x, 0) / o.length - w.x); };
+  function stkRespot(balls){
+    const put = (b, x0) => { let at = null, best = Infinity;
+      for (let x = -LX / 2 + 0.5; x < LX / 2; x += 0.25) for (let z = -LZ / 2 + 0.5; z < LZ / 2; z += 0.25){ const d = (x - x0) ** 2 + z * z; if (d < best && free(balls, x, z, b)){ best = d; at = [x, z]; } }
+      if (at) Object.assign(b, { x: at[0], z: at[1], y: 0, sunk: false, off: false }); };
+    for (const b of balls) if (b.cue && b.sunk) put(b, HEAD[0]);
+    for (const b of balls) if (!b.cue && b.off) put(b, LX / 4);
+  }
+  // >>> ON THE WORKERS TOO
+  // stack pool's flight (STACK POOL, below): the pool engine with balls that lie on one another
+  const STK_IT = 10, STK_SLOP = 0.004, STK_E = 0.9;
+  // the solver's step on every contact found: `C` the contacts, each ball's motion (and the table under it) made to agree
+  function stkSolve(B, C, h){
+    for (const b of B){ if (b.sunk) continue; b.vy = (b.vy || 0) - G * h; b.jf = 0; b.fl = b.y <= 0 && b.vy <= 0; }
+    for (const c of C){ const a = c.a, b = c.b, n = c.n;
+      const vn = (b.vx - a.vx) * n[0] + (b.vy - a.vy) * n[1] + (b.vz - a.vz) * n[2];
+      c.vn = vn; c.want = vn < -BOUNCE ? -STK_E * vn : 0; c.J = 0; c.im = 1 / (1 / a.m + 1 / b.m); }
+    for (let it = 0; it < STK_IT; it++){
+      for (const c of C){ const a = c.a, b = c.b, n = c.n;
+        const vn = (b.vx - a.vx) * n[0] + (b.vy - a.vy) * n[1] + (b.vz - a.vz) * n[2];
+        const J1 = Math.max(0, c.J + (c.want - vn - c.gap / h) * c.im), d = J1 - c.J; if (d === 0) continue; c.J = J1;
+        a.vx -= d / a.m * n[0]; a.vy -= d / a.m * n[1]; a.vz -= d / a.m * n[2]; b.vx += d / b.m * n[0]; b.vy += d / b.m * n[1]; b.vz += d / b.m * n[2]; }
+      for (const b of B) if (b.fl && !b.sunk){ const j = Math.max(0, b.jf - b.m * b.vy); b.vy += (j - b.jf) / b.m; b.jf = j; }
+    }
+    // the grip where two balls touch: against the slide of their surfaces, up to the engine's grip (gripOf) times the push
+    for (const c of C){ if (!(c.J > 0)) continue; const a = c.a, b = c.b, n = c.n;
+      // the surfaces' slide: (v_a + ω_a × r_a n) − (v_b − ω_b × r_b n), across n
+      const wx = a.r * a.wx + b.r * b.wx, wy = a.r * a.wy + b.r * b.wy, wz = a.r * a.wz + b.r * b.wz;
+      let sx = a.vx - b.vx + wy * n[2] - wz * n[1], sy = a.vy - b.vy + wz * n[0] - wx * n[2], sz = a.vz - b.vz + wx * n[1] - wy * n[0];
+      const sn = sx * n[0] + sy * n[1] + sz * n[2]; sx -= sn * n[0]; sy -= sn * n[1]; sz -= sn * n[2];
+      const ss = Math.sqrt(sx * sx + sy * sy + sz * sz); if (!(ss > 1e-9)) continue;
+      const J = Math.min(gripOf(ss) * c.J, ss * c.im / 3.5), fx = -J * sx / ss, fy = -J * sy / ss, fz = -J * sz / ss;
+      a.vx += fx / a.m; a.vy += fy / a.m; a.vz += fz / a.m; b.vx -= fx / b.m; b.vy -= fy / b.m; b.vz -= fz / b.m;
+      const tx = n[1] * fz - n[2] * fy, ty = n[2] * fx - n[0] * fz, tz = n[0] * fy - n[1] * fx, ka = 2.5 / (a.m * a.r), kb = 2.5 / (b.m * b.r);
+      a.wx += ka * tx; a.wy += ka * ty; a.wz += ka * tz; b.wx += kb * tx; b.wy += kb * ty; b.wz += kb * tz; }
+    for (const b of B) if (b.fl && !b.sunk && b.vy < G * h) b.vy = 0;   // (on the cloth, and not thrown off it)
+  }
+  // every pair that touches or will within the step (two on the cloth as the engine reads them, flat; else centre to centre in the air)
+  function stkTouch(B, h, out){
+    out.length = 0; const n = B.length, ord = stkTouch.o && stkTouch.o.length === n ? stkTouch.o : (stkTouch.o = Array.from({ length: n }, (_, i) => i));
+    ord.sort((i, j) => (B[i].sunk ? 1e9 : B[i].x - B[i].r) - (B[j].sunk ? 1e9 : B[j].x - B[j].r) || i - j);   // (swept along the table)
+    for (let p = 0; p < n; p++){ const a = B[ord[p]]; if (a.sunk) break; const reach = a.x + a.r + 0.25;
+      for (let q = p + 1; q < n; q++){ const b = B[ord[q]]; if (b.sunk || b.x - b.r > reach) break;
+        const rr = a.r + b.r, dz = b.z - a.z; if (dz > rr + 0.25 || dz < -rr - 0.25) continue;
+        const flat = a.y <= 0 && b.y <= 0, dx = b.x - a.x, dy = flat ? 0 : b.y + b.r - a.y - a.r, d2 = dx * dx + dy * dy + dz * dz;
+        const vx = b.vx - a.vx, vy = flat ? 0 : (b.vy || 0) - (a.vy || 0), vz = b.vz - a.vz, close = -(dx * vx + dy * vy + dz * vz);
+        if (d2 >= rr * rr && close <= 0 && d2 > (rr + STK_SLOP) ** 2) continue;
+        const d = Math.sqrt(d2) || 1e-9, gap = d - rr; if (gap > STK_SLOP && gap > close / d * h) continue;
+        out.push({ a, b, n: [dx / d, dy / d, dz / d], gap: Math.max(0, gap), pen: -gap }); } }
+    return out;
+  }
+  function simStk(B0, ang, power, w, vy, only){   // (only: the white alone, up to the first ball it meets: the preview)
+    const B = B0.map(b => ({ y: 0, vy: 0, wx: 0, wy: 0, wz: 0, ...b })), n = B.length, cue = B.find(b => b.cue && !b.sunk); if (!cue) return null;
+    if (!B.some(b => !b.sunk && b.y > 0)) return simulate(B0, ang, power, w, vy);   // (every ball down: the engine's own shot)
+    { const u = dirOf(ang); cue.vx = power * u[0]; cue.vz = power * u[1]; } [cue.wx, cue.wy, cue.wz] = w || [0, 0, 0]; cue.vy = vy || 0;
+    const h = FRAME / SUB, X0 = LX / 2, Z0 = LZ / 2, frames = [], heights = [], contacts = [], sunk = [], cushions = [], C = []; let first = null, rails = 0, t = 0, calm = 0;
+    const snap = () => { const f = new Float32Array(2 * n), y = new Float32Array(n); B.forEach((b, k) => { f[2 * k] = b.sunk ? NaN : b.x; f[2 * k + 1] = b.sunk ? NaN : b.z; y[k] = b.y; }); frames.push(f); heights.push(y); };
+    const onSink = (b, k) => sunk.push({ n: b.n, pocket: k, t }), onRail = b => { cushions.push({ n: b.n, t, w: Math.hypot(b.vx, b.vz) }); if (b.cue && !first) rails++; };
+    const meets = (a, b) => { if (first || !(a.cue || b.cue)) return; const c = a.cue ? a : b, o = a.cue ? b : a; first = { n: o.n, rails, overlap: 1, cut: 0, slope: 0, ghost: [c.x, c.z] }; };
+    const log = (A, Bb, ia, ib, ra) => { meets(A, Bb); contacts.push({ t: t - ra.tau, x: (A.x + Bb.x) / 2, z: (A.z + Bb.z) / 2, hv: ia.v + ib.v, hvC: ra.hvC, a: A.n, b: Bb.n, w: Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz), va: [0, 0], vb: [0, 0] }); };
+    let held = B.some(b => b.held), aloft = true, slow = 1; snap();
+    for (let f = 0; f < 60 * 45; f++){
+      // (the fall takes a real table half a second, so it is shown slowed: at a quarter speed while more than two fifths of the balls are up, at
+      //  half while a tenth are, and never slowed again after. `t` is the picture's clock, so the sounds keep to what is seen)
+      if (slow > 1){ const up = B.filter(b => !b.sunk && b.y > 0.02).length / n; slow = up > 0.4 ? slow : up > 0.1 ? Math.min(slow, 2) : 1; }
+      for (let s = 0, S = SUB / slow; s < S; s++){
+        t += h * SUB / S;
+        if (held){   // the rack stands as it was set until a ball comes against it
+          const free = B.filter(b => !b.held); own(free, h, onSink, onRail); pairs(free, log);
+          for (const a of free){ if (a.sunk || !held) continue; const o = B.find(b => b.held && (b.x - a.x) ** 2 + (a.y <= 0 && b.y <= 0 ? 0 : b.y + b.r - a.y - a.r) ** 2 + (b.z - a.z) ** 2 <= (a.r + b.r + STK_SLOP) ** 2);
+            if (o){ held = false; meets(a, o); } }
+          if (!held){ for (const b of B) delete b.held; slow = 4; }
+          continue;
+        }
+        aloft = B.some(b => !b.sunk && (b.y > 0 || b.vy > 0));
+        if (!aloft){ own(B, h, onSink, onRail); pairs(B, log); continue; }   // (all down: the engine's tick)
+        stkTouch(B, h, C); stkSolve(B, C, h);
+        let loud = null;
+        for (const c of C) if (c.J > 0 && c.vn < -BOUNCE){ meets(c.a, c.b); (loud || (loud = [])).push(c); }
+        if (loud) for (const c of loud.sort((p, q) => p.vn - q.vn).slice(0, 2)) contacts.push({ t, x: c.a.x + c.n[0] * c.a.r, z: c.a.z + c.n[2] * c.a.r, hv: 1, hvC: 1, a: c.a.n, b: c.b.n, w: -c.vn, va: [c.a.vx, c.a.vz], vb: [c.b.vx, c.b.vz] });
+        for (const b of B){ if (b.sunk) continue;
+          if (b.fl){ const more = b.jf / (b.m * G) - h; if (more > 0) cloth(b, more); }   // the weight on it: the cloth grips it that much more
+          if (b.y > 0 || b.vy > 0) b.vy += G * h;                                          // (`own` takes the fall's pull off again)
+        }
+        own(B, h, onSink, onRail);
+        for (const c of C) if (c.pen > STK_SLOP){ const a = c.a, b = c.b, k = 0.3 * (c.pen - STK_SLOP) / (1 / a.m + 1 / b.m), nx = c.n[0] * k, ny = c.n[1] * k, nz = c.n[2] * k; if (a.sunk || b.sunk) continue;
+          a.x -= nx / a.m; a.z -= nz / a.m; b.x += nx / b.m; b.z += nz / b.m; if (a.y > 0) a.y = Math.max(0, a.y - ny / a.m); if (b.y > 0) b.y = Math.max(0, b.y + ny / b.m); }
+        // come down on the rail's wood: it bounces there and rolls on outward, off the table
+        for (const b of B) if (!b.sunk && b.y > 0 && b.y <= CUSH_H && b.vy < 0){ const ox = Math.abs(b.x) - X0, oz = Math.abs(b.z) - Z0; if (ox <= 0 && oz <= 0) continue;
+          b.y = CUSH_H + 1e-6; b.vy = -0.4 * b.vy; if (ox > oz) b.vx = Math.sign(b.x) * Math.max(2, Math.abs(b.vx)); else b.vz = Math.sign(b.z) * Math.max(2, Math.abs(b.vz)); }
+      }
+      snap(); if (only && first) break;
+      let v = 0; for (const b of B) if (!b.sunk) v = Math.max(v, Math.abs(b.vx) + Math.abs(b.vz) + (b.y > 0 ? Math.abs(b.vy) : 0) + (b.y > 0 ? 0 : Math.abs(slipOf(b)[0]) + Math.abs(slipOf(b)[1])));
+      calm = v < (aloft && !held ? 0.25 : 1e-9) ? calm + 1 : 0; if (calm > (aloft && !held ? 30 : 0)) break;
+    }
+    for (const b of B){ b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; delete b.fl; delete b.jf; }
+    return { frames, heights, contacts, sunk, cushions, first, final: B };
+  }
+  // <<< end of ON THE WORKERS TOO
   // a board no one plays: its break, flown once (CR_VIEW, a few dozen boards kept) and played again and again
   const CR_VIEW = new Map();
   function crowdView(idx0, m, now, wake){
     let G = CR_VIEW.get(idx0);
     if (G){ CR_VIEW.delete(idx0); CR_VIEW.set(idx0, G); }
-    else { const S = m.show ? m.show(idx0) : (B => ({ B, ang: crAim(B), p: 52 }))(m.rack(idx0));   // (domino chains: its own solution, Dec 5)
+    else { const S = m.show ? m.show(idx0) : (B => ({ B, ang: m.cue(B).ang, p: 52 }))(m.rack(idx0));   // (domino chains: its own solution, Dec 5)
       if (!S){ wake(); return { B: [], pos: [], ch: null, lv: levelAt(idx0) }; }
       const B = S.B; G = { B, lv: levelAt(idx0), rot0: B.map(b => rotStart(idx0, b.face || b.n)), phase: 'aim', at: now, s: null, ang: S.ang, p: S.p }; G.rot = G.rot0.slice();
       CR_VIEW.set(idx0, G); if (CR_VIEW.size > 40) CR_VIEW.delete(CR_VIEW.keys().next().value); }
-    const B = G.B, still = () => B.map(b => b.sunk ? null : [b.x, b.z, 0]), rest = { B, pos: still(), ch: null, rot: G.rot, lv: G.lv };
+    const B = G.B, still = () => B.map(b => b.sunk ? null : [b.x, b.z, b.y || 0]), rest = { B, pos: still(), ch: null, rot: G.rot, lv: G.lv };
     if (G.phase === 'aim'){
       if (now - G.at < BG_AIM * 1000){ wake(); return { ...rest, cue: { ang: G.ang, power: G.p, elev: 0, tip: { x: 0, y: 0 }, chalk: true }, paths: 'off' }; }
       if (!G.s){
@@ -61771,7 +61924,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       const fr = G.s ? G.s.frames : null, last = fr && fr[fr.length - 1];
       if (now - G.at > HOLD_T * 1000){ G.phase = 'aim'; G.at = now; G.rot = G.rot0.slice(); }
       wake();
-      if (last) return { ...rest, pos: B.map((b, i) => isNaN(last[2 * i]) ? null : [last[2 * i], last[2 * i + 1], 0]) };
+      if (last) return { ...rest, pos: B.map((b, i) => isNaN(last[2 * i]) ? null : [last[2 * i], last[2 * i + 1], G.s.heights[fr.length - 1][i]]) };
     }
     return rest;
   }
@@ -62573,7 +62726,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function nextBoardOf(g){ const [c, r] = cellOfIdx(g.idx + 1); LIVE = { c, r }; try { gotoCell(c, r); } catch {} gameAt(c, r); touch(); return true; }
   const touch = () => { try { fieldItemsChanged(); } catch {} try { bbRefreshNow(); } catch {} };
   const shotOf = g => { const s = strikeOf(g.ang, g.tip.x, g.tip.y, g.power, g.chalk ? MU_TIP : 0, g.elev * D); return [s.u, s.speed, s.w, s.vy]; };   // the white's direction held as a pair (wander's PSV, Dec 9)
-  function previewOf(g){ if (g.dirty && !g.anim){ g.sim = simM(g.balls, ...shotOf(g)); g.dirty = false; } return g.sim; }
+  // (an entry's `prev`, where the whole flight is too long to fly at every touch of the aim: stack pool's, Dec 22)
+  function previewOf(g){ if (g.dirty && !g.anim){ const m = g.nine && kindOf(g); g.sim = (m && m.prev || simM)(g.balls, ...shotOf(g)); g.dirty = false; } return g.sim; }
   /* A GAME PLAYED AGAIN (Nov 23: "Can you replay a game?", then "Yes" to keeping every shot and playing the rack back from the break, a button to
      step shot by shot). Every shot of a match, yours and the computer's, is kept as it is struck (`g.log`: the balls as they lay, a white put down
      by hand or a ball put back on its spot with them, the strike, the cue and whose it was). The play pad's ⏵ plays them back from the first on
@@ -62618,7 +62772,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const rp = g.rp, B = rp.B, s = rp.s, fr = s.frames, now = performance.now();
     if (rp.paused){ rp.t0 = now - (rp.at || 0) * 1000; } else rp.at = (now - rp.t0) / 1000;
     const el = rp.at || 0;
-    if (el < RP_AIM) return { B, pos: B.map(b => b.sunk ? null : [b.x, b.z, 0]), ch: null, lv: g.lv, rot: rp.rot, sim: SET.paths === 'off' ? null : s, hz: 60, see: g.see, cue: rp.cue, paths: SET.paths, rp: true };
+    if (el < RP_AIM) return { B, pos: B.map(b => b.sunk ? null : [b.x, b.z, b.y || 0]), ch: null, lv: g.lv, rot: rp.rot, sim: SET.paths === 'off' ? null : s, hz: 60, see: g.see, cue: rp.cue, paths: SET.paths, rp: true };
     const e = el - RP_AIM, k = Math.min(fr.length - 1, Math.floor(e * 60));
     if (!rp.paused) soundsTo(rp, e);
     for (; rp.rk < k; rp.rk++){ const a = fr[rp.rk], b = fr[rp.rk + 1], h = s.heights[rp.rk + 1];
@@ -62628,11 +62782,16 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function shoot(g){
     if (!g || g.anim || g.rp || (g.nine && g.nine.rt)) return false;
-    const shot = shotOf(g), s = simM(g.balls, ...shot); if (!s) return false;
+    /* (Dec 22, stack pool: a hundred balls coming down take a fifth of a second to fly here, more on a phone, and the page stood still at the strike.
+       The preview already has the white's way to the ball it meets, so that is shown at once and the whole flight, which begins with the same
+       pictures, is asked of another core and put in its place when it comes; `wait` holds the last picture until then.) */
+    const shot = shotOf(g), m0 = g.nine && kindOf(g), far = m0 && m0.prev && stkUp(g.balls), id = {};
+    const ask = far && simAsk([g.balls, ...shot], sm => { const an = g.anim; if (an && an.id === id){ an.s = sm || simM(g.balls, ...shot); an.wait = false; } }, m0.wsim(g.balls).fn);
+    const s = ask ? m0.prev(g.balls, ...shot) : simM(g.balls, ...shot); if (!s) return false;
     if (g.nine) (g.log || (g.log = [])).push({ balls: g.balls.map(b => ({ ...b })), shot, turn: g.nine.turn, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: { ...g.tip }, chalk: g.chalk } });
     g.history.push({ balls: g.balls.map(b => ({ ...b })), potted: g.potted, shots: g.shots, rot: g.rot.slice() });
     if (g.nine) g.nine.hand = false;
-    g.shots++; g.anim = { s, t0: performance.now(), speed: shot[1], heard: -1, rk: 0, rot0: g.rot.slice() }; try { ARCADE.audio(); } catch {}
+    g.shots++; g.anim = { s, id, wait: !!ask, t0: performance.now(), speed: shot[1], heard: -1, rk: 0, rot0: g.rot.slice() }; try { ARCADE.audio(); } catch {}
     return true;
   }
   function finish(g){
@@ -62717,7 +62876,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      the shot seen ahead (the preview, as far as `see` reaches). */
   function liveView(g){
     if (g.rp) return rpView(g);
-    let pos = g.balls.map(b => b.sunk ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [b.x, b.z, b.ditch ? BWL_SINK : b.cup != null ? TT_SIT : 0]);   // (the tilt table: a ball in a hole sits in it, `cup`, Dec 6)   // (domino chains: a ball in the tray is drawn on the rail)   // (bowling: a ball in the ditch lies sunk in it)
+    let pos = g.balls.map(b => b.sunk ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [b.x, b.z, b.ditch ? BWL_SINK : b.cup != null ? TT_SIT : b.y || 0]);   // (the tilt table: a ball in a hole sits in it, `cup`, Dec 6)   // (domino chains: a ball in the tray is drawn on the rail)   // (bowling: a ball in the ditch lies sunk in it)
     if (g.nine && g.nine.kind === 'avalanche') pos = pos.map((p, i) => p || avFallPos(g.balls[i], g.nine.t));   // (avalanche: a ball falling into its hole)
     if (g.nine && g.nine.rt) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, av: g.nine.kind === 'avalanche' ? { t: g.nine.t, flash: g.nine.flash || [], over: g.nine.over, started: g.nine.started } : null, dm: g.nine.kind === 'demolition' ? { C: g.nine.C, pend: g.nine.pend } : null, slPath: g.nine.sl ? slPreview(g) : null, slTrue: g.nine.sl ? slTruePath(g) : null, slCue: g.nine.sl ? slCueOf(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
     if (g.anim){
@@ -62726,7 +62885,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (; an.rk < k; an.rk++){ const a = fr[an.rk], b = fr[an.rk + 1], h = an.s.heights[an.rk + 1];   // each frame since the last drawn, rolled
         for (let i = 0; i < g.balls.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) g.rot[i] = roll(g.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
       pos = sinking(an.s, g.balls, g.balls.map((b, i) => isNaN(fr[k][2 * i]) ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [fr[k][2 * i], fr[k][2 * i + 1], an.s.heights[k][i]]), el, 60);
-      if (k >= fr.length - 1 && (!g.ch || el > (fr.length - 1) / 60 + 0.9)){ finish(g); behindCue(g); return liveView(g); }   // a try's end held a moment
+      if (k >= fr.length - 1 && !an.wait && (!g.ch || el > (fr.length - 1) / 60 + 0.9)){ finish(g); behindCue(g); return liveView(g); }   // a try's end held a moment
       return { B: g.balls, pos, ch: g.ch, rot: g.rot, trail: { fr, k, hz: 60 }, lv: g.lv };
     }
     return { B: g.balls, pos, ch: g.ch, rot: g.rot, lv: g.lv, live: true, sim: SET.paths === 'off' ? null : previewOf(g), hz: 60, see: g.see, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: g.tip, chalk: g.chalk }, paths: SET.paths };
@@ -62896,7 +63055,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
                lift: Sb(hy + R_TIP * Math.sin(e)), rot: [sa * se, sa * ce, ca * se, ca * ce], color: 0xffffff });
     if (live) out.push({ kind: live ? 'tsTip' : 'tsTipIdle', u: Ub(T[0]), v: Vb(T[1]), scale: Sb(2 * R_TIP), lift: Sb(hy), color: TIPC });
     if (V.paths === 'off' || !V.sim){   // the aim alone: straight to the first ball or cushion the white would meet, and the ghost ball there
-      const uW = strikeOf(ang, tip.x, tip.y, power, V.cue.chalk ? MU_TIP : 0, elev * D).u, stp = firstStop(V.B, c, uW);
+      const uW = strikeOf(ang, tip.x, tip.y, power, V.cue.chalk ? MU_TIP : 0, elev * D).u, stp = firstStop(V.B.filter(b => !(b.y > R)), c, uW);
       const ex = c.x + uW[0] * stp.t, ez = c.z + uW[1] * stp.t, n = Math.floor(stp.t / DOT_GAP);
       for (let k = 1; k <= n; k++){ const f = k * DOT_GAP; out.push({ kind: 'tsDot', u: Ub(c.x + uW[0] * f), v: Vb(c.z + uW[1] * f), scale: Sb(0.12), color: 0xf2f0ea }); }
       out.push({ kind: 'tsGhost', u: Ub(ex), v: Vb(ez), scale: Sb(2 * R), color: 0xf2f0ea });
@@ -62966,7 +63125,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     // (each ball its own kind, wearing its number and colour (ballTex), turned as it has rolled: `rot`, the table's frame)
     V.B.forEach((b, i) => {
       const p = V.pos[i]; if (!p) return; const hgt = p[2] || 0;
-      if (hgt > 0.01) out.push({ kind: 'tsShadow', u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * R), color: 0x000000 });
+      if (hgt > 0.01) out.push({ kind: 'tsShadow', u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * (b.r || R)), color: 0x000000 });
       const sz = p[3] == null ? 1 : p[3];   // (a ball dropping into its pocket shrinks: `sinking`)
       out.push({ kind: 'tsB' + (b.face || b.n), u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * (b.r || R) * sz), lift: Sb((b.r || R) * sz + hgt), rot: V.rot ? V.rot[i] : null, color: 0xffffff });
     });
@@ -64043,6 +64202,13 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       let k = 0; for (let row = 0; row < 6; row++) for (let j = 0; j <= row; j++) dot(ctx, sz * (0.52 + row * 0.052), sz * (0.5 + (j - row / 2) * 0.06), sz * 0.026, cols[(k++ * 5) % cols.length]);
       dot(ctx, sz * 0.27, sz * 0.5, sz * 0.045, '#f2f0ea'); },
     debug: { rackCr, crFinish, crPlanGen, crAuto, crTitle, crCands, crowdView, CR_VIEW, CROWD_ROWS, CROWD_SHOTS, CROWD_PAR, CROWD_N } });
+  app.stack = matchApp(MATCH.stack, { name: 'Stack pool', hint: 'the rack is a shape built up off the cloth: break it and sink as many balls as you can, par or better for three stars',
+    level: 'How many balls the shape is built of and how few shots you have; a step harder farther out.', again: 'Start this board again', againTip: 'The shape built again, every shot to come.',
+    icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
+      const cols = ['#e8c12a', '#2a5fc8', '#c8312b', '#6a2bb0', '#e07a1f', '#1f8a3a', '#7a1f1f', '#111111'];
+      let k = 0; for (let row = 0; row < 5; row++) for (let j = 0; j < 5 - row; j++) dot(ctx, sz * (0.6 + (j - (4 - row) / 2) * 0.095), sz * (0.66 - row * 0.082), sz * 0.05, cols[(k++ * 5) % cols.length]);
+      dot(ctx, sz * 0.2, sz * 0.64, sz * 0.05, '#f2f0ea'); },
+    debug: { rackStk, simStk, simulate, strikeOf, stkPlaces, stkPrev, stkRespot, stkAim, stkUp, STK_SHAPES, STK_BR, CR_SPEC, crFinish, crPlanGen, crAuto, crTitle, crPar, crLeft, crowdView, CR_VIEW, SIM_N } });
   app.chain = matchApp(MATCH.chain, { name: 'Domino chains', hint: 'drag the tray\'s balls onto the cloth, then one shot sets off every ball, the gold into the ringed pocket',
     level: 'How long the chain is, how many of its balls you place and how many reds stand in the way; a step harder farther out.', again: 'Start this board again', againTip: 'The tray full again, the tries at nothing.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
@@ -64076,6 +64242,7 @@ const POOLGOLF_APP = TRICK_APP.pgolf;   // (pool golf: a golf hole a board on th
 const AVALANCHE_APP = TRICK_APP.avalanche;   // (avalanche: crowd pool's balls poured by tilting, Dec 7)      // (the slingshot: gravity wells' board, the balls thrown, Dec 6)
 const TILTTABLE_APP = TRICK_APP.tilt;   // (the tilt table: you tilt it, lots of balls roll into holes, Dec 6)
 const CHAIN_APP = TRICK_APP.chain;   // (domino chains: drag the tray's balls onto the cloth, then one shot sets off every ball, Dec 5)
+const STACK_APP = TRICK_APP.stack;   // (stack pool: the rack a shape in three dimensions, Dec 22)
 const CROWD_APP = TRICK_APP.crowd;   // (crowd pool: a big rack of small balls, a few shots to sink as many as you can, Nov 29)
 const BUMPER_APP = TRICK_APP.bumper;   // (bumper pool on the pool table, Nov 25)
 const BOWLING_APP = TRICK_APP.bowl;   // (bowling on the pool table: the pins ten pool balls, bowling's rules, Nov 25)
@@ -70828,7 +70995,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -70837,7 +71004,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],

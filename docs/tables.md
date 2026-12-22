@@ -2871,3 +2871,30 @@ Shots that touch no ball (`bakedMiss`, levels 1 … 5) after the fix:
 - three-cushion 5, 8, 2, 2, 0
 - bowling 0 at every level
 - bumper pool 9, 4, 2, 2, 1, its player still weak
+
+### Stack pool (Dec 22)
+
+"Open the games project.   ReRead the pool engine. Lets make a new pool game, but pool balls are increased to create a 3d  shapes on the break."
+Asked which way to read it (the rack a shape, the break throwing the balls up into a shape, or both), Tom chose "The rack is the shape".
+`STACK_APP` (`TRICK_APP.stack`), id `stackpool`, an entry of `MATCH` ('stack') after crowd pool, whose rules and board-no-one-plays it uses.
+- **The shapes** (`stkPlaces`, `rackStk`): a pyramid, a cube, a ball, a tower, a temple (four-sided pyramid), a ring (a wheel on its edge), a diamond
+  on its point and a spiral stair, by the board's number in turn. 19 to 43 balls at level 1, 80 to 135 at level 5, 0.8 to 0.62 of a pool ball across
+  (`STK_BR`), their weight as their size cubed; the white a full ball.
+- **The flight** (`simStk`, `stkTouch`, `stkSolve`, ON THE WORKERS TOO). Wander's engine is not changed. It has no ball lying on another (`inAir` is a
+  jump's brief touch), so while any ball is up the touches are solved together here, ten rounds a substep, restitution 0.9 for a hit and none for
+  a touch slower than the engine's `BOUNCE`, the grip the engine's `gripOf`; the cloth, the cushions, the pockets and the fall are its `own`. With
+  every ball down it is the engine's tick, and a shot with none up is its `simulate`, to the bit.
+- **A rack stands until it is touched** (`held`). This is the game's, not the physics': most of these shapes would not stand by themselves.
+- **Slowed while it falls**: it comes down in about half a second of a real table's time, too quick to see, so it is shown at a quarter speed while
+  more than two fifths of the balls are up, at half while a tenth are, then as it is. Only the picture's clock changes.
+- **A ball on the rail's wood** bounces and rolls on off the table; off the table it comes back to the nearest free place round the foot spot, the
+  white round the head spot (`stkRespot`), since crowd pool's line of forty places can be full.
+- **The strike does not wait** (`shoot`, `g.anim.wait`): the preview has the white's way to the rack, shown at once, and the whole flight comes from a
+  worker and takes its place. While balls are up the aim shows that way alone (`prev` on the entry, `stkPrev`).
+- **The rules** are crowd pool's (`crFinish`, `crTitle`, `crPlanGen`), what differs by kind in `CR_SPEC`: 12, 12, 11, 11, 10 shots; par 0.6, 0.58, 0.57,
+  0.57, 0.56 of the rack, what the computer's steady hand sank (`crAuto`, all eight shapes a level: 59%, 58%, 58%, 56% at levels 2–5; level 1 not
+  measured).
+- **Measured** (in Node, each shape at levels 1, 3 and 5): a break takes 50 to 220 ms to fly; from one picture to the next the balls' energy never
+  rose; a hard hit can press two balls into each other for a moment, up to 43% of a radius at worst; no ball left lying on another at the end.
+- **Checked** (part 5, "stack pool"): what the check's own comment lists. Looked at in a headless browser: all eight shapes, a break and what it
+  left. Not played on a phone.

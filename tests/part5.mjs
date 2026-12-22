@@ -1766,6 +1766,43 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} crowd pool: the rack by level (${cr && cr.rack}), each ball a point, the white down two shots gone, the table clear three stars, a short game one, a board no one plays breaking its rack, Space shoots`);
   }
 
+  // STACK POOL (Dec 22: "Lets make a new pool game, but pool balls are increased to create a 3d  shapes on the break."): crowd pool with the rack
+  // built up off the cloth. Every shape at every level stands clear of itself with its foot on the cloth; a shot that misses leaves it standing; the
+  // break brings it all down, no energy won on the way, the same twice over and the same on a worker; with every ball down a shot is the engine's own
+  // to the bit; a ball off the table comes back to a free place; a board no one plays breaks its shape; the real Space breaks it here.
+  {
+    current = 'stackpool';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'stackpool')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const sk = await page.evaluate(async () => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Stack pool' }, idxOf = (k, lv) => { let i = k; while (D.levelAt(i) !== lv) i += 8; return i; };
+      let bad = 0, few = 1e9, many = 0;
+      for (const lv of [1, 2, 3, 4, 5]) for (const kind of D.STK_SHAPES){ const r = D.STK_BR[lv - 1], P = D.stkPlaces(kind, lv, r); few = Math.min(few, P.length); many = Math.max(many, P.length);
+        if (Math.abs(Math.min(...P.map(p => p[1]))) > 1e-9) bad++;
+        for (let i = 0; i < P.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1], P[i][2] - P[j][2]) < 2 * r - 1e-9) bad++; }
+      out.shapes = [D.STK_SHAPES.length, bad, few, many].join();
+      const shot = (a, p) => { const s = D.strikeOf(a, 0, 0, p, 0.6, 0); return [s.u, s.speed, s.w, s.vy]; }, fin = s => s.final.map(b => b.sunk ? 's' : b.x + ',' + b.y + ',' + b.z).join(';');
+      const B = D.rackStk(idxOf(1, 3)), miss = D.simStk(B, ...shot(Math.PI / 2, 20)); out.miss = miss.final.every((b, i) => b.cue || (b.x === B[i].x && b.y === B[i].y && b.z === B[i].z));
+      out.down = D.STK_SHAPES.map((_, k) => { const C = D.rackStk(idxOf(k, 3)), s = D.simStk(C, ...shot(D.stkAim(C), 52)), top = Math.max(...s.heights[0]); return +(s.final.every(b => b.sunk || b.y === 0) && Math.max(...s.heights.map(h => Math.max(...h))) < top + 1.5); }).join('');
+      const s1 = D.simStk(B, ...shot(D.stkAim(B), 52)), s2 = D.simStk(B, ...shot(D.stkAim(B), 52)); out.same = fin(s1) === fin(s2) && s1.frames.length === s2.frames.length;
+      const pv = D.stkPrev(B, ...shot(D.stkAim(B), 52)); out.prev = !!pv.first && pv.frames.length < 30 && pv.frames.every((f, i) => f[0] === s1.frames[i][0]);
+      const flat = s1.final.map(b => ({ ...b })); D.stkRespot(flat); const F = flat.filter(b => !b.sunk); out.flat = fin(D.simStk(flat, ...shot(0.3, 30))) === fin(D.simulate(flat, ...shot(0.3, 30)));
+      const off = flat.find(b => !b.cue && !b.sunk); off.sunk = off.off = true; off.x = 40; D.stkRespot(flat); out.back = !off.sunk && flat.every(b => b === off || b.sunk || Math.hypot(b.x - off.x, b.z - off.z) >= b.r + off.r - 1e-9);
+      const m = D.MATCH.stack, wake = () => {}, i0 = idxOf(3, 4); let V, t = performance.now(); V = D.crowdView(i0, m, t, wake); out.stands = V.pos.some(p => p && p[2] > 1); t += 1500;
+      for (let k = 0; k < 400 && !V.trail; k++){ V = D.crowdView(i0, m, t, wake); await new Promise(r => setTimeout(r, 25)); t += 30; }
+      const W = D.rackStk(i0), here = D.simStk(W, ...shot(m.cue(W).ang, 52)), G = D.CR_VIEW.get(i0); out.worker = !!(G && G.s) && fin(G.s) === fin(here);
+      out.title = /^Stack pool — level \d · \d+ shots left · 0 of \d+ down · par \d+/.test(D.titleOf(D.gameAt(D.LIVE.c, D.LIVE.r)));
+      return out;
+    });
+    const gK = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim, wait: !!(g.anim && g.anim.wait), up: g.balls.filter(b => !b.sunk && b.y > 0).length, left: g.nine.left } : null; });
+    const k0 = await gK(); await page.keyboard.press('Space'); await drawn(page, 300); const k1 = await gK(); let k2 = k1;
+    for (let k = 0; k < 60 && k2.anim; k++){ await drawn(page, 500); k2 = await gK(); }
+    const ok = sk && sk.app && sk.shapes === '8,0,19,135' && sk.miss && sk.down === '11111111' && sk.same && sk.prev && sk.flat && sk.back && sk.stands && sk.worker && sk.title
+      && k0 && k0.up > 10 && k1.shots === 1 && !k2.anim && k2.up === 0 && k2.left >= 9;
+    if (!ok) failures.push('[stackpool] ' + JSON.stringify({ sk, k0, k1, k2 }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} stack pool: eight shapes at five levels stand clear (${sk && sk.shapes}), a miss leaves the rack standing, each break brings all of it down, the same twice and on a worker, the preview the flight's own start, a flat table the engine's to the bit, a ball off the table back, the real Space breaks it`);
+  }
+
   // DOMINO CHAINS (Dec 5: built in wander as play-chain.html, then "I never want games in wander" and "Yes" to building it here): a board made
   // from its pocket backwards with a solution the engine plays; the tray's balls on the rail, a drag puts one on the cloth and back; a shot with
   // the tray not emptied fails and puts the balls back as set; the board's own solution sinks the gold with every ball moved, three stars at the
