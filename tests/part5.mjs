@@ -1900,6 +1900,41 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} burst pool: a ball's hundred parts add to nothing and half of those for a rail land within one distance of it (${bp && bp.half}), a soft hit opens nothing and a hard one the ball, a touching ball takes in ${bp && bp.took} and stays shut, between two it opens, line balls open along their line and turn as they roll (${bp && bp.line}), the same twice and on a worker, each game's own balls on a board no one plays, the preview the flight's own start, the rules and the curve's switch, the real Space opens ${b1 && b1.open}`);
   }
 
+  // FLOCK POOL (Dec 24: "yes, build Flock pool"): the balls take fright at the white rolling near and turn together. One the white only passes runs from it,
+  // no faster than its fright, and one behind the white's way or by a white standing still lies where it was; one too far to see it starts because its neighbour did;
+  // the flocks stand on the table clear of each other; a shot is the same twice over and on a worker, its preview the flight's own start, still going; the eyes, a
+  // pair to a ball, look at the white; a board no one plays has its flock standing till a shot is picked for it; crowd pool's rules; the real Space shoots.
+  {
+    current = 'flockpool';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'flockpool')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const fl = await page.evaluate(async () => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Flock pool' }, idxOf = lv => { let i = 0; while (D.levelAt(i) !== lv) i++; return i; }, B2 = D.rackFlk(0), r = B2[1].r;
+      const shot = (a, p) => { const s = D.strikeOf(a, 0, 0, p, 0.6, 0); return [s.u, s.speed, s.w, s.vy]; }, fin = s => s.final.map(b => [b.sunk ? 's' : '', b.x, b.z].join()).join(';'), ball = (n, x, z) => ({ ...B2[n], n, x, z }), went = (s, B, i) => Math.hypot(s.final[i].x - B[i].x, s.final[i].z - B[i].z);
+      out.racks = [2, 3, 4, 5].map(lv => { const B = D.rackFlk(idxOf(lv)); return B.every((a, i) => Math.abs(a.x) < 10 - a.r && Math.abs(a.z) < 5 - a.r && B.every((b, j) => j >= i || Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r)) ? B.length - 1 : 'bad'; }).join();
+      // (the white along the middle: the 1 beside its way, the 2 out of its sight and next to the 1, the 3 far off by itself; the most any runs in a picture)
+      const P = [ball(0, -8, -1), ball(1, -2, 0.7), ball(2, -2, 2.6), ball(3, 8, 4)], s = D.simFlk(P, ...shot(0, 20)), see = D.FLK_SEE[1], near = Math.hypot(0, 2.6 + 1) - 0.45 - r;
+      let fast = 0; for (let k = 1; k < s.frames.length; k++) for (const i of [1, 2]){ const d = Math.hypot(s.frames[k][2 * i] - s.frames[k - 1][2 * i], s.frames[k][2 * i + 1] - s.frames[k - 1][2 * i + 1]) * 60; if (d > fast) fast = d; }
+      out.passed = !s.contacts.some(c => c.a === 0 || c.b === 0) && went(s, P, 1) > 1 && s.final[1].z > 0.7; out.fast = fast > 1 && fast <= D.FLK_V * 1.01; out.calm = D.simFlk(P, ...shot(Math.PI, 3)).final.slice(1).every((b, i) => b.x === P[i + 1].x && b.z === P[i + 1].z);
+      { const Q = [ball(0, -8, -2), ball(1, -2, 0.7), ball(2, -2, 2.6)], one = D.simFlk(Q, ...shot(0, 20)), alone = D.simFlk([Q[0], Q[2]], ...shot(0, 20)); out.passes = went(one, Q, 2) > 0.3 && alone.final[1].z === 2.6 && Math.hypot(0, 4.6) - 0.45 - r > see; }
+      const i3 = idxOf(3), B = D.rackFlk(i3), a0 = shot(D.flkMid(B), 31), w = D.simFlk(B, ...a0), p = D.MATCH.flock.prev(B, ...a0); out.same = fin(w) === fin(D.simFlk(B, ...a0)) && !w.part;
+      out.prev = p.part && p.frames.length < 60 && p.frames.every((f, k) => f.every((x, j) => Object.is(x, w.frames[k][j])));
+      { const g = { balls: B, nine: { ...D.MATCH.flock.fresh(), kind: 'flock' }, lv: 3, idx: i3, potted: 0, shots: 1, auto: true }, pots = w.sunk.filter(q => q.n && q.pocket >= 0).length, lost = w.final[0].sunk ? 2 : 1; D.crFinish(g, w); out.rule = g.nine.left === 5 - lost && g.nine.sank === pots; }
+      const m = D.MATCH.flock, wake = () => {}, i4 = idxOf(4) + 7; let t = performance.now(), V = D.crowdView(i4, m, t, wake); out.stands = V.B.length === 23 && V.pos.every(Boolean) && D.itemsOf(V).filter(i => i.kind === 'tsEyes').length === 22;
+      for (let k = 0; k < 800 && !V.trail; k++){ await new Promise(q => setTimeout(q, 25)); t += 30; V = D.crowdView(i4, m, t, wake); }
+      const G = D.CR_VIEW.get(m.pre + i4 + '@4'); out.worker = !!(G && G.s) && fin(G.s) === fin(D.simFlk(G.B, ...shot(G.ang, G.p)));
+      const g = D.gameAt(D.LIVE.c, D.LIVE.r), L = D.liveView(g), E = D.itemsOf(L).filter(i => i.kind === 'tsEyes'), c = g.balls[0];
+      out.eyes = E.length === 14 && E.every((e, k) => { const b = g.balls[k + 1], a = -2 * Math.atan2(e.rot[1], e.rot[3]), q = Math.atan2(c.z - b.z, c.x - b.x); return Math.cos(a - q) > 0.9999; });
+      out.title = /^Flock pool — level 2 · 5 shots left · 0 of 14 down · par 10/.test(D.titleOf(g)); g.ang = D.flkMid(g.balls); D.setPower(g, D.POWER_0); return out;
+    });
+    const gF = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim, left: g.nine.left, down: g.nine.sank, moved: g.balls.filter((b, i) => i && (b.sunk || Math.hypot(b.x - g.start0[i][0], b.z - g.start0[i][1]) > 0.05)).length } : null; });
+    await page.evaluate(() => { const D = window.getFieldApp()._debug, g = D.gameAt(D.LIVE.c, D.LIVE.r); g.start0 = g.balls.map(b => [b.x, b.z]); D.crLeft(g); });
+    const f0 = await gF(); await page.keyboard.press('Space'); await drawn(page, 300); let f1 = await gF(); const s1 = f1; for (let k = 0; k < 60 && f1.anim; k++){ await drawn(page, 500); f1 = await gF(); }
+    const ok = fl && fl.app && fl.racks === '14,18,22,26' && ['passed', 'fast', 'calm', 'passes', 'same', 'prev', 'rule', 'stands', 'worker', 'eyes', 'title'].every(k => fl[k] === true) && f0 && f0.shots === 0 && f0.moved === 0 && s1.shots === 1 && !f1.anim && f1.left < f0.left && f1.moved >= 7;
+    if (!ok) failures.push('[flockpool] ' + JSON.stringify({ fl, f0, s1, f1 }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} flock pool: a ball the white only passes runs from it, no faster than its fright, and starts the one beside it that had not seen it; none stirs for a white going the other way; ${fl && fl.racks} balls at levels 2 to 5; the same twice and on a worker, the preview the flight's own start; the eyes on the white; a flock standing till its shot is picked; the real Space sets ${f1 && f1.moved} of 14 running, ${f1 && f1.down} down`);
+  }
+
   // THE POWER IS THE PLAYER'S (Dec 22: "The power bar resets when I move to a new board.  Only the player should be able to change it.   The default power
   // bar setting should be 50%."): half the bar the first time; a real press on the bar sets it for the board, the next board, another game and the next
   // visit; the computer strikes at its own power and the player's is back for the player's shot; a solution asked for lends its power for one shot.
@@ -1930,7 +1965,8 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const S = window.FIELD_APPS.find(a => a.id === 'stackpool')._debug, D = window.getFieldApp()._debug, out = { n: 0, bad: 0, most: 0 }, q = 0.85;
       for (const rad of [0.28, 0.45]) for (let a = 0; a < 12; a++) for (const v of [0.5, 4, 12, 30, 55]) for (const off of [-0.6, 0, 0.6]){ const A = a * Math.PI / 6, w = S.dropOf(-0.8 * Math.cos(A), 0, -0.8 * Math.sin(A), v * Math.cos(A + off), 0, v * Math.sin(A + off), rad, 0, 0, q); out.n++; out.most = Math.max(out.most, w.length / S.DROP_HZ);
         let ok = w[w.length - 1][2] <= -2 * rad; for (let k = 1; k < w.length; k++){ const [x, z, y] = w[k], c = y + rad, d = Math.hypot(x, z); if (Math.hypot(x - w[k - 1][0], z - w[k - 1][1], y - w[k - 1][2]) * S.DROP_HZ > 75 || (y < -0.001 && Math.abs(c) < rad && d + Math.sqrt(rad * rad - c * c) > q + 0.03)) ok = false; } if (!ok) out.bad++; }
-      const L = D.LIVE, g = D.gameAt(L.c, L.r), was = g.balls, o = g.balls.find(b => b.n === 3); g.balls = g.balls.map(b => ({ ...b })); const w = g.balls.find(b => b.cue), b3 = g.balls.find(b => b.n === 3); Object.assign(b3, { x: 9, z: 4 }); Object.assign(w, { x: 7, z: 2 });
+      // (the white and the 3 alone on the table: it is the game the 8-ball check left, and in one the computer had put the 3 down already, Dec 24)
+      const L = D.LIVE, g = D.gameAt(L.c, L.r), was = g.balls, o = g.balls.find(b => b.n === 3); g.balls = g.balls.map(b => ({ ...b, sunk: !b.cue && b.n !== 3 })); const w = g.balls.find(b => b.cue), b3 = g.balls.find(b => b.n === 3); Object.assign(b3, { x: 9, z: 4 }); Object.assign(w, { x: 7, z: 2 });
       const s = S.strikeOf(Math.PI / 4, 0, 0, 14, 0.6, 0), F = S.simulate(g.balls, s.u, s.speed, s.w, s.vy), sk = F.sunk.find(p => p.n === 3), at = dt => { g.anim = { s: F, id: {}, wait: true, t0: performance.now() - (sk.t + dt) * 1000, speed: 1, heard: 1e9, rk: 1e9, rot0: g.rot.slice() }; return D.itemsOf(D.liveView(g)).filter(i => i.kind === 'tsB3')[0]; };
       const up = at(-0.05), dn = at(0.1), gone = at(0.4); out.seen = [!!up && !!dn && dn.scale === up.scale, !!dn && dn.lift < up.lift, !!dn && dn.color < up.color, !gone].join();
       const F1 = { ...F, frames: F.frames.slice(0, Math.floor(sk.t * 60) + 2), heights: F.heights.slice(0, Math.floor(sk.t * 60) + 2) }, shots = g.shots; g.anim = { s: F1, id: {}, wait: false, t0: performance.now() - (sk.t + 0.1) * 1000, speed: 1, heard: 1e9, rk: 1e9, rot0: g.rot.slice() }; D.liveView(g); out.waits = !!g.anim;

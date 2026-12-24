@@ -1,6 +1,6 @@
 # Table and ball games
 
-Pinball, Pong, air hockey, squash, bowling, bumper pool, the tilt table, marble run, the tanks, trick shots, and the three taken out.
+Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, the tilt table, marble run, the tanks, trick shots, and the three taken out.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -3069,3 +3069,32 @@ board brought in. Checked (part 5, "First person", with a view dragged four boar
 Four checks beside it in part 5 leaned on what the checks before them left, and passed only alone: stack pool broke at the power of 4 an earlier check had set
 (the power is the player's from game to game since this day), the view behind the white was asked for while the computer shot, the replay's game held its three
 shots already (and then left the power's check a rack on the computer's turn), and the slingshot's title was read as the first board's. Each sets or allows for what it needs.
+
+### Flock pool: the balls are alive (Dec 24)
+
+"what new game could we create", and to the first of three put forward, "yes, build Flock pool". An entry of `MATCH` (`flock`, id `flockpool`), after burst
+pool. Crowd pool's game (you alone, five shots, sink as many as you can) with balls that take fright at the white as it rolls near, turn away from it, and
+turn with their neighbours, so the flock swerves as fish do. The first game on both of wander's engines, the pool table's and the swarm's, neither changed.
+- **The fright** (`flkTurn`, once a frame, a push on each ball before the engine's own step): 0 to 1, by how near the rolling white is, or a share of the most
+  frightened neighbour's, so a start runs through the flock; it wears off. The way is Shepherd's sum of unit pairs (its own, its neighbours', the way off from
+  the white), turned a little by the swarm's noise. A calm ball is a pool ball and nothing more, which is why every shot ends.
+- **By the level** (`FLK_N`, `FLK_BUNCH`, `FLK_SEE`, `FLK_K`, `FLK_AHEAD`): 10, 14, 18, 22, 26 balls, smaller farther out, in 1, 1, 2, 2, 3 bunches; they see the
+  white from 3 to 4.6 away, wander more, and you are shown less of the shot, 1.1 s down to 0.7. A ball still going where the preview stops ends in a grey ring
+  (`part` in `pathItems`), as one whose way is lost does; where the flock goes on to is yours to judge.
+- **The same shot is the same shot**: the noise is drawn from where the white lies, so the aim shows what will be flown and a replay is the shot again. The level
+  is kept on the balls (`flk`), so a flight anywhere, a worker's too, is the board's own.
+- **The eyes** (`flkEyes`, the kind `tsEyes`): each ball looks at the white while calm and the way it runs when not.
+- **A board no one plays** stands with its flock whole until a worker has picked its shot out of forty (`flkPick`, `flkShow`; `MATCH`'s new `wait`), then plays it.
+- **Tried in Node first, to be dropped if aim did not matter.** The best first shot a search found, at three levels: at a run of 7 (`FLK_V`) it sank two thirds to three
+  quarters of the flock, too much for five shots; at 3 a fifth to a third; 4 was kept, about a third. With the fright switched off, plain pool, the best first shot at 7 sank
+  about a third as many, so the flock is the game.
+- **Par** (`CR_SPEC`, 0.66, 0.74, 0.8, 0.72, 0.77 of the flock) is what a steady reader sank who sees only as far ahead as you do (`flkPlanGen`), 16 boards a level.
+  Balls sunk by the reader, by shooting at any ball unread, by shooting anywhere: 6.6, 4.9, 2.0 of 10; 10.3, 7.0, 3.6 of 14; 14.4, 9.6, 5.8 of 18; 15.9, 12.9, 6.3 of 22;
+  20.1, 14.4, 9.4 of 26.
+- **Measured** in the page (headless): a flight of 6 to 14 ms, its preview 2 to 3; a shot lasts 4 s, 8 at most. In 1,346 shots at random every one came to rest, no two balls
+  lay in one another and the ones flown twice agreed. One ball there came to rest past the rail's line, and two in 1,600 more at level 5; those two were in a pocket's mouth,
+  the first was not looked at.
+- **Checked** (part 5, "flock pool"): what the check's own comment lists. Looked at in a headless browser at a desk's size and a phone's. Not played on a phone, its sound not
+  listened to.
+- Found beside it: part 5's "a ball falls into its pocket" took the 8-ball game an earlier check left, and failed in a run where the computer had already put the 3 down there
+  (the same on `main` without this change). It sets its own two balls now.
