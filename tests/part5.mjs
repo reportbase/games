@@ -2712,19 +2712,35 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     // (Dec 16: "should the user be able to move the cue ball when breaking …", "yes": on your break the white drags anywhere behind the head string,
     //  held at it if dragged past; after the first shot it no longer moves)
     current = 'break placement';
-    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'nineball'))); await drawn(page, 2500);
-    const r = await page.evaluate(() => {
-      const A = window.getFieldApp(), D = A._debug, W = window.FIELD_WORLD, f = W.cellAt(W.target.boardX, W.target.boardZ);
-      D.LIVE = { c: f.c, r: f.r }; A.onReset(f.c, f.r);   // (a fresh rack: the checks before it have played on this board)
-      const g = D.gameAt(f.c, f.r), w = g.balls.find(b => b.cue), LX = D.LX, out = { said: /your break/.test(A.cellTitle(f.c, f.r)) };
-      const drag = (x, z) => { A.claimsPan(D.Ub(w.x), D.Vb(w.z), [10, 10]); A.onPan(0, 0, { u: D.Ub(x), v: D.Vb(z) }, [20, 20]); A.onPanEnd && A.onPanEnd(); };
-      drag(-LX * 0.4, 1.0); out.behind = Math.abs(w.x + LX * 0.4) < 1e-6 && Math.abs(w.z - 1) < 1e-6;
-      drag(LX * 0.1, 1.0); out.held = Math.abs(w.x + LX / 4) < 1e-6;
-      g.shots = 1; const x0 = w.x; drag(-LX * 0.45, -1); out.after = w.x === x0; g.shots = 0;
-      return out; });
-    const ok = r.said && r.behind && r.held && r.after;
-    if (!ok) failures.push('[break placement] ' + JSON.stringify(r));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} 9-ball: on your break the white drags anywhere behind the head string and is held at it, the title says so, and after the first shot it stays (${JSON.stringify(r)})`);
+    // (Dec 24: "also on break all pool games should let the player move the cue ball.   some games already do this.": every game that has a break, by the app's own
+    //  hooks, and flock pool by a real finger; bumper pool, pool golf and domino chains have none, and bowling's slides along the string only)
+    const r = {};
+    for (const id of ['nineball', 'eightball', 'onepocket', 'bankpool', 'straightpool', 'threecushion', 'crowdpool', 'stackpool', 'weakspot', 'burstpool', 'flockpool']){
+      await page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id); await drawn(page, id === 'nineball' ? 2500 : 800);
+      r[id] = await page.evaluate(() => {
+        const A = window.getFieldApp(), D = A._debug, W = window.FIELD_WORLD, f = W.cellAt(W.target.boardX, W.target.boardZ);
+        D.LIVE = { c: f.c, r: f.r }; A.onReset(f.c, f.r);   // (a fresh rack: the checks before it have played on this board)
+        const g = D.gameAt(f.c, f.r), w = g.balls.find(b => b.cue), LX = D.LX, out = { said: /your break: drag the white/.test(A.cellTitle(f.c, f.r)) };
+        const drag = (x, z) => { A.claimsPan(D.Ub(w.x), D.Vb(w.z), [10, 10]); A.onPan(0, 0, { u: D.Ub(x), v: D.Vb(z) }, [20, 20]); A.onPanEnd && A.onPanEnd(); };
+        drag(-LX * 0.4, 1.0); out.behind = Math.abs(w.x + LX * 0.4) < 1e-6 && Math.abs(w.z - 1) < 1e-6;
+        drag(LX * 0.1, 1.0); out.held = Math.abs(w.x + LX / 4) < 1e-6;
+        g.shots = 1; const x0 = w.x; drag(-LX * 0.45, -1); out.after = w.x === x0 && !/your break/.test(A.cellTitle(f.c, f.r)); g.shots = 0; A.onReset(f.c, f.r);
+        return out; });
+    }
+    await page.evaluate(() => window.__settle && window.__settle());
+    const wh = () => page.evaluate(() => { const D = window.getFieldApp()._debug, W = window.FIELD_WORLD, T = W.target, L = window.LAB || {}, bW = W.boardW(), g = D.gameAt(D.LIVE.c, D.LIVE.r), w = g.balls.find(b => b.cue);
+      const px = (x, z) => { const v = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(x)) * bW * (L.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(z)) * bW * (L.cellH || 1)).project(W.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
+      return { z: w.z, ang: g.ang, shots: g.shots, from: px(w.x, w.z), to: px(w.x, w.z + (w.z > 0 ? -2 : 2)) }; });
+    const w0 = await wh(), pt = (a, k) => [{ x: a.from.x + (a.to.x - a.from.x) * k, y: a.from.y + (a.to.y - a.from.y) * k, id: 1 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(w0, 0) });
+    for (let k = 1; k <= 5; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(w0, k / 5) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await drawn(page, 400);
+    const w1 = await wh(), finger = Math.abs(w1.z - w0.z) > 1 && w1.ang === w0.ang && w1.shots === 0;
+    // (and each game's stars under a name of its own: burst pool's were under bumper pool's until this day, Dec 24)
+    const names = await page.evaluate(() => { const L = Object.values(window.getFieldApp()._debug.MATCH).map(m => m.best); return L.length > 15 && new Set(L).size === L.length; });
+    const bad = Object.keys(r).filter(k => !(r[k].said && r[k].behind && r[k].held && r[k].after)), ok = !bad.length && finger && names;
+    if (!ok) failures.push('[break placement] ' + JSON.stringify({ bad: bad.map(k => [k, r[k]]), w0, w1, names }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} the break: in ${Object.keys(r).length} pool games the white drags anywhere behind the head string and is held at it, the title says so, and after the first shot it stays; a real finger moves flock pool's by ${Math.abs(w1.z - w0.z).toFixed(1)} and shoots nothing; every pool game keeps its stars under its own name`);
   }
 } catch (e){
   failures.push(`[${current}] ${e.message}`);

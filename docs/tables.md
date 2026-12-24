@@ -2852,7 +2852,7 @@ break. After a scratch the white was already in hand anywhere (`N.hand`, the tou
 Now on your break in a game that racks (`brk`: nine-ball, eight-ball, one-pocket, bank pool, straight pool), before the first shot, the white
 drags anywhere behind the head string (x ≤ HEAD[0], the quarter of the table nearest you), held at the line if dragged past (`brkHand`); the
 title says "your break: drag the white anywhere behind the head string" (`handSay`, which every game's title now uses for the hand). The
-computer breaks from the head spot as before. Part 5's last check drags the white behind the line, past it, and after a shot.
+computer breaks from the head spot as before. Part 5's last check drags the white behind the line, past it, and after a shot. (Every game with a break since Dec 24, below.)
 
 ### The computer places the white for its break; the ditch's mark (Dec 16)
 
@@ -3098,3 +3098,23 @@ turn with their neighbours, so the flock swerves as fish do. The first game on b
   listened to.
 - Found beside it: part 5's "a ball falls into its pocket" took the 8-ball game an earlier check left, and failed in a run where the computer had already put the 3 down there
   (the same on `main` without this change). It sets its own two balls now.
+
+### The white placed for the break, in every game that has one (Dec 24)
+
+"also on break all pool games should let the player move the cue ball.   some games already do this." Those were 9-ball, 8-ball, one-pocket, bank and straight pool (Dec 16,
+`brk`). Now crowd, stack, burst and flock pool, weak spot, and three-cushion's opening shot do the same: before the first shot the white drags anywhere behind the head
+string, held at the line, and the title says so (`place` in `MATCH`, `brkHand`, `handSay`).
+- **Why a second name**: `brk` also has the computer break as in 9-ball, full power at the front ball from a place of its own (`compBreak`), which is no shot for these.
+- **Three-cushion's white** may stand anywhere at the start, by the board's number; left alone it stays there, and dragged it goes behind the string.
+- **Not changed**: bowling's white already slides along the head string; bumper pool has no white; pool golf's tee and domino chains' white belong to the hole and the puzzle;
+  zero-g pool is watched, not played.
+- **Par is as it was.** The steady player, given its first shot from the best of six places instead of the board's own, over the same boards: flock pool 9.7 to 10.2 of 14
+  (par 10), 16.4 to 17.9 of 22 (par 16), 19.7 to 20.2 of 26 (par 20); crowd pool 49 to 53 of 66 (par 53); stack pool, weak spot and burst pool no better than chance.
+  6 to 24 boards a level, so a ball either way is noise.
+- **Checked** (part 5, the last check): all eleven games by the app's own hooks, flock pool by a real finger; seen with a real mouse in the six new ones. Not tried on a phone.
+
+### Burst pool's stars under its own name (Dec 24)
+
+Noticed while building flock pool, then "yes, fix the shared stars": bumper pool and burst pool both kept their best under `bp:`, so stars won in one showed in the other on the
+same board and level. Burst pool's are under `bu:` now. A star kept before does not say which game won it, so all of those stay with bumper pool, and burst pool starts afresh.
+The last check of part 5 fails if two pool games ever share a name again.

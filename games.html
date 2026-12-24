@@ -60246,21 +60246,21 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     straight: { key: 'straight', pre: 's', best: 's14:', games: new Map(), rack: i => rackS(i), cue: CUE0, fresh: () => strNew(), see: () => NINE_SEE, finish: (g, s) => strFinish(g, s),
                 planGen: (g, lv) => strPlanGen(g, lv), title: g => strTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
     carom:    { key: 'carom', pre: 'c', best: 'c3:', games: new Map(), rack: i => rackC(i), cue: B => ({ ang: carAim(B), power: 22, elev: 0 }), fresh: () => carNew(), see: () => CAR_SEE, finish: (g, s) => carFinish(g, s),
-                planGen: (g, lv) => carPlanGen(g, lv), title: g => carTitle(g), sim: (...a) => simC(...a), wsim: () => ({ fn: 'simC', more: [] }), brk: false, recShots: () => CAR_REC_SHOTS, bare: true, app: null },
+                planGen: (g, lv) => carPlanGen(g, lv), title: g => carTitle(g), sim: (...a) => simC(...a), wsim: () => ({ fn: 'simC', more: [] }), brk: false, place: true, recShots: () => CAR_REC_SHOTS, bare: true, app: null },
     bowl:     { key: 'bowl', pre: 'w', best: 'bw:', games: new Map(), rack: idx => rackB(idx), cue: B => ({ ang: bwlAim(B), power: 24, elev: 0 }), fresh: () => bwlNew(), see: () => BWL_SEE, finish: (g, s) => bwlFinish(g, s),
                 planGen: (g, lv) => bwlPlanGen(g, lv), title: g => bwlTitle(g), sim: (...a) => simB(...a), wsim: () => ({ fn: 'simB', more: [] }), brk: false, recShots: () => BWL_REC_SHOTS, bare: true, kitchen: true, ditch: true, app: null },
     bumper:   { key: 'bumper', pre: 'p', best: 'bp:', games: new Map(), rack: idx => rackBp(idx), cue: B => ({ ang: bpAim(B, 0), power: 16, elev: 0 }), fresh: () => bpNew(), see: () => BP_SEE, finish: (g, s) => bpFinish(g, s),
                 planGen: (g, lv) => bpPlanGen(g, lv), title: g => bpTitle(g), sim: (...a) => simBp(...a), wsim: B => ({ fn: 'simBpOn', more: [bpPostsOf(B)] }), brk: false, recShots: () => BP_REC_SHOTS, bare: true, bumper: true, pick: (g, b) => bpCanPick(g.balls, 0, b), app: null },
     crowd:    { key: 'crowd', pre: 'd', best: 'cr:', games: new Map(), rack: idx => rackCr(idx), cue: B => ({ ang: crAim(B), power: 52, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => crFinish(g, s),
-                planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, app: null },
+                planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, place: true, recShots: () => 1, loop: true, app: null },
     stack:    { key: 'stack', pre: 'z', best: 'sk:', games: new Map(), rack: idx => rackStk(idx), cue: B => ({ ang: stkAim(B), power: 52, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => crFinish(g, s),
-                planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simStk(...a), wsim: () => ({ fn: 'simStk', more: [] }), prev: (...a) => stkPrev(...a), brk: false, recShots: () => 1, loop: true, app: null },   // (stack pool: the rack a shape in three dimensions, Dec 22)
+                planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simStk(...a), wsim: () => ({ fn: 'simStk', more: [] }), prev: (...a) => stkPrev(...a), brk: false, place: true, recShots: () => 1, loop: true, app: null },   // (stack pool: the rack a shape in three dimensions, Dec 22)
     weak:     { key: 'weak', pre: 'u', best: 'ws:', games: new Map(), rack: idx => rackWk(idx), cue: B => ({ ang: stkAim(B), power: 52, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => crFinish(g, s),
-                planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simStk(...a), wsim: () => ({ fn: 'simStk', more: [] }), prev: (...a) => stkPrev(...a), brk: false, recShots: () => 1, loop: true, app: null },   // (weak spot: stack pool's balls stuck together in a building on legs, Dec 22)
-    burst:    { key: 'burst', pre: 'b', best: 'bp:', games: new Map(), rack: idx => rackBst(idx), cue: B => ({ ang: bstAim(B), power: 52, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => bstFinish(g, s),
-                planGen: (g, lv) => bstPlanGen(g, lv), title: g => bstTitle(g), sim: (...a) => simBurst(...a), wsim: () => ({ fn: 'simBurst', more: [] }), prev: (...a) => simBurst(...a, true), brk: false, recShots: () => 1, loop: true, bare: true, app: null },   // (burst pool: a ball is a hundred motions that cancel, Dec 22)
+                planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simStk(...a), wsim: () => ({ fn: 'simStk', more: [] }), prev: (...a) => stkPrev(...a), brk: false, place: true, recShots: () => 1, loop: true, app: null },   // (weak spot: stack pool's balls stuck together in a building on legs, Dec 22)
+    burst:    { key: 'burst', pre: 'b', best: 'bu:', games: new Map(), rack: idx => rackBst(idx), cue: B => ({ ang: bstAim(B), power: 52, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => bstFinish(g, s),
+                planGen: (g, lv) => bstPlanGen(g, lv), title: g => bstTitle(g), sim: (...a) => simBurst(...a), wsim: () => ({ fn: 'simBurst', more: [] }), prev: (...a) => simBurst(...a, true), brk: false, place: true, recShots: () => 1, loop: true, bare: true, app: null },   // (burst pool: a ball is a hundred motions that cancel, Dec 22; its stars were kept under bumper pool's `bp:` until Dec 24, so the two shared them)
     flock:    { key: 'flock', pre: 'a', best: 'fl:', games: new Map(), rack: idx => rackFlk(idx), cue: B => ({ ang: flkMid(B), power: 31, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => crFinish(g, s),
-                planGen: (g, lv) => flkPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simFlk(...a), wsim: () => ({ fn: 'simFlk', more: [] }), prev: (B, ...a) => simFlk(B, ...a, FLK_AHEAD[flkLv(B) - 1]), brk: false, recShots: () => 1, loop: true, show: idx => flkShow(idx), wait: idx => flkWait(idx), app: null },   // (flock pool: the balls take fright at the white and turn together, Dec 24)
+                planGen: (g, lv) => flkPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simFlk(...a), wsim: () => ({ fn: 'simFlk', more: [] }), prev: (B, ...a) => simFlk(B, ...a, FLK_AHEAD[flkLv(B) - 1]), brk: false, place: true, recShots: () => 1, loop: true, show: idx => flkShow(idx), wait: idx => flkWait(idx), app: null },   // (flock pool: the balls take fright at the white and turn together, Dec 24)
     chain:    { key: 'chain', pre: 'y', best: 'dc:', games: new Map(), rack: idx => rackCh(idx), cue: B => ({ ang: chnAim(B), power: 40, elev: 0 }), fresh: () => chnNew(), see: () => CHN_SEE, finish: (g, s) => chnFinish(g, s),
                 planGen: g => chnPlanGen(g), title: g => chnTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, show: idx => chnShow(idx), app: null },
     pgolf:    { key: 'pgolf', pre: 'f', best: 'pg:', games: new Map(), rack: idx => rackPg(idx), cue: B => ({ ang: pgAim(B), power: 16, elev: 0 }), fresh: () => pgNew(), see: () => [3, 2, 2, 1, 1], finish: (g, s) => pgFinish(g, s),
@@ -60273,9 +60273,13 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      turn", then "yes", to placing it on the break): your break in a game that racks (`brk`: nine-ball, eight-ball, one-pocket, bank pool,
      straight pool), before the first shot, the white can be dragged anywhere behind the head string (the quarter of the table nearest you,
      x ≤ HEAD[0]), as the rules give the breaker. After a scratch the white was already in hand anywhere (`N.hand`). The computer breaks from
-     the head spot as before. */
-  function brkHand(g){ return !!(g && g.nine && !g.nine.over && !g.nine.rt && g.nine.turn === 0 && MATCH[g.nine.kind] && MATCH[g.nine.kind].brk && !g.shots && !g.anim); }
-  function handSay(g){ return brkHand(g) ? ', your break: drag the white anywhere behind the head string' : g.nine && g.nine.hand ? ', ball in hand: drag the white where you like' : ''; }
+     the head spot as before.
+     EVERY GAME WITH A BREAK (Dec 24: "also on break all pool games should let the player move the cue ball.   some games already do this."): the games
+     that rack something of their own (crowd, stack, burst and flock pool, weak spot) and three-cushion's opening shot do the same (`place`; `brk` says
+     too that the computer breaks as in 9-ball, which these do not). Bowling's white already slides along the head string (`kitchen`). Bumper pool has no
+     white, and pool golf's tee and domino chains' white are the hole's and the puzzle's own. */
+  function brkHand(g){ return !!(g && g.nine && !g.nine.over && !g.nine.rt && g.nine.turn === 0 && MATCH[g.nine.kind] && (MATCH[g.nine.kind].brk || MATCH[g.nine.kind].place) && !g.shots && !g.anim); }
+  function handSay(g, sep = ', '){ return brkHand(g) ? sep + 'your break: drag the white anywhere behind the head string' : g.nine && g.nine.hand ? ', ball in hand: drag the white where you like' : ''; }
   const matchPlan = (m, g, lv) => { const it = m.planGen(g, lv); let r; do { r = it.next(); } while (!r.done); return r.value; };
   // a whole game with no table drawn, the planner at lvA playing first against the planner at lvB: what the levels were measured with (docs/tables.md)
   /* A GAME PLAYED AHEAD, FOR THE BOARDS NO ONE PLAYS (POOL_GAMES, below; Nov 28: "Let's try a variety of pre pogramed pool games again"): the computer
@@ -61487,7 +61491,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function carTitle(g){
     const N = g.nine, b = BEST[carKey(g)];
     return '3-cushion — level ' + g.lv + ' · ' + (N.over ? (N.over === 1 ? starStr(N.stars) + ' you won' : 'the computer won') + ', tap to play again'
-      : N.turn === 0 ? 'your shot' : 'the computer\'s shot') + ' · you ' + N.pts[0] + ', the computer ' + N.pts[1] + ' (to ' + CAR_TO + ')'
+      : N.turn === 0 ? 'your shot' + handSay(g) : 'the computer\'s shot') + ' · you ' + N.pts[0] + ', the computer ' + N.pts[1] + ' (to ' + CAR_TO + ')'
       + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
   /* BOWLING, ON THE POOL TABLE (Nov 25: "Let's rewrite it to use the pool engine and camera.   The pins should be pool balls but otherwise follow
@@ -61766,7 +61770,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function crTitle(g){
     const N = g.nine, b = BEST[crKey(g)], tot = crTotal(g), left = crLeft(g), par = crPar(g);
     return crSpec(g).name + ' — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.sank + ' of ' + tot + ' down, tap to rack again'
-      : left + (left === 1 ? ' shot' : ' shots') + ' left · ' + N.sank + ' of ' + tot + ' down') + ' · par ' + par
+      : left + (left === 1 ? ' shot' : ' shots') + ' left · ' + N.sank + ' of ' + tot + ' down') + ' · par ' + par + handSay(g, ' · ')
       + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
   function crAuto(idx, lv, maxShots = 40, kind = 'crowd'){ const g = matchAuto(kind, idx, lv, lv, maxShots); return { shots: g.shots, sank: g.nine.sank, total: crTotal(g), over: g.nine.over }; }
@@ -62175,7 +62179,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function bstTitle(g){
     const N = g.nine, b = BEST[crKey(g)], tot = crTotal(g), left = crLeft(g);
     return 'Burst pool — level ' + g.lv + ' · ' + (N.over ? (N.sank === tot ? (N.stars ? starStr(N.stars) + ' ' : '') + 'all ' + tot + ' opened in ' + N.used + (N.used === 1 ? ' shot' : ' shots') : N.sank + ' of ' + tot + ' opened') + ', tap to rack again'
-      : left + (left === 1 ? ' shot' : ' shots') + ' left · ' + N.sank + ' of ' + tot + ' opened') + ' · par ' + bstPar(g)
+      : left + (left === 1 ? ' shot' : ' shots') + ' left · ' + N.sank + ' of ' + tot + ' opened') + ' · par ' + bstPar(g) + handSay(g, ' · ')
       + (N.said ? ' · ' + N.said : '') + (b ? ' · best ' + starStr(b) : '') + ' · power ' + g.power + ', tip ' + spinName(g.tip);
   }
   /* What is seen of it: the parts in flight; round each ball a gold dot for each part it holds; and on the cushions a dot for each part that got there,
