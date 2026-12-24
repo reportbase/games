@@ -54923,6 +54923,7 @@ const SWARM_ENGINE = (() => {
         ctx.fillStyle = '#2b2622'; ctx.beginPath(); ctx.arc((x - 0.05) * sz, y * sz, sz * 0.025, 0, 2 * Math.PI); ctx.fill(); }
       ctx.fillStyle = '#3a2a1c'; ctx.beginPath(); ctx.arc(sz * 0.9, sz * 0.5, sz * 0.05, 0, 2 * Math.PI); ctx.fill();
     },
+    SWARM_ENGINE,   // (handed on to flock pool, Dec 24: one copy in the page)
     _debug: { SWARM, LV, meadow, steadyRound, boardAt, boardSoon, BOARDS, GAMES, BEST, gameAt, fresh, begin, stepGame, over, starsOf, shown, itemsOf,
               levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get AIM(){ return AIM; }, set AIM(v){ AIM = v; },
               ROUND_T, HZ },
@@ -59716,7 +59717,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     // (and the pieces below the line a board's flight needs, each kit-free, marked ON THE WORKERS TOO: bowling's ditch, bumper pool's bumpers, the pocketless table)
     let more = '', i = b; const O = '  // >>> ON THE WORKERS TOO\n', C = '  // <<< end of ON THE WORKERS TOO';
     while ((i = t.indexOf(O, i)) >= 0){ const j = t.indexOf(C, i); if (j < 0) break; more += t.slice(i + O.length, j); i = j + C.length; }
-    return t.slice(a, b) + more + '\nconst FLY = { simulate, simB, simBpOn, simC, simPgOn, simStk, simBurst };\nonmessage = e => { const d = e.data;'
+    // (and the swarm engine, for flock pool: Shepherd's copy of it, the only one in the page, Dec 24)
+    { const j = t.indexOf('// >>> copied from wander, ' + 'unchanged: swarm-engine'), k = t.indexOf('  // <<< end of ' + 'swarm-engine', j); if (j >= 0 && k > j) more = t.slice(j, k) + more; }
+    return t.slice(a, b) + more + '\nconst FLY = { simulate, simB, simBpOn, simC, simPgOn, simStk, simBurst, simFlk, flkPick };\nonmessage = e => { const d = e.data;'
       // (a board's flight, Nov 29: the engine's `simulate` on the table it is handed, the frames' buffers handed back, the touches without their balls)
       + ' if (d.simId){ let s = null; try { s = FLY[d.fn || "simulate"](...d.args); if (s) for (const c of s.contacts){ delete c.A; delete c.Bb; } } catch (err) { s = null; }'
       + ' postMessage({ simId: d.simId, s }, s ? [...s.frames, ...s.heights].map(f => f.buffer) : []); return; }'
@@ -60256,6 +60259,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
                 planGen: (g, lv) => crPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simStk(...a), wsim: () => ({ fn: 'simStk', more: [] }), prev: (...a) => stkPrev(...a), brk: false, recShots: () => 1, loop: true, app: null },   // (weak spot: stack pool's balls stuck together in a building on legs, Dec 22)
     burst:    { key: 'burst', pre: 'b', best: 'bp:', games: new Map(), rack: idx => rackBst(idx), cue: B => ({ ang: bstAim(B), power: 52, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => bstFinish(g, s),
                 planGen: (g, lv) => bstPlanGen(g, lv), title: g => bstTitle(g), sim: (...a) => simBurst(...a), wsim: () => ({ fn: 'simBurst', more: [] }), prev: (...a) => simBurst(...a, true), brk: false, recShots: () => 1, loop: true, bare: true, app: null },   // (burst pool: a ball is a hundred motions that cancel, Dec 22)
+    flock:    { key: 'flock', pre: 'a', best: 'fl:', games: new Map(), rack: idx => rackFlk(idx), cue: B => ({ ang: flkMid(B), power: 31, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => crFinish(g, s),
+                planGen: (g, lv) => flkPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simFlk(...a), wsim: () => ({ fn: 'simFlk', more: [] }), prev: (B, ...a) => simFlk(B, ...a, FLK_AHEAD[flkLv(B) - 1]), brk: false, recShots: () => 1, loop: true, show: idx => flkShow(idx), wait: idx => flkWait(idx), app: null },   // (flock pool: the balls take fright at the white and turn together, Dec 24)
     chain:    { key: 'chain', pre: 'y', best: 'dc:', games: new Map(), rack: idx => rackCh(idx), cue: B => ({ ang: chnAim(B), power: 40, elev: 0 }), fresh: () => chnNew(), see: () => CHN_SEE, finish: (g, s) => chnFinish(g, s),
                 planGen: g => chnPlanGen(g), title: g => chnTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, show: idx => chnShow(idx), app: null },
     pgolf:    { key: 'pgolf', pre: 'f', best: 'pg:', games: new Map(), rack: idx => rackPg(idx), cue: B => ({ ang: pgAim(B), power: 16, elev: 0 }), fresh: () => pgNew(), see: () => [3, 2, 2, 1, 1], finish: (g, s) => pgFinish(g, s),
@@ -61702,7 +61707,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const CR_SPEC = { crowd: { name: 'Crowd pool', shots: CROWD_SHOTS, par: CROWD_PAR, respot: B => respot(B) },
                     stack: { name: 'Stack pool', shots: [12, 12, 11, 11, 10], par: [0.56, 0.48, 0.51, 0.47, 0.5], respot: B => stkRespot(B) },
                     weak: { name: 'Weak spot', shots: [7, 7, 6, 6, 5], base: [8, 13, 11, 16, 18], par: [0.15, 0.15, 0.15, 0.15, 0.15], respot: B => stkRespot(B) },
-                    burst: { name: 'Burst pool', shots: [5, 6, 6, 6, 6], par: [1, 1, 1, 1, 1], respot: B => respot(B) } };   // (stack pool's par measured the same way, crAuto on all eight shapes a level, again on Dec 22 as the heap's fall was changed, `stkPull`)
+                    burst: { name: 'Burst pool', shots: [5, 6, 6, 6, 6], par: [1, 1, 1, 1, 1], respot: B => respot(B) },
+                    flock: { name: 'Flock pool', shots: [5, 5, 5, 5, 5], par: [0.66, 0.74, 0.8, 0.72, 0.77], respot: B => respot(B) } };   // (stack pool's par measured the same way, crAuto on all eight shapes a level, again on Dec 22 as the heap's fall was changed, `stkPull`)
   const crSpec = g => CR_SPEC[g.nine.kind] || CR_SPEC.crowd;
   const crKey = g => kindOf(g).best + g.idx + '@' + g.lv;
   const crPar = g => Math.round(((crSpec(g).base || [])[crLv(g) - 1] || 0) + crSpec(g).par[crLv(g) - 1] * crTotal(g));   // (`base`, weak spot: in so few shots a building of twice the balls gives only a few more)
@@ -62219,6 +62225,117 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (!V.sim.bursts.length){ const see = sightFor(V.sim, null, V.see), fr = V.sim.frames; for (const b of V.sim.final){ const k = V.sim.lines.indexOf(b.n); if (k < 0 || b.sunk || see.cut(b.n) < fr.length / 60) continue;
         const b0 = V.B.find(q => q.n === b.n); if (Math.hypot(b.x - b0.x, b.z - b0.z) < 0.05) continue; for (const a of [bstLine(b.q), bstLine(b.q) + Math.PI]) bar(b.x, b.z, a, 1.15 * R, 2.7 * R, 0.13, 0xa9f6ff); } } }
   }
+  /* FLOCK POOL (Dec 24: "what new game could we create", and to the one put first, "yes, build Flock pool"). An entry of `MATCH` ('flock', id `flockpool`),
+     crowd pool's game (you alone, a few shots, sink as many as you can) with balls that are alive: they take fright at the white as it rolls near and
+     turn away from it, and they turn with their neighbours, so the flock swerves as a school of fish does. A ball is sunk by being frightened into a
+     pocket as often as by being hit. The first game on both of wander's engines, the pool table's and the swarm's, neither of them changed.
+     - A BALL'S FRIGHT (`flkTurn`, once a frame) is 0 to 1: how near the rolling white is, within FLK_SEE of it by the level; or a share (FLK_PASS) of the
+       most frightened neighbour's, so a start runs through the flock ahead of the white; and it wears off (FLK_CALM). A white standing still frightens
+       none. A calm ball is a pool ball and nothing more.
+     - WHICH WAY IT GOES is Shepherd's rule: its neighbours' ways and its own summed as pairs, the way off from the white added, the sum divided by its
+       length and turned a little by the swarm's noise (FLK_K, the wander, by the level). It rolls itself round to that way, gaining speed only while it is
+       frightened and never past FLK_V times its fright; the push is kept to rolling (its spin follows), so the cloth, the cushions, the pockets
+       and the knocks between balls are the engine's own.
+     - THE SAME SHOT IS THE SAME SHOT: the noise is drawn from where the white lies, so what the aim shows is what is flown, and a replay is the shot again.
+     - SEEN AHEAD (`prev`): the first FLK_AHEAD seconds of it, a second or so and less farther out; where the flock goes on to is for you to judge.
+     - THE RULES are crowd pool's (`crFinish`), its numbers in `CR_SPEC`; par is what a steady reader sank who sees only as far ahead as you do
+       (`flkPlanGen`, docs/tables.md).
+     - THE EYES (`flkEyes`): each looks at the white while it is calm and the way it runs when it is not.
+     - A board no one plays shows a shot picked for it on a worker (`flkShow`, `flkPick`). */
+  const SWARM_ENGINE = SHEEP_APP.SWARM_ENGINE;   // (Shepherd's copy of it; the workers are given its text, `workerSrc`)
+  // >>> ON THE WORKERS TOO
+  const FLK_V = 4, FLK_ACC = 26, FLK_CALM = 0.94, FLK_PASS = 0.8, FLK_NEAR = 2.2, FLK_PUSH = 1.2;
+  const FLK_SEE = [3, 3.4, 3.8, 4.2, 4.6], FLK_K = [0.05, 0.1, 0.16, 0.22, 0.3], FLK_AHEAD = [1.1, 1, 0.9, 0.8, 0.7];
+  const flkLv = B => (B.find(b => b.flk) || { flk: 1 }).flk;   // (the level is kept on the balls, so a shot flown from them anywhere is the board's own)
+  function flkTurn(B, F, w, see, bound, rnd, h){   // F: each ball's fright, read as it was and written as it is
+    const bold = w.sunk ? 0 : Math.min(1, Math.hypot(w.vx, w.vz) / 5), n = B.length, was = F.slice(), go = [];
+    for (let i = 0; i < n; i++){ const b = B[i]; F[i] = 0; if (b.cue || b.sunk || b.y > 0) continue;
+      const dx = b.x - w.x, dz = b.z - w.z, d = Math.hypot(dx, dz) || 1e-9, mine = bold * Math.max(0, 1 - (d - w.r - b.r) / see), v = Math.hypot(b.vx, b.vz);
+      let f = Math.max(mine, was[i] * FLK_CALM), C = v > 1e-6 ? b.vx / v : 0, S = v > 1e-6 ? b.vz / v : 0, m = 1;
+      for (let j = 0; j < n; j++){ const o = B[j]; if (j === i || o.cue || o.sunk || !(was[j] > 0.02)) continue;
+        const ex = o.x - b.x, ez = o.z - b.z; if (ex * ex + ez * ez > FLK_NEAR * FLK_NEAR) continue;
+        f = Math.max(f, was[j] * FLK_PASS); const q = Math.hypot(o.vx, o.vz); if (q > 0.2){ C += o.vx / q; S += o.vz / q; m++; } }
+      if (f < 0.02) continue; F[i] = f;
+      if (mine > 0){ const g = FLK_PUSH * m * mine; C += g * dx / d; S += g * dz / d; }
+      const [c0, s0] = SWARM_ENGINE.unit(C, S, 0, 0); if (!c0 && !s0) continue;
+      const [p, q] = SWARM_ENGINE.noise(rnd, bound[0], bound[1]), [c, z] = SWARM_ENGINE.turn(c0, s0, p, q), to = Math.max(v, FLK_V * f), most = FLK_ACC * f * h;
+      let ax = c * to - b.vx, az = z * to - b.vz; const l = Math.hypot(ax, az); if (l > most){ ax *= most / l; az *= most / l; }
+      go.push([b, ax, az]); }
+    for (const [b, ax, az] of go){ b.vx += ax; b.vz += az; b.wz -= ax / b.r; b.wx += az / b.r; }   // (all at once, so none reads a neighbour already turned; the spin with it: no slip made)
+  }
+  function simFlk(B0, ang, power, w, vy, until){   // (until: the first so many seconds alone, the preview; `part` then says the balls were still going)
+    const B = B0.map(b => ({ y: 0, vy: 0, wx: 0, wy: 0, wz: 0, ...b })), n = B.length, cue = B.find(b => b.cue && !b.sunk); if (!cue) return null;
+    { const u = dirOf(ang); cue.vx = power * u[0]; cue.vz = power * u[1]; } [cue.wx, cue.wy, cue.wz] = w || [0, 0, 0]; cue.vy = vy || 0;
+    const lv = flkLv(B), h = FRAME / SUB, frames = [], heights = [], contacts = [], sunk = [], cushions = [], F = new Float32Array(n), bound = SWARM_ENGINE.boundOfSlope(FLK_K[lv - 1]);
+    const rnd = rng((Math.round(1000 * cue.x) * 73856093 ^ Math.round(1000 * cue.z) * 19349663) >>> 0); let first = null, rails = 0, t = 0;
+    const snap = () => { const f = new Float32Array(2 * n), y = new Float32Array(n); B.forEach((b, k) => { f[2 * k] = b.sunk ? NaN : b.x; f[2 * k + 1] = b.sunk ? NaN : b.z; y[k] = b.y; }); frames.push(f); heights.push(y); };
+    const onSink = (b, k) => sunk.push({ n: b.n, pocket: k, t }), onRail = b => { cushions.push({ n: b.n, t, w: Math.hypot(b.vx, b.vz) }); if (b.cue && !first) rails++; };
+    const log = (A, Bb, ia, ib, ra) => {
+      if (!first && (A.cue || Bb.cue)){ const c = A.cue ? A : Bb, o = A.cue ? Bb : A; first = { n: o.n, rails, overlap: 1, cut: 0, slope: 0, ghost: [c.x - c.vx * ra.tau, c.z - c.vz * ra.tau] }; }
+      contacts.push({ t: t - ra.tau, x: (A.x + Bb.x) / 2, z: (A.z + Bb.z) / 2, hv: ia.v + ib.v, hvC: ra.hvC, a: A.n, b: Bb.n, w: Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz), va: [0, 0], vb: [0, 0] }); };
+    const moving = () => B.some(b => !b.sunk && (b.y > 0 || Math.abs(b.vx) + Math.abs(b.vz) + Math.abs(b.vy) + Math.abs(slipOf(b)[0]) + Math.abs(slipOf(b)[1]) > 1e-9));
+    snap(); let on = moving();
+    for (let f = 0; f < 60 * 45 && on && !(until && t >= until); f++){
+      flkTurn(B, F, cue, FLK_SEE[lv - 1], bound, rnd, FRAME);
+      for (let s = 0; s < SUB; s++){ t += h; own(B, h, onSink, onRail); pairs(B, log); }
+      snap(); on = moving();
+    }
+    for (const b of B) b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0;
+    return { frames, heights, contacts, sunk, cushions, first, part: on, final: B };
+  }
+  // what can be read in a shot seen only so far: the balls down, and by how squarely those still going are headed for a pocket they can reach (the white's against it)
+  function flkRead(s){
+    const fr = s.frames, K = fr.length - 1, L = fr[K], M = fr[Math.max(0, K - 3)], T = 60 / Math.min(3, K || 1); let q = 0;
+    for (const p of s.sunk) q += p.n ? (p.pocket >= 0 ? 1 : 0) : -2;
+    s.final.forEach((b, i) => { const x = L[2 * i], z = L[2 * i + 1], vx = (x - M[2 * i]) * T, vz = (z - M[2 * i + 1]) * T, v = Math.hypot(vx, vz); if (!(v > 0.5)) return;
+      let g = 0; for (const P of POCKETS){ const dx = P[0] - x, dz = P[1] - z, d = Math.hypot(dx, dz), along = (dx * vx + dz * vz) / v; if (along > 0 && v * v > 1.6 * MU * d) g = Math.max(g, Math.max(0, 1 - Math.abs(dx * vz - dz * vx) / v / 1.6) * Math.max(0, 1 - d / 9)); }
+      q += (b.cue ? -1.2 : 0.6) * g; });
+    return q;
+  }
+  const flkMid = B => { const w = B.find(b => b.cue), U = B.filter(b => !b.cue && !b.sunk), k = U.length || 1; return Math.atan2(U.reduce((a, b) => a + b.z, 0) / k - w.z, U.reduce((a, b) => a + b.x, 0) / k - w.x); };
+  // a shot for a board no one plays: of forty about the flock's middle the one that reads best (given back as a flight without pictures, for the workers' one way of answering)
+  function flkPick(B){
+    const mid = flkMid(B); let best = null;
+    for (let k = -10; k < 10; k++) for (const p of [22, 40]){ const a = mid + (k + 0.5) * 0.065, st = strikeOf(a, 0, 0, p, MU_TIP, 0), q = flkRead(simFlk(B, st.u, st.speed, st.w, st.vy, 1.2)); if (!best || q > best.q) best = { q, a, p }; }
+    return { frames: [], heights: [], contacts: [], a: best.a, p: best.p };
+  }
+  // <<< end of ON THE WORKERS TOO
+  // how many, in how many bunches, how large (of a pool ball; their weight as their size cubed)
+  const FLK_N = [10, 14, 18, 22, 26], FLK_BUNCH = [1, 1, 2, 2, 3], FLK_BR = [0.85, 0.8, 0.76, 0.72, 0.68];
+  function rackFlk(idx){
+    const lv = Math.max(1, Math.min(5, levelAt(idx || 0))), rnd = rng((idx || 0) * 7919 + 97), r = R * FLK_BR[lv - 1], X = LX / 2 - 1, Z = LZ / 2 - 1;
+    const B = [ballOf(0, HEAD[0] - 1.5, (rnd() - 0.5) * 3)], C = [];
+    for (let k = 0; C.length < FLK_BUNCH[lv - 1] && k < 400; k++){ const c = [-1 + 8 * rnd(), (rnd() - 0.5) * 6]; if (C.every(o => Math.hypot(o[0] - c[0], o[1] - c[1]) > (k < 200 ? 4.5 : 3))) C.push(c); }
+    for (let i = 0; i < FLK_N[lv - 1]; i++){ const c = C[i % C.length];
+      for (let k = 0; k < 4000; k++){ const a = rnd() * 2 * Math.PI, d = (1.2 + 0.004 * k) * Math.sqrt(rnd()), x = c[0] + d * Math.cos(a), z = c[1] + d * Math.sin(a);
+        if (Math.abs(x) > X || Math.abs(z) > Z || !B.every(b => Math.hypot(b.x - x, b.z - z) > b.r + r + (b.cue ? 1.5 : 0.25))) continue;
+        const n = B.length, face = 1 + Math.floor(rnd() * 15); B.push({ ...ballOf(n, x, z), r, m: (r / R) ** 3, face, col: COLS[face], stripe: face >= 9, flk: lv }); break; } }
+    return B;
+  }
+  function* flkPlanGen(g, lvIn){   // (the steady reader par was measured with: forty ways at two powers, each seen as far ahead as the board shows you, its hand as steady as its level's)
+    const lv = Math.max(1, Math.min(5, lvIn || g.lv || 1)), w = g.balls.find(b => b.cue && !b.sunk); let best = null;
+    if (w) for (let k = 0; k < 40; k++) for (const p of [18, 40]){ const a = k * Math.PI / 20, st = strikeOf(a, 0, 0, p, MU_TIP, 0), s = simFlk(g.balls, st.u, st.speed, st.w, st.vy, FLK_AHEAD[flkLv(g.balls) - 1]); yield;
+      const score = flkRead(s); if (!best || score > best.score) best = { a, p, tip: [0, 0], score }; }
+    if (!best) best = { a: g.ang, p: 30, tip: [0, 0], score: -1 };
+    const u1 = Math.random() || 1e-9, u2 = Math.random(), gauss = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    return { ...best, a: best.a + gauss * NINE_ERR[lv - 1] * D };
+  }
+  // the shot a board no one plays goes on showing: asked of a worker once, the flock standing till it comes; with no workers, into its middle
+  const FLK_SHOW = new Map();
+  function flkShown(idx){ const key = idx + '@' + levelAt(idx); let S = FLK_SHOW.get(key); if (S) return S;
+    S = { B: rackFlk(idx), a: null, p: 31 }; S.rot = S.B.map(b => rotStart(idx, b.face || b.n)); FLK_SHOW.set(key, S); if (FLK_SHOW.size > 200) FLK_SHOW.delete(FLK_SHOW.keys().next().value);
+    if (!simAsk([S.B], s => { S.a = s ? s.a : flkMid(S.B); S.p = s ? s.p : 31; touch(); }, 'flkPick')) S.a = flkMid(S.B);
+    return S; }
+  const flkShow = idx => { const S = flkShown(idx); return S.a == null ? null : { B: S.B, ang: S.a, p: S.p }; };
+  const flkWait = idx => { const S = flkShown(idx); return { B: S.B, pos: S.B.map(b => [b.x, b.z, 0]), ch: null, rot: S.rot, lv: levelAt(idx) }; };
+  // the eyes, a pair to a ball: at the white, or as it runs the way it is going, turned from the one to the other by its speed
+  function flkEyes(out, V){
+    const w = V.B.findIndex(b => b.cue), W = V.pos[w], T = V.trail, K = T ? Math.min(T.k, T.fr.length - 1) : 0;
+    V.B.forEach((b, i) => { const p = V.pos[i]; if (b.cue || !p || p[2] < -0.6 * b.r) return;
+      let x = W ? W[0] - p[0] : -1, z = W ? W[1] - p[1] : 0; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
+      if (K > 3){ const a = T.fr[K], o = T.fr[K - 3], vx = (a[2 * i] - o[2 * i]) * 20, vz = (a[2 * i + 1] - o[2 * i + 1]) * 20, v = Math.hypot(vx, vz), f = Math.min(1, v / 1.2); if (v > 0){ x = x * (1 - f) + vx / v * f; z = z * (1 - f) + vz / v * f; } }
+      const a = Math.atan2(z, x); out.push({ kind: 'tsEyes', u: Ub(p[0]), v: Vb(p[1]), scale: Sb(2 * b.r), lift: Sb(b.r + (p[2] || 0)), rot: [0, Math.sin(-a / 2), 0, Math.cos(-a / 2)], color: 0xffffff }); });
+  }
   // a board no one plays: its break, flown once (CR_VIEW, a few dozen boards kept) and played again and again
   const CR_VIEW = new Map();
   function crowdView(idx0, m, now, wake){
@@ -62227,7 +62344,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const key = m.pre + idx0 + '@' + levelAt(idx0); let G = CR_VIEW.get(key);
     if (G){ CR_VIEW.delete(key); CR_VIEW.set(key, G); }
     else { const S = m.show ? m.show(idx0) : (B => ({ B, ang: m.cue(B).ang, p: 52 }))(m.rack(idx0));   // (domino chains: its own solution, Dec 5)
-      if (!S){ wake(); return { B: [], pos: [], ch: null, lv: levelAt(idx0) }; }
+      if (!S){ wake(); return m.wait ? m.wait(idx0) : { B: [], pos: [], ch: null, lv: levelAt(idx0) }; }   // (flock pool: its flock standing while its shot is picked, Dec 24)
       const B = S.B; G = { B, lv: levelAt(idx0), rot0: B.map(b => rotStart(idx0, b.face || b.n)), phase: 'aim', at: now, s: null, ang: S.ang, p: S.p }; G.rot = G.rot0.slice();
       CR_VIEW.set(key, G); if (CR_VIEW.size > 40) CR_VIEW.delete(CR_VIEW.keys().next().value); }
     const B = G.B, still = () => B.map(b => b.sunk ? null : [b.x, b.z, b.y || 0]), rest = { B, pos: still(), ch: null, rot: G.rot, lv: G.lv, bst: m.key === 'burst' ? { L: null, t: 0 } : null };
@@ -63411,7 +63528,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       }
       if (!moved) return;
       const last = fr[fr.length - 1];
-      if (kEnd < fr.length - 1){ const e = fr[kEnd]; if (!isNaN(e[2 * i])) out.push({ kind: 'tsRing', u: Ub(e[2 * i]), v: Vb(e[2 * i + 1]), scale: Sb(R), color: 0x9a9aa6 }); }
+      if (kEnd < fr.length - 1 || (s.part && Math.hypot(last[2 * i] - fr[kEnd - 1][2 * i], last[2 * i + 1] - fr[kEnd - 1][2 * i + 1]) > 1e-3)){ const e = fr[kEnd];   // (`part`: flock pool's shot seen a second ahead, the ball still going there)
+        if (!isNaN(e[2 * i])) out.push({ kind: 'tsRing', u: Ub(e[2 * i]), v: Vb(e[2 * i + 1]), scale: Sb(R), color: 0x9a9aa6 }); }
       else if (!isNaN(last[2 * i])) out.push({ kind: 'tsRing', u: Ub(last[2 * i]), v: Vb(last[2 * i + 1]), scale: Sb(2 * (b.r || R)), color: col });
     });
     if (V.paths === 'all' && !crowd) for (const c of s.contacts) if (sight.inSight(c)) out.push({ kind: 'tsDot', u: Ub(c.x), v: Vb(c.z), scale: Sb(0.24), color: 0xffffff });
@@ -63505,6 +63623,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (V.sim) pathItems(out, V);
     if (V.trail) trailItems(out, V);
     if (V.bst) bstItems(out, V);
+    if ((M() || {}).key === 'flock') flkEyes(out, V);
     // (each ball its own kind, wearing its number and colour (ballTex), turned as it has rolled: `rot`, the table's frame)
     V.B.forEach((b, i) => {
       const p = V.pos[i]; if (!p) return; const hgt = p[2] || 0;
@@ -63602,6 +63721,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     tsCue: T => cueGeo(T, 1), tsCueIdle: T => cueGeo(T, 0),
     tsTip: T => { const g = new T.SphereGeometry(0.5, 16, 12); g.userData.onTop = 2; return g; },
     tsTipIdle: T => new T.SphereGeometry(0.5, 16, 12),
+    // (flock pool's eyes, a pair in one piece on a ball a unit across, looking along +x and a little up: the whites and their pupils)
+    tsEyes: T => { const at = (az, el, d) => [d * Math.cos(el) * Math.cos(az), d * Math.sin(el), d * Math.cos(el) * Math.sin(az)], L = [], n = [];
+      for (const s of [-1, 1]) for (const [az, el, d, r] of [[0.5, 0.62, 0.43, 0.17], [0.44, 0.6, 0.545, 0.095]]){ const g = new T.SphereGeometry(r, 10, 8); g.translate(...at(s * az, el, d)); L.push(g); n.push(g.attributes.position.count); }
+      const g = mergeGeos(T, L), col = new Float32Array(g.attributes.position.count * 3); let o = 0; n.forEach((c, k) => { col.fill(k % 2 ? 0.04 : 1, 3 * o, 3 * (o + c)); o += c; });
+      g.setAttribute('color', new T.BufferAttribute(col, 3)); g.userData.vertexColors = true; return g; },
     tsDot: T => { const g = FieldKit.disc(T, 0.5, 0.02, 12); g.userData.unlit = true; return g; },
     tsWell: T => { const g = FieldKit.disc(T, 0.5, 0.0005, 48); g.userData.unlit = true; return g; },
     ...Object.fromEntries(BOARD_KIT.type.kinds('0123456789:.')),   // (avalanche's clock)   // (gravity wells' dents: round, and thin whatever their size, so the smaller darker ones show on the larger)
@@ -64608,6 +64732,14 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (let k = 0; k < 16; k++){ const a = (k + 0.5) / 8 * Math.PI; for (const [r, d] of [[0.13, 0.014], [0.2, 0.017]]) dot(ctx, sz * (0.6 + r * Math.cos(a)), sz * (0.5 + r * Math.sin(a)), sz * d, r > 0.15 ? '#e8c12a' : '#f4dc7a'); }
       dot(ctx, sz * 0.6, sz * 0.5, sz * 0.05, '#e8c12a'); dot(ctx, sz * 0.84, sz * 0.6, sz * 0.045, '#c8312b'); dot(ctx, sz * 0.24, sz * 0.5, sz * 0.045, '#f2f0ea'); },
     debug: { rackBst, simBurst, bstWays, bstLay, bstLine, bstTurn, BST_FAN, BST_LAST, bstFinish, bstPlanGen, bstTitle, bstPar, bstAim, bstSeen, bstItems, bstRail, BST_N, BST_C, BST_JOLT, BST_FULL, BST_BIN, strikeOf, crAuto, crLeft, crTotal, crowdView, CR_VIEW } });
+  app.flock = matchApp(MATCH.flock, { name: 'Flock pool', hint: 'the balls are alive: they take fright at the white rolling near and turn together, as fish do; frighten them into the pockets, par or better for three stars',
+    level: 'How many balls are in the flock, how far off they see the white, how much they wander and how much of the shot you see ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The flock back where it stood, every shot to come.',
+    icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
+      const cols = ['#e8c12a', '#2a5fc8', '#c8312b', '#6a2bb0', '#e07a1f', '#1f8a3a', '#7a1f1f'];
+      [[0.5, 0.34], [0.6, 0.42], [0.64, 0.56], [0.56, 0.67], [0.73, 0.35], [0.77, 0.5], [0.72, 0.68]].forEach(([x, y], k) => { dot(ctx, sz * x, sz * y, sz * 0.048, cols[k]);
+        for (const e of [-0.02, 0.02]){ dot(ctx, sz * (x + 0.022), sz * (y + e), sz * 0.018, '#ffffff'); dot(ctx, sz * (x + 0.03), sz * (y + e), sz * 0.009, '#111111'); } });
+      dot(ctx, sz * 0.25, sz * 0.52, sz * 0.05, '#f2f0ea'); },
+    debug: { rackFlk, simFlk, flkTurn, flkRead, flkPick, flkPlanGen, flkShow, flkShown, flkMid, flkLv, flkEyes, FLK_N, FLK_SEE, FLK_V, FLK_AHEAD, FLK_SHOW, strikeOf, CR_SPEC, crFinish, crTitle, crPar, crLeft, crAuto, crowdView, CR_VIEW } });
   app.chain = matchApp(MATCH.chain, { name: 'Domino chains', hint: 'drag the tray\'s balls onto the cloth, then one shot sets off every ball, the gold into the ringed pocket',
     level: 'How long the chain is, how many of its balls you place and how many reds stand in the way; a step harder farther out.', again: 'Start this board again', againTip: 'The tray full again, the tries at nothing.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
@@ -64643,6 +64775,7 @@ const TILTTABLE_APP = TRICK_APP.tilt;   // (the tilt table: you tilt it, lots of
 const CHAIN_APP = TRICK_APP.chain;   // (domino chains: drag the tray's balls onto the cloth, then one shot sets off every ball, Dec 5)
 const WEAK_APP = TRICK_APP.weak;   // (weak spot: stack pool's balls in a building on legs, one of which holds it up, Dec 22)
 const BURST_APP = TRICK_APP.burst;   // (burst pool: a ball is a hundred motions that cancel, and opens, Dec 22)
+const FLOCK_APP = TRICK_APP.flock;   // (flock pool: the balls take fright at the white and turn together, on the pool engine and the swarm's, Dec 24)
 const STACK_APP = TRICK_APP.stack;   // (stack pool: the rack a shape in three dimensions, Dec 22)
 const CROWD_APP = TRICK_APP.crowd;   // (crowd pool: a big rack of small balls, a few shots to sink as many as you can, Nov 29)
 const BUMPER_APP = TRICK_APP.bumper;   // (bumper pool on the pool table, Nov 25)
@@ -71396,7 +71529,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -71405,7 +71538,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
