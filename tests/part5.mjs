@@ -1935,6 +1935,39 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} flock pool: a ball the white only passes runs from it, no faster than its fright, and starts the one beside it that had not seen it; none stirs for a white going the other way; ${fl && fl.racks} balls at levels 2 to 5; the same twice and on a worker, the preview the flight's own start; the eyes on the white; a flock standing till its shot is picked; the real Space sets ${f1 && f1.moved} of 14 running, ${f1 && f1.down} down`);
   }
 
+  // OPPOSITES (Dec 24: "build Opposites next"): a red and a blue draw together and vanish where they meet, two alike push apart, each only when near enough to
+  // stir a ball at rest; every crystal stands by itself, as many red as blue, none in a pocket (there are none); the k-th pair of a shot is worth k, three
+  // shots a board; the same twice over and on a worker, its preview the flight's own start; each pair's worth rises where it met; the real Space shoots.
+  {
+    current = 'opposites';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'opposites')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const op = await page.evaluate(async () => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Opposites' }, by = (lv, n) => { const o = []; for (let i = 0; o.length < n; i++) if (D.levelAt(i) === lv) o.push(i); return o; }, B2 = D.rackOpp(by(2, 1)[0]), r = B2[1].r;
+      const shot = (a, p) => { const s = D.strikeOf(a, 0, 0, p, 0.6, 0); return [s.u, s.speed, s.w, s.vy]; }, fin = s => s.final.map(b => [b.sunk ? 's' : '', b.x, b.z].join()).join(';'), red = B2.find(b => b.pole > 0), blue = B2.find(b => b.pole < 0);
+      out.racks = [2, 3, 4, 5].map(lv => { const R = by(lv, 60).map(D.rackOpp); return R.every(B => !D.oppPull(B.map(b => ({ ...b })), 1) && B.reduce((s, b) => s + (b.pole || 0), 0) === 0 && B.every((a, i) => Math.abs(a.x) < 10 - a.r && Math.abs(a.z) < 5 - a.r && B.every((b, j) => j >= i || Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r))) ? [...new Set(R.map(B => B.length - 1))].sort().join('/') : 'bad'; }).join();
+      // (two balls by themselves, the white rolling the other way: near enough to stir at 1.15 apart by the pull's own law, too far at 1.6)
+      const two = (a, b, d) => { const B = [{ ...B2[0], x: -6, z: 3 }, { ...a, n: 1, x: 3, z: 0 }, { ...b, n: 2, x: 3 + d, z: 0 }], s = D.simOpp(B, ...shot(Math.PI, 3)), f = s.final; return { met: s.met.length, gone: f[1].sunk && f[2].sunk, apart: Math.abs(f[2].x - f[1].x), s }; }, near = Math.sqrt(D.OPP_K / D.OPP_HOLD) * 0.98;
+      { const P = two(red, blue, near), Q = two(red, red, near), F = two(red, blue, 1.6), G = two(blue, blue, 1.6); out.pull = near > 2 * r && P.met === 1 && P.gone && !P.s.sunk.length && Math.abs(P.s.met[0].x - 3 - near / 2) < 0.02; out.push = Q.met === 0 && !Q.gone && Q.apart > near + 0.2; out.stay = !F.met && [F, G].every(q => q.s.final[1].x === 3 && q.s.final[2].x === 4.6); }
+      const i3 = by(3, 1)[0], B = D.rackOpp(i3), a0 = shot(D.oppMid(B), 31), w = D.simOpp(B, ...a0), p = D.MATCH.opp.prev(B, ...a0), k = w.met.length; out.same = fin(w) === fin(D.simOpp(B, ...a0)) && !w.part && k > 2 && w.met.every((o, j) => (!j || o.t >= w.met[j - 1].t) && B.find(b => b.n === o.a).pole !== B.find(b => b.n === o.b).pole) && w.final.filter(b => b.sunk).length === 2 * k;
+      out.prev = p.part && p.frames.length < 90 && p.frames.every((f, k) => f.every((x, j) => Object.is(x, w.frames[k][j])));
+      { const g = { balls: B, nine: { ...D.MATCH.opp.fresh(), kind: 'opp' }, lv: 3, idx: i3, potted: 0, shots: 1, auto: true }; D.oppFinish(g, w); out.rule = g.nine.left === 2 && g.nine.sank === k && g.nine.pts === k * (k + 1) / 2 && g.nine.said === k + ' pairs in one chain, ' + g.nine.pts + ' points'; }
+      const m = D.MATCH.opp, wake = () => {}, i4 = by(4, 9)[8]; let t = performance.now(), V = D.crowdView(i4, m, t, wake); out.stands = V.B.length === D.rackOpp(i4).length && V.pos.every(Boolean);
+      for (let k = 0; k < 800 && !V.trail; k++){ await new Promise(q => setTimeout(q, 25)); t += 30; V = D.crowdView(i4, m, t, wake); }
+      const G = D.CR_VIEW.get(m.pre + i4 + '@4'); out.worker = !!(G && G.s) && G.s.met.length > 3 && fin(G.s) === fin(D.simOpp(G.B, ...shot(G.ang, G.p)));
+      if (out.worker){ const o = G.s.met[2], V3 = D.crowdView(i4, m, G.at + 1000 * (o.t + 0.2), wake), I = []; D.oppItems(I, V3); out.worth = I.filter(i => i.kind === 'tg51' && Math.abs(i.u - D.Ub(o.x)) < 1e-9).length === 1; }
+      const g = D.gameAt(D.LIVE.c, D.LIVE.r), c = g.balls[0], N = g.balls.slice(1).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0]; out.aim = Math.abs(g.ang - Math.atan2(N.z - c.z, N.x - c.x)) < 0.02;
+      out.title = new RegExp('^Opposites — level 2 · 3 shots left · 0 points · par ' + D.oppPar(g) + ' · 0 of ' + (g.balls.length - 1) / 2 + ' pairs met').test(D.titleOf(g)) || D.titleOf(g);
+      g.ang = D.oppMid(g.balls); D.setPower(g, D.POWER_0); return out;
+    });
+    const gO = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r); return g ? { shots: g.shots, anim: !!g.anim, left: g.nine.left, pairs: g.nine.sank, pts: g.nine.pts || 0, gone: g.balls.filter(b => b.sunk).length, heard: D.heard.met } : null; });
+    await page.evaluate(() => { const D = window.getFieldApp()._debug; D.crLeft(D.gameAt(D.LIVE.c, D.LIVE.r)); });
+    const o0 = await gO(); await page.keyboard.press('Space'); await drawn(page, 300); let o1 = await gO(); const s1 = o1; for (let k = 0; k < 60 && o1.anim; k++){ await drawn(page, 500); o1 = await gO(); }
+    const n = o1.pairs, ok = op && op.app && op.racks === '20/24,24/28/30/32,28/32/36,32/36/40/44' && ['pull', 'push', 'stay', 'same', 'prev', 'rule', 'stands', 'worker', 'worth', 'aim', 'title'].every(k => op[k] === true) && o0 && o0.shots === 0 && o0.left === 3 && s1.shots === 1 && !o1.anim && o1.left === 2 && n > 2 && o1.pts === n * (n + 1) / 2 && o1.gone === 2 * n && o1.heard - o0.heard === n;
+    if (!ok) failures.push('[opposites] ' + JSON.stringify({ op, o0, s1, o1 }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} opposites: a red and a blue near enough draw together and vanish, two alike push apart, farther off none stirs; every crystal of ${op && op.racks} balls at levels 2 to 5 stands, half of it red; the same twice and on a worker, the preview the flight's own start; a real Space met ${n} pairs in one chain for ${o1.pts} points, each heard`);
+  }
+
   // THE POWER IS THE PLAYER'S (Dec 22: "The power bar resets when I move to a new board.  Only the player should be able to change it.   The default power
   // bar setting should be 50%."): half the bar the first time; a real press on the bar sets it for the board, the next board, another game and the next
   // visit; the computer strikes at its own power and the player's is back for the player's shot; a solution asked for lends its power for one shot.
@@ -2715,7 +2748,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     // (Dec 24: "also on break all pool games should let the player move the cue ball.   some games already do this.": every game that has a break, by the app's own
     //  hooks, and flock pool by a real finger; bumper pool, pool golf and domino chains have none, and bowling's slides along the string only)
     const r = {};
-    for (const id of ['nineball', 'eightball', 'onepocket', 'bankpool', 'straightpool', 'threecushion', 'crowdpool', 'stackpool', 'weakspot', 'burstpool', 'flockpool']){
+    for (const id of ['nineball', 'eightball', 'onepocket', 'bankpool', 'straightpool', 'threecushion', 'crowdpool', 'stackpool', 'weakspot', 'burstpool', 'flockpool', 'opposites']){
       await page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id); await drawn(page, id === 'nineball' ? 2500 : 800);
       r[id] = await page.evaluate(() => {
         const A = window.getFieldApp(), D = A._debug, W = window.FIELD_WORLD, f = W.cellAt(W.target.boardX, W.target.boardZ);
