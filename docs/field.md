@@ -991,3 +991,12 @@ hide or change), then "double click should not cancel full screen". This takes t
   by the × or Escape, the step stays and is used by the next opening, so one Back after that does nothing seen.
 - **Checked** (part 5, the labs alone and the board full screen): the browser's full screen asked for 0 times, a second double click leaving it open with both taps the game's, shut by the ×,
   Back and Escape; on the page before this it fails. By a probe with real touches at a phone's size in Bell pond, chess, Simon and 8-ball. Not tried on a phone.
+
+### Full page: a drag let go past the board's edge ends (Dec 25)
+
+Found while building Burning glass. `#focusCover`, the clear sheet round a board that fills the page, stops every press on it, and it stopped the release of a press begun on the board as well: a mouse let go past the edge
+left its drag on, and the next press went on with it (a handle left 6 notches back slid to 2). In every game with a drag, by mouse only: a finger's release goes to where it was put down. The sheet now lets `pointerup` and
+`mouseup` by while the field has a press under way (`turn.active`); a press on the sheet itself never starts one, so it is kept as before. **Checked** in part 7 (Burning glass, full page), and part 5's checks of the full page
+run by themselves.
+- **`BOARD_KIT.maker(CORE, C, { still, ask })`** (the same day): boards made on workers, the board played first and then the largest, asks not made again dropped. Bell pond and Rill carried it word for word; they and Burning
+  glass use the one copy.

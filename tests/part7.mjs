@@ -1,5 +1,5 @@
 // Smoke test, part 7 of 7: bowling, bumper pool, the marble run, playing with the row shut, Bejeweled, air hockey's corners, Asteroids, the Difficulty and
-// the board lock, Invaders, Board War, Simon's songs, Bell pond and Rill.
+// the board lock, Invaders, Board War, Simon's songs, Bell pond, Rill and Burning glass.
 //
 //   node tests/part7.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
 //   SHARD=7/7 node tests/smoke.mjs  the same, by the runner
@@ -1114,6 +1114,47 @@ try {
       && JSON.stringify(p.reach) === '[true,true,null,false,false,null]' && JSON.stringify(p.flood) === '["done",true,1,false]' && p.idle && p.idle[1] === 3 && p.idle[2] === 0 && real;
     if (!ok) failures.push(`[${current}] ${JSON.stringify({ p, X, none, one, two })}`);
     console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} Rill (par ${p.par.join('/')} by level, the worker's hill the page's own; the water ran downhill and filled ${p.ponds} hollows level to the lip; the steady rounds watered every garden by the game's spadefuls, for par, the dots as the water then went; a flooded house one star and no best; a quick drag dug where it began and heaped where it ended, none from a garden, and a double click left no mark)`);
+  }
+
+  // BURNING GLASS (Dec 25: "Build Burning glass"): the board a worker makes is the one the page makes, level by level; every ray leaves the mirror as it is drawn by the law of reflection, and the light laid on the floor is the
+  // light counted; the par's handles, turned through the game, light every candle and melt no ice for three stars, and no one handle or pair does it with fewer; all burning with the ice melting is not won. Then with a real mouse:
+  // a quick drag turns the handle it began on by the notches it went, a drag from a candle turns none; in the full page a handle goes its whole way back with the button let go past the board's edge, and the next drag is its own;
+  // a finished board double-clicked, which opens it full page, is still finished. A board no one plays lights its candles.
+  {
+    current = 'burningglass'; const before = failures.length;
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'burningglass'))); await drawn(page, 1500);
+    const at = [2, 1], fly = async () => { await page.evaluate(([c, r]) => window.getFieldApp()._debug.fly(c, r), at); await page.evaluate(([c, r]) => window.__settle(c, r), at); }; await fly();
+    await page.waitForFunction(([c, r]) => !!window.getFieldApp()._debug.gameAt(c, r).W, at, { timeout: 120000 });
+    const p = await page.evaluate(([c, r]) => {
+      const A = window.getFieldApp(), D = A._debug, { C } = D, { Q } = C, out = {}; let sd = 5; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, idx = D.boardIdx(c, r), lv = D.levelAt(idx);
+      out.worker = D.WK.list.length > 0 && JSON.stringify(D.BOARDS.get(D.pkey(idx, lv))) === JSON.stringify(C.board(idx, lv));
+      const L = [1, 2, 3, 4, 5].map(lv => C.board(700 + lv * 31, lv)), all = X => [...X.candles, ...X.ice]; out.kinds = L.map(X => [X.k, X.candles.length, X.ice.length, X.walls.length].join('')).join(); out.par = L.map(X => X.par);
+      // (the mirror's slope taken from the curve that is drawn, not from the core's own)
+      out.law = 0; for (let n = 0; n < 40; n++){ const a = Array.from({ length: 5 + n % 3 }, () => Math.round((R() * 2 - 1) * Q)), g = C.rig(a.length); for (let i = 0; i < g.L.length; i += 7){ const o = C.ray(g.L[i], a, [0, 0, 0, 0]), e = 1e-5, s = (D.mirrorAt(a, o[0] + e) - D.mirrorAt(a, o[0] - e)) / (2 * e), t = Math.atan(s), into = Math.atan2(o[1] - C.LAMP, o[0] - 0.5), from = Math.atan2(o[3], o[2]); out.law = Math.max(out.law, Math.abs(Math.sin(from - (2 * t - into))), Math.abs(o[1] - D.mirrorAt(a, o[0]))); } } out.law = +out.law.toFixed(5);
+      // (the painted light across a candle's row, within its round, against the count; and the whole of the lamp's across a row the light has not left)
+      const S = D.slotNew('test', 'f'), row = (v, a, b) => { let s = 0; for (let x = Math.max(0, Math.round(a * S.n)); x < Math.min(S.n, Math.round(b * S.n)); x++) s += S.sum[Math.floor((1 - v) * S.n) * S.n + x]; return s / S.n / (C.X1 - C.X0); }; out.paint = 0;
+      D.paintLight(S, [0, 0, 0, 0, 0, 0], []); out.whole = +row(0.6, 0, 1).toFixed(2); for (const X of L){ D.paintLight(S, X.sol, X.walls); const f = C.light(X.k, X.sol, X.candles, X.walls); X.candles.forEach((q, i) => { out.paint = Math.max(out.paint, Math.abs(row(q.v, q.u - q.r, q.u + q.r) - f[i])); }); } out.paint = +out.paint.toFixed(3);
+      const game = X => { const g = D.fresh(0, 0); g.idx = 'test' + X.idx; g.lv = X.lv; g.W = D.worldOf(X); return g; }, turn = (g, a) => a.forEach((m, k) => D.setHandle(g, k, m));
+      out.round = L.map(X => { const g = game(X), dark = !D.letGo(g); turn(g, X.sol); const won = D.letGo(g), k = g.idx + '@' + g.lv, n = D.bentOf(g.W), ok = dark && won && g.state === 'done' && n === X.par && D.starsOf(n, X.par) === 3 && D.BEST.get(k) === n; D.BEST.delete(k); return ok; });
+      out.fewer = 0; for (const X of L){ const T = all(X), a = new Array(X.k).fill(0), nc = X.candles.length; for (let i = 0; i < X.k; i++) for (let j = i; j < X.k; j++) for (let m = -Q; m <= Q; m++) for (let n = i === j ? m : -Q; n <= (i === j ? m : Q); n++){ if (X.par < 3 && i !== j) continue; a[i] = m; a[j] = n; if (C.won(C.light(X.k, a, T, X.walls), nc, X.need)) out.fewer++; a[i] = a[j] = 0; } }
+      // (the answer to the same board without its ice: its light falls on the ice, which was put there for that)
+      out.ice = []; for (let i = 0; i < 12 && out.ice.length < 3; i++){ const X = C.board(900 + i, 3), Y = { ...X, ice: [] }, h = C.hand(Y, C.tables(X.k, X.candles, X.walls), 0, R); if (h.n > 9) continue; const g = game(X); turn(g, h.a); if (g.W.hot) out.ice.push(g.W.lit === 7 && !D.letGo(g) && g.state === 'play'); }
+      { const X = L[1]; let o = null; for (let i = 0; i < 400 && !o; i++){ o = D.idleOf(X, -5); const t = performance.now(); while (performance.now() - t < 2); } let most = 0, flat = 0; for (let t = 0; o && t < o.T; t += 0.1){ D.stepIdle(o, t); if (D.wonBy(o.w)) most++; if (!D.bentOf(o.w)) flat++; } out.idle = o ? [most > 20, flat > 5] : null; }
+      return out; }, at);
+    const state = () => page.evaluate(([c, r]) => { const A = window.getFieldApp(), g = A._debug.gameAt(c, r); return { a: g.W.a, state: g.state, held: !!A._debug.HOLD, full: document.body.classList.contains('focus') }; }, at);
+    const X = await page.evaluate(([c, r]) => { const D = window.getFieldApp()._debug, X = D.gameAt(c, r).W.X; return { sol: X.sol, pull: D.consts.PULL, knob: X.sol.map((_, k) => [D.handleU(X, k), D.slideV(X, k, 0)]), candle: [X.candles[0].u, 1 - X.candles[0].v] }; }, at), ks = X.sol.map((m, k) => k).filter(k => X.sol[k]);
+    const pix = (u, v) => page.evaluate(([u, v]) => { const W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), p = new W.THREE.Vector3(T.boardX + (0.5 - u) * bW, 0, T.boardZ + (0.5 - v) * bW).project(W.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, [u, v]);
+    const mouse = await page.context().newCDPSession(page), drag = async (A, B) => { await page.mouse.move(...A); const ev = (type, x, y, buttons) => mouse.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 }); await Promise.all([ev('mousePressed', ...A, 1), ev('mouseMoved', (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, 1), ev('mouseMoved', ...B, 1), ev('mouseReleased', ...B, 0)]); await drawn(page, 400); return state(); };   // (all at once, a flick, each event with its place: as Rill's)
+    const to = async (k, m) => { const [u, v] = X.knob[k]; return drag(await pix(u, v), await pix(u, v - m * X.pull)); };
+    const one = await to(ks[0], 5); await page.evaluate(() => window.getFieldApp().onReset(2, 1)); await drawn(page, 300);
+    await page.mouse.dblclick(...await pix(0.5, 0.6)); await drawn(page, 2000); const [u, v] = X.knob[ks[0]], P = await pix(u, v), low = await page.evaluate(([x]) => { const y = innerHeight - 2, e = document.elementFromPoint(x, y); return { y, on: e && e.id }; }, P);
+    const back = await drag(P, [P[0], low.y]), next = await to(ks[1], 3); await page.keyboard.press('Escape'); await drawn(page, 1200); await fly(); await page.evaluate(([[c, r], sol]) => { const D = window.getFieldApp()._debug, g = D.gameAt(c, r); sol.forEach((m, k) => D.setHandle(g, k, m)); D.letGo(g); }, [at, X.sol]); await drawn(page, 1500);
+    await page.mouse.dblclick(...await pix(0.5, 0.6)); await drawn(page, 800); const done = await state(); await page.keyboard.press('Escape'); await drawn(page, 800);
+    await fly(); await page.evaluate(() => window.getFieldApp().onReset(2, 1)); await drawn(page, 300); const none = await drag(await pix(...X.candle), await pix(X.candle[0], X.candle[1] + 0.1));   // (last, for it may move the view)
+    const only = (s, want) => s.a.every((m, k) => m === (want[k] || 0)), real = only(one, { [ks[0]]: 5 }) && low.on === 'focusCover' && only(back, { [ks[0]]: -8 }) && !back.held && back.full && only(next, { [ks[0]]: -8, [ks[1]]: 3 }) && done.state === 'done' && done.a.join() === X.sol.join() && done.full && only(none, {}) && !none.held;
+    const ok = p.worker && p.kinds === '5200,6300,6310,7411,7421' && p.law < 0.001 && p.whole > 0.97 && p.whole < 1.03 && p.paint < 0.06 && p.round.every(Boolean) && p.fewer === 0 && p.ice.length === 3 && p.ice.every(Boolean) && p.idle && p.idle.every(Boolean) && real;
+    if (!ok) failures.push(`[${current}] ${JSON.stringify({ p, X, one, low, back, next, done, none })}`);
+    console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} Burning glass (par ${p.par.join('/')} by level, the worker's board the page's own; every ray by the law of reflection, the light painted the light counted; the answers turned by the game light every candle for par, none with fewer, and not with the ice melting; a quick drag turned its own handle and no other, full page and let go past the edge too; a finished board double-clicked stayed finished)`);
   }
 
 } catch (e){
