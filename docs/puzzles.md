@@ -862,7 +862,7 @@ over too. `CREASE_APP`, id `crease`, after Crackle and on the same `PEEK_KIT`. T
   three, by more than a tenth for one in four, to 0.45 at the least; and a hand is on another spot only when the finger itself has moved (`took`), for the others move under it. One fold in a hundred still leaves a spot off, big ends brought over small ones.
 - **A folded sheet is smaller, so it is brought nearer** (`viewOf`), up to 1.8 times. The field's own view is not touched.
 - **How many are in a stack** is the number of short arcs about it.
-- **Cost.** 196 boards no one plays at 60 px, asked for 60 times a second: 78 ms a second; all of them made in 3 s. Middle sheets take from 0.1 to 23 ms to make by level, the slowest of some thousands 0.18 s. A sheet folded one spot at a time is some sixty layers
+- **Cost.** 196 boards no one plays at 60 px, asked for 60 times a second: 78 and 94 ms a second in two runs; all of them made in 3 to 4 s. Middle sheets take from 0.1 to 23 ms to make by level, the slowest of some thousands 0.18 s. A sheet folded one spot at a time is some sixty layers
   thick at the end, a hundred at the most, and took 23 to 34 ms a picture; with a shadow for the topmost twelve only (`SHADES`), and the edges below drawn in one stroke, 8 to 12.
 - **Z was the field's too.** Its own Z draws the boards closer together, and undoing by the key did both: the board moved a little at every ↶. So it was in Suds, Crackle and the block builder; the other games catch the key first, and now these do. The checks
   here and in the block builder hold it.
