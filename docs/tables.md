@@ -1,6 +1,6 @@
 # Table and ball games
 
-Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, dark table, Encore, the tilt table, marble run, Bell pond, Rill, the tanks, trick shots, and the three taken out.
+Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, dark table, Encore, the tilt table, marble run, Bell pond, Rill, Burning glass, the tanks, trick shots, and the three taken out.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -3262,3 +3262,26 @@ engine. The game's own comment, over the app, says how it goes; this is what was
 - **Left out**: the second, muddy spring that was put forward as one way to make boards harder. The harder boards have more gardens, rock and a second house.
 - **Checked** (part 7, "rill"): what the check's own comment lists; with a pond spilling below its lip, the drag's end not read, the double click's mark kept, or a flooded round kept as best, it fails. By a probe with
   real touches at a phone's size: a drag, two taps, a held finger tilting the view, a double tap, a tap to play again. Not played on a phone; its sounds (the spade, a garden, a house) not listened to.
+
+### Burning glass: bend a mirror till every candle burns (Dec 25)
+
+"Build Burning glass", put forward as "a lamp shines on a curved mirror, and you drag points on the mirror to bend it": handles behind a long mirror push it out or pull it in, and its light spreads or gathers on the floor;
+light every candle at once, keep it off the ice, with as few handles bent as you can. `GLASS_APP`, id `burningglass`, after Rill. It uses no pool engine. The game's own comment, over the app, says how it goes; this is what
+was measured and what to mind.
+- **Is it a puzzle?** was tried before it was built, for the light can be had one candle at a time only if bending toward one leaves the others alone. With no more than the candles, a made-up hand that turns one handle at a
+  time, always the one that helps most, made par on 40 to 100 boards in 100 by the setting. So `board` takes only a layout on which such hands (`hand`, one to five of them by level) miss the par, and ice stands where their light falls. Forty
+  boards a level, eight looser hands a board that the choosing never saw: par on 99, 27, 4, 9 and 2 rounds in 100 at levels 1 to 5, and within two handles of it on 100, 80, 54, 62 and 31. How a person does has not been measured.
+- **Can a finger do it?** A handle goes by notches, eight each way, and with the par's answer one notch out at one handle everything still burns 97, 83, 80, 78 and 73 times in 100 by level. A finger goes 0.018 of a board a
+  notch (`PULL`, about 6 px on a phone held upright, 13 in a window 1200 wide), several times what the handle is seen to move.
+- **Par is proved** (`fewest`): every notch of one handle, then of every two, and so on. It can be, for a stretch of the mirror hangs on four handles only (a cubic B-spline), so its light on the candles is worked out once
+  for each setting of those four and added up (`tables`). Middle boards take 10, 130, 200, 210 and 330 ms by level, the slowest of some 1,200 took 1.6 s. Par is 2 at level 1, 3 at 2 to 4 (now and then 2), 3 or 4 at 5.
+- **The mirror is along the near edge**, the light going away from the hand; put the other way round, a phone's hand would cover the candles. `CORE` counts `v` from the mirror, so the board's own is 1 less it.
+- **The light seen is the light counted** to a hundredth of the lamp's: `paintLight` lays the strip between each two neighbouring rays row by row, its share spread over its width there, so it brightens where strips narrow
+  or cross. Candles and ice let the light by; pillars stop the mirror's light and not the lamp's, which hangs high.
+- **The whole way back.** On a board filling the page there is less screen under the mirror than a handle's notches need, so those back are shorter there (`pullBack`), down to a third.
+- **A field fault it showed**: in full page a mouse let go past the board's edge left its drag on (`docs/field.md`, the last note).
+- **Shared**: boards made on workers are `BOARD_KIT.maker` now, and Bell pond and Rill, which each carried the same lines, use it too.
+- **Cost.** 196 boards no one plays, asked for 60 times a second, took 171 ms a second (Rill 203, Bell pond 975); the one you play 1.8 to 2.7 ms a frame while a handle moves and nothing while none does. A board under `ASK_PX` (40 px)
+  is not made and shows its lamp and flat mirror.
+- **Checked** (part 7, "burningglass"): what the check's own comment lists; with the mirror's law a hundredth out, the ice left out of the winning, a finished round lost to a double click, the notches back not shortened, or the
+  full page's cover as it was, it fails. By probes with real touches at a phone's size, upright and on its side in full page: whole rounds to three stars. Not played on a phone; its sounds not listened to.

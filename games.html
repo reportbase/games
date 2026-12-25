@@ -6373,7 +6373,8 @@ function focusOpen(){
   FOCUS.on = true; document.body.classList.add('focus'); aloneStep();
   if (window.__fieldFabric) window.__fieldFabric.visible = false;   // (and the far field's picture of the boards past the tiles: none either)
   if (!_focusCover){ _focusCover = document.createElement('div'); _focusCover.id = 'focusCover';
-    for (const ev of ['pointerdown', 'pointerup', 'click', 'dblclick', 'mousedown', 'mouseup', 'touchstart', 'touchend']) _focusCover.addEventListener(ev, e => { e.stopPropagation(); if (ev !== 'touchstart') e.preventDefault(); }, { passive: false });
+    for (const ev of ['pointerdown', 'pointerup', 'click', 'dblclick', 'mousedown', 'mouseup', 'touchstart', 'touchend']) _focusCover.addEventListener(ev, e => { if (turn.active && (ev === 'pointerup' || ev === 'mouseup')) return; e.stopPropagation(); if (ev !== 'touchstart') e.preventDefault(); }, { passive: false });
+    // (Dec 25, Burning glass: the release of a press begun on the board is the field's wherever it comes. Kept here, a mouse let go past the board's edge left its drag on, the next one with it, in every game.)
     _focusCover.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
     document.body.appendChild(_focusCover); }
   _focusCover.style.display = 'block';
@@ -19305,8 +19306,42 @@ const BOARD_KIT = (() => {
     }
     return { geo, rect, digit, cross };
   })();
+  /* BOARDS MADE ON WORKERS (Dec 25, for Burning glass; Bell pond and Rill each carried these lines, word for word): for a game whose boards take too long to make on the page's thread. `CORE` is a function of the seeded generator
+     alone, for its text is what the workers run, that has `board(idx, lv)`; `C` is the page's own copy. `boardOf(idx, lv, px, live)` gives a board if it is made and otherwise asks for it, the one being played first and then the
+     largest, and the field is told when the answers come. An ask not made again for three seconds is dropped (boards under `still` px are not asked for again till told, so theirs stand), and a board under `ask` px is not asked
+     for at all. Where a worker cannot be made the page makes the boards, the one being played at once and another only in `HERE`'s share of time. */
+  function maker(CORE, C, { still = 56, ask = 0 } = {}){
+    const BOARDS = new Map(), JOBS = new Map(), WK = { list: null }, HERE = budget(6, 60), pkey = (idx, lv) => idx * 8 + lv;
+    function keep(k, X){ BOARDS.set(k, X); if (BOARDS.size > 2000) BOARDS.delete(BOARDS.keys().next().value); JOBS.delete(k); }
+    let told = 0; const tell = () => { if (told) return; told = setTimeout(() => { told = 0; try { fieldItemsChanged(); } catch {} }, 120); };   // (the answers come in dozens)
+    function workers(){
+      if (WK.list) return WK.list;
+      WK.list = [];
+      try {
+        const url = URL.createObjectURL(new Blob(['const C = (' + CORE.toString() + ')(' + rng.toString() + ');\nonmessage = e => { const { idx, lv } = e.data; let X = null; try { X = C.board(idx, lv); } catch (err) {} postMessage({ idx, lv, X }); };'], { type: 'text/javascript' }));
+        for (let i = 0, n = clamp(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 3) - 1, 1, 4); i < n; i++){
+          const V = { w: new Worker(url), busy: null };
+          V.w.onmessage = e => { const { idx, lv, X } = e.data; V.busy = null; if (X) keep(pkey(idx, lv), X); else JOBS.delete(pkey(idx, lv)); tell(); next(); };
+          V.w.onerror = () => { for (const U of WK.list) try { U.w.terminate(); } catch {} WK.list = []; for (const J of JOBS.values()) J.sent = false; };
+          WK.list.push(V);
+        }
+      } catch { WK.list = []; }
+      return WK.list;
+    }
+    function next(){
+      const now = performance.now(); for (const [k, J] of JOBS) if (!J.sent && now - J.at > 3000 && J.bp >= still) JOBS.delete(k);
+      for (const V of WK.list){ if (V.busy != null) continue; let B = null; for (const [k, J] of JOBS) if (!J.sent && (!B || J.bp > B.J.bp)) B = { k, J }; if (!B) return; B.J.sent = true; V.busy = B.k; V.w.postMessage({ idx: B.J.idx, lv: B.J.lv }); }
+    }
+    function boardOf(idx, lv, bp, live){
+      const k = pkey(idx, lv), X = BOARDS.get(k); if (X || !live && bp < ask) return X || null;
+      if (workers().length){ let J = JOBS.get(k); if (!J) JOBS.set(k, J = { idx, lv }); J.at = performance.now(); J.bp = live ? 1e9 : bp || 0; if (!J.sent) next(); return null; }
+      if (live) keep(k, C.board(idx, lv)); else HERE.take(() => keep(k, C.board(idx, lv)));
+      return BOARDS.get(k) || null;
+    }
+    return { BOARDS, JOBS, WK, pkey, boardOf };
+  }
   return { SHIFT, gs, boardIdx, cellOfIdx, ringOf, ringLevel, levelAt, rng, nextBoard, best, budget, say,
-           gkey, gameAt, liveGame, clamp, now, yawOf, hash, LV_COL, stars, phase, loopT, frameAt, painted, flat, type };
+           gkey, gameAt, liveGame, clamp, now, yawOf, hash, LV_COL, stars, phase, loopT, frameAt, painted, flat, type, maker };
 })();
 /* ═══ DOT_FONT — the page's two dot fonts, once (Oct 27: "do the dot font next", after the board kit). A 5 × 7 (each glyph seven
    rows of five bits, the top bit the left dot: the capitals, the digits, a few signs and ♥ ★), which pinball's dot-matrix panel
@@ -69134,37 +69169,10 @@ const BELL_APP = (() => {
   const { gkey, boardIdx, clamp } = BOARD_KIT, levelAt = idx => BOARD_KIT.levelAt(idx, DL);
   const clock = () => performance.now() / 1000;
 
-  /* ─── THE PONDS, MADE ON WORKERS ─── a tenth to a fifth of a second each, so not on the page's thread; the board framed goes first, then the largest. A board waiting
-     for its bells shows its water and bank (`shapeAt`: the first number of its first try, right all but once in many). Where a worker cannot be made the page makes
-     them itself, the framed board's at once and another only as `HERE`'s share of time allows. */
-  const PONDS = new Map(), JOBS = new Map(), WK = { list: null }, HERE = BOARD_KIT.budget(6, 60);
-  const pkey = (idx, lv) => idx * 8 + lv, shapeAt = (idx, lv) => { const X = PONDS.get(pkey(idx, lv)); return X ? X.shape : Math.floor(rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0xbe11)() * SHAPES.length); };
-  function keep(k, X){ PONDS.set(k, X); if (PONDS.size > 2000) PONDS.delete(PONDS.keys().next().value); JOBS.delete(k); }
-  let told = 0; const tell = () => { if (told) return; told = setTimeout(() => { told = 0; try { fieldItemsChanged(); } catch {} }, 120); };   // (boards under 50 px are not asked again till told, and the answers come in dozens)
-  function workers(){
-    if (WK.list) return WK.list;
-    WK.list = [];
-    try {
-      const url = URL.createObjectURL(new Blob(['const rngOf = ' + rngOf.toString() + ';\nconst C = (' + CORE.toString() + ')(rngOf);\nonmessage = e => { const { idx, lv } = e.data; let X = null; try { X = C.board(idx, lv); } catch (err) {} postMessage({ idx, lv, X }); };'], { type: 'text/javascript' }));
-      for (let i = 0, n = clamp(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 3) - 1, 1, 4); i < n; i++){
-        const V = { w: new Worker(url), busy: null };
-        V.w.onmessage = e => { const { idx, lv, X } = e.data; V.busy = null; if (X) keep(pkey(idx, lv), X); else JOBS.delete(pkey(idx, lv)); tell(); next(); };
-        V.w.onerror = () => { for (const U of WK.list) try { U.w.terminate(); } catch {} WK.list = []; for (const J of JOBS.values()) J.sent = false; };
-        WK.list.push(V);
-      }
-    } catch { WK.list = []; }
-    return WK.list;
-  }
-  function next(){
-    const now = performance.now(); for (const [k, J] of JOBS) if (!J.sent && now - J.at > 3000 && J.bp >= STILL_PX) JOBS.delete(k);
-    for (const V of WK.list){ if (V.busy != null) continue; let B = null; for (const [k, J] of JOBS) if (!J.sent && (!B || J.bp > B.J.bp)) B = { k, J }; if (!B) return; B.J.sent = true; V.busy = B.k; V.w.postMessage({ idx: B.J.idx, lv: B.J.lv }); }
-  }
-  function pondOf(idx, lv, bp, live){
-    const k = pkey(idx, lv), X = PONDS.get(k); if (X) return X;
-    if (workers().length){ let J = JOBS.get(k); if (!J) JOBS.set(k, J = { idx, lv }); J.at = performance.now(); J.bp = live ? 1e9 : bp || 0; if (!J.sent) next(); return null; }
-    if (live) keep(k, C.board(idx, lv)); else HERE.take(() => keep(k, C.board(idx, lv)));
-    return PONDS.get(k) || null;
-  }
+  /* ─── THE PONDS, MADE ON WORKERS ─── (`BOARD_KIT.maker`) a tenth to a fifth of a second each, so not on the page's thread. A board waiting for its bells shows its water and bank (`shapeAt`: the first number of its
+     first try, right all but once in many). */
+  const { BOARDS: PONDS, JOBS, WK, pkey, boardOf: pondOf } = BOARD_KIT.maker(CORE, C, { still: STILL_PX });
+  const shapeAt = (idx, lv) => { const X = PONDS.get(pkey(idx, lv)); return X ? X.shape : Math.floor(rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0xbe11)() * SHAPES.length); };
 
   /* ─── A POND UNDER WAY ─── the same for the one you play and the ones that play themselves: `s` steps done, `acc` the part of the next one gone by */
   const poolOf = M => Object.assign(C.calm(), { wet: M.wet });
@@ -69591,36 +69599,10 @@ const RILL_APP = (() => {
   const SND = ARCADE.sounds('rill.sound', 'The spade, a garden turning green, a house flooded.');
   const { gkey, boardIdx, clamp } = BOARD_KIT, levelAt = idx => BOARD_KIT.levelAt(idx, DL), clock = () => performance.now() / 1000;
 
-  /* ─── THE BOARDS, MADE ON WORKERS ─── up to a second each at the last levels, a fifth of one on the whole, so not on the page's thread; the board framed goes first, then the largest. A board waiting for its gardens shows
-     its hill and stream (`hillAt`: its first layout's hill). Where a worker cannot be made the page makes them, the framed board's at once and another only in `HERE`'s share of time. */
-  const BOARDS = new Map(), JOBS = new Map(), WK = { list: null }, HERE = BOARD_KIT.budget(6, 60);
-  const pkey = (idx, lv) => idx * 8 + lv, hillAt = (idx, lv) => { const X = BOARDS.get(pkey(idx, lv)); return X ? X.hill : Math.floor(BOARD_KIT.rng((idx * 2654435761) ^ (lv * 40503) ^ 0x4177)() * C.HILLS); };
-  function keep(k, X){ BOARDS.set(k, X); if (BOARDS.size > 2000) BOARDS.delete(BOARDS.keys().next().value); JOBS.delete(k); }
-  let told = 0; const tell = () => { if (told) return; told = setTimeout(() => { told = 0; try { fieldItemsChanged(); } catch {} }, 120); };
-  function workers(){
-    if (WK.list) return WK.list;
-    WK.list = [];
-    try {
-      const url = URL.createObjectURL(new Blob(['const C = (' + CORE.toString() + ')(' + BOARD_KIT.rng.toString() + ');\nonmessage = e => { const { idx, lv } = e.data; let X = null; try { X = C.board(idx, lv); } catch (err) {} postMessage({ idx, lv, X }); };'], { type: 'text/javascript' }));
-      for (let i = 0, n = clamp(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 3) - 1, 1, 4); i < n; i++){
-        const V = { w: new Worker(url), busy: null };
-        V.w.onmessage = e => { const { idx, lv, X } = e.data; V.busy = null; if (X) keep(pkey(idx, lv), X); else JOBS.delete(pkey(idx, lv)); tell(); next(); };
-        V.w.onerror = () => { for (const U of WK.list) try { U.w.terminate(); } catch {} WK.list = []; for (const J of JOBS.values()) J.sent = false; };
-        WK.list.push(V);
-      }
-    } catch { WK.list = []; }
-    return WK.list;
-  }
-  function next(){
-    const now = performance.now(); for (const [k, J] of JOBS) if (!J.sent && now - J.at > 3000 && J.bp >= STILL_PX) JOBS.delete(k);
-    for (const V of WK.list){ if (V.busy != null) continue; let B = null; for (const [k, J] of JOBS) if (!J.sent && (!B || J.bp > B.J.bp)) B = { k, J }; if (!B) return; B.J.sent = true; V.busy = B.k; V.w.postMessage({ idx: B.J.idx, lv: B.J.lv }); }
-  }
-  function boardOf(idx, lv, bp, live){
-    const k = pkey(idx, lv), X = BOARDS.get(k); if (X || !live && bp < ASK_PX) return X || null;   // (smaller than that its gardens could not be made out: it shows its hill and its stream)
-    if (workers().length){ let J = JOBS.get(k); if (!J) JOBS.set(k, J = { idx, lv }); J.at = performance.now(); J.bp = live ? 1e9 : bp || 0; if (!J.sent) next(); return null; }
-    if (live) keep(k, C.board(idx, lv)); else HERE.take(() => keep(k, C.board(idx, lv)));
-    return BOARDS.get(k) || null;
-  }
+  /* ─── THE BOARDS, MADE ON WORKERS ─── (`BOARD_KIT.maker`) up to a second each at the last levels, a fifth of one on the whole, so not on the page's thread. A board waiting for its gardens shows its hill and stream
+     (`hillAt`: its first layout's hill), and one under `ASK_PX`, whose gardens could not be made out, is not asked for. */
+  const { BOARDS, JOBS, WK, pkey, boardOf } = BOARD_KIT.maker(CORE, C, { still: STILL_PX, ask: ASK_PX });
+  const hillAt = (idx, lv) => { const X = BOARDS.get(pkey(idx, lv)); return X ? X.hill : Math.floor(BOARD_KIT.rng((idx * 2654435761) ^ (lv * 40503) ^ 0x4177)() * C.HILLS); };
 
   /* ─── A HILLSIDE UNDER WAY ─── the same for the one you play and the ones that play themselves. The ground and where its water ends up are settled the moment a spadeful is done (`dig`);
      what is seen follows after: the earth moves in `DIG` seconds, then the water runs its new way a cell every `STEP`, filling each hollow as it comes to it, while the old way runs dry. */
@@ -69910,6 +69892,301 @@ const RILL_APP = (() => {
     },
     _debug: { C, CORE, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, STILL, BEST, LV, boardOf, worldOf, dig, spadeful, tapAt, digSpot, dropSpot, guessOf, restAt, frontOf, planOf, partOf, heightAt, onHill, fromScreen, piecesOf, render, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, hillAt, pkey, canDig, canDrop,
               consts: { DIG, STEP, GUIDE_LV, AHEAD, GRACE, SP, CARRY }, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get HOLD(){ return HOLD; }, fly: (c, r) => gotoCell(c, r) },
+  };
+  return app;
+})();
+/* ═══ BURNING GLASS (Dec 25: "What's next", and to the one put forward, "Build Burning glass") ═══════════════════════════════════════════════════════
+   A dark room a board. A lamp at the far side shines on a long mirror at the near one, which sends the light back over the floor. Handles behind the mirror bend it: push one and
+   that stretch bulges at the lamp, pull it and it hollows, and the light spreads or gathers. Gather it on every candle at once to light them all, off the ice, with as few handles bent as you can.
+   - ONE HANDLE MOVES THE LIGHT OF ALL THE MIRROR NEAR IT, so what lights one candle can take the light off another. Past level 1 a board is one where going a handle at a time, each time by
+     what helps most, does not come to the par (`hand` in `CORE`; ice stands where that hand's light falls).
+   - THE LIGHT IS TRUE: each ray leaves the mirror by the law of reflection, and one count (`light`) says what burns on the board you play, on those that play themselves, and in the par. Candles
+     and ice let it by; pillars stop it. The lamp hangs high, so its own light goes over the pillars, and only the mirror's runs along the floor.
+   - NO FINE AIMING: a handle goes by notches, eight each way, and a finger moves four or five times as far as the handle does. The round a candle fills as light falls on it.
+   - NOTHING IS LOST: a candle goes out when the light leaves it and ice sets again. There is no clock. The round is won when the hand lets go with every candle burning and no ice melting; bend on
+     from there to do it with fewer.
+   - THE PAR IS PROVED: every way of setting one handle, then two, and so on, is looked at (`fewest`). Each board is made from its number and level on a worker, and one no one plays shows that answer. */
+const GLASS_APP = (() => {
+  /* ─── THE MIRROR, THE LIGHT AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run.
+     Lengths are board widths; here v grows from the mirror to the lamp, so the board's own v is 1 less it: the mirror is along the near edge, under the hand, and the light goes away from it. */
+  const CORE = rngOf => {
+    const Q = 8, STEP = 0.0036, R = 0.038, X0 = 0.05, X1 = 0.95, MV = 0.13, LAMP = 0.965, F = LAMP - MV, S = 22, BASE = 2 * Q + 1;
+    // by level: handles, candles, how many handles the hidden bend uses, blocks of ice, pillars, how many trial hands must miss the par, and the share of the lamp's light that lights a candle or melts ice
+    const LV = [{ k: 5, c: 2, p: 2, ice: 0, w: 0, hands: 0, need: 0.2 }, { k: 6, c: 3, p: 3, ice: 0, w: 0, hands: 1, need: 0.2 }, { k: 6, c: 3, p: 3, ice: 1, w: 0, hands: 3, need: 0.2 }, { k: 7, c: 4, p: 3, ice: 1, w: 1, hands: 4, need: 0.16 }, { k: 7, c: 4, p: 4, ice: 2, w: 1, hands: 5, need: 0.16 }];
+    /* THE MIRROR at rest is a parabola with the lamp at its focus, so its light comes back as an even beam. Each handle bends it by a cubic B-spline, `STEP` a notch, `Q` notches each way (toward the
+       lamp is +): a stretch between two handles hangs on the four nearest and no others. `s` samples a stretch, each with its place, slope, its share of the lamp's light, and the four handles' parts in both. */
+    const RIGS = new Map();
+    function rig(K, s = S){
+      const id = K + ':' + s; let g = RIGS.get(id); if (g) return g; const h = (X1 - X0) / (K - 1), L = []; let all = 0;
+      for (let j = 0; j < K - 1; j++) for (let i = 0; i < s; i++){ const t = (i + 0.5) / s, e = 1 - t, x = X0 + (j + t) * h, y = MV + (x - 0.5) ** 2 / (4 * F), w = 1 / (1 + ((x - 0.5) / (LAMP - y)) ** 2); all += w;
+        L.push({ j, x, y, m: (x - 0.5) / (2 * F), w, b: [e * e * e, 3 * t * t * t - 6 * t * t + 4, -3 * t * t * t + 3 * t * t + 3 * t + 1, t * t * t].map(v => v / 6 * STEP), d: [-3 * e * e, 9 * t * t - 12 * t, -9 * t * t + 6 * t + 3, 3 * t * t].map(v => v / 6 * STEP / h) }); }
+      for (const q of L) q.w /= all; RIGS.set(id, g = { K, h, s, L }); return g;
+    }
+    // the ray a sample sends back: where from (x, y) and which way (dx, dy), into `o`
+    function ray(q, a, o){
+      const n0 = q.j ? a[q.j - 1] : 0, n1 = a[q.j], n2 = a[q.j + 1], n3 = q.j + 2 < a.length ? a[q.j + 2] : 0, b = q.b, d = q.d, y = q.y + n0 * b[0] + n1 * b[1] + n2 * b[2] + n3 * b[3], m = q.m + n0 * d[0] + n1 * d[1] + n2 * d[2] + n3 * d[3];
+      let ix = q.x - 0.5, iy = y - LAMP; const l = Math.sqrt(ix * ix + iy * iy), k = 2 * (iy - m * ix) / (l * (1 + m * m)); ix /= l; iy /= l; o[0] = q.x; o[1] = y; o[2] = ix + k * m; o[3] = iy - k; return o;
+    }
+    // how far along a ray the first pillar stands (or 9), and whether the ray falls on a disc
+    function stop(o, walls){ let t = 9; for (const w of walls){ const x = w.u - o[0], y = w.v - o[1], k = x * o[2] + y * o[3], e = x * o[3] - y * o[2]; if (k > 0 && k < t + w.r && e * e < w.r * w.r) t = Math.min(t, k - Math.sqrt(w.r * w.r - e * e)); } return t; }
+    const hits = (o, c, end) => { const x = c.u - o[0], y = c.v - o[1], k = x * o[2] + y * o[3], e = x * o[3] - y * o[2]; return k > 0 && k < end && e * e < c.r * c.r; };
+    // the share of the lamp's light on each of some discs, straight from the rays
+    function light(K, a, T, walls){ const g = rig(K), o = [0, 0, 0, 0], sum = T.map(() => 0); for (const q of g.L){ ray(q, a, o); const end = stop(o, walls); for (let c = 0; c < T.length; c++) if (hits(o, T[c], end)) sum[c] += q.w; } return sum; }
+    /* …and the same by stretches: a stretch's light on the discs is worked out once for each setting of its four handles and kept, so thousands of bends a millisecond can be looked at. The lists of what is kept are used again by the next call (a number under `from` is an older one's), so only
+       the last one made is good. */
+    const KEPT = []; let made = 0;
+    function tables(K, T, walls){
+      const g = rig(K), n = T.length, from = made + 1, vals = [], o = [0, 0, 0, 0]; while (KEPT.length < K - 1) KEPT.push(new Int32Array(BASE ** 4));
+      return (j, a) => { const n0 = j ? a[j - 1] : 0, n3 = j + 2 < K ? a[j + 2] : 0, k = (((n0 + Q) * BASE + a[j] + Q) * BASE + a[j + 1] + Q) * BASE + n3 + Q; const id = KEPT[j][k]; if (id >= from) return vals[id - from]; const v = new Float64Array(n); vals.push(v); KEPT[j][k] = ++made; for (let i = 0; i < S; i++){ const q = g.L[j * S + i]; ray(q, a, o); const end = stop(o, walls); for (let c = 0; c < n; c++) if (hits(o, T[c], end)) v[c] += q.w; } return v; };
+    }
+    const total = (tb, K, a, n) => { const o = new Float64Array(n); for (let j = 0; j < K - 1; j++){ const v = tb(j, a); for (let c = 0; c < n; c++) o[c] += v[c]; } return o; };
+    const won = (f, nc, NEED) => { for (let c = 0; c < f.length; c++) if (c < nc ? f[c] < NEED : f[c] >= NEED) return false; return true; };
+    /* THE PAR IS EXACT: the fewest handles off their rest that light every candle and melt no ice, found by looking at every notch of every one handle, then every two, and so on. `most` handles at most; else null.
+       The last handle of a set touches four stretches at the most, so the light of the others is added up once for all its notches. */
+    function fewest(X, tb, most){
+      const K = X.k, nc = X.candles.length, NEED = X.need, n = nc + X.ice.length, a = new Array(K).fill(0), rest = new Float64Array(n), f = new Float64Array(n); if (won(total(tb, K, a, n), nc, NEED)) return { par: 0, sol: a };
+      let best = null, room = -1;   // (of the bends that do, the one with the most to spare is shown on a board no one plays)
+      const last = k => { const j0 = Math.max(0, k - 2), j1 = Math.min(K - 2, k + 1); rest.fill(0); for (let j = 0; j < K - 1; j++) if (j < j0 || j > j1){ const v = tb(j, a); for (let c = 0; c < n; c++) rest[c] += v[c]; }
+        for (let m = -Q; m <= Q; m++){ if (!m) continue; a[k] = m; for (let c = 0; c < n; c++) f[c] = rest[c]; for (let j = j0; j <= j1; j++){ const v = tb(j, a); for (let c = 0; c < n; c++) f[c] += v[c]; } if (!won(f, nc, NEED)) continue; let r = 9; for (let c = 0; c < n; c++) r = Math.min(r, c < nc ? f[c] - NEED : NEED - f[c]); if (r > room){ room = r; best = a.slice(); } } a[k] = 0; };
+      const go = (i, left) => { for (let k = i; k <= K - left; k++){ if (left === 1){ last(k); continue; } for (let m = -Q; m <= Q; m++) if (m){ a[k] = m; go(k + 1, left - 1); } a[k] = 0; } };
+      for (let p = 1; p <= most; p++){ go(0, p); if (best) return { par: p, sol: best }; } return null;
+    }
+    /* A TRIAL HAND, who goes one handle at a time: whichever handle and notch brings the most light to the candles that lack it (and least to the ice), till all burn or nothing helps. `loose` is how near two
+       choices must be for it to take either. The handles it ends up with, or 99. */
+    function hand(X, tb, loose, G){
+      const K = X.k, nc = X.candles.length, NEED = X.need, n = nc + X.ice.length, worth = f => { if (won(f, nc, NEED)) return 99; let s = 0; for (let c = 0; c < n; c++) s += c < nc ? Math.min(1, f[c] / NEED) : -1.2 * Math.max(0, Math.min(1, f[c] / NEED - 0.5)); return s; }; let a = new Array(K).fill(0), f = total(tb, K, a, n);
+      for (let g = 0; g < 14 && !won(f, nc, NEED); g++){ let bk = -1, bm = 0, top = worth(f) + 1e-6; for (let k = 0; k < K; k++){ const was = a[k]; for (let m = -Q; m <= Q; m++){ if (m === was) continue; a[k] = m; const s = worth(total(tb, K, a, n)) + loose * G(); if (s > top){ top = s; bk = k; bm = m; } } a[k] = was; } if (bk < 0) break; a[bk] = bm; f = total(tb, K, a, n); }
+      return { a, n: won(f, nc, NEED) ? a.filter(m => m).length : 99 };
+    }
+    /* A LAYOUT: a hidden bend of `p` handles, the candles where its light is thick, and ice where the light is thick in the trial hand's answer and thin in the hidden one, so the first way one thinks of melts it. */
+    const LEFT = 0.08, TOP = 0.34, WIDE = 0.84, DEEP = 0.5, okAt = (X, u, v, gap) => Math.hypot(u - 0.5, v - LAMP) > 0.17 && X.walls.every(w => Math.hypot(w.u - u, w.v - v) > w.r + R + 0.015) && X.ice.every(o => Math.hypot(o.u - u, o.v - v) > 0.13) && X.candles.every(o => Math.hypot(o.u - u, o.v - v) > gap);
+    function lay(idx, lv, salt){
+      const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ (salt * 7919) ^ 0xb91a), L = LV[lv - 1], K = L.k, NEED = L.need, a = new Array(K).fill(0), ids = a.map((_, i) => i), X = { idx, lv, k: K, need: NEED, candles: [], ice: [], walls: [] };
+      for (let i = 0; i < L.p; i++){ const k = ids.splice(Math.floor(G() * ids.length), 1)[0]; a[k] = (G() < 0.72 ? 1 : -1) * (2 + Math.floor(G() * (Q - 1))); }
+      for (let i = 0; i < L.w; i++) X.walls.push({ u: 0.15 + 0.7 * G(), v: 0.36 + 0.26 * G(), r: 0.034 + 0.014 * G() });
+      const rays = b => rig(K).L.map(q => { const o = ray(q, b, [0, 0, 0, 0]); return { o, w: q.w, end: stop(o, X.walls) }; }), sum = (rs, c) => { let f = 0; for (const r of rs) if (hits(r.o, c, r.end)) f += r.w; return f; }, any = () => ({ u: LEFT + WIDE * G(), v: TOP + DEEP * G(), r: R }), mine = rays(a), H = [];
+      for (let i = 0; i < 420; i++){ const c = any(); if (okAt(X, c.u, c.v, 0) && sum(mine, c) >= 1.1 * NEED) H.push(c); }
+      for (let t = 0; t < 50 && X.candles.length < L.c && H.length; t++){ const c = H[Math.floor(G() * H.length)]; if (okAt(X, c.u, c.v, 0.16)) X.candles.push(c); } if (X.candles.length < L.c) return null;
+      if (won(light(K, new Array(K).fill(0), X.candles, X.walls), 1, NEED)) return null;
+      for (let i = 0; i < L.ice; i++){ const his = rays(hand(X, tables(K, [...X.candles, ...X.ice], X.walls), 0.02, G).a); let best = null, top = 1.1 * NEED; for (let t = 0; t < 420; t++){ const c = any(); if (!okAt(X, c.u, c.v, 0.13)) continue; const f = sum(his, c); if (f > top && sum(mine, c) < 0.7 * NEED){ top = f; best = c; } } if (!best) return null; X.ice.push(best); }
+      return X;
+    }
+    /* A BOARD: the first layout of the level's par on which none of `hands` trial hands comes to the par by going one handle at a time; failing that in `SALTS` layouts, the best there was, and failing any, one of the level below. */
+    const SALTS = 1400;
+    function board(idx, lv){
+      const L = LV[lv - 1], G = rngOf(idx * 31 + lv); let spare = null, looked = 0;
+      for (let salt = 0; salt < SALTS && looked < 6; salt++){
+        const X = lay(idx, lv, salt); if (!X) continue; const tb = tables(X.k, [...X.candles, ...X.ice], X.walls); let easy = false; for (let i = 0; i < L.hands && !easy; i++) easy = hand(X, tb, i ? 0.05 : 0, G).n <= L.p; if (easy && (spare || salt < 300)) continue;
+        const B = fewest(X, tb, L.p); if (!B) continue; const off = Math.max(0, Math.min(L.p, 3) - B.par) * 2 + (easy ? 1 : 0); Object.assign(X, B, { easy }); looked++; if (!spare || off < spare.off) spare = { off, X }; if (!off) break;
+      }
+      return spare ? spare.X : lv > 1 ? Object.assign(board(idx, lv - 1), { lv }) : null;
+    }
+    return { Q, STEP, R, X0, X1, MV, LAMP, LV, S, rig, ray, stop, hits, light, tables, total, won, fewest, hand, lay, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { Q, R, X0, X1, MV, LAMP, LV } = C;
+  const FINE_PX = 200, STILL_PX = 56, ASK_PX = 40, GRACE = 0.8, EASE = 0.07, PULL = 0.018, SLIDE = 0.0046, REST = 0.074, GRIP = 0.77, IDLE_T = 1.1;
+  const DL = ARCADE.difficulty('burningglass.level', 'Every board is its own room, harder the farther it is from the corner: more candles and handles, then ice to keep the light off, and pillars in its way. Easy, Normal and Hard move every board a level up.', true);
+  const SND = ARCADE.sounds('burningglass.sound', 'The handles\' notches, a candle catching, ice starting to melt.');
+  const { gkey, boardIdx, clamp } = BOARD_KIT, levelAt = idx => BOARD_KIT.levelAt(idx, DL), clock = () => performance.now() / 1000;
+  const { BOARDS, JOBS, WK, pkey, boardOf } = BOARD_KIT.maker(CORE, C, { still: STILL_PX, ask: ASK_PX });   // (a board waiting for its candles, or too small for them to be made out, shows its lamp and flat mirror)
+
+  /* ─── A ROOM UNDER WAY ─── the same for the one you play and the ones that play themselves: `a` the handles' notches, which say what burns; `vis` where the mirror is seen to be, close behind. */
+  const worldOf = X => { const w = { X, a: new Array(X.k).fill(0), vis: new Array(X.k).fill(0), f: null, lit: 0, hot: 0, since: [], ver: 0, seen: 0 }; count(w, -9); return w; };
+  function count(w, now){
+    const X = w.X, nc = X.candles.length, f = w.f = C.light(X.k, w.a, [...X.candles, ...X.ice], X.walls); let lit = 0, hot = 0; f.forEach((x, i) => { if (x >= X.need) if (i < nc) lit |= 1 << i; else hot |= 1 << i - nc; });
+    const more = { lit: lit & ~w.lit, hot: hot & ~w.hot }, turned = (lit ^ w.lit) | (hot ^ w.hot) << nc; for (let i = 0; i < f.length; i++) if (turned >> i & 1) w.since[i] = now; w.lit = lit; w.hot = hot; w.ver++; return more;
+  }
+  const bentOf = w => w.a.reduce((n, m) => n + (m !== 0), 0), wonBy = w => !w.hot && w.lit === (1 << w.X.candles.length) - 1;
+  function ease(w, now){ const k = 1 - Math.exp(-clamp(now - w.seen, 0, 0.2) / EASE); w.seen = now; let moved = false; for (let i = 0; i < w.a.length; i++){ const d = w.a[i] - w.vis[i]; if (!d) continue; w.vis[i] = Math.abs(d) < 0.02 ? w.a[i] : w.vis[i] + d * k; moved = true; } return moved; }
+
+  /* ─── PLAYING ─── g.state 'play' or 'done'. A handle turned on a finished board opens it again. */
+  const GAMES = new Map(); let LIVE = null, HOLD = null, LAST = null;
+  const { BEST, saveBest } = BOARD_KIT.best('burningglass.best');
+  const fresh = (c, r) => { const idx = boardIdx(c, r), lv = levelAt(idx); return { c, r, idx, lv, state: 'play', W: null, doneAt: 0 }; };
+  const gameAt = BOARD_KIT.gameAt(GAMES, fresh), liveGame = BOARD_KIT.liveGame(() => app, () => LIVE, gameAt), bestKey = g => g.idx + '@' + g.lv;
+  const starsOf = (n, par) => n <= par ? 3 : n === par + 1 ? 2 : 1;
+  const tone = (...a) => { if (SND.on) try { if (ARCADE.audio()) ARCADE.tone(...a); } catch {} };
+  const NOTES = [523, 659, 784, 988];
+  function setHandle(g, k, n){
+    const w = g.W; n = clamp(Math.round(n), -Q, Q); if (!w || w.a[k] === n) return false; w.a[k] = n; g.state = 'play'; tone(n ? 900 + 28 * n : 620, n ? 700 : 480, 0.025, 'square', n ? 0.02 : 0.04);   // (its place of rest has a click of its own)
+    const more = count(w, clock()); for (let i = 0; i < w.X.candles.length; i++) if (more.lit >> i & 1) tone(NOTES[i % 4], NOTES[i % 4] * 1.01, 0.4, 'sine', 0.09); if (more.hot) tone(1500, 300, 0.3, 'sawtooth', 0.025); return true;
+  }
+  // the hand let go: won if all burn and nothing melts
+  function letGo(g){
+    const w = g.W; if (!w || g.state !== 'play' || !wonBy(w)) return false; g.state = 'done'; g.doneAt = clock(); const n = bentOf(w), k = bestKey(g), was = BEST.get(k); if (was == null || n < was){ BEST.delete(k); BEST.set(k, n); saveBest(); }
+    NOTES.forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.07, 0.1 + i * 0.09)); return true;
+  }
+  /* A drag that begins at the mirror or behind it takes the handle nearest across; it goes a notch for each `PULL` of a board the finger does, from where it was, so a hand may let go and pull again. Where there is
+     less screen under the finger than all its notches back would need (a board filling the page) those are shorter, so the last can be reached (`pullBack`).
+     The finger's place is read from the field's own record of the press, for `onPan` is given that of the step before (Rill's lesson). */
+  const handleAt = (X, u) => clamp(Math.round((u - X0) / (X1 - X0) * (X.k - 1)), 0, X.k - 1), handleU = (X, k) => X0 + (X1 - X0) * k / (X.k - 1);
+  const fromScreen = (x, y) => { try { const hit = raycastGround(x, y), W = window.FIELD_WORLD, bW = W.boardW(); return hit && { u: 0.5 - (hit.x - W.target.boardX) / bW, v: 0.5 - (hit.z - W.target.boardZ) / bW }; } catch { return null; } };
+  function follow(){ if (!HOLD || !HOLD.moved) return; const p = fromScreen(turn.currentX, turn.currentY); if (p) { const d = HOLD.v0 - p.v; setHandle(HOLD.g, HOLD.k, HOLD.n0 + d / (d > 0 ? PULL : HOLD.back)); } }
+  function pullBack(x, y, n0){ const a = fromScreen(x, y), b = fromScreen(x, innerHeight - 6); return a && b && n0 > -Q ? clamp((b.v - a.v) / (n0 + Q), PULL / 3, PULL) : PULL; }
+
+  /* ─── A BOARD NO ONE PLAYS ─── the answer, over and over: a handle at a time from one side to the other, the light going about the room and the candles catching; a rest; the mirror let go flat. */
+  const IDLE = new Map(), START = BOARD_KIT.budget(4, 60);
+  function idleOf(X, k){
+    let o = IDLE.get(k); if (o && o.X === X){ IDLE.delete(k); IDLE.set(k, o); return o; }
+    START.take(() => { const turns = X.sol.map((m, i) => i).filter(i => X.sol[i]); if (X.idx & 1) turns.reverse(); o = { X, w: worldOf(X), turns, T: (turns.length + 1) * IDLE_T + 5 }; IDLE.set(k, o); if (IDLE.size > 400) IDLE.delete(IDLE.keys().next().value); }); return o && o.X === X ? o : null;
+  }
+  function stepIdle(o, now){
+    const t = BOARD_KIT.loopT(BOARD_KIT.phase(o.X.idx), o.T, now) - 1, end = o.T - 1 - IDLE_T, back = clamp((t - end) / (IDLE_T * 0.8), 0, 1), w = o.w; let moved = false, turned = false;
+    o.turns.forEach((k, i) => { const x = clamp((t / IDLE_T - i) / 0.8, 0, 1), m = o.X.sol[k] * x * x * (3 - 2 * x) * (1 - back * back * (3 - 2 * back)), n = Math.round(m); if (m !== w.vis[k]){ w.vis[k] = m; moved = true; } if (n !== w.a[k]){ w.a[k] = n; turned = true; } }); if (turned) count(w, now); w.moved = w.moved || moved || turned;
+  }
+
+  /* ─── THE FLOOR AND THE MIRROR ─── a board on the screen holds one of the `SLOTS`: a mesh, the floor and the mirror standing on it (whose points move as it bends), wearing a picture of the floor with the light on it. A board under
+     STILL_PX, or one more than there are slots, wears the flat mirror's (`bgS`). A change of a shape or a picture is no change the field can see, so the piece's colour goes between two whites a shade apart (`flip`, Bell pond's). */
+  const SLOTS = { f: [], c: [] }, SLOT_N = { f: 16, c: 220 }, PX = { f: 320, c: 72 }, SUB = { f: 14, c: 5 }, BAR = 8, TALL = 0.05, THICK = 0.016, PER = 10;
+  // the floor by itself, once a size: dark tiles, the lamp's pool of light at the far side
+  const BASE = {}; function baseOf(n){
+    if (BASE[n]) return BASE[n]; const B = new Float32Array(n * n * 3), G = BOARD_KIT.rng(23), tile = Array.from({ length: 64 }, () => 0.86 + 0.28 * G()), grain = Array.from({ length: 997 }, () => (G() - 0.5) * 3);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++){ const u = (x + 0.5) / n, v = (y + 0.5) / n, a = u * 8, b = v * 8, e = Math.min(a % 1, 1 - a % 1, b % 1, 1 - b % 1) * n / 8, m = tile[Math.floor(b) * 8 + Math.floor(a)] * (e < 0.9 && n > 100 ? 0.62 : 1), d = Math.hypot(u - 0.5, v - 1 + LAMP), p = 30 * Math.exp(-d * d / 0.012), o = (y * n + x) * 3, z = n > 100 ? grain[(x * 31 + y * 67) % 997] : 0; B[o] = 36 * m + z + p; B[o + 1] = 45 * m + z + p * 0.8; B[o + 2] = 64 * m + z + p * 0.4; }
+    return (BASE[n] = B);
+  }
+  const TONE = Float32Array.from({ length: 1024 }, (_, i) => 1 - Math.exp(-i / 1024 * 16 * 0.23));   // (how bright so much light looks: 1 is the flat mirror's even beam, and it never quite fills)
+  function slotNew(kind, t){
+    const n = PX[t], cv = document.createElement('canvas'); cv.width = n; cv.height = n + BAR; const ctx = cv.getContext('2d', { willReadFrequently: true }), img = ctx.createImageData(n, n + BAR), D = img.data;
+    // under the picture, the mirror's own strip: two rows its glass, two its top edge, two its wooden back, two the back's foot
+    for (let y = 0; y < BAR; y++) for (let x = 0; x < n; x++){ const s = 0.5 + 0.5 * Math.sin(x / n * 40) * Math.sin(x / n * 13 + 1), o = ((n + y) * n + x) * 4, c = y < 2 ? [150 + 90 * s, 175 + 70 * s, 205 + 45 * s] : y < 4 ? [225 + 30 * s, 236 + 19 * s, 250] : y < 6 ? [150, 104, 62] : [92, 62, 38]; D[o] = c[0]; D[o + 1] = c[1]; D[o + 2] = c[2]; D[o + 3] = 255; }
+    return { kind, t, n, cv, ctx, img, sum: new Float32Array(n * n), pos: null, geo: null, tex: null, key: null, at: -1e9, w: null, ver: -1, flip: false, last: 0 };
+  }
+  function slotFor(key, t){
+    const now = performance.now(), L = SLOTS[t]; let S = null; for (const x of L) if (x.key === key){ S = x; break; }
+    if (!S){ S = L.find(x => now - x.at > 1500) || null; if (!S && L.length < SLOT_N[t]) L.push(S = slotNew((t === 'f' ? 'bgF' : 'bgC') + L.length, t)); if (!S) return null; S.key = key; S.w = null; }
+    S.at = now; return S;
+  }
+  // the mirror's height off its edge at x, bent by `a` (the core's own curve)
+  function mirrorAt(a, x){ const h = (X1 - X0) / (a.length - 1), s = clamp((x - X0) / h, 0, a.length - 1 - 1e-6), j = Math.floor(s), t = s - j, e = 1 - t, at = i => a[i] || 0; return MV + (x - 0.5) ** 2 / (4 * (LAMP - MV)) + C.STEP / 6 * (e * e * e * at(j - 1) + (3 * t * t * t - 6 * t * t + 4) * at(j) + (-3 * t * t * t + 3 * t * t + 3 * t + 1) * at(j + 1) + t * t * t * at(j + 2)); }
+  /* THE LIGHT ON THE FLOOR: the strip between each two neighbouring rays is laid down row by row, its share of the lamp's light spread over its width there, so where strips narrow or cross it is brighter, as light is. */
+  function paintLight(S, a, walls){
+    const { n, sum } = S, g = C.rig(a.length, SUB[S.t]), L = g.L; sum.fill(0); let p = C.ray(L[0], a, [0, 0, 0, 0]), pe = C.stop(p, walls), pw = L[0].w, q = [0, 0, 0, 0];
+    for (let i = 1; i < L.length; i++){
+      C.ray(L[i], a, q); const qe = C.stop(q, walls), w = L[i].w, k0 = p[2] / p[3], k1 = q[2] / q[3], v0 = Math.max(p[1], q[1]), v1 = Math.min(1, p[1] + pe * p[3], q[1] + qe * q[3]), flux = (pw + w) / 2 * n * (X1 - X0);
+      if (p[3] > 0.05 && q[3] > 0.05) for (let y = Math.min(n - 1, Math.floor((1 - v0) * n)), end = Math.max(0, Math.ceil((1 - v1) * n)); y >= end; y--){
+        const v = 1 - (y + 0.5) / n; let x0 = (p[0] + (v - p[1]) * k0) * n, x1 = (q[0] + (v - q[1]) * k1) * n; if (x0 > x1){ const t = x0; x0 = x1; x1 = t; } if (x1 - x0 < 1){ const m = (x0 + x1) / 2; x0 = m - 0.5; x1 = m + 0.5; } if (x1 <= 0 || x0 >= n) continue;
+        const each = flux / (x1 - x0), a0 = Math.max(0, x0), b0 = Math.min(n, x1), i0 = Math.floor(a0), i1 = Math.min(n - 1, Math.floor(b0)), o = y * n; if (i0 === i1) sum[o + i0] += each * (b0 - a0); else { sum[o + i0] += each * (i0 + 1 - a0); for (let x = i0 + 1; x < i1; x++) sum[o + x] += each; sum[o + i1] += each * (b0 - i1); }
+      }
+      const t = p; p = q; q = t; pe = qe; pw = w;
+    }
+    const D = S.img.data, B = baseOf(n); for (let i = 0, o = 0, b = 0; i < n * n; i++, o += 4, b += 3){ const t = TONE[Math.min(1023, sum[i] * 64) | 0], m = 0.62 + 1.2 * t; D[o] = B[b] * m + 236 * t; D[o + 1] = B[b + 1] * m + 160 * t; D[o + 2] = B[b + 2] * (0.62 + 0.55 * t) + 52 * t + 60 * t * t; D[o + 3] = 255; }
+  }
+  const disc = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); }, slideV = (X, k, m) => 1 - mirrorAt([0, 0], handleU(X, k)) + REST - SLIDE * m;   // (a handle's place on the board, by its notches)
+  // the slides behind the mirror, each with its place of rest marked, and the round of each candle and block of ice, filled by the light on it
+  function paintMarks(S, w, hand){
+    const { ctx, n } = S, X = w.X, fine = S.t === 'f'; ctx.lineCap = 'round';
+    for (let k = 0; k < X.k; k++){ const x = handleU(X, k) * n, r = slideV(X, k, 0) * n, a = slideV(X, k, Q) * n, b = slideV(X, k, -Q) * n, at = slideV(X, k, w.vis[k]) * n; if (fine){ ctx.strokeStyle = hand === k ? 'rgba(255,224,150,.55)' : 'rgba(150,170,205,.3)'; ctx.lineWidth = n * 0.013; ctx.beginPath(); ctx.moveTo(x, a); ctx.lineTo(x, b); ctx.stroke(); ctx.strokeStyle = 'rgba(200,215,240,.6)'; ctx.lineWidth = n * 0.006; ctx.beginPath(); ctx.moveTo(x - n * 0.026, r); ctx.lineTo(x + n * 0.026, r); ctx.stroke(); }
+      ctx.strokeStyle = '#b08a4a'; ctx.lineWidth = n * 0.009; ctx.beginPath(); ctx.moveTo(x, (1 - mirrorAt(w.vis, handleU(X, k))) * n); ctx.lineTo(x, at); ctx.stroke(); }
+    if (!fine) return; ctx.lineCap = 'butt'; const nc = X.candles.length;
+    [...X.candles, ...X.ice].forEach((p, i) => { const x = p.u * n, y = (1 - p.v) * n, f = Math.min(1, w.f[i] / X.need), ice = i >= nc, full = f >= 1; ctx.lineWidth = n * 0.013; ctx.strokeStyle = 'rgba(8,12,24,.62)'; disc(ctx, x, y, R * n); ctx.stroke(); if (f > 0.01){ ctx.strokeStyle = ice ? (full ? '#ff5a3c' : '#9fd8ff') : full ? '#fff0b0' : '#ff9d2e'; ctx.beginPath(); ctx.arc(x, y, R * n, -Math.PI / 2, -Math.PI / 2 + 6.2832 * f); ctx.stroke(); } });
+  }
+  // the mirror's points: a wall along its curve, its glass to the lamp, its back to the hand; the floor's four corners come first and stay
+  function shapeUp(S, a){
+    const P = S.pos, m = PER * 6; let o = 12; const put = (u, y, v) => { P[o++] = 0.5 - u; P[o++] = y; P[o++] = 0.5 - v; };
+    for (let i = 0; i <= m; i++){ const u = X0 + (X1 - X0) * i / m, v = 1 - mirrorAt(a, u), b = v + THICK; put(u, 0, v); put(u, TALL, v); put(u, TALL, v); put(u, TALL, b); put(u, TALL, b); put(u, 0, b); }
+    for (const u of [X0, X1]){ const v = 1 - mirrorAt(a, u), b = v + THICK; put(u, 0, v); put(u, TALL, v); put(u, TALL, b); put(u, 0, b); } if (S.geo) S.geo.attributes.position.needsUpdate = true;
+  }
+  function roomGeo(T, S){
+    const { n } = S, m = PER * 6, H = n + BAR, W = 4 + (m + 1) * 6 + 8, g = new T.BufferGeometry(), uv = [], I = [0, 2, 1, 1, 2, 3], row = y => (n + y) / H, e = 0.5 / n; S.pos = new Float32Array(W * 3); S.pos.set([0.5, 0.001, 0.5, -0.5, 0.001, 0.5, 0.5, 0.001, -0.5, -0.5, 0.001, -0.5]);
+    uv.push(e, 0.5 / H, 1 - e, 0.5 / H, e, (n - 0.5) / H, 1 - e, (n - 0.5) / H); for (let i = 0; i <= m; i++) for (const y of [1, 1, 3, 3, 5, 7]) uv.push(clamp(i / m, e, 1 - e), row(y)); for (let i = 0; i < 8; i++) uv.push(0.5, row(5));
+    for (let i = 0; i < m; i++) for (const s of [0, 2, 4]){ const a = 4 + i * 6 + s, b = a + 6; I.push(a, a + 1, b, b, a + 1, b + 1, a, b, a + 1, b, b + 1, a + 1); } for (const a of [W - 8, W - 4]) I.push(a, a + 1, a + 2, a, a + 2, a + 3, a, a + 2, a + 1, a, a + 3, a + 2);   // (both ways round, for the field draws a face from its front only)
+    if (S.w) shapeUp(S, S.w.vis); else { shapeUp(S, [0, 0]); if (S.kind === 'bgS'){ paintLight(S, [0, 0, 0, 0, 0], []); S.ctx.putImageData(S.img, 0, 0); } }
+    S.tex = new T.CanvasTexture(S.cv); S.tex.flipY = false; S.tex.minFilter = S.tex.magFilter = T.LinearFilter; S.tex.generateMipmaps = false;
+    g.setAttribute('position', new T.BufferAttribute(S.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); const up = new Float32Array(W * 3); for (let i = 1; i < up.length; i += 3) up[i] = 1; g.setAttribute('normal', new T.BufferAttribute(up, 3)); g.setIndex(I);
+    g.userData.unlit = true; g.userData.map = S.tex; return (S.geo = g);
+  }
+  function render(S, w, now, hand){
+    paintLight(S, w.vis, w.X.walls); S.ctx.putImageData(S.img, 0, 0); paintMarks(S, w, hand); if (S.pos) shapeUp(S, w.vis); if (S.tex) S.tex.needsUpdate = true; S.w = w; S.ver = w.ver; S.hand = hand; S.last = now; S.flip = !S.flip; w.moved = false;
+  }
+
+  /* ─── THE PIECES ─── */
+  function piecesOf(X, w, g, now, room){
+    const out = [room], hand = HOLD && HOLD.g === g && HOLD.moved ? HOLD.k : -1, grow = (i, on) => { const t = w && w.since[i] != null ? clamp((now - w.since[i]) / 0.3, 0, 1) : 1; return on ? t : 1 - t; };
+    out.push({ kind: 'bgLamp', u: 0.5, v: 1 - LAMP, scale: 0.12, color: 0xffffff }); if (!X) return out;
+    X.walls.forEach(p => out.push({ kind: 'bgPillar', u: p.u, v: 1 - p.v, scale: p.r * 2, color: 0xffffff }));
+    X.candles.forEach((p, i) => { const f = w ? grow(i, w.lit >> i & 1) : 0; out.push({ kind: f > 0.5 ? 'bgCandleLit' : 'bgCandle', u: p.u, v: 1 - p.v, scale: R * 1.95, color: f > 0.5 ? 0xffffff : 0xc6c3d0 }); if (f > 0) out.push({ kind: 'bgFlame', u: p.u, v: 1 - p.v, scale: R * 1.95 * f, lift: R * 1.95 * 0.95, color: 0xffffff }); });
+    X.ice.forEach((p, i) => { const f = w ? grow(X.candles.length + i, w.hot >> i & 1) : 0; if (f > 0) out.push({ kind: 'bgPool', u: p.u, v: 1 - p.v, scale: R * 1.75 * f, lift: 0.0025, color: 0x7cc4ee }); out.push({ kind: 'bgIce', u: p.u, v: 1 - p.v, scale: R * 1.5 * (1 - 0.3 * f), yaw: 0.4 + i * 0.7, lift: 0.001, color: f > 0.5 ? 0xffc9b8 : 0xffffff }); });
+    for (let k = 0; k < X.k; k++){ const m = w ? w.vis[k] : 0; out.push({ kind: 'bgKnob', u: handleU(X, k), v: slideV(X, k, m), scale: hand === k ? 0.062 : 0.052, color: hand === k ? 0xffe6a0 : w && w.a[k] ? 0xf0a63c : 0xaab4c6 }); }
+    // the par as lights along the far edge: one goes out with each handle bent, and those past the par come on in red
+    const used = w ? bentOf(w) : 0, n = Math.max(X.par, used); for (let k = 0; k < n; k++) out.push({ kind: 'bgBead', u: 0.055 + k * 0.042, v: 0.045, scale: 0.027, color: k >= X.par ? 0xe0452c : k < used ? 0x4c5468 : 0xffd98a });
+    if (g && g.state === 'done' && now > g.doneAt + 0.3) BOARD_KIT.type.put(out, BOARD_KIT.stars(starsOf(used, X.par)), { u: 0.5, v: 0.735, h: 0.085, color: 0xffe08a, lift: 0.03 });
+    return out;
+  }
+  function joined(T, parts){
+    const pos = [], nrm = [], col = [];
+    for (const [g0, c] of parts){ const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); for (let k = 0; k < g.attributes.position.count; k++) col.push((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.userData.vertexColors = true; return g;
+  }
+  const at = (g, x, y, z) => { g.translate(x, y, z); return g; };
+  const candle = T => joined(T, [[at(new T.CylinderGeometry(0.42, 0.46, 0.08, 22), 0, 0.04, 0), 0xb08a4a], [at(new T.CylinderGeometry(0.24, 0.26, 0.76, 18), 0, 0.42, 0), 0xf6ead0], [at(new T.CylinderGeometry(0.2, 0.2, 0.03, 18), 0, 0.81, 0), 0xe4cfa0], [at(new T.CylinderGeometry(0.022, 0.022, 0.14, 6), 0, 0.88, 0), 0x2c2622]]);
+  const GEOS = {
+    bgS: T => roomGeo(T, slotNew('bgS', 'c')),
+    // (the lamp on its post, its shade open toward the mirror)
+    bgLamp: T => { const shade = new T.CylinderGeometry(0.16, 0.36, 0.34, 20, 1, true); const inner = shade.clone(); inner.scale(0.94, 1, 0.94); { const ix = inner.index.array; for (let i = 0; i < ix.length; i += 3){ const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } } for (const g of [shade, inner]) at(g, 0, 1.3, 0); return joined(T, [[at(new T.CylinderGeometry(0.28, 0.32, 0.08, 20), 0, 0.04, 0), 0x6d5a3c], [at(new T.CylinderGeometry(0.04, 0.05, 1.2, 10), 0, 0.64, 0), 0xb08a4a], [shade, 0xc9a35a], [inner, 0xfff0c0], [at(new T.SphereGeometry(0.17, 14, 10), 0, 1.24, 0), 0xfff6d8], [at(new T.CylinderGeometry(0.16, 0.16, 0.03, 20), 0, 1.47, 0), 0xb08a4a]]); },
+    bgPillar: T => joined(T, [[at(new T.CylinderGeometry(0.5, 0.5, 1.1, 24), 0, 0.55, 0), 0x77809a], [at(new T.CylinderGeometry(0.56, 0.56, 0.12, 24), 0, 1.1, 0), 0x98a2bb]]),
+    bgCandle: T => candle(T), bgCandleLit: T => { const g = candle(T); g.userData.unlit = true; return g; },   // (a burning one is its own light)
+    bgFlame: T => { const o = new T.SphereGeometry(0.17, 14, 12), P = o.attributes.position; for (let i = 0; i < P.count; i++){ const y = P.getY(i); if (y > 0){ const k = 1 - 0.75 * (y / 0.17); P.setXYZ(i, P.getX(i) * k, y * 2.5, P.getZ(i) * k); } } o.computeVertexNormals(); const i = o.clone(); i.scale(0.55, 0.62, 0.55); const g = joined(T, [[at(o, 0, 0.12, 0), 0xff9a2a], [at(i, 0, 0.12, 0.09), 0xfff3b0], [at(i.clone(), 0, 0, -0.18), 0xfff3b0]]); g.userData.unlit = true; return g; },
+    bgIce: T => { const g = new T.BoxGeometry(0.86, 0.72, 0.86); at(g, 0, 0.36, 0); const h = new T.BoxGeometry(0.42, 0.34, 0.42); h.rotateY(0.6); at(h, 0.1, 0.86, -0.06); return joined(T, [[g, 0xa8dcf8], [h, 0xcfeefc]]); },
+    bgPool: T => { const g = new T.CircleGeometry(0.5, 28); g.rotateX(-Math.PI / 2); g.userData.unlit = true; g.userData.opacity = 0.6; return g; },
+    bgKnob: T => { const g = new T.SphereGeometry(0.5, 20, 12); g.scale(1, 0.62, 1); return at(g, 0, 0.36, 0); },
+    bgBead: T => at(new T.SphereGeometry(0.5, 14, 8), 0, 0.4, 0),
+    ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')),
+  };
+  for (let i = 0; i < SLOT_N.f; i++) GEOS['bgF' + i] = T => roomGeo(T, SLOTS.f[i]);
+  for (let i = 0; i < SLOT_N.c; i++) GEOS['bgC' + i] = T => roomGeo(T, SLOTS.c[i]);
+
+  const FLOOR = 0x2b354b, PAINT = BOARD_KIT.budget(4, 40);
+  const app = {
+    name: 'Burning glass',
+    menu: [{ head: 'Burning glass', items: [
+      { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); IDLE.clear(); JOBS.clear(); HOLD = LAST = null; try { fieldItemsChanged(); } catch {} } },
+      SND.item,
+    ]}],
+    cellFar: { light: 0x3a4763, dark: 0x303c55 },
+    itemMinPx: 12, claimMargin: 0.14,
+    get keepsPress(){ return !!(HOLD && HOLD.moved); },   // (a finger held still is the field's long press, as in the pool games; one that has moved is the handle's)
+    itemCaps: k => /^bg[FC]\d/.test(k) ? 32 : 0,   // (a room is one board's)
+    itemGeometries: GEOS,
+    cellGrid(){ return { n: 1, colors: [FLOOR] }; },
+    cellItems(c, r, bp){
+      const key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), X = boardOf(idx, lv, bp, live), now = clock(), still = { kind: 'bgS', scale: 1, color: 0xffffff };
+      if (!X) return piecesOf(null, null, null, now, still); const mine = g && (live || (g.W && bentOf(g.W) > 0)), S = bp >= STILL_PX ? slotFor(key, bp >= FINE_PX ? 'f' : 'c') : null; let w = null;
+      if (mine){ if (!g.W) g.W = worldOf(X); w = g.W; if (live) follow(); w.moved = ease(w, now) || w.moved; } else if (S){ const o = idleOf(X, pkey(idx, lv)); if (o){ stepIdle(o, now); w = o.w; } }
+      if (!S || !w) return piecesOf(X, w, mine ? g : null, now, still);
+      // drawn again only when it has changed: the one you play at once, another ten times a second at most in the boards' share of time
+      const hand = live && HOLD && HOLD.moved && HOLD.g === g ? HOLD.k : -1; if (S.w !== w || live && (w.moved || S.ver !== w.ver || S.hand !== hand)) render(S, w, now, hand); else if ((w.moved || S.ver !== w.ver) && now - S.last > 0.1) PAINT.take(() => render(S, w, now, hand));
+      return piecesOf(X, w, mine ? g : null, now, { kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe });
+    },
+    cellTitle(c, r){
+      const idx = boardIdx(c, r), lv = levelAt(idx), X = BOARDS.get(pkey(idx, lv)), g = GAMES.get(gkey(c, r)), best = BEST.get(idx + '@' + lv), head = 'Burning glass — level ' + lv; if (!X) return head;
+      const say = head + ' · ' + X.candles.length + ' candles' + (X.ice.length ? X.ice.length > 1 ? ', two blocks of ice to keep the light off' : ', a block of ice to keep the light off' : '') + ' · par ' + X.par + ' handles bent' + (best != null ? ' · best ' + best : '');
+      if (!g || !g.W || !bentOf(g.W)) return say + ' · drag a handle to bend the mirror'; const n = bentOf(g.W), lit = X.candles.filter((_, i) => g.W.lit >> i & 1).length;
+      return say + ' · ' + lit + ' of ' + X.candles.length + ' burning, ' + n + (n === 1 ? ' handle' : ' handles') + ' bent' + (g.W.hot ? ' (ice is melting)' : '') + (g.state === 'done' ? ' ' + BOARD_KIT.stars(starsOf(n, X.par)) : '');
+    },
+    onReset(c, r){ LIVE = { c, r }; HOLD = null; GAMES.set(gkey(c, r), fresh(c, r)); return true; },
+    onSelect(){ return true; },
+    onFramed(c, r){ const GS = BOARD_KIT.gs(), w = v => ((v % GS) + GS) % GS; LIVE = c == null ? null : { c: w(c), r: w(r) }; HOLD = null; },
+    // a drag that begins at the mirror or behind it is a handle's; any other moves the view as everywhere
+    claimsPan(u, v, pt){
+      HOLD = null; const g = liveGame(); if (!g || !g.W || u == null) return false; const p = pt && fromScreen(pt[0], pt[1]) || { u, v }; if (p.v < GRIP || p.v > 1.02 || p.u < 0 || p.u > 1) return false;
+      const k = handleAt(g.W.X, p.u); HOLD = { g, k, n0: g.W.a[k], v0: p.v, back: pt ? pullBack(pt[0], pt[1], g.W.a[k]) : PULL, moved: false }; return true;
+    },
+    onPan(){ if (!HOLD) return false; HOLD.moved = true; return true; },
+    onPanEnd(){ follow(); const H = HOLD; HOLD = null; if (H && H.moved) letGo(H.g); },
+    onCellTap(c, r, u, v){
+      const was = LIVE && LIVE.c === c && LIVE.r === r; LIVE = { c, r }; const g = gameAt(c, r); if (!was || u == null) return true;   // (the tap that picks a board out only picks it)
+      if (g.state === 'done' && clock() - g.doneAt > GRACE){ app.onReset(c, r); LAST = { g, at: clock() }; } return true;
+    },
+    // (the first click of a double began a finished board again: the double gives it back as it stood)
+    onDoubleTap(c, r){ const L = LAST; LAST = null; if (L && L.g.c === c && L.g.r === r && clock() - L.at < 1) GAMES.set(gkey(c, r), L.g); return false; },
+    drawIcon(ctx, sz){
+      ctx.fillStyle = '#263049'; ctx.fillRect(0, 0, sz, sz); const beam = ctx.createLinearGradient(0, sz * 0.85, 0, sz * 0.3); beam.addColorStop(0, 'rgba(255,196,90,.35)'); beam.addColorStop(1, 'rgba(255,226,140,.95)'); ctx.fillStyle = beam; ctx.beginPath(); ctx.moveTo(sz * 0.08, sz * 0.74); ctx.quadraticCurveTo(sz * 0.5, sz * 0.98, sz * 0.92, sz * 0.74); ctx.lineTo(sz * 0.52, sz * 0.36); ctx.lineTo(sz * 0.48, sz * 0.36); ctx.fill();
+      ctx.lineCap = 'round'; ctx.strokeStyle = '#e8f1fb'; ctx.lineWidth = sz * 0.055; ctx.beginPath(); ctx.moveTo(sz * 0.08, sz * 0.74); ctx.quadraticCurveTo(sz * 0.5, sz * 0.98, sz * 0.92, sz * 0.74); ctx.stroke();
+      ctx.fillStyle = '#f6ead0'; ctx.fillRect(sz * 0.44, sz * 0.33, sz * 0.12, sz * 0.2); ctx.fillStyle = '#ff9a2a'; ctx.beginPath(); ctx.moveTo(sz * 0.5, sz * 0.06); ctx.quadraticCurveTo(sz * 0.64, sz * 0.24, sz * 0.5, sz * 0.32); ctx.quadraticCurveTo(sz * 0.36, sz * 0.24, sz * 0.5, sz * 0.06); ctx.fill(); ctx.fillStyle = '#fff3b0'; disc(ctx, sz * 0.5, sz * 0.25, sz * 0.045); ctx.fill();
+      ctx.fillStyle = '#f0a63c'; for (const [x, y] of [[0.24, 0.93], [0.76, 0.93]]){ disc(ctx, sz * x, sz * y, sz * 0.05); ctx.fill(); }
+    },
+    _debug: { C, CORE, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, LV, boardOf, worldOf, count, bentOf, wonBy, setHandle, letGo, handleAt, handleU, slideV, pullBack, mirrorAt, fromScreen, piecesOf, render, paintLight, slotNew, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey,
+              consts: { PULL, GRIP, GRACE, SLIDE, REST }, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get HOLD(){ return HOLD; }, fly: (c, r) => gotoCell(c, r) },
   };
   return app;
 })();
@@ -72858,7 +73135,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -72867,7 +73144,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
