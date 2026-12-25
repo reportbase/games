@@ -1248,7 +1248,12 @@
   #ringValue .rvName { display: block; font-size: 1rem; margin-bottom: 6px; }   /* (the name over the value, Nov 28: "show the text and value on separate rows") */
   #ringValue .rvVal { display: block; }
   #ringValue .rvPair { display: inline-block; margin: 0 16px; vertical-align: bottom; }
-  body.ring-held #ringValue { display: block; }
+  /* (the heading and the tilt as pictures that move with the view, no words or numbers, Dec 25: "could you convert the readout on the  bottom for tilt and rotation to an animation": VIEW_PICS, by updateStripMarkers) */
+  #ringValue .rvPic { display: inline-block; width: 92px; height: 92px; margin: 0 14px; vertical-align: middle; overflow: visible; }
+  #ringValue .rvPic ~ .rvPair { vertical-align: middle; }
+  body.ring-held #ringValue { display: block; animation: rvIn .16s ease-out; }
+  @keyframes rvIn { from { opacity: 0; scale: .8; } }
+  @media (prefers-reduced-motion: reduce){ body.ring-held #ringValue { animation: none; } }
   /* THE GAME'S NUMBERS AT THE FOOT (Nov 28, 3D Tetris: "The 3d game time on bottom"): an app's `footStats(c, r)`, [[name, value], …], stands in a line over the
      button ring while it gives them (`footStatsTick`), each its name over its value as #ringValue's; put away while a ring's value is shown there. */
   #footStats { position: fixed; left: 50%; translate: -50% 0; bottom: 84px; z-index: 60; display: none; pointer-events: none;
@@ -80948,6 +80953,24 @@ function railMoveTo(f){
    fixed: centre = 0, up = forward, a third of the screen to full throttle —
    the same travel the pan uses. Amber crawls as β accumulates and stays
    put when you let go (the speed you keep); blue is the lever. */
+/* THE VIEW'S HEADING AND TILT AS TWO LIVE PICTURES at the foot while a hand turns or tips it (Dec 25: "could you convert the readout on the  bottom for tilt and rotation to an animation"), where "Heading 33°" and "Tilt 62°" stood.
+   `turn`: the board from straight above, turning in a ring as the real ones turn on the screen, a mark at the top where it began, and an arc from there to a dot at its head for how far it has turned, the short way round. `tilt`: the board from the side, and an eye
+   riding round it as high as yours, with what it sees; the bright part of its way is as far as the view goes, from the floor right now to the ceiling. Every line lies on a dark one, for behind them is whatever board is there. The numbers are still said to
+   a screen reader (`aria-label`). */
+const VIEW_PICS = (() => {
+  const GOLD = '#ffd27a', RED = '#ff3b30', DARK = 'rgba(6,8,12,.78)', P = (r, a, x, y) => { const t = a * Math.PI / 180; return (x + r * Math.cos(t)).toFixed(2) + ' ' + (y - r * Math.sin(t)).toFixed(2); };
+  const line = (d, w, c = GOLD, k = '') => `<path class="${k}" d="${d}" stroke="${DARK}" stroke-width="${w + 3}"/><path class="${k}" d="${d}" stroke="${c}" stroke-width="${w}"/>`, arc = (r, a, b, x, y) => `M ${P(r, a, x, y)} A ${r} ${r} 0 ${Math.abs(b - a) > 180 ? 1 : 0} ${b > a ? 0 : 1} ${P(r, b, x, y)}`;
+  const svg = (k, body) => `<svg class="rvPic ${k}" viewBox="0 0 96 96" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`, put = (el, k, d) => { for (const p of el.querySelectorAll('.' + k)) p.setAttribute('d', d); };
+  // (the ring's marks every 15°, longer every 45°)
+  let marks = ''; for (let i = 0; i < 24; i++) marks += `M ${P(43, i * 15, 48, 48)} L ${P(i % 3 ? 40.5 : 37, i * 15, 48, 48)} `;
+  const turn = { svg: svg('rvTurn', line(marks, 1.6, '#d9c08a') + line('', 4, GOLD, 'rvSweep') + line('M 48 1.5 V 11', 3.4, '#fff8e6')
+      + `<g class="rvBoard"><circle cx="48" cy="5" r="4.6" fill="${GOLD}" stroke="${DARK}" stroke-width="1.6"/><rect x="31" y="31" width="34" height="34" rx="2.5" fill="#23323f" stroke="${DARK}" stroke-width="7"/><rect x="31" y="31" width="34" height="34" rx="2.5" fill="#2f4352" stroke="${RED}" stroke-width="3.6"/><path d="M 42.3 33 V 63 M 53.7 33 V 63 M 33 42.3 H 63 M 33 53.7 H 63" stroke="rgba(255,255,255,.22)" stroke-width="1.2"/>${line('M 48 48 V 20 M 42.5 26 L 48 19.5 L 53.5 26', 3)}</g>`),
+    draw(el, a){ el.querySelector('.rvBoard').setAttribute('transform', `rotate(${a.toFixed(1)} 48 48)`); put(el, 'rvSweep', Math.abs(a) < 0.5 ? '' : arc(43, 90, 90 - a, 48, 48)); } };
+  // (the board at the left foot, the eye's way a quarter of a ring from level with it to straight above)
+  const X = 24, Y = 80, R = 62, tilt = { svg: svg('rvTilt', line(arc(R, 0, 90, X, Y), 1.4, '#a8976d') + line('', 3.6, GOLD, 'rvWay') + `<path class="rvSees" fill="rgba(255,210,122,.4)"/>` + line(`M ${X - 18} ${Y} H ${X + 18}`, 5, RED) + `<g class="rvEye"><path d="M -11 0 Q 0 -10.5 11 0 Q 0 10.5 -11 0 Z" fill="#fff8e6" stroke="${DARK}" stroke-width="5" paint-order="stroke"/><path d="M -11 0 Q 0 -10.5 11 0 Q 0 10.5 -11 0 Z" stroke="${GOLD}" stroke-width="2"/><circle cy="1.8" r="4" fill="#1b2430"/></g>`),
+    draw(el, a, lo, hi){ const [x, y] = P(R, a, X, Y).split(' '); put(el, 'rvWay', arc(R, lo, hi, X, Y)); put(el, 'rvSees', `M ${x} ${y} L ${X - 18} ${Y} H ${X + 18} Z`); el.querySelector('.rvEye').setAttribute('transform', `translate(${x} ${y}) rotate(${(90 - a).toFixed(1)})`); } };
+  return { turn, tilt };
+})();
 function updateStripMarkers(dt){
   const hz = document.getElementById('thrustZone');
   if (!hz) return;
@@ -80969,15 +80992,13 @@ function updateStripMarkers(dt){
     document.body.classList.toggle('ring-held', held);
     document.body.classList.toggle('view-moving', lp || pz || !!(turn.active && turn.panned));
     if (held){ if (!M.rv){ M.rv = document.createElement('div'); M.rv.id = 'ringValue'; document.body.appendChild(M.rv); }
-      const head = () => ['Heading', Math.round((((st.yaw || 0) % 360) + 360) % 360) % 360 + '\u00b0'], tilt = () => ['Tilt', Math.round(st.pitch) + '\u00b0'];
-      const height = () => { const g = camGeom(), bW = SPACING * st.gridScale * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize)); return ['Height', (g.h / bW).toFixed(2)]; };   // (no unit word, Nov 28: "Remove boards text on second line when pinching")
       // (Nov 28: "Two finger also rotates, add it to the bottom readout.": two fingers twist the view as they pinch, so the heading beside the height)
-      const pairs = lp ? [head(), tilt()] : [head(), height()];
-      const key = pairs.map(p => p.join(':')).join('|');
-      if (M.rv._t !== key){ M.rv._t = key; M.rv.innerHTML = '';
-        for (const [name, val] of pairs){ const w = document.createElement('span'); w.className = 'rvPair';
-          const a = document.createElement('span'); a.className = 'rvName'; a.textContent = name;
-          const b = document.createElement('span'); b.className = 'rvVal'; b.textContent = val; w.append(a, b); M.rv.appendChild(w); } } } }
+      const g = camGeom(), bW = SPACING * st.gridScale * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize)), high = (g.h / bW).toFixed(2), what = lp ? 'turn tilt' : 'turn height';   // (no unit word, Nov 28: "Remove boards text on second line when pinching")
+      if (M.rv._what !== what){ M.rv._what = what; M.rv.setAttribute('role', 'img'); M.rv.innerHTML = VIEW_PICS.turn.svg + (lp ? VIEW_PICS.tilt.svg : '<span class="rvPair"><span class="rvName">Height</span><span class="rvVal"></span></span>'); M.rv._set = {}; }
+      const turn_ = (((st.yaw || 0) % 360) + 540) % 360 - 180, set = (k, v, f) => { if (M.rv._set[k] !== v){ M.rv._set[k] = v; f(); } };
+      set('turn', turn_.toFixed(1), () => VIEW_PICS.turn.draw(M.rv, turn_));
+      if (lp) set('tilt', st.pitch.toFixed(1) + _pitchFloor().toFixed(1) + PITCH_MAX, () => VIEW_PICS.tilt.draw(M.rv, st.pitch, _pitchFloor(), PITCH_MAX)); else set('high', high, () => { M.rv.querySelector('.rvVal').textContent = high; });
+      const said = 'Heading ' + (Math.round(turn_) + 360) % 360 + '\u00b0, ' + (lp ? 'tilt ' + Math.round(st.pitch) + '\u00b0' : 'height ' + high); set('said', said, () => M.rv.setAttribute('aria-label', said)); } }
   // the position rail: the thumb where you are in the window, centred again off either end or when the way you go turns
   if (!RAIL.drag){
     const d = railDir();

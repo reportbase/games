@@ -707,7 +707,8 @@ Checked by a probe: the rings at 6 and 48 px, the right rail not shown, no page 
 **No gray; the ring's value at the foot while it is held** (Nov 28: "Remove the background color.    When panning the rings, show the value on
 bottom in place of the bottom boards."). The see-through gray behind a held ring is gone. While a ring is held (`.dragging` on `#yawZone` or
 `#tiltZone`, read each frame in `updateStripMarkers`) the page wears `body.ring-held`: the bottom row of boards (`#boardBrowser`) is hidden and
-`#ringValue` stands at the foot in its place, 2rem gold, saying "Heading 45°" (the heading 0–359 the turn ring's middle shows) or "Tilt 57°".
+`#ringValue` stands at the foot in its place, 2rem gold, saying "Heading 45°" (the heading 0–359 the turn ring's middle shows) or "Tilt 57°"
+(pictures since Dec 25: The heading and the tilt are pictures that move).
 Let go, the row is back. Checked by a probe: a real drag on each ring showed "Tilt 57°" and "Heading 353°" with the row hidden, the row back and
 the value gone after the release, no background on either ring, no page error; a screenshot shows the value at the foot.
 
@@ -723,7 +724,7 @@ name (Heading, Tilt) in 1rem over the value in 2rem, centred. Checked by a probe
 **The foot's readout for a long press pulled and for a pinch** (Nov 28: "Long press pan should show the values on bottom, the same as panning the
 rings.    Pinch should show the zoom height value on bottom as well"). `#ringValue` (the rows of the rings' readout) now comes up for two more
 gestures, hiding the bottom row as it does for the rings: a long press pulled (`turn.active && turn.longPressed`), which turns and tilts the view,
-shows Heading and Tilt side by side (`.rvPair`, each its name over its value); a pinch shows Height, the camera's height in board widths (the number alone since Nov 28: "Remove boards text on second line when pinching"); and the heading beside it, since two fingers twist the view as they pinch (Nov 28: "Two finger also rotates, add it to the bottom readout."; a trackpad's twist in Safari shows it too)
+shows Heading and Tilt side by side (`.rvPair`, each its name over its value; pictures since Dec 25); a pinch shows Height, the camera's height in board widths (the number alone since Nov 28: "Remove boards text on second line when pinching"); and the heading beside it, since two fingers twist the view as they pinch (Nov 28: "Two finger also rotates, add it to the bottom readout."; a trackpad's twist in Safari shows it too)
 (`camGeom().h` over the board's width), while two fingers are down (`pinchD`) and for 1.2 s after a pinch step (`_zoomShownAt`, set by
 `pinchZoom` and by the trackpad's ctrl+wheel). Checked by a probe: a real mouse hold then pull showed "Heading 19° | Tilt 64°", gone on the
 release; a ctrl+wheel showed "Height 0.37 boards", gone after; no page error. Not checked: two real fingers (the touch pinch, `pinchD`).
@@ -961,6 +962,22 @@ pulled turns and tilts it, two fingers twist and raise it, the keys still do, an
 the tilt or the height while they do (`body.ring-held`, kept under its old name). `_turnViewTo` stays, the view's own turns use it. The
 smoke test's rails check (part 1) now wants both rings gone; part 6's real drag of the tilt ring went with it. Measured in a probe: no page
 error, no ring in the page, and a long press pulled 150 px turned the view from 0° to 45° and tilted it from 55° to 66°, the readout saying both.
+
+**The heading and the tilt are pictures that move** (Dec 25 2026: "could you convert the readout on the  bottom for tilt and rotation to an
+animation"). `#ringValue` at the foot said "Heading 33°" and "Tilt 62°" while a press pulled turned the view; it now shows two pictures 92 px
+across and no word or number (`VIEW_PICS`, two inline SVGs, drawn again by `updateStripMarkers` in any frame the view has moved a tenth of a degree):
+- **the turn**: the board from straight above, turning in a ring of marks (every 15°, longer every 45°) the way the real ones turn on the screen, a
+  white mark at the top where it began, and a gold arc from there to a dot at the board's head: how far it has turned, the short way round;
+- **the tilt**: the board from the side and an eye riding round it at the view's own height, looking at the board, with what it sees. The bright part of
+  its way is as far as this view goes, from the floor right now (`_pitchFloor`, which rises with the height) to `PITCH_MAX`, so you see when it is at a stop.
+
+They move because the view does: nothing plays on a clock, so they never lag behind the hand or go on after it. Every line lies on a dark one, for behind
+them is whatever board is there. They come up with a short growth (0.16 s, none with reduced motion). A pinch, which twists as well, shows the turn beside
+the height; the height is still a number, since only the tilt and the turn were asked for. The numbers are still there for a screen reader (`aria-label`).
+Checked in part 1 (view pictures): a real press held and pulled in four steps, over 60° of turn and 13° of tilt, the drawn board turned as `st.yaw` and the same
+way as the real one on the screen, the drawn eye at `st.pitch` and inside the bright part, no words, gone after; it fails on nine broken copies (the
+turn mirrored or halved, the eye's place wrong or still, the whole way bright, the words back, the label or the height missing, never put away). By a probe:
+two fingers pinched and twisted, a turn past half way round (the arc changes sides), 320×568, 844×390 and 390×844. Not checked: a real phone.
 
 **The board you are on has a bright red border** (Dec 8 2026: "The selected board uses dark maroon and does not contrast the background color
 of black"). `SELECT_MARGIN`, the border round the framed board, was 0x7a1a14, a maroon that sank into the black ground; it is 0xff3b30 now, a clear
