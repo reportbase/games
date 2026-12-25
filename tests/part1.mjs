@@ -58,6 +58,35 @@ try {
     }
   }
 
+  // THE HEADING AND THE TILT AS PICTURES THAT MOVE (Dec 25: "could you convert the readout on the  bottom for tilt and rotation to an animation"; docs/field.md): a real press held and pulled in steps brings up two pictures and no word or
+  // number; at every step the drawn board is turned by the view's heading, the way the real one has turned on the screen, and the drawn eye stands over its board at the view's tilt, inside the bright part of its way, all read from where they are
+  // drawn; the numbers are still said to a screen reader; a trackpad's pinch shows the turn with the height beside it; both gone when the hand lets go.
+  {
+    current = 'view pictures';
+    const before = failures.length, was = await page.evaluate(async () => { const S = window.FIELD_WORLD.st, w = { app: window.FIELD_APPS.indexOf(window.getFieldApp()), yaw: S.yaw, pitch: S.pitch }; window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'checkers')); await new Promise(ok => setTimeout(ok, 1500)); return w; });
+    const look = () => page.evaluate(() => { const W = window.FIELD_WORLD, G = W.target, S = W.st, el = document.getElementById('ringValue'), shown = !!el && getComputedStyle(el).display !== 'none', q = k => el && el.querySelector(k);
+      const V = W.THREE.Vector3, sc = d => { const p = new V(G.boardX, 0, G.boardZ + d * W.boardW()).project(W.camera); return [p.x * innerWidth, -p.y * innerHeight]; }, [m, t] = [sc(0), sc(.5)];
+      const on = q('.rvBoard'), eye = q('.rvEye'), way = q('.rvWay'), o = { shown, yaw: S.yaw, pitch: S.pitch, real: Math.atan2(t[0] - m[0], m[1] - t[1]) * 180 / Math.PI, words: el ? el.textContent : '', label: el ? el.getAttribute('aria-label') : '', pics: el ? el.querySelectorAll('svg').length : 0 };
+      if (shown && on){ const M = on.getCTM(); o.turn = Math.atan2(M.b, M.a) * 180 / Math.PI; }
+      if (shown && eye){ const M = eye.getCTM(), B = eye.ownerSVGElement.querySelector('.rvSees').getCTM(), k = B.a, x = (M.e - B.e) / k, y = (M.f - B.f) / k; o.tilt = Math.atan2(80 - y, x - 24) * 180 / Math.PI;
+        const n = way.getTotalLength(), P = [0, n].map(v => { const p = way.getPointAtLength(v); return Math.atan2(80 - p.y, p.x - 24) * 180 / Math.PI; }); o.way = [Math.min(...P), Math.max(...P)]; }
+      return o; });
+    const seen = []; await page.mouse.move(640, 60); await page.mouse.down(); await drawn(page, 900);
+    for (const [x, y] of [[700, 60], [760, 90], [760, 130], [560, 130]]){ await page.mouse.move(x, y, { steps: 4 }); await drawn(page, 250); const o = await look(); seen.push(o);
+      if (!o.shown || o.pics !== 2 || o.words.trim()) failures.push(`[view pictures] a press pulled should show two pictures and no words: ${JSON.stringify(o)}`);
+      else if (Math.abs(o.turn - o.yaw) > 0.2 || (Math.abs(o.yaw) > 8 && (Math.sign(o.real) !== Math.sign(o.turn) || Math.abs(o.real - o.turn) > 30))) failures.push(`[view pictures] the drawn board is not turned as the real one is: ${JSON.stringify(o)}`);
+      else if (Math.abs(o.tilt - o.pitch) > 0.3 || o.tilt < o.way[0] - 0.5 || o.tilt > o.way[1] + 0.5 || o.way[1] - o.way[0] > 89) failures.push(`[view pictures] the drawn eye is not at the view's tilt: ${JSON.stringify(o)}`);
+      else if (o.label !== `Heading ${(Math.round(o.yaw) + 360) % 360}\u00b0, tilt ${Math.round(o.pitch)}\u00b0`) failures.push(`[view pictures] a screen reader is told ${o.label}: ${JSON.stringify(o)}`); }
+    const span = k => Math.max(...seen.map(o => o[k])) - Math.min(...seen.map(o => o[k]));
+    if (!(span('turn') > 20) || !(span('tilt') > 3)) failures.push(`[view pictures] the pictures did not move: ${JSON.stringify(seen)}`);
+    await page.mouse.up(); await drawn(page, 300); const off = await look(); if (off.shown) failures.push('[view pictures] still there after the hand let go');
+    await page.keyboard.down('Control'); await page.mouse.wheel(0, -40); await page.keyboard.up('Control'); await drawn(page, 150); const pz = await look();
+    if (!pz.shown || pz.pics !== 1 || Math.abs(pz.turn - pz.yaw) > 0.2 || !/^Height\d+\.\d\d$/.test(pz.words)) failures.push(`[view pictures] a pinch should show the turn and the height: ${JSON.stringify(pz)}`);
+    await drawn(page, 1700); if ((await look()).shown) failures.push('[view pictures] still there after the pinch');
+    await page.evaluate(async w => { const S = window.FIELD_WORLD.st; S.yaw = w.yaw; S.pitch = w.pitch; if (w.app >= 0) window.setFieldApp(window.FIELD_APPS[w.app]); await new Promise(ok => setTimeout(ok, 1500)); }, was);
+    console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} view pictures: over ${span('turn').toFixed(0)}\u00b0 of turn and ${span('tilt').toFixed(0)}\u00b0 of tilt the drawn board and eye stood as the view did, no words; the height beside the turn for a pinch; gone after`);
+  }
+
   // BIGGER ON A TOUCH SCREEN (Oct 17: "why is the button and menu so small in mobile, but not desktop.", then "yes"): with a
   // mouse the menu's rows 11 px words; on a phone (a context with a finger for a pointer) the rows at least 44 px tall with 15 px words, and
   // the menu opens below the button. The button itself is 44 px with a mouse and on a phone alike since Nov 28, as the row's dots across from
