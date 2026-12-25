@@ -1,5 +1,5 @@
 // Smoke test, part 7 of 7: bowling, bumper pool, the marble run, playing with the row shut, Bejeweled, air hockey's corners, Asteroids, the Difficulty and
-// the board lock, Invaders, Board War, Simon's songs and Bell pond.
+// the board lock, Invaders, Board War, Simon's songs, Bell pond and Rill.
 //
 //   node tests/part7.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
 //   SHARD=7/7 node tests/smoke.mjs  the same, by the runner
@@ -1075,6 +1075,45 @@ try {
       && p.no.join() === 'no,no,no,2' && p.edge && p.edge[0] === false && p.edge[1] >= 0.045 && p.edge[2] && p.woken.join() === 'true,2' && p.idle[0] === p.idle[1] && real;
     if (!ok) failures.push(`[${current}] ${JSON.stringify({ p, spotOn, one, two })}`);
     console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} bell pond (${p.bells.join('/')} bells and par ${p.par.join('/')} by level, the worker's pond the page's own; one ring alone rang none in 60 throws; the steady rounds came out the same by the game's taps, for par; a pebble on a dash rang its bell ${p.dash.join(' of ')}; two quick taps fell ${p.quick[4]} steps apart; a real click dropped a pebble and a double click left none)`);
+  }
+
+  // RILL (Dec 25: "build Rill"): the hill a worker makes is the one the page makes, level by level; the water runs downhill all the way, fills a hollow level to its lip and leaves by the board's edge;
+  // a spadeful moves earth and makes none; the steady player's spadefuls done through the game water every garden and no house, for the par and three stars; the dots show the way the water
+  // then goes; a heap goes no farther than the spade reaches, and never on a garden, and no hole in a rock; a house flooded is one star and no best. Then with a real mouse: a quick drag's hole and heap
+  // are where it began and ended, a drag from a garden digs nothing, and a double click opens the board full screen and leaves no mark. A board no one plays waters its gardens.
+  {
+    current = 'rill'; const before = failures.length;
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'rill'))); await drawn(page, 1500);
+    const at = [2, 1]; await page.evaluate(([c, r]) => window.getFieldApp()._debug.fly(c, r), at); await page.evaluate(([c, r]) => window.__settle(c, r), at);
+    await page.waitForFunction(([c, r]) => !!window.getFieldApp()._debug.gameAt(c, r).W, at, { timeout: 120000 });
+    const p = await page.evaluate(([c, r]) => {
+      const A = window.getFieldApp(), D = A._debug, { C } = D, { N, NN } = C, out = {}; let sd = 11; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, any = () => C.spotAt(1 + Math.floor(R() * 14), 1 + Math.floor(R() * 14));   // (not at the rim, where a part of a heap would fall past the edge)
+      const idx = D.boardIdx(c, r), lv = D.levelAt(idx), by = D.BOARDS.get(D.pkey(idx, lv)); out.worker = D.WK.list.length > 0 && JSON.stringify(by) === JSON.stringify(C.board(idx, lv));
+      const L = [1, 2, 3, 4, 5].map(lv => C.board(700 + lv * 31, lv)); out.gardens = L.map(X => X.gardens.length); out.houses = L.map(X => X.houses.length); out.rocks = L.map(X => X.rocks.length); out.par = L.map(X => X.par); out.first = L.map(X => { const e = C.reach(C.ground(X.hill).r, C.nearOf(X)); return e.g + e.house; });
+      // (each step lower than the one before, or over a pond's lip; a pond's cells under its water, the ground past the lip too)
+      out.wrong = 0; out.ponds = 0; out.earth = 0; out.again = 0; for (let id = 0; id < 48; id++){ const G = C.ground(id); let h = G.h, was = G.r; for (let k = 0; k < 14; k++){ const a = any(), b = any(); if (!C.inCarry(a, b) ) continue; const g = C.move(h, { a, b }), t = C.touched(C.looksOf(was), a, b), r = C.route(g, G.start);
+        let d = 0; for (let q = 0; q < NN; q++) d += g[q] - h[q]; if (Math.min(...g) > 0.0061) out.earth = Math.max(out.earth, Math.abs(d)); const part = t < 0 ? was : C.route(g, G.start, was, t); if (part.P.join() !== r.P.join() || part.ponds.length !== r.ponds.length) out.again++;
+        for (let i = 1; i < r.P.length; i++){ const o = r.ponds.filter(p => p.at === i).pop(); if (!(g[r.P[i]] < (o ? o.level : g[r.P[i - 1]]))) out.wrong++; } for (const p of r.ponds){ out.ponds++; if (p.cells.some(q => g[q] > p.level) || !p.cells.includes(r.P[p.at - 1])) out.wrong++; }
+        const e = r.P[r.P.length - 1], x = e % N, y = Math.floor(e / N), last = r.ponds[r.ponds.length - 1]; if (x && y && x < N - 1 && y < N - 1 && !(last && last.at === r.P.length)) out.wrong++; h = g; was = r; } }
+      const game = X => { const g = D.fresh(0, 0); g.idx = 'test' + X.idx; g.lv = X.lv; g.W = D.worldOf(X); return g; }; out.guess = 0;
+      out.round = L.map(X => { const g = game(X); for (const m of X.sol){ const G = D.guessOf(g, m.a, m.b), way = G.R.r.P.join(); if (!D.spadeful(g, m.a, m.b) || g.W.run.r.P.join() !== way || (G.i1 > 1e8) !== (X.lv <= 2)) out.guess++; } const k = g.idx + '@' + g.lv, ok = g.state === 'done' && !g.W.flood && g.W.n === X.par && D.starsOf(g.W.n, X.par, g.W.flood) === 3 && D.BEST.get(k) === X.par; D.BEST.delete(k); return ok; });
+      { const X = L[4], g = game(X), w = g.W, legal = []; for (let i = 0; i < 256; i++) for (let j = 0; j < 256; j++){ const a = C.spotAt(i % 16, i >> 4), b = C.spotAt(j % 16, j >> 4); if (C.legal(w.X, a, b)) legal.push({ a, b }); }
+        const k = X.rocks[0], q = X.gardens[0], a = legal[Math.floor(legal.length / 2)].a, far = D.dropSpot(w, a, { u: a.u < 0.5 ? a.u + 0.45 : a.u - 0.45, v: a.v }); out.reach = [legal.every(m => C.dist(m.a, m.b) <= 0.2501), !!far && C.dist(a, far) > 0.1 && C.dist(a, far) <= 0.2501, D.dropSpot(w, a, a), C.free(w.X, k.u, k.v, true), C.free(w.X, q.u, q.v, false), D.digSpot(w, q)];
+        const bad = legal.find(m => C.reach(C.route(C.move(w.h, m), w.G.start), w.M).house); D.spadeful(g, bad.a, bad.b); for (let i = 0; i < 400 && g.state === 'play'; i++){ let B = null; for (let z = 0; z < 60; z++){ const m = legal[Math.floor(R() * legal.length)], e = C.reach(C.route(C.move(g.W.h, m), w.G.start), w.M), n = C.bits(e.g & ~g.W.done); if (!B || n > B.n) B = { m, n }; } if (B.n) D.spadeful(g, B.m.a, B.m.b); }
+        out.flood = [g.state, !!g.W.flood, D.starsOf(1, X.par, g.W.flood), D.BEST.has(g.idx + '@' + g.lv)]; }
+      { const X = L[1]; let o = null; for (let i = 0; i < 400 && !o; i++){ o = D.idleOf(X, -5); const t = performance.now(); while (performance.now() - t < 2); } for (let i = 0; o && i < X.sol.length; i++){ o.go = performance.now() / 1000; D.stepIdle(o, o.go); } out.idle = o ? [o.w.n, C.bits(o.w.done), o.w.flood] : null; }
+      return out; }, at);
+    const pix = q => page.evaluate(([[c, r], q]) => { const D = window.getFieldApp()._debug, w = D.gameAt(c, r).W, W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), p = new W.THREE.Vector3(T.boardX + (0.5 - q.u) * bW, 0.02 + D.heightAt(w.h, q.u, q.v) * bW, T.boardZ + (0.5 - q.v) * bW).project(W.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, [at, q]);
+    const now = () => page.evaluate(([c, r]) => { const g = window.getFieldApp()._debug.gameAt(c, r); return { n: g.W.n, from: g.from, spade: g.W.spade, full: document.body.classList.contains('focus') }; }, at), X = await page.evaluate(([c, r]) => { const X = window.getFieldApp()._debug.gameAt(c, r).W.X; return { m: X.sol[0], g: X.gardens[0] }; }, at);
+    const mouse = await page.context().newCDPSession(page);   // (the mouse by its own events, each with its place: sent together through page.mouse, the button came up where it went down)
+    /* (all at once, a flick: no frame between the last move and the letting go) */ const drag = async (a, b) => { const A = await pix(a), B = await pix(b); await page.mouse.move(...A); const ev = (type, x, y, buttons) => mouse.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 }); await Promise.all([ev('mousePressed', ...A, 1), ev('mouseMoved', (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, 1), ev('mouseMoved', ...B, 1), ev('mouseReleased', ...B, 0)]); await drawn(page, 500); return now(); };
+    const one = await drag(X.m.a, X.m.b), spot = await pix(X.m.b); await page.mouse.dblclick(...spot); await drawn(page, 1500); const two = await now(); await page.keyboard.press('Escape'); await drawn(page, 800);
+    await page.evaluate(([c, r]) => window.__settle(c, r), at); const none = await drag(X.g, { u: X.g.u, v: X.g.v - 0.12 });   // (last, for it may move the view, and a double click then first puts the board back)
+    const real = none.n === 1 && one.n === 1 && JSON.stringify(one.spade) === JSON.stringify(X.m) && two.n === 1 && !two.from && two.full;
+    const ok = p.worker && p.gardens.join() === '2,3,3,4,4' && p.houses.join() === '0,1,1,1,2' && p.rocks[0] + p.rocks[1] === 0 && p.rocks[4] > 0 && p.first.every(x => x === 0) && p.wrong === 0 && p.ponds > 100 && p.earth < 0.002 && p.again === 0 && p.round.every(Boolean) && p.guess === 0
+      && JSON.stringify(p.reach) === '[true,true,null,false,false,null]' && JSON.stringify(p.flood) === '["done",true,1,false]' && p.idle && p.idle[1] === 3 && p.idle[2] === 0 && real;
+    if (!ok) failures.push(`[${current}] ${JSON.stringify({ p, X, none, one, two })}`);
+    console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} Rill (par ${p.par.join('/')} by level, the worker's hill the page's own; the water ran downhill and filled ${p.ponds} hollows level to the lip; the steady rounds watered every garden by the game's spadefuls, for par, the dots as the water then went; a flooded house one star and no best; a quick drag dug where it began and heaped where it ended, none from a garden, and a double click left no mark)`);
   }
 
 } catch (e){
