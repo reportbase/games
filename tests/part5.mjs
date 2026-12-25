@@ -2005,6 +2005,11 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} dark table: of ${dk && dk.racks} balls at levels 2 to 5 none is drawn at the start, on the table or its minimap; the shot seen ahead goes straight through a ball in the dark and nothing marks it; one by the white is seen, and one it has passed fades away; a real Space lit ${most - 1} at once, the replay as dark; at the end all ${d3.on} are lit`);
   }
 
+  /* A FINGER'S DRAG OF A BALL (Dec 25): the press and its first two moves sent together, the rest one by one. The browser answers a touch as a frame begins and keeps a finger's
+     first few pixels to itself, so with each touch sent on the answer to the last the page heard of no move for two or three frames; at a third of a second a frame that is
+     longer than a hold takes (0.6 s), and the field, rightly, turned the view instead: the white did not move on 1 drag of 8, and on 3 of 4 with the frames slowed further. So: 25 of 25. */
+  const dragOff = async at => { const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await Promise.all([send('touchStart', at(0)), send('touchMove', at(0.2)), send('touchMove', at(0.4))]); for (const f of [0.6, 0.8, 1]) await send('touchMove', at(f)); await send('touchEnd', []); };
   // ENCORE (Dec 25: "build Encore": "After each one, the balls go back to where they started. When you shoot again, all your earlier shots fire at the same moment as
   // the new one … and only that last run counts … moving the white before each shot gives each one its own starting place."). An earlier shot flies as it did when it
   // was played, until something new touches it; the shot seen ahead is the run itself, cut short by the level; the cue pressed untouched five times makes par on few
@@ -2038,8 +2043,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       if (k === 3){   // (the third white, moved by a real finger, the view come to rest behind it first)
         await page.evaluate(() => window.__settle && window.__settle()); q = await gE();
         const at = f => [{ x: q.from[0] + (q.to[0] - q.from[0]) * f, y: q.from[1] + (q.to[1] - q.from[1]) * f, id: 1 }];
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) }); for (let j = 1; j <= 5; j++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(j / 5) });
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await drawn(page, 300); const a = await gE(); moved = Math.hypot(a.w[0] - q.w[0], a.w[1] - q.w[1]); if (a.shots !== 2 || a.enc.join() !== q.enc.join() || a.balls !== q.balls) bad.push(['drag', a]); q = a; }
+        await dragOff(at); await drawn(page, 300); const a = await gE(); moved = Math.hypot(a.w[0] - q.w[0], a.w[1] - q.w[1]); if (a.shots !== 2 || a.enc.join() !== q.enc.join() || a.balls !== q.balls) bad.push(['drag', a]); q = a; }
       const was = q; await page.keyboard.press('Space'); q = await until(x => x.shots === k && !x.anim); const hold = q;
       if (k === 1){ await page.evaluate(() => { const N = (D => D.gameAt(D.LIVE.c, D.LIVE.r))(window.getFieldApp()._debug).nine; if (N.back) N.back.t0 = performance.now() + 60000; }); early = await gE(); await page.keyboard.press('Space'); await drawn(page, 200); }   // (the balls going back held there, a press then shoots nothing and sets the table)
       if (k < 5) q = await until(x => !x.back); runs.push([k, hold.down, q.sank]);
@@ -2848,9 +2852,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const px = (x, z) => { const v = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(x)) * bW * (L.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(z)) * bW * (L.cellH || 1)).project(W.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
       return { z: w.z, ang: g.ang, shots: g.shots, from: px(w.x, w.z), to: px(w.x, w.z + (w.z > 0 ? -2 : 2)) }; });
     const w0 = await wh(), pt = (a, k) => [{ x: a.from.x + (a.to.x - a.from.x) * k, y: a.from.y + (a.to.y - a.from.y) * k, id: 1 }];
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(w0, 0) });
-    for (let k = 1; k <= 5; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(w0, k / 5) });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await drawn(page, 400);
+    await dragOff(k => pt(w0, k)); await drawn(page, 400);
     const w1 = await wh(), finger = Math.abs(w1.z - w0.z) > 1 && w1.ang === w0.ang && w1.shots === 0;
     // (and each game's stars under a name of its own: burst pool's were under bumper pool's until this day, Dec 24)
     const names = await page.evaluate(() => { const L = Object.values(window.getFieldApp()._debug.MATCH).map(m => m.best); return L.length > 15 && new Set(L).size === L.length; });
