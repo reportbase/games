@@ -42162,8 +42162,17 @@ const tvf = (function() {
                 }
 
                 // Read H rows × C channels = H*C data lines.
+                //
+                // HOW MANY LEAVES A CURVE HAS (papers/tvf.md §2.1, 25 Dec 2026): as many as its rows hold. The
+                // header says how many, and whoever wrote the file by hand, or a language model, can say it wrong.
+                // Where the x row and the y row are as long as each other they are believed over the header. Where
+                // they are not, nothing says which leaf is missing, and the file is refused. (Until then a row that
+                // came up short was refused whatever the other held, and one with more had the rest dropped without
+                // a word, and part of the outline with it.)
                 for (let row = 0; row < H; row++) {
-                    const channels = [];
+                    const where = `block ${blockCount + 1}` + (H > 1 ? ` curve ${row + 1}` : '');
+                    const rows = [];
+                    let bands = true;
                     for (let ch = 0; ch < C; ch++) {
                         while (i < lines.length && !lines[i].trim())
                             i++;
@@ -42171,17 +42180,28 @@ const tvf = (function() {
                             throw new Error(`block ${blockCount + 1}: unexpected end of file at row ${row} channel ${ch}`);
                         }
                         const parts = lines[i++].trim().split(/\s+/);
-                        if (parts.length < W + 1) {
-                            throw new Error(`block ${blockCount + 1} row ${row} channel ${ch}: `
-                            + `expected ${W} coefficients plus rung, got ${parts.length - 1}`);
-                        }
                         // parts[0] is the rung (provenance); reconstruction uses raw values.
-                        const vals = new Float64Array(W);
-                        for (let k = 0; k < W; k++)
-                            vals[k] = +parts[k + 1];
-                        channels.push(ends === 'wrap' ? vals
-                        : Float64Array.from({length: 2 * W}, (_, k) => vals[k < W ? k : 2 * W - 1 - k]));
+                        if (!/^[+-]?\d+$/.test(parts[0]) || Math.abs(parts[0]) > 128)
+                            bands = false;
+                        const vals = parts.slice(1).map(Number),
+                            word = vals.findIndex(v => !Number.isFinite(v));
+                        if (word >= 0 && word < W)
+                            throw new Error(`${where}: value ${word + 1} of its ${'xy'[ch]} row is not a number`);
+                        // a note after the last value is no leaf
+                        rows.push(word < 0 ? vals : vals.slice(0, word));
                     }
+                    const n = rows[0].length;
+                    if (rows[1].length !== n) {
+                        throw new Error(`${where}: its x row has ${n} values and its y row ${rows[1].length}. `
+                        + `They must have the same number (the header says ${W})`);
+                    }
+                    // Rows with no band give up their first leaf in its place, and both come out one short.
+                    if (n !== W && (n < 2 || !bands)) {
+                        throw new Error(`${where}: the header says ${W} values and its rows have ${n}`
+                        + (bands ? '' : ', not counting the first number, which should be the row\'s band (−128 to 127)'));
+                    }
+                    const channels = rows.map(v => ends === 'wrap' ? Float64Array.from(v)
+                    : Float64Array.from({length: 2 * n}, (_, k) => v[k < n ? k : 2 * n - 1 - k]));
                     subpaths.push({
                         leafX: channels[0],
                         leafY: channels[1],
