@@ -2056,8 +2056,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
   }
 
   // THE POWER IS THE PLAYER'S (Dec 22: "The power bar resets when I move to a new board.  Only the player should be able to change it.   The default power
-  // bar setting should be 50%."): half the bar the first time; a real press on the bar sets it for the board, the next board, another game and the next
+  // bar setting should be 50%."): half the bar the first time; a real tap on the bar sets it for the board, the next board, another game and the next
   // visit; the computer strikes at its own power and the player's is back for the player's shot; a solution asked for lends its power for one shot.
+  // And the bar is slow (Dec 25: "the power bar is not  sensitive enough, it should move slowly so player can be precise"): a real drag moves the power from where it
+  // is, wherever on the bar it began, half a unit to 8 px; past the end the way back answers at once; a slow press that hardly moves changes nothing; none of them shoots.
   {
     current = 'the power';
     const app = id => page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id);
@@ -2066,12 +2068,23 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const pg = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.gameAt(L.c, L.r); return { p: g.power, v: D.POWER.v, half: D.POWER_0, kept: localStorage.getItem('trickshots.power'), next: D.gameAt(L.c + 1, L.r + 1).power, fill: parseFloat(document.querySelector('#tsPull div').style.height) }; });
     await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE; D.setPower(D.gameAt(L.c, L.r), D.POWER_0); }); await drawn(page, 500); const p0 = await pg();
     const bar = await page.evaluate(() => { const e = document.getElementById('tsPull'), r = e.getBoundingClientRect(); return e.style.display !== 'none' ? [r.left + r.width / 2, r.top + r.height * 0.75] : null; });
-    if (bar){ await page.mouse.move(...bar); await page.mouse.down(); await drawn(page, 200); await page.mouse.up(); } await drawn(page, 500); const p1 = await pg();
+    const holdMs = ms => page.evaluate(ms => window.getFieldApp()._debug.holdMs(ms), ms);   // (a tap is a press shorter than the hold: told outright, for the renderer here is slow)
+    await holdMs(1e7); if (bar) await page.mouse.click(...bar); await drawn(page, 500); const p1 = await pg();
+    const slow = []; if (bar){ const [x, y] = bar, shots = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = D.gameAt(L.c, L.r); return g.shots + (g.anim ? 1 : 0); }), s0 = await shots();
+      const drag = async (y0, ...ys) => { await page.mouse.move(x, y0); await page.mouse.down(); const at = []; for (const q of ys){ await page.mouse.move(x, y0 + q, { steps: 4 }); await drawn(page, 200); at.push((await pg()).p); } await page.mouse.up(); await drawn(page, 200); at.push((await pg()).p); return at; };
+      await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE; D.setPower(D.gameAt(L.c, L.r), 40); }); await drawn(page, 200);
+      slow.push(await drag(y - 120, -86));                                    // (80 px up past the slop, begun high on the bar: 5 down from 40, not to the finger)
+      slow.push(await drag(y, 14, 6 + 24));                                   // (8 px a half, 24 px one and a half)
+      await holdMs(0); slow.push(await drag(y - 60, 3)); await holdMs(1e7);   // (a slow press that hardly moves)
+      await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE; D.setPower(D.gameAt(L.c, L.r), 58); }); await drawn(page, 200);
+      slow.push(await drag(y, 150, 134));                                     // (to the end and well past, then 16 px back)
+      slow.push(await shots() - s0); await page.evaluate(p => { const D = window.getFieldApp()._debug, L = D.LIVE; D.setPower(D.gameAt(L.c, L.r), p); }, p1.p); await drawn(page, 300); }
+    await holdMs(450);
     const comp = await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = D.gameAt(L.c, L.r), mine = D.POWER.v, t = g.nine.turn; g.nine.turn = 1; g.power = 13; D.ownPower(g); const a = g.power; g.nine.turn = 0; D.ownPower(g); const b = g.power; g.power = 9; g.lent = true; D.ownPower(g); const c = g.power; g.lent = false; D.ownPower(g); g.nine.turn = t; return [a === 13, b === mine, c === 9, g.power === mine, D.POWER.v === mine].join(); });
     await app('stackpool'); await drawn(page, 1000); const p2 = await pg();
-    const ok = p0.half === 31 && p0.p === 31 && Math.abs(p0.fill - 50) < 1 && !!bar && p1.p > 40 && p1.p === p1.v && p1.kept === String(p1.v) && p1.next === p1.v && Math.abs(p1.fill - (p1.v - 2) / 58 * 100) < 1 && comp === 'true,true,true,true,true' && p2.p === p1.v && p2.next === p1.v;
-    if (!ok) failures.push('[the power] ' + JSON.stringify({ p0, bar, p1, comp, p2 }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} the power is the player's: half the bar at first, a real press on the bar sets it (${p1.p}) for the next board and another game and keeps it, the computer's shot and a solution's leave it as it was`);
+    const ok = p0.half === 31 && p0.p === 31 && Math.abs(p0.fill - 50) < 1 && !!bar && p1.p > 40 && p1.p === p1.v && p1.kept === String(p1.v) && p1.next === p1.v && Math.abs(p1.fill - (p1.v - 2) / 58 * 100) < 1 && comp === 'true,true,true,true,true' && p2.p === p1.v && p2.next === p1.v && JSON.stringify(slow) === '[[35,35],[35.5,36.5,36.5],[36.5,36.5],[60,59,59],0]';
+    if (!ok) failures.push('[the power] ' + JSON.stringify({ p0, bar, p1, slow, comp, p2 }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} the power is the player's: half the bar at first, a real tap on the bar sets it (${p1.p}) for the next board and another game and keeps it, a drag moves it from where it is, half a unit to 8 px, and shoots nothing, the computer's shot and a solution's leave it as it was`);
     await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE; D.setPower(D.gameAt(L.c, L.r), D.POWER_0); });
   }
 
@@ -2365,9 +2378,9 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const gs = () => page.evaluate(() => { const A = window.getFieldApp(), D = A._debug, L = D.LIVE; if (!L) return null; const g = D.GAMES.get(L.c + '_' + L.r);
       return g ? { t: performance.now() / 1000, title: A.cellTitle(L.c, L.r), strokes: g.nine.strokes, anim: !!g.anim, over: g.nine.over, stars: g.nine.stars, at: g.balls[0] && g.balls[0].x, tiles: (A.statTiles(L.c, L.r) || []).map(s => s.glyph).join(' ') } : null; });
     const p0 = await onClock(page, gs, s => s && /stroke 1/.test(s.title), 30);
-    // (Dec 12: "the power bar should not launch the ball": a real press two thirds down the bar sets the power there and strikes nothing)
+    // (Dec 12: "the power bar should not launch the ball": a real tap two thirds down the bar sets the power there and strikes nothing)
     const bp = await page.evaluate(() => { const e = document.getElementById('tsPull'), r = e && e.getBoundingClientRect(); return r && e.style.display !== 'none' ? { x: r.left + r.width / 2, y: r.top + 0.6 * r.height } : null; });
-    let barSet = null; if (bp){ await page.mouse.click(bp.x, bp.y); await drawn(page, 300); barSet = await gs(); }
+    let barSet = null; if (bp){ await page.evaluate(() => window.getFieldApp()._debug.holdMs(1e7)); await page.mouse.click(bp.x, bp.y); await drawn(page, 300); barSet = await gs(); await page.evaluate(() => window.getFieldApp()._debug.holdMs(450)); }   // (a tap is a press shorter than the hold, Dec 25)
     const barOk = !!barSet && barSet.strokes === 0 && !barSet.anim && /power (3[5-9]|4[0-5])\b/.test(barSet.title);
     // (Dec 14: "add a first person view to the menu. pick a random ball", then "just watch the games", "follow the cue ball if possible": the menu's
     //  item makes the board you are on play itself, the camera on the white just above the cloth, the table taking no press; off again, yours)
@@ -2730,7 +2743,10 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
   }
 
   // (Dec 1: "Double click a labs board to show it alone wth full screen."): a real double click on the board you are on opens it alone over the
-  // whole page, drawn from its own pieces, its title over it; a drag turns it; a double click shuts it and the field is back
+  // whole page, drawn from its own pieces, its title over it; a drag turns it; its × shuts it and the field is back
+  // (Dec 25: "double click should not show text readout", "it says "drag from top", the browser's own notice, so the browser's full screen is never asked for by a double
+  // click; and "double click should not cancel full screen": another double click leaves it open, and the browser's full screen, on from the menu, stays on when it shuts)
+  await page.evaluate(() => { window.__fsAsked = 0; window.__fsOrig = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = function(...a){ window.__fsAsked++; return window.__fsOrig.apply(this, a); }; });
   for (const id of ['gaslab', 'gravity', 'charge']){
     current = id;
     await page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id);
@@ -2740,16 +2756,19 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const on = await page.evaluate(() => { const s = window.fieldSolo.state, el = document.getElementById('soloView'), r = el && el.getBoundingClientRect();
       return s && { pieces: s.kinds.reduce((a, [, n]) => a + n, 0), box: s.kinds.some(([k, n]) => k === 'zgBar' && n > 0), title: s.title.slice(0, 40), full: !!r && r.width >= innerWidth - 1 && r.height >= innerHeight - 1 }; });
     await page.mouse.move(400, 300); await page.mouse.down(); await page.mouse.move(520, 340, { steps: 5 }); await page.mouse.up(); await drawn(page, 400);
-    await page.mouse.dblclick(600, 420); await drawn(page, 800);
-    const off = await page.evaluate(() => !window.fieldSolo.state && !document.getElementById('soloView'));
-    const ok = p.ok && on && on.pieces > 10 && on.full && /lab — /.test(on.title) && off && on.box === (id === 'gaslab');   // (Gas lab keeps its box alone, the others not: Dec 1)
-    if (!ok) failures.push('[lab alone] ' + id + ' ' + JSON.stringify({ p, on, off }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${id}, a double click shows the board alone, full screen: ${on ? on.pieces + ' pieces' + (on.box ? ', in its box' : ', no box') + ', "' + on.title + '…"' : 'not opened'}; shut by a double click ${off}`);
+    const fs = id === 'charge' ? await page.evaluate(() => window.__fsOrig.call(document.documentElement).then(() => !!document.fullscreenElement, () => null)) : null; if (fs) await drawn(page, 600);
+    await page.mouse.dblclick(600, 420); await drawn(page, 800); const stays = await page.evaluate(() => !!window.fieldSolo.state);
+    if (id === 'gravity') await page.evaluate(() => history.back()); else await page.click('#soloView .solo-close'); await drawn(page, 800);
+    const off = await page.evaluate(() => !window.fieldSolo.state && !document.getElementById('soloView')), asked = await page.evaluate(() => window.__fsAsked);
+    const kept = fs ? await page.evaluate(() => { const on = !!document.fullscreenElement; return on ? document.exitFullscreen().then(() => true, () => true) : false; }) : fs; if (fs) await drawn(page, 800);
+    const ok = p.ok && on && on.pieces > 10 && on.full && /lab — /.test(on.title) && stays && off && asked === 0 && (id !== 'charge' || (fs === true && kept === true)) && on.box === (id === 'gaslab');   // (Gas lab keeps its box alone, the others not: Dec 1)
+    if (!ok) failures.push('[lab alone] ' + id + ' ' + JSON.stringify({ p, on, stays, off, asked, fs, kept }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${id}, a double click shows the board alone, full screen: ${on ? on.pieces + ' pieces' + (on.box ? ', in its box' : ', no box') + ', "' + on.title + '…"' : 'not opened'}; another leaves it open ${stays}; shut by ${id === 'gravity' ? 'Back' : 'its ×'} ${off}; the browser's full screen asked for ${asked} times`);
   }
 
   // (Dec 1: "Could we add double click to full screen to the games to?", "Playable focus"): a real double click on the board you are on shows it
   // alone and large, the page's controls away and no other board built; a real tap on it still reaches the game; a tap off it selects nothing;
-  // a double click on it again, or Escape, brings the field back
+  // a double click on it again leaves it so, both taps the game's; its ×, the browser's Back or Escape brings the field back (Dec 25, above)
   for (const id of ['checkers', 'minigolf', 'tetris']){
     current = id;
     await page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id);
@@ -2762,13 +2781,15 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const q = await page.evaluate(() => window.__aim(8, 4, 5));
     await page.mouse.click(q.x, q.y); await drawn(page, 900);
     await page.mouse.click(8, 8); await drawn(page, 600);
-    const taps = await page.evaluate(() => { const A = window.getFieldApp(); A.onCellTap = window.__tapOrig; return window.__taps; });
-    if (id === 'tetris'){ await page.keyboard.press('Escape'); } else { const r = await page.evaluate(() => window.__aim(8, 3, 3)); await page.mouse.dblclick(r.x, r.y); }
+    const taps = await page.evaluate(() => window.__taps); await page.evaluate(() => window.__settle());
+    const r = await page.evaluate(() => window.__aim(8, 3, 3)); await page.mouse.dblclick(r.x, r.y); await drawn(page, 1500);
+    const twice = await page.evaluate(() => { const A = window.getFieldApp(), n = window.__taps; A.onCellTap = window.__tapOrig; return { on: window.fieldFocus.on, n, shut: getComputedStyle(document.getElementById('focusShut')).display, asked: window.__fsAsked }; });
+    if (id === 'tetris') await page.keyboard.press('Escape'); else if (id === 'minigolf') await page.evaluate(() => history.back()); else await page.click('#focusShut');
     await drawn(page, 2000);
-    const off = await page.evaluate(() => ({ on: window.fieldFocus.on, menu: getComputedStyle(document.getElementById('menuBtn')).display, fabric: window.__fieldFabric ? window.__fieldFabric.visible : null }));
-    const ok = p.ok && on.on && on.menu === 'none' && on.fabric === false && taps >= 1 && !off.on && off.menu !== 'none' && off.fabric !== false;
-    if (!ok) failures.push('[focus] ' + id + ' ' + JSON.stringify({ p, on, taps, off }));
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${id}, a double click on the board you are on shows it full screen: ${on.on ? 'on' : 'off'}, the menu ${on.menu}; taps reaching the game ${taps}; ${id === 'tetris' ? 'Escape' : 'a double click'} back: ${off.on ? 'still on' : 'off'}`);
+    const off = await page.evaluate(() => ({ on: window.fieldFocus.on, shut: getComputedStyle(document.getElementById('focusShut')).display, menu: getComputedStyle(document.getElementById('menuBtn')).display, fabric: window.__fieldFabric ? window.__fieldFabric.visible : null }));
+    const ok = p.ok && on.on && on.menu === 'none' && on.fabric === false && taps >= 1 && twice.on && twice.n === taps + 2 && twice.shut !== 'none' && twice.asked === 0 && !off.on && off.shut === 'none' && off.menu !== 'none' && off.fabric !== false;
+    if (!ok) failures.push('[focus] ' + id + ' ' + JSON.stringify({ p, on, taps, twice, off }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${id}, a double click on the board you are on shows it full screen: ${on.on ? 'on' : 'off'}, the menu ${on.menu}; taps reaching the game ${taps}; another double click leaves it ${twice.on ? 'on' : 'OFF'}, both taps the game's (${twice.n - taps}); ${id === 'tetris' ? 'Escape' : id === 'minigolf' ? 'Back' : 'the ×'} back: ${off.on ? 'still on' : 'off'}`);
   }
 
   // (Dec 1: "remove the full screen icons from all games. every game should do handle double click the same by going to full screen."): Sudoku with

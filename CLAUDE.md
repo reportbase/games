@@ -92,8 +92,8 @@ a new game or a change keeps to them.
 - **Only the user moves the view.** No game flies to another board by itself. A single tap
   never selects another board; a double tap brings one in; a tap on the board you are on is
   the game's. A long press does nothing to the bottom row (Nov 22; Minesweeper keeps its flag): the dots open it, its × shuts it.
-  A double click on the board you are on shows it full screen and playable, alone (Dec 1, `focusOpen`, `docs/field.md`); a double click or
-  Escape goes back. Every game does the same; a game takes the double click for itself (`noDoubleTap`) only for a very good reason
+  A double click on the board you are on fills the page with it, playable, alone (Dec 1, `focusOpen`, `docs/field.md`); its ×, Escape or Back
+  goes back, never a double click, and it never asks for the browser's full screen, whose notice cannot be hidden (Dec 25). Every game does the same; a game takes the double click for itself (`noDoubleTap`) only for a very good reason
   (Dec 1: real-time play where two quick taps on one spot are two moves, as Simon, Whack-a-mole, Blockout, pinball, Pong; or an editor),
   never because its taps can come fast at the player's own pace. The labs show theirs in their own view (`soloOnDouble`). No full screen button.
 - **Games play with the row shut.** The row never opens by itself; what a gesture cannot do
