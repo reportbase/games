@@ -977,3 +977,17 @@ the frame the app gives null; the near plane goes back to 0.1. Picking (`raycast
 
 The full smoke test ("Run the full suite") found the buttons' names (`#ringName`, Dec 6, as draw's) set in 12px/16px, so a larger system text size did not carry
 them as it does all other text (Oct 24: "font size is way to small. its not respecting system font size."). .75rem/1rem now, the same at the usual size.
+
+### A double click opens full screen without the browser's notice, and does not close it (Dec 25)
+
+"double click should not show text readout", then "it says "drag from top" (Chrome's own notice on Android, "Drag from top and touch the back button to exit full screen", which no page can
+hide or change), then "double click should not cancel full screen". This takes the place of what the two notes of Dec 1 say of the browser's full screen and of a double click going back.
+- **The browser's full screen is not asked for** by a double click, on a board (`focusOpen`) or a lab's (`soloOpen`): the board fills the page, and the browser's own bars stay. The menu's
+  Full screen still asks for it, notice and all; a double click with it on brings no notice, and closing a board shown alone leaves it on (a lab's had ended it).
+- **In full screen a double click is two taps**, the game's, on a board in its place; on one panned or zoomed off it, it puts it back, as everywhere. `framedAsDefault` knows full screen's own
+  place (`FOCUS_FIT`). A hint doubled in chess is still played. In the labs' view it does nothing.
+- **The ways back**: an × where the menu's button was (`#focusShut`, the labs' own ring, theirs moved to the same place), since a phone has no Escape; Escape; and the browser's Back
+  (`aloneStep`: a step laid in the history as the view opens, taken by `popstate`), which had worked through the browser's full screen and would now have left the page. Shut
+  by the × or Escape, the step stays and is used by the next opening, so one Back after that does nothing seen.
+- **Checked** (part 5, the labs alone and the board full screen): the browser's full screen asked for 0 times, a second double click leaving it open with both taps the game's, shut by the ×,
+  Back and Escape; on the page before this it fails. By a probe with real touches at a phone's size in Bell pond, chess, Simon and 8-ball. Not tried on a phone.

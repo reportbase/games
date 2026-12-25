@@ -1029,9 +1029,11 @@
   #soloView { position: fixed; inset: 0; z-index: 4000; background: #0e1420; touch-action: none; }
   #soloView canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #soloView .solo-title { position: absolute; left: 16px; right: 72px; top: 14px; color: #e6e4ee; font: 500 0.875rem/1.35 var(--ui-sans, system-ui, sans-serif); text-shadow: 0 1px 3px rgba(0, 0, 0, .8); pointer-events: none; }
-  #soloView .solo-close { position: absolute; top: 10px; right: 12px; width: 44px; height: 44px; border-radius: 50%; box-sizing: border-box; background: rgba(18, 21, 28, .55);
+  #soloView .solo-close, #focusShut { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; border-radius: 50%; box-sizing: border-box; background: rgba(18, 21, 28, .55);
     border: 1.5px solid rgba(255, 255, 255, .7); box-shadow: 0 1px 4px rgba(0, 0, 0, .6); color: #fff; font-size: 1.25rem; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
-  #soloView .solo-close:hover { border-color: rgba(232, 200, 106, .95); }
+  #focusShut { position: fixed; z-index: 60; display: none; }   /* (the × of the board you are on, full screen, where the menu's button was: a double click no longer goes back, Dec 25) */
+  body.focus #focusShut { display: flex; }
+  #soloView .solo-close:hover, #focusShut:hover { border-color: rgba(232, 200, 106, .95); }
   /* (Nov 23: "The button in the lower left should toggle like the button in the upper right and have a toggle color.": one glyph whichever way it
      stands, and while the whole table is up the disc is draw's gold, as a pressed chip is) */
   /* (Nov 23, later: "Lowe's right button should be the same style as the upper right button.   The fill color is different": the gold disc was a
@@ -6344,39 +6346,47 @@ function zoomBoardToFit(){
 }
 /* THE BOARD YOU ARE ON, FULL SCREEN (Dec 1: "Could we add double click to full screen to the games to?", then, of three ways put, "Playable
    focus"). A double click on the board you are on (the field's own double: an app that takes the double itself, `onDoubleTap`, `noDoubleTap`,
-   keeps it, and the labs keep theirs, ONE BOARD, ALONE, FULL SCREEN) puts the page in the browser's full screen with that board alone: framed
+   keeps it, and the labs keep theirs, ONE BOARD, ALONE, FULL SCREEN) fills the page with that board alone: framed
    square, in the middle and as large as it fits (FOCUS_FIT, `liftRows` 0), the menu's button, the bottom row's dots, the rings and the side
    strips hidden (`body.focus`), and the other boards not built at all, nor the far field's picture of them (`buildInstances` skips every
    board but this one, the fabric is not shown), and a clear sheet with the board's shape cut out of it (`#focusCover`, worked out each frame
    from the board's corners on the screen, its top as well as its foot) taking the taps that land off the board, so no board unseen is
    selected. (The sheet was dark at first and hid them; drawn, they showed through the hole behind the far edge, where the back row's pieces
    stand, so they are not drawn instead.) The game is played as ever: its taps, drags and keys go to the field, and the play pad and the
-   tool bar stay. A double click on the board again, Escape, or leaving the browser's full screen brings the field back, the board framed as
-   before. This took the double click on the board you are on, which framed it square (still done, on the way in) and let its lock go when it
+   tool bar stay. The × where the menu's button was, Escape, or the browser's Back brings the field back, the board framed as before.
+   NOT THE BROWSER'S FULL SCREEN, AND NO DOUBLE CLICK BACK (Dec 25: "double click should not show text readout", which was the browser's own notice, "it says
+   "drag from top", and then "double click should not cancel full screen"): a page cannot put that notice away, so it no longer asks for the browser's
+   full screen; the menu's Full screen does, for whoever wants the browser's bars gone, and a double click leaves that as it is. A second double click had
+   gone back to the field: now, on the board in its place, two quick taps are two taps, the game's; on a board moved off it they put it back, as ever.
+   This took the double click on the board you are on, which framed it square (still done, on the way in) and let its lock go when it
    already was (the menu's Board lock does that). */
-const FOCUS = { on: false, fs: false };
+const FOCUS = { on: false };
 const FOCUS_FIT = 1.0;
 let _focusCover = null;
+/* THE BROWSER'S BACK SHUTS A BOARD SHOWN ALONE (Dec 25): it had done so by leaving the browser's full screen, and without that a phone's Back left the page, the
+   game with it. A step is laid in the history as the view opens (`aloneStep`, one for both views, used again if it is still there) and Back takes it. */
+function aloneStep(){ try { if (!(history.state && history.state.alone)) history.pushState({ alone: 1 }, ''); } catch {} }
+window.addEventListener('popstate', () => { if (SOLO.open) soloClose(); else focusClose(); });
 function focusOpen(){
   if (FOCUS.on || !target.shown) return;
   try { if (Math.abs(_offFwd()) > 1) target.yaw = fwdYaw(); } catch {}   // (forward, as the double click turns it first: the chip has no double)
-  FOCUS.on = true; FOCUS.fs = false; document.body.classList.add('focus');
+  FOCUS.on = true; document.body.classList.add('focus'); aloneStep();
   if (window.__fieldFabric) window.__fieldFabric.visible = false;   // (and the far field's picture of the boards past the tiles: none either)
   if (!_focusCover){ _focusCover = document.createElement('div'); _focusCover.id = 'focusCover';
     for (const ev of ['pointerdown', 'pointerup', 'click', 'dblclick', 'mousedown', 'mouseup', 'touchstart', 'touchend']) _focusCover.addEventListener(ev, e => { e.stopPropagation(); if (ev !== 'touchstart') e.preventDefault(); }, { passive: false });
     _focusCover.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
     document.body.appendChild(_focusCover); }
   _focusCover.style.display = 'block';
-  const el = document.documentElement;
-  try { if (!(document.fullscreenElement || document.webkitFullscreenElement)){ const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' }); FOCUS.fs = true; if (r && r.catch) r.catch(() => { FOCUS.fs = false; }); } } catch { FOCUS.fs = false; }
+  if (!document.getElementById('focusShut')){ const x = document.createElement('button'); x.id = 'focusShut'; x.type = 'button'; x.title = 'Back to the field'; x.setAttribute('aria-label', x.title); x.textContent = '×';
+    for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'dblclick']) x.addEventListener(ev, e => e.stopPropagation());
+    x.addEventListener('click', e => { e.stopPropagation(); x.blur(); focusClose(); }); document.body.appendChild(x); }
   zoomBoardToFit(); focusTick();
 }
 function focusClose(){
   if (!FOCUS.on) return;
   FOCUS.on = false; document.body.classList.remove('focus'); if (_focusCover) _focusCover.style.display = 'none';
   if (window.__fieldFabric) window.__fieldFabric.visible = true;
-  try { if (FOCUS.fs && (document.fullscreenElement || document.webkitFullscreenElement)) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch {}
-  FOCUS.fs = false; zoomBoardToFit();
+  zoomBoardToFit();
   try { window.fieldWake && window.fieldWake(); } catch {}
 }
 // the sheet's hole: the board's corners at its foot and a board's height above, each frame, the hull of those on the screen
@@ -6403,7 +6413,6 @@ function focusTick(){
   _focusCover.style.clipPath = `path(evenodd, "M0 0 H${W} V${H} H0 Z ${d} Z")`;
 }
 window.fieldFocus = { open: focusOpen, close: focusClose, get on(){ return FOCUS.on; } };
-document.addEventListener('fullscreenchange', () => { if (FOCUS.on && FOCUS.fs && !document.fullscreenElement) { FOCUS.fs = false; focusClose(); } });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && FOCUS.on && !SOLO.open){ e.preventDefault(); focusClose(); } }, true);
 window.addEventListener('resize', () => { if (FOCUS.on && target.shown) setTimeout(() => { if (FOCUS.on) zoomBoardToFit(); }, 60); });
 
@@ -16873,9 +16882,9 @@ function framedAsDefault(){
     if (!target.shown || target.active) return true;
     const off = _offFwd();
     if (Math.abs(off) > 1) return false;
-    if (birdFit !== FRAME_FIT) return false;
+    const _fit = FOCUS.on ? FOCUS_FIT : FRAME_FIT; if (birdFit !== _fit) return false;   // (full screen, its own place is the default one)
     let af = 1; const a = window.getFieldApp && window.getFieldApp(); if (a && a.frameFit > 0) af = a.frameFit;
-    const zoom = tabletopZoom() * FRAME_FIT * af;
+    const zoom = tabletopZoom() * _fit * af;
     const t1 = (gridSpacing() * BOARD_FILL * Math.max(0.3, Math.min(1.05, st.objSize))) / 8;
     const pitch = Math.max((window.LAB ? window.LAB.pitchMin : 35), Math.min(PITCH_MAX, st.pitch)) * Math.PI / 180;
     const back = THREE.MathUtils.lerp(0.75, CAM_H_MAX, zoom / 1000) / Math.tan(pitch);
@@ -17042,6 +17051,8 @@ function handleGroundTap(hit, ev){
       const _isDbl = tapIsDouble(hit, _tapAt);
       // (a quick click after the one that brought this board in is the same hand's, not a move: PICKED, Nov 21)
       if (_onFramedNow && _tapAt - _broughtAt < DOUBLE_TAP_MS){ _broughtAt = -1e9; return; }
+      // (full screen, a double click is no longer the way back, Dec 25: "double click should not cancel full screen". The board in its place, both taps are the game's)
+      if (!_noDbl && _isDbl && _onFramedNow && FOCUS.on && !autoMode && framedAsDefault()){ if (hintDoubleTapPlays(hit)) return; _noDbl = true; }
       // (a double tap is the field's only on the board you are on, Nov 21: on any other board each click is a click, the first selecting and the second bringing it in)
       if (!_noDbl && _isDbl && _onFramedNow){
         cancelSidePanelToggle();     // the first tap of this pair was not a toggle
@@ -17146,12 +17157,11 @@ function handleGroundTap(hit, ev){
         const _off = _offFwd();                                          // −180…180 from forward (the app's own: fwdYaw)
         if (Math.abs(_off) > 1) target.yaw = fwdYaw();
         // (Oct 31: a double tap on the board already framed, locked and square lets it go; else it frames the board and locks it there)
-        // (Dec 1: a double click on the board you are on shows it full screen, and again goes back: THE BOARD YOU ARE ON, FULL SCREEN; until then
+        // (Dec 1: a double click on the board you are on shows it full screen (and until Dec 25 again went back): THE BOARD YOU ARE ON, FULL SCREEN; until then
         //  it let a framed, square board's lock go, Oct 31, which the menu's Board lock does)
         //  …but a board moved off its place is first put back, as ever (framedAsDefault, Oct 28; the full smoke test's "double tap off default"
         //  caught it going full screen instead): the next double on it, square and in place, shows it full screen
-        if (onFramed && FOCUS.on){ focusClose(); return; }
-        const _toFocus = onFramed && framedAsDefault();
+        const _toFocus = onFramed && !FOCUS.on && framedAsDefault();
         if (!onFramed) gotoCell(gx, gz);
         if (_toFocus) focusOpen(); else zoomBoardToFit();
         target.active = true;
@@ -64310,10 +64320,10 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const tip = document.createElement('canvas'); tip.id = 'tsTip'; tip.width = tip.height = 184; tip.title = 'Where the tip meets the white: drag on it (dashed ring: the chalk\'s grip; gold tick: rolls at once)';
     tip.style.cssText = 'width:92px;height:92px;border-radius:50%;background:rgba(12,12,17,0.72);cursor:crosshair;touch-action:none';
     const label = document.createElement('div'); label.style.cssText = 'font:0.6875rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#d8d4c8;text-shadow:0 1px 2px #000;text-align:center;pointer-events:none';
-    const pull = document.createElement('div'); pull.id = 'tsPull'; pull.title = 'Pull down and let go to shoot: the farther, the harder';
+    const pull = document.createElement('div'); pull.id = 'tsPull'; pull.title = 'Power: drag to set it finely, tap to jump there';
     /* THE POWER BAR STANDS ON THE RIGHT (Nov 28: "For pool games, always show the power bar on the right.   Make it half the width."): on your shot it
-       is always there, 16px in from the right edge and centred top to bottom, 23px wide (was 46, and came by the finger after a hold); press it, pull
-       down as hard as the shot, let go to shoot (its own handlers, below). */
+       is always there, 16px in from the right edge and centred top to bottom, 23px wide (was 46, and came by the finger after a hold); how it is
+       worked is told at its own handlers, below. */
     // (Nov 28: "Remove the pull text.   Expand the pull bars hit zone": a clear border 16px all round takes the press, the bar drawn inside it as before)
     pull.style.cssText = 'position:fixed;right:0;top:50%;translate:0 -50%;z-index:30;display:none;box-sizing:content-box;width:23px;height:min(30vh,230px);border:16px solid transparent;background-clip:padding-box;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.18);border-radius:28px;background-color:rgba(12,12,17,0.6);overflow:hidden;cursor:ns-resize;touch-action:none';
     const fill = document.createElement('div'); fill.style.cssText = 'position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(#d4a05233,#d4a052cc)';
@@ -64355,19 +64365,29 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     tip.addEventListener('pointerdown', e => { tipDrag = true; try { tip.setPointerCapture(e.pointerId); } catch {} tipAt(e); e.preventDefault(); });
     tip.addEventListener('pointermove', e => { if (tipDrag) tipAt(e); });
     tip.addEventListener('pointerup', () => { tipDrag = false; }); tip.addEventListener('pointercancel', () => { tipDrag = false; });
-    const pullTo = e => { const P = CTL.pulling, g = CTL.g; if (!P || !g) return; const r = pull.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientY - P.y0) / (r.height * 0.9)));
-      P.f = f; fill.style.height = (f * 100) + '%'; myPower(g, 2 + 58 * f); try { window.fieldWake && window.fieldWake(); } catch {} };
+    const pullTo = p => { const P = CTL.pulling, g = CTL.g; if (!P || !g) return; P.p = Math.max(2, Math.min(60, p));
+      fill.style.height = ((P.p - 2) / 58 * 100) + '%'; myPower(g, P.p); try { window.fieldWake && window.fieldWake(); } catch {} };
     /* THE BAR SETS THE POWER, IT DOES NOT STRIKE (Dec 12, of pool golf: "the power bar should not launch the ball", then "change all boards"): on
-       every pool table a press puts the power where the finger is on the bar, from its top, a drag moves it, and letting go keeps it
-       (remembered as the pull was); the shot is a tap on the table or the white, the row's Shoot (pool golf's ⛳) or Space, at that power. Since
-       Nov 28 a pull down and let go had shot. The bar shows the game's power while it is not held, the row's − and + too. */
-    pull.addEventListener('pointerdown', e => { const g = CTL.g; if (!g || g.anim) return; CTL.pulling = { y0: pull.getBoundingClientRect().top, was: g.power, f: 0 }; try { pull.setPointerCapture(e.pointerId); } catch {} try { ARCADE.audio(); } catch {} pullTo(e); e.preventDefault(); });
-    pull.addEventListener('pointermove', e => { if (CTL.pulling) pullTo(e); });
+       every pool table the bar sets the power and letting go keeps it; the shot is a tap on the table or the white, the row's Shoot (pool golf's ⛳)
+       or Space, at that power. Since Nov 28 a pull down and let go had shot. The bar shows the game's power while it is not held, the row's − and + too.
+       A DRAG MOVES IT SLOWLY (Dec 25: "the power bar is not  sensitive enough, it should move slowly so player can be precise"): from the power as it is,
+       wherever on the bar the finger came down, `BAR_UNIT` a pixel: half a unit, the least there is, is 8 px of the finger on any screen, and the bar's end
+       moves a quarter as far as the finger does. Until then the power went to the finger at once and kept to it, a quarter of a unit a pixel, so a press to
+       change it a little threw away what was set. A quick tap still puts it where the finger is, for a big change; a press slower than a tap that hardly
+       moves changes nothing, for that is a small drag. */
+    const BAR_UNIT = 1 / 16, BAR_SLOP = 6;   // (`BAR_SLOP`: the pixels that tell a drag from a tap, not counted in the drag)
+    pull.addEventListener('pointerdown', e => { const g = CTL.g; if (!g || g.anim) return; CTL.pulling = { y: e.clientY, t: e.timeStamp, was: g.power, p: g.power, moved: false }; try { pull.setPointerCapture(e.pointerId); } catch {} try { ARCADE.audio(); } catch {} e.preventDefault(); });
+    pull.addEventListener('pointermove', e => { const P = CTL.pulling; if (!P) return;
+      if (!P.moved){ if (Math.abs(e.clientY - P.y) < BAR_SLOP) return; P.moved = true; P.y += Math.sign(e.clientY - P.y) * BAR_SLOP; }
+      const dy = e.clientY - P.y; P.y = e.clientY; if (dy) pullTo(P.p + dy * BAR_UNIT); });   // (a step at a time, so that past an end the way back answers at once)
     const pullEnd = go => { const P = CTL.pulling, g = CTL.g; if (!P) return; CTL.pulling = null;
-      if (g && !go) myPower(g, P.was);   // (let go, it is kept and not struck; a press taken away puts it back)
+      if (g && !go && P.moved) myPower(g, P.was);   // (let go, it is kept and not struck; a press taken away puts it back)
       if (g) fill.style.height = ((g.power - 2) / 58 * 100) + '%'; touch(); };
     fill.style.height = ((POWER.v - 2) / 58 * 100) + '%';
-    pull.addEventListener('pointerup', () => pullEnd(true)); pull.addEventListener('pointercancel', () => pullEnd(false));
+    pull.addEventListener('pointerup', e => { const P = CTL.pulling;
+      if (P && !P.moved && e.timeStamp - P.t < HOLD_MS) pullTo(2 + 58 * (e.clientY - pull.getBoundingClientRect().top - pull.clientTop) / pull.clientHeight);
+      pullEnd(true); });
+    pull.addEventListener('pointercancel', () => pullEnd(false));
     return el;
   }
   function ctlDraw(g){
@@ -73419,11 +73439,11 @@ function _emitInto(rec, it, cx, cz, bWX, bWZ, flatW){
 
 /* ONE BOARD, ALONE, FULL SCREEN (Dec 1: "Double click a labs board to show it alone wth full screen."). An app with `soloOnDouble` (Gas lab,
    Gravity lab, Charge lab) has a double click on a board (the board you are on, or a board brought in by the double) open it by itself over
-   the whole screen (the browser's full screen too, where it is allowed): its own view, drawn from the same pieces the field draws it with
+   the whole page (not the browser's full screen since Dec 25: THE BOARD YOU ARE ON, FULL SCREEN, says why): its own view, drawn from the same pieces the field draws it with
    (`cellItems` at the screen's size, so nothing on it is merged; `itemGeometries`, lit as the field lights them), the board's title over it.
    It keeps playing as the board brought in, since that is what it is on the field behind. A drag turns the view about the board, the wheel or
-   two fingers bring it nearer or farther, and a double click, Escape (which also leaves the browser's full screen) or the × shuts it, the field
-   as it was. */
+   two fingers bring it nearer or farther, and the ×, Escape or the browser's Back shuts it, the field as it was; a double click does not
+   (Dec 25: "double click should not cancel full screen"). */
 const SOLO = { open: null };
 function soloOpen(app, c, r){
   if (SOLO.open) return;
@@ -73480,9 +73500,9 @@ function soloOpen(app, c, r){
     R2.render(scene2, cam);
   };
   // turning and nearer: one pointer turns the view about the board, two (or the wheel) bring it nearer or farther
-  const ptrs = new Map(); let pinch = 0, lastTap = 0;
+  const ptrs = new Map(); let pinch = 0;
   root.addEventListener('pointerdown', e => { if (e.target === close) return; root.setPointerCapture && root.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinch = 0;
-    const t = e.timeStamp || performance.now(); if (ptrs.size === 1 && t - lastTap < DOUBLE_TAP_MS){ soloClose(); return; } if (ptrs.size === 1) lastTap = t; e.preventDefault(); e.stopPropagation(); });
+    e.preventDefault(); e.stopPropagation(); });
   root.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if (!p) return; e.preventDefault(); e.stopPropagation();
     if (ptrs.size === 1){ view.yaw -= (e.clientX - p.x) * 0.008; view.pitch = Math.max(-0.2, Math.min(1.5, view.pitch + (e.clientY - p.y) * 0.006)); }
     p.x = e.clientX; p.y = e.clientY;
@@ -73494,16 +73514,12 @@ function soloOpen(app, c, r){
   close.addEventListener('click', e => { e.stopPropagation(); soloClose(); });
   S.onKey = e => { if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); soloClose(); } else if (/^(w|a|s|d|q|e|r|f|arrow\w+| )$/i.test(e.key || '')) e.stopPropagation(); };
   window.addEventListener('keydown', S.onKey, true);
-  // (the browser's full screen: asked for once; leaving it, Escape's first press in most browsers, shuts the view as well)
-  S.onFs = () => { if (!document.fullscreenElement && S.wasFs) soloClose(); if (document.fullscreenElement) S.wasFs = true; };
-  document.addEventListener('fullscreenchange', S.onFs);
-  try { const pr = root.requestFullscreen && root.requestFullscreen(); if (pr && pr.catch) pr.catch(() => {}); } catch {}
+  aloneStep();
   frame();
 }
 function soloClose(){
   const S = SOLO.open; if (!S) return; SOLO.open = null;
-  cancelAnimationFrame(S.raf); window.removeEventListener('keydown', S.onKey, true); document.removeEventListener('fullscreenchange', S.onFs);
-  try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch {}
+  cancelAnimationFrame(S.raf); window.removeEventListener('keydown', S.onKey, true);
   for (const rec of S.meshes.values()){ rec.mesh.geometry.dispose(); rec.mesh.material.dispose(); }
   try { S.R2.dispose(); S.R2.forceContextLoss && S.R2.forceContextLoss(); } catch {}
   S.root.remove();

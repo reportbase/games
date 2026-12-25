@@ -3224,3 +3224,16 @@ run. It uses no pool engine. The game's own comment, over the app, says how it g
 - **Checked** (part 7, "bellpond"): what the check's own comment lists; with the circles too wide, the double click's pebble kept, or the idle boards never throwing (they did not, for a
   while: a comment put in mid-line had shut off their start), it fails. Looked at in a headless browser at a desk's size and a phone's. Not played on a phone; its sounds (a plop, a note for
   each bell, the duck) not listened to.
+
+### The power bar moves slowly (Dec 25)
+
+"the power bar is not  sensitive enough, it should move slowly so player can be precise". The one bar of every pool game (`#tsPull`, its handlers in `ctlEnsure`). Until now the power
+went to where the finger was and kept to it (Dec 12), the whole 58 in 236 px: a quarter of a unit a pixel, and touching the bar to change the power a little threw away what was set.
+- **A drag** moves the power from where it is, wherever on the bar the finger came down, `BAR_UNIT` (1/16) a pixel: half a unit, the least there is, to 8 px of the finger, on any screen. The
+  bar's end moves a quarter as far as the finger, which may leave the bar. Past an end the way back answers at once.
+- **A quick tap** still puts the power where the finger is, for a big change: half the bar to full by a drag is some 460 px. It now goes to the finger exactly (it was up to 14 px off).
+- **A press slower than a tap (`HOLD_MS`) that moves under `BAR_SLOP` (6 px)** changes nothing: it is a small drag, not a tap. A check that taps the bar sets `_debug.holdMs` high first, the
+  renderer there being slow.
+- The row's − and + (1) and the up and down keys (0.5) are as they were, and nothing on the bar shoots.
+- **Checked** (part 5, "the power is the player's"): real drags and a tap; on the page before this it fails. By a probe with real touches at a phone's size, upright and on its side: 70 px
+  moved the power 4 (it was some 17), the view and the aim still. Not tried on a phone: whether a quarter is slow enough, or too slow, is for the hand to say.
