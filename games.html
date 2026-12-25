@@ -19340,8 +19340,23 @@ const BOARD_KIT = (() => {
     }
     return { BOARDS, JOBS, WK, pkey, boardOf };
   }
+  /* PICTURES FOR THE BOARDS ON THE SCREEN (Dec 25, for Rubber band; Bell pond, Rill and Burning glass each carried these lines): for a game whose boards wear a picture that changes, a mesh and a canvas a board. There are so many
+     large ones (`many.f`) and small ones (`many.c`), made by `make(kind, t)` as they are first needed; a board `fine` px across or more takes a large one, one under `still` none, and gives it up when it has not been asked for in a
+     second and a half. With no large one to spare a board wears a small one: before, it wore none, and with more than sixteen large boards in view the rest held still. The board being played takes one from the board
+     longest not asked for. `kinds(geo)` is their kinds of piece, `names.f` or `names.c` and a number. A picture given to another board has its `w` cleared, so it is painted before it is seen. */
+  function slots(names, many, make, { fine = 200, still = 56 } = {}){
+    const SLOTS = { f: [], c: [] };
+    function take(key, t, live){
+      const now = performance.now(), L = SLOTS[t]; let S = null; for (const x of L) if (x.key === key){ S = x; break; }
+      if (!S){ S = L.find(x => now - x.at > 1500) || null; if (!S && L.length < many[t]) L.push(S = make(names[t] + L.length, t)); if (!S && live) S = L.reduce((a, b) => b.at < a.at ? b : a); if (!S) return null; S.key = key; S.w = null; }
+      S.at = now; return S;
+    }
+    const slotFor = (key, px, live) => px < still ? null : px >= fine && take(key, 'f', live) || take(key, 'c', live);
+    const kinds = geo => { const G = {}; for (const t of ['f', 'c']) for (let i = 0; i < many[t]; i++) G[names[t] + i] = T => geo(T, SLOTS[t][i]); return G; };
+    return { SLOTS, slotFor, kinds };
+  }
   return { SHIFT, gs, boardIdx, cellOfIdx, ringOf, ringLevel, levelAt, rng, nextBoard, best, budget, say,
-           gkey, gameAt, liveGame, clamp, now, yawOf, hash, LV_COL, stars, phase, loopT, frameAt, painted, flat, type, maker };
+           gkey, gameAt, liveGame, clamp, now, yawOf, hash, LV_COL, stars, phase, loopT, frameAt, painted, flat, type, maker, slots };
 })();
 /* ═══ DOT_FONT — the page's two dot fonts, once (Oct 27: "do the dot font next", after the board kit). A 5 × 7 (each glyph seven
    rows of five bits, the top bit the left dot: the capitals, the digits, a few signs and ♥ ★), which pinball's dot-matrix panel
@@ -69267,7 +69282,7 @@ const BELL_APP = (() => {
      its picture's number. A board under
      STILL_PX holds still (the field's own rule is 50 px), as does one more than there are pictures for, and wears its shape's calm water (`bpS`). A change of the picture alone is no
      change the field can see, so the square's colour goes between two whites a shade apart each time it is painted (`flip`). */
-  const SHALLOW = [112, 178, 172], DEEP = [30, 98, 126], BASE = [], SLOTS = { f: [], c: [] }, SLOT_N = { f: 24, c: 240 }, SIZE = { f: N, c: N / 2 };
+  const SHALLOW = [112, 178, 172], DEEP = [30, 98, 126], BASE = [], SIZE = { f: N, c: N / 2 };
   function baseOf(shape){
     if (BASE[shape]) return BASE[shape];
     const o = new Float32Array(NN * 3), d = C.depthOf(shape); for (let q = 0; q < NN; q++){ const e = clamp(d[q] / 0.2, 0, 1), f = 1 - (1 - e) * (1 - e); for (let k = 0; k < 3; k++) o[q * 3 + k] = SHALLOW[k] + (DEEP[k] - SHALLOW[k]) * f; }
@@ -69292,11 +69307,7 @@ const BELL_APP = (() => {
     if (S.tex) S.tex.needsUpdate = true; S.flip = !S.flip; return most;
   }
   const slotNew = (kind, n) => { const data = new Uint8ClampedArray(n * n * 4).fill(255); return { kind, n, data, tex: null, key: null, at: -1e9, s: -1, flip: false }; };
-  function slotFor(key, t){
-    const now = performance.now(), L = SLOTS[t]; let S = null; for (const x of L){ if (x.key === key){ S = x; break; } }
-    if (!S){ S = L.find(x => now - x.at > 1500) || null; if (!S && L.length < SLOT_N[t]) L.push(S = slotNew((t === 'f' ? 'bpW' : 'bpw') + L.length, SIZE[t])); if (!S) return null; S.key = key; S.s = -1; }
-    S.at = now; return S;
-  }
+  const { SLOTS, slotFor, kinds } = BOARD_KIT.slots({ f: 'bpW', c: 'bpw' }, { f: 28, c: 240 }, (kind, t) => slotNew(kind, SIZE[t]), { fine: FINE_PX, still: STILL_PX });
   const STILL = SHAPES.map((_, i) => slotNew('bpS' + i, N / 2));
   // (the water's square: the picture's first row at the board's far edge, as u and v run)
   function waterGeo(T, S){
@@ -69384,8 +69395,7 @@ const BELL_APP = (() => {
     ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')),
   };
   for (let i = 0; i < SHAPES.length; i++){ GEOS['bpBank' + i] = T => bankGeo(T, i); GEOS['bpS' + i] = T => waterGeo(T, STILL[i]); }
-  for (let i = 0; i < SLOT_N.f; i++) GEOS['bpW' + i] = T => waterGeo(T, SLOTS.f[i]);
-  for (let i = 0; i < SLOT_N.c; i++) GEOS['bpw' + i] = T => waterGeo(T, SLOTS.c[i]);
+  Object.assign(GEOS, kinds(waterGeo));
 
   const GREEN = 0x6d9a52;
   const app = {
@@ -69402,7 +69412,7 @@ const BELL_APP = (() => {
     cellItems(c, r, bp){
       const key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), X = pondOf(idx, lv, bp, live), sp = LV[lv - 1].speed;
       const still = { kind: 'bpS' + shapeAt(idx, lv), scale: 1, color: 0xffffff }; if (!X) return [still, { kind: 'bpBank' + shapeAt(idx, lv), scale: 1, color: LAND }];
-      const mine = g && (live || (g.W && g.W.drops.length)), S = bp >= STILL_PX ? slotFor(key, bp >= FINE_PX ? 'f' : 'c') : null; let w = null;
+      const mine = g && (live || (g.W && g.W.drops.length)), S = slotFor(key, bp, live); let w = null;
       // (a board without a picture of its own does not run: with more boards on the screen than are kept, each was made again every time it was asked for)
       if (mine){ if (!g.W) g.W = pondNow(X); w = g.W; if (live) stepGame(g); else g.last = 0; } else if (S){ w = idleOf(X, pkey(idx, lv)); if (w) stepIdle(w); }
       if (!S || !w) return piecesOf(X, w, mine ? g : null, still, sp);
@@ -69695,17 +69705,13 @@ const RILL_APP = (() => {
   /* ─── THE HILL AS A SHAPE AND A PICTURE ─── a board on the screen holds one of the `SLOTS`: a mesh whose points stand at the heights of its ground (and at the water where it stands), wearing a picture of
      grass, earth, contour lines and the running water. The lines are for judging slopes: water crosses them square. A board under STILL_PX, or one more than there are slots, wears its
      hill as it began (`rlS`). A change of a shape or a picture is no change the field can see, so the piece's colour goes between two whites a shade apart each time (`flip`). */
-  const SLOTS = { f: [], c: [] }, SLOT_N = { f: 16, c: 220 }, PX = { f: 288, c: 72 }, MESH = { f: 64, c: 32 }, LINES = 0.0125, EARTH = [146, 104, 66];
+  const PX = { f: 288, c: 72 }, MESH = { f: 64, c: 32 }, LINES = 0.0125, EARTH = [146, 104, 66];
   function slotNew(kind, t){
     const n = PX[t], m = MESH[t], bar = 4, cv = document.createElement('canvas'); cv.width = n; cv.height = n + bar; const ctx = cv.getContext('2d', { willReadFrequently: true });
     const img = ctx.createImageData(n, n + bar), D = img.data; for (let o = n * n * 4; o < D.length; o += 4){ D[o] = 122; D[o + 1] = 88; D[o + 2] = 58; D[o + 3] = 255; }
     return { kind, t, n, m, bar, cv, ctx, img, wet: null, pos: new Float32Array(((m + 1) * (m + 1) + 8 * (m + 1)) * 3), geo: null, tex: null, key: null, at: -1e9, w: null, ver: -1, k: -1, flat: '', flip: false, last: 0, sh: new Float32Array(NN), gr: new Float32Array(NN), hh: new Float32Array(NN) };
   }
-  function slotFor(key, t){
-    const now = performance.now(), L = SLOTS[t]; let S = null; for (const x of L) if (x.key === key){ S = x; break; }
-    if (!S){ S = L.find(x => now - x.at > 1500) || null; if (!S && L.length < SLOT_N[t]) L.push(S = slotNew((t === 'f' ? 'rlF' : 'rlC') + L.length, t)); if (!S) return null; S.key = key; S.w = null; }
-    S.at = now; return S;
-  }
+  const { SLOTS, slotFor, kinds } = BOARD_KIT.slots({ f: 'rlF', c: 'rlC' }, { f: 28, c: 220 }, slotNew, { fine: FINE_PX, still: STILL_PX });
   const lerpAt = (A, x, y) => { x = clamp(x, 0, N - 1.001); y = clamp(y, 0, N - 1.001); const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, q = j * N + i; return (A[q] * (1 - a) + A[q + 1] * a) * (1 - b) + (A[q + N] * (1 - a) + A[q + N + 1] * a) * b; };
   const heightAt = (h, u, v) => lerpAt(h, u * N - 0.5, v * N - 0.5);
   const GRAIN = (() => { let g = null; return () => { if (g) return g; const R = BOARD_KIT.rng(7); g = new Float32Array(4096); for (let i = 0; i < 4096; i++) g[i] = (R() - 0.5) * 9; return g; }; })();
@@ -69834,8 +69840,7 @@ const RILL_APP = (() => {
     ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')),
   };
   const STILL = []; for (let i = 0; i < C.HILLS; i++) GEOS['rlS' + i] = T => hillGeo(T, STILL[i] = slotNew('rlS' + i, 'c'));
-  for (let i = 0; i < SLOT_N.f; i++) GEOS['rlF' + i] = T => hillGeo(T, SLOTS.f[i]);
-  for (let i = 0; i < SLOT_N.c; i++) GEOS['rlC' + i] = T => hillGeo(T, SLOTS.c[i]);
+  Object.assign(GEOS, kinds(hillGeo));
 
   const GREEN = 0x6f9f52, PAINT = BOARD_KIT.budget(4, 40);
   const app = {
@@ -69853,7 +69858,7 @@ const RILL_APP = (() => {
     cellItems(c, r, bp){
       const key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), X = boardOf(idx, lv, bp, live), now = clock();
       const still = { kind: 'rlS' + hillAt(idx, lv), scale: 1, color: 0xffffff }; if (!X) return [still];
-      const mine = g && (live || (g.W && g.W.n)), S = bp >= STILL_PX ? slotFor(key, bp >= FINE_PX ? 'f' : 'c') : null; let w = null;
+      const mine = g && (live || (g.W && g.W.n)), S = slotFor(key, bp, live); let w = null;
       if (mine){ if (!g.W) g.W = worldOf(X); w = g.W; } else if (S){ const o = idleOf(X, pkey(idx, lv)); if (o){ stepIdle(o, now); w = o.w; } }
       if (!S || !w) return piecesOf(X, w, mine ? g : null, now, still);
       // the one you play is drawn every frame it is asked for; another while its water is on the move, ten times a second, in the boards' share of time, and its running water only if it is large
@@ -70037,7 +70042,7 @@ const GLASS_APP = (() => {
 
   /* ─── THE FLOOR AND THE MIRROR ─── a board on the screen holds one of the `SLOTS`: a mesh, the floor and the mirror standing on it (whose points move as it bends), wearing a picture of the floor with the light on it. A board under
      STILL_PX, or one more than there are slots, wears the flat mirror's (`bgS`). A change of a shape or a picture is no change the field can see, so the piece's colour goes between two whites a shade apart (`flip`, Bell pond's). */
-  const SLOTS = { f: [], c: [] }, SLOT_N = { f: 16, c: 220 }, PX = { f: 320, c: 72 }, SUB = { f: 14, c: 5 }, BAR = 8, TALL = 0.05, THICK = 0.016, PER = 10;
+  const PX = { f: 320, c: 72 }, SUB = { f: 14, c: 5 }, BAR = 8, TALL = 0.05, THICK = 0.016, PER = 10;
   // the floor by itself, once a size: dark tiles, the lamp's pool of light at the far side
   const BASE = {}; function baseOf(n){
     if (BASE[n]) return BASE[n]; const B = new Float32Array(n * n * 3), G = BOARD_KIT.rng(23), tile = Array.from({ length: 64 }, () => 0.86 + 0.28 * G()), grain = Array.from({ length: 997 }, () => (G() - 0.5) * 3);
@@ -70051,11 +70056,7 @@ const GLASS_APP = (() => {
     for (let y = 0; y < BAR; y++) for (let x = 0; x < n; x++){ const s = 0.5 + 0.5 * Math.sin(x / n * 40) * Math.sin(x / n * 13 + 1), o = ((n + y) * n + x) * 4, c = y < 2 ? [150 + 90 * s, 175 + 70 * s, 205 + 45 * s] : y < 4 ? [225 + 30 * s, 236 + 19 * s, 250] : y < 6 ? [150, 104, 62] : [92, 62, 38]; D[o] = c[0]; D[o + 1] = c[1]; D[o + 2] = c[2]; D[o + 3] = 255; }
     return { kind, t, n, cv, ctx, img, sum: new Float32Array(n * n), pos: null, geo: null, tex: null, key: null, at: -1e9, w: null, ver: -1, flip: false, last: 0 };
   }
-  function slotFor(key, t){
-    const now = performance.now(), L = SLOTS[t]; let S = null; for (const x of L) if (x.key === key){ S = x; break; }
-    if (!S){ S = L.find(x => now - x.at > 1500) || null; if (!S && L.length < SLOT_N[t]) L.push(S = slotNew((t === 'f' ? 'bgF' : 'bgC') + L.length, t)); if (!S) return null; S.key = key; S.w = null; }
-    S.at = now; return S;
-  }
+  const { SLOTS, slotFor, kinds } = BOARD_KIT.slots({ f: 'bgF', c: 'bgC' }, { f: 28, c: 220 }, slotNew, { fine: FINE_PX, still: STILL_PX });
   // the mirror's height off its edge at x, bent by `a` (the core's own curve)
   function mirrorAt(a, x){ const h = (X1 - X0) / (a.length - 1), s = clamp((x - X0) / h, 0, a.length - 1 - 1e-6), j = Math.floor(s), t = s - j, e = 1 - t, at = i => a[i] || 0; return MV + (x - 0.5) ** 2 / (4 * (LAMP - MV)) + C.STEP / 6 * (e * e * e * at(j - 1) + (3 * t * t * t - 6 * t * t + 4) * at(j) + (-3 * t * t * t + 3 * t * t + 3 * t + 1) * at(j + 1) + t * t * t * at(j + 2)); }
   /* THE LIGHT ON THE FLOOR: the strip between each two neighbouring rays is laid down row by row, its share of the lamp's light spread over its width there, so where strips narrow or cross it is brighter, as light is. */
@@ -70132,8 +70133,7 @@ const GLASS_APP = (() => {
     bgBead: T => at(new T.SphereGeometry(0.5, 14, 8), 0, 0.4, 0),
     ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')),
   };
-  for (let i = 0; i < SLOT_N.f; i++) GEOS['bgF' + i] = T => roomGeo(T, SLOTS.f[i]);
-  for (let i = 0; i < SLOT_N.c; i++) GEOS['bgC' + i] = T => roomGeo(T, SLOTS.c[i]);
+  Object.assign(GEOS, kinds(roomGeo));
 
   const FLOOR = 0x2b354b, PAINT = BOARD_KIT.budget(4, 40);
   const app = {
@@ -70150,7 +70150,7 @@ const GLASS_APP = (() => {
     cellGrid(){ return { n: 1, colors: [FLOOR] }; },
     cellItems(c, r, bp){
       const key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), X = boardOf(idx, lv, bp, live), now = clock(), still = { kind: 'bgS', scale: 1, color: 0xffffff };
-      if (!X) return piecesOf(null, null, null, now, still); const mine = g && (live || (g.W && bentOf(g.W) > 0)), S = bp >= STILL_PX ? slotFor(key, bp >= FINE_PX ? 'f' : 'c') : null; let w = null;
+      if (!X) return piecesOf(null, null, null, now, still); const mine = g && (live || (g.W && bentOf(g.W) > 0)), S = slotFor(key, bp, live); let w = null;
       if (mine){ if (!g.W) g.W = worldOf(X); w = g.W; if (live) follow(); w.moved = ease(w, now) || w.moved; } else if (S){ const o = idleOf(X, pkey(idx, lv)); if (o){ stepIdle(o, now); w = o.w; } }
       if (!S || !w) return piecesOf(X, w, mine ? g : null, now, still);
       // drawn again only when it has changed: the one you play at once, another ten times a second at most in the boards' share of time
@@ -70188,6 +70188,298 @@ const GLASS_APP = (() => {
     _debug: { C, CORE, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, LV, boardOf, worldOf, count, bentOf, wonBy, setHandle, letGo, handleAt, handleU, slideV, pullBack, mirrorAt, fromScreen, piecesOf, render, paintLight, slotNew, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey,
               consts: { PULL, GRIP, GRACE, SLIDE, REST }, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get HOLD(){ return HOLD; }, fly: (c, r) => gotoCell(c, r) },
   };
+  return app;
+})();
+/* ═══ RUBBER BAND (Dec 25: "Suggest new game", and to the one put forward, "Build Rubber band") ══════════════════════════════════════════════════════
+   A bed of earth a board, pegs standing in it, and a rubber band round the outermost. Pull the band anywhere and put it on another peg, or off a peg and let it snap back. What it goes round is lawn: get every
+   flower inside and every thistle out, with the band on as few pegs as you can.
+   - THE BAND IS TIGHT, so its shape is only the ring of pegs it bends at (`CORE`): straight from one to the next, resting on any it cannot get by. A hand lifts it over what is in the way; let go, it catches on the
+     pegs it meets (`lift`). It never crosses itself and is on no peg twice: a move that would make it is refused, the band grey while it is held so, and it goes back.
+   - IN OR OUT is what is seen, and a flower or a thistle under the band is neither, until the band is moved clear of it.
+   - EVERY RING CAN BE HELD, so the par is proved by looking at every ring there is (`fewest`). A board's answer is also come to from the first ring by the game's own moves (`way`), and a board no one plays shows them.
+   - BOARDS ARE CHOSEN: on one strewn at random a hand that does whatever helps most, one thing at a time, finds the answer about seven times in ten. Past level 1 a board is one where such hands miss it (`hand`).
+   - NOTHING IS LOST: no clock, no count of moves. Every flower in and every thistle out wins the round, on however many pegs; pull on from there to do it on fewer. */
+const BAND_APP = (() => {
+  /* ─── THE PEGS, THE BAND AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. Lengths are board widths.
+     A band is the ring of pegs it bends at, in order: three or more, none twice, and it never crosses itself. */
+  const CORE = rngOf => {
+    const PEG = 0.032, CLEAR = 0.046, U0 = 0.07, U1 = 0.93, V0 = 0.1, V1 = 0.89;   // how near a peg stops a band going straight by it, and how near a flower or thistle is under it; the pegs' part of the board
+    // by level: pegs, flowers, thistles, the fewest pegs a board's answer may take and the most, and how many trial hands must miss it
+    const LV = [{ n: 9, f: 3, t: 1, lo: 3, hi: 5, hands: 0 }, { n: 10, f: 3, t: 2, lo: 4, hi: 6, hands: 2 }, { n: 13, f: 4, t: 3, lo: 5, hi: 7, hands: 4 }, { n: 15, f: 4, t: 4, lo: 5, hi: 8, hands: 5 }, { n: 17, f: 5, t: 5, lo: 6, hi: 9, hands: 5 }];
+    const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    // how far p is from the stretch a–b, if it is beside it and not past an end; else 9
+    function beside(a, b, p){ const x = b[0] - a[0], y = b[1] - a[1], l = x * x + y * y, k = ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / l; return k > 0 && k < 1 ? Math.abs(cross(a, b, p)) / Math.sqrt(l) : 9; }
+    /* WHAT EACH STRETCH DOES, worked out once a board for every two pegs: `via` the pegs it cannot get straight by and so rests on, in order (null where that comes to nothing sensible); `over` the things it lies on, as bits;
+       `odd` the things whose line to the left it crosses, so that the things inside a ring are its stretches' `odd` together, by exclusive or. */
+    function ready(X){
+      const P = X.pegs, T = [...X.flowers, ...X.thistles], N = P.length, via = [], over = new Int32Array(N * N), odd = new Int32Array(N * N);
+      const way = (a, b, deep) => { const L = []; for (let c = 0; c < N; c++) if (c !== a && c !== b && beside(P[a], P[b], P[c]) < PEG) L.push(c); if (!L.length) return []; if (deep > 3) return null; const c = L.sort((p, q) => beside(P[a], P[b], P[p]) - beside(P[a], P[b], P[q]))[0], l = way(a, c, deep + 1), r = way(c, b, deep + 1); return l && r && !l.some(x => r.includes(x)) ? [...l, c, ...r] : null; };
+      for (let a = 0; a < N; a++) for (let b = 0; b < N; b++){ if (a === b){ via.push(null); continue; } via.push(way(a, b, 0)); const p = P[a], q = P[b]; T.forEach((t, i) => { if (Math.min(beside(p, q, t), Math.hypot(t[0] - p[0], t[1] - p[1])) < CLEAR) over[a * N + b] |= 1 << i; if ((p[1] > t[1]) !== (q[1] > t[1]) && t[0] > p[0] + (t[1] - p[1]) / (q[1] - p[1]) * (q[0] - p[0])) odd[a * N + b] |= 1 << i; }); }
+      return { N, P, nf: X.flowers.length, nt: T.length, via, over, odd };
+    }
+    const meet = (B, a, b, c, d) => a !== c && a !== d && b !== c && b !== d && cross(B.P[a], B.P[b], B.P[c]) * cross(B.P[a], B.P[b], B.P[d]) < 0 && cross(B.P[c], B.P[d], B.P[a]) * cross(B.P[c], B.P[d], B.P[b]) < 0;
+    // a ring made good: pegs a stretch rests on put in; null if it is under three pegs, on one twice, or crosses itself
+    function settle(B, R){
+      const L = []; for (let i = 0; i < R.length; i++){ const v = B.via[R[i] * B.N + R[(i + 1) % R.length]]; if (!v) return null; L.push(R[i], ...v); } if (L.length < 3) return null; let seen = 0; for (const p of L){ if (seen >> p & 1) return null; seen |= 1 << p; }
+      for (let i = 0; i < L.length; i++) for (let j = i + 2; j < L.length; j++) if (meet(B, L[i], L[i + 1], L[j], L[(j + 1) % L.length])) return null; return L;
+    }
+    /* THE THREE THINGS A HAND DOES. `hook`: the stretch after the i-th peg is pulled over and put on peg p (it is lifted over what stands between). `shift`: the band is taken off the i-th peg and put on p. `lift`: it is taken off
+       and let go, and snaps back toward the straight line between its neighbours till that or the pegs standing in its way stop it: the hull, on its side, of the pegs in the corner it leaves. */
+    const hook = (B, R, i, p) => R.includes(p) ? null : settle(B, [...R.slice(0, i + 1), p, ...R.slice(i + 1)]);
+    const shift = (B, R, i, p) => R.includes(p) ? null : settle(B, R.map((q, k) => k === i ? p : q));
+    function lift(B, R, i){
+      const n = R.length, v = B.P[R[i]], ia = R[(i + n - 1) % n], ib = R[(i + 1) % n], a = B.P[ia], b = B.P[ib], s = Math.sign(cross(a, b, v)), L = []; for (let c = 0; c < B.N; c++) if (c !== R[i] && c !== ia && c !== ib){ const p = B.P[c]; if (cross(a, b, p) * s > 0 && cross(b, v, p) * s > 0 && cross(v, a, p) * s > 0) L.push(c); }
+      const x = b[0] - a[0], y = b[1] - a[1], at = c => (B.P[c][0] - a[0]) * x + (B.P[c][1] - a[1]) * y, C = [ia]; for (const c of [...L.sort((p, q) => at(p) - at(q)), ib]){ while (C.length > 1 && cross(B.P[C[C.length - 2]], B.P[C[C.length - 1]], B.P[c]) * s >= 0) C.pop(); C.push(c); }
+      return settle(B, [...R.slice(0, i), ...C.slice(1, -1), ...R.slice(i + 1)]);
+    }
+    // the things inside a ring, and those under the band, as bits (flowers first); and whether that is the end of it
+    function count(B, R){ let inside = 0, under = 0; for (let i = 0; i < R.length; i++){ const k = R[i] * B.N + R[(i + 1) % R.length]; inside ^= B.odd[k]; under |= B.over[k]; } return { inside: inside & ~under, under }; }
+    const goalOf = B => (1 << B.nf) - 1, won = (B, R) => { const c = count(B, R); return !c.under && c.inside === goalOf(B); };
+    // the ring to begin with: round the outermost pegs
+    function outer(B){ const id = B.P.map((_, i) => i).sort((a, b) => B.P[a][0] - B.P[b][0] || B.P[a][1] - B.P[b][1]), half = L => { const o = []; for (const i of L){ while (o.length > 1 && cross(B.P[o[o.length - 2]], B.P[o[o.length - 1]], B.P[i]) <= 0) o.pop(); o.push(i); } return o.slice(0, -1); }; return settle(B, [...half(id), ...half(id.reverse())]); }
+    /* THE PAR IS EXACT: the fewest pegs of any ring with every flower in, every thistle out and nothing under it, by looking at every ring of three, then four, and so on, up to `most`. Any ring that does not cross itself is one a
+       tight band can hold, whatever moves led to it. `back` says, from each peg with each lot of things so far, how many stretches at least lead home with the right ones, so few ways are followed to no end. */
+    function fewest(B, most){
+      const { N, odd, over, via, nt } = B, S = 1 << nt, GOAL = goalOf(B), home = [], next = []; for (let a = 0; a < N; a++){ const L = []; for (let b = 0; b < N; b++) if (a !== b && !over[a * N + b] && via[a * N + b] && !via[a * N + b].length) L.push(b); next.push(L); }
+      for (let s = 0; s < N; s++){ const D = new Uint8Array(N * S).fill(99); D[s * S] = 0; let q = [s * S]; for (let d = 1; d <= most && q.length; d++){ const n = []; for (const x of q){ const v = Math.floor(x / S), m = x % S; for (const w of next[v]) if (w >= s){ const y = w * S + (m ^ odd[v * N + w]); if (D[y] > d){ D[y] = d; n.push(y); } } } q = n; } home.push(D); }
+      let best = null, ways = 0; const R = [];
+      for (let k = 3; k <= most && !best; k++) for (let s = 0; s < N; s++){ const D = home[s]; const go = (v, m, used) => {
+        if (R.length === k){ if (R[1] < v && next[v].includes(s) && (m ^ odd[v * N + s]) === GOAL && R.every((a, i) => i + 1 >= k || !meet(B, a, R[i + 1], v, s))){ ways++; best = best || R.slice(); } return; }
+        for (const w of next[v]) if (w > s && !(used >> w & 1)){ const y = m ^ odd[v * N + w]; if (D[w * S + (y ^ GOAL)] > k - R.length) continue; let bad = false; for (let i = 0; i + 1 < R.length && !bad; i++) bad = meet(B, R[i], R[i + 1], v, w); if (bad) continue; R.push(w); go(w, y, used | 1 << w); R.pop(); } };
+        R.length = 0; R.push(s); go(s, 0, 1 << s); }
+      return best && { par: best.length, sol: best, ways };
+    }
+    const moves = (B, R) => { const out = [], put = (r, ...by) => { if (r) out.push({ R: r, by }); }; for (let i = 0; i < R.length; i++){ put(lift(B, R, i), 'lift', i); for (let p = 0; p < B.N; p++) if (!R.includes(p)){ put(hook(B, R, i, p), 'hook', i, p); put(shift(B, R, i, p), 'shift', i, p); } } return out; };
+    const bits = x => { let n = 0; while (x){ n += x & 1; x >>= 1; } return n; };
+    /* A TRIAL HAND, who does one thing at a time, whichever puts the most flowers in and thistles out (then with the fewest pegs), till nothing helps; `loose` is how near two must be for it to take either. The pegs it ends with, or 99. */
+    function hand(B, G, loose){ const all = (1 << B.nt) - 1, GOAL = goalOf(B), worth = R => { const c = count(B, R); return B.nt - bits(((c.inside ^ GOAL) | c.under) & all) - 0.05 * R.length; }; let R = outer(B), now = worth(R); for (let g = 0; g < 24; g++){ let b = null, top = now + 1e-6; for (const { R: M } of moves(B, R)){ const w = worth(M) + loose * G(); if (w > top){ top = w; b = M; } } if (!b) break; R = b; now = worth(R); } return won(B, R) ? R.length : 99; }
+    /* THE WAY THERE: from the first ring to the answer by the game's own moves, the nearest few of all tried kept at each step (`wide`); near is by the stretches the two do not share and the pegs on the wrong side. It shows the answer
+       can be come to, and is what a board no one plays does. */
+    function way(B, to, wide = 24){
+      const N = B.N, key = R => { const i = R.indexOf(Math.min(...R)), a = [...R.slice(i), ...R.slice(0, i)]; return (a[1] < a[a.length - 1] ? a : [a[0], ...a.slice(1).reverse()]).join(); }, edges = R => new Set(R.map((a, i) => { const b = R[(i + 1) % R.length]; return a < b ? a * N + b : b * N + a; })), inside = R => { let m = 0; for (let p = 0; p < N; p++){ if (R.includes(p)) continue; let o = false; const [x, y] = B.P[p]; for (let i = 0; i < R.length; i++){ const a = B.P[R[i]], b = B.P[R[(i + 1) % R.length]]; if ((a[1] > y) !== (b[1] > y) && x < a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) o = !o; } if (o) m |= 1 << p; } return m; };
+      const E = edges(to), I = inside(to), end = key(to), far = R => { let d = 0; const e = edges(R); for (const x of e) if (!E.has(x)) d++; for (const x of E) if (!e.has(x)) d++; return d + 0.6 * bits(inside(R) ^ I); }; const first = outer(B); let L = [{ R: first, from: null }]; const seen = new Set([key(first)]); if (key(first) === end) return [{ R: first }];
+      for (let g = 0; g < 16; g++){ const n = []; for (const s of L) for (const { R: M, by } of moves(B, s.R)){ const k = key(M); if (seen.has(k)) continue; seen.add(k); const o = { R: M, by, from: s, d: 0 }; if (k === end){ const out = []; for (let x = o; x; x = x.from) out.unshift(x.by ? { R: x.R, by: x.by } : { R: x.R }); return out; } o.d = far(M); n.push(o); } L = n.sort((a, b) => a.d - b.d).slice(0, wide); if (!L.length) return null; } return null;
+    }
+    // a layout: pegs strewn no nearer than fingers need, then flowers and thistles clear of them and of each other
+    function lay(idx, lv, salt){
+      const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ (salt * 7919) ^ 0x6a9d), L = LV[lv - 1], X = { idx, lv, pegs: [], flowers: [], thistles: [] }, gap = [0.2, 0.18, 0.165, 0.15, 0.14][lv - 1], clear = (p, A, d) => A.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > d), any = e => [U0 + e + (U1 - U0 - 2 * e) * G(), V0 + e + (V1 - V0 - 2 * e) * G()];
+      for (let t = 0; t < 700 && X.pegs.length < L.n; t++){ const p = any(0); if (clear(p, X.pegs, gap)) X.pegs.push(p); } if (X.pegs.length < L.n) return null; const T = []; for (let t = 0; t < 500 && T.length < L.f + L.t; t++){ const p = any(0.03); if (clear(p, X.pegs, 0.068) && clear(p, T, 0.1)) T.push(p); } if (T.length < L.f + L.t) return null; X.flowers = T.slice(0, L.f); X.thistles = T.slice(L.f); return X;
+    }
+    /* A BOARD: the first layout whose answer takes a number of pegs right for its level, is come to by the game's moves, and is missed by all of `hands` trial hands; failing that in `SALTS` layouts, the last that was only too easy. */
+    const SALTS = 6000;
+    function board(idx, lv){
+      const L = LV[lv - 1]; let spare = null, tried = 0; for (let salt = 0; salt < SALTS; salt++){ const X = lay(idx, lv, salt); if (!X) continue; const B = ready(X), first = outer(B); if (!first || won(B, first)) continue; const A = fewest(B, L.hi); if (!A || A.par < L.lo) continue; tried++;
+        const G = rngOf(salt * 31 + idx); let easy = false; for (let i = 0; i < L.hands && !easy; i++) easy = hand(B, G, 0.04 * i) <= A.par; if (easy && spare) continue; const steps = way(B, A.sol); if (!steps) continue; Object.assign(X, { par: A.par, ways: A.ways, steps, easy, salt, tried }); if (!easy) return X; spare = X; }
+      return spare;
+    }
+    return { PEG, CLEAR, LV, cross, beside, ready, settle, hook, shift, lift, count, won, goalOf, outer, fewest, moves, hand, way, lay, board, bits };
+  };
+  const C = CORE(BOARD_KIT.rng), { LV } = C;
+  const FINE_PX = 200, STILL_PX = 56, ASK_PX = 40, GRACE = 0.8, GRAB = 0.06, GRAB_PEG = 0.042, REACH = 0.075, KEEP = 0.045, POST = 0.0145, MOVE_T = 1.4, PULL_T = 0.8, RING = 0.55;
+  const DL = ARCADE.difficulty('rubberband.level', 'Every board is its own bed, harder the farther it is from the corner: more pegs, more flowers to fence in and more thistles to keep out. Easy, Normal and Hard move every board a level up.', true);
+  const SND = ARCADE.sounds('rubberband.sound', 'The band put on a peg, its snap when let go, a flower opening.');
+  const { gkey, boardIdx, clamp } = BOARD_KIT, levelAt = idx => BOARD_KIT.levelAt(idx, DL), clock = () => performance.now() / 1000, pick = (L, i) => L[(i + L.length) % L.length];
+  const { BOARDS, JOBS, WK, pkey, boardOf } = BOARD_KIT.maker(CORE, C, { still: STILL_PX, ask: ASK_PX });   // (a board waiting for its pegs, or too small for them to be made out, is bare earth)
+
+  /* ─── A BED UNDER WAY ─── the same for the one you play and the ones that play themselves: `R` the ring; `grip`, while a hand has the band, the stretch pulled ({ i, off, at }: after the i-th peg, or off it, to the place `at`);
+     `show` the ring if it were put where the hand is; `twang` the stretches just let go, ringing. */
+  const worldOf = X => { const B = C.ready(X), w = { X, B, R: X.steps[0].R.slice(), grip: null, show: null, no: false, c: null, since: [], twang: null, ver: 0, moved: true }; look(w, -9); return w; };
+  function look(w, now){
+    const c = C.count(w.B, w.show || w.R), was = w.c; w.c = c; if (!was) return { in: 0, bad: 0 }; const turned = (c.inside ^ was.inside) | (c.under ^ was.under); for (let i = 0; i < w.B.nt; i++) if (turned >> i & 1) w.since[i] = now; if (turned) w.moved = true;
+    const goal = C.goalOf(w.B); return { in: c.inside & ~was.inside & goal, bad: c.inside & ~was.inside & ~goal };
+  }
+  const wonBy = w => !w.c.under && w.c.inside === C.goalOf(w.B);
+  // a new ring, with the stretches it does not share with the old one left ringing, from the side the hand was
+  function setRing(w, R, at, now){ const had = new Set(w.R.map((p, i) => p + ',' + pick(w.R, i + 1))), E = new Set(R.map((p, i) => p + ',' + pick(R, i + 1)).filter(e => !had.has(e))); w.twang = { E, at, t0: now }; w.R = R; w.grip = w.show = null; w.no = false; w.ver++; w.moved = true; return look(w, now); }
+
+  /* ─── PLAYING ─── g.state 'play' or 'done'. The band pulled on a finished board opens it again. */
+  const GAMES = new Map(); let LIVE = null, HOLD = null, LAST = null;
+  const { BEST, saveBest } = BOARD_KIT.best('rubberband.best');
+  const fresh = (c, r) => { const idx = boardIdx(c, r), lv = levelAt(idx); return { c, r, idx, lv, state: 'play', W: null, doneAt: 0, least: 99, n: 0 }; };
+  const gameAt = BOARD_KIT.gameAt(GAMES, fresh), liveGame = BOARD_KIT.liveGame(() => app, () => LIVE, gameAt), bestKey = g => g.idx + '@' + g.lv;
+  const starsOf = (n, par) => n <= par ? 3 : n === par + 1 ? 2 : 1;
+  const tone = (...a) => { if (SND.on) try { if (ARCADE.audio()) ARCADE.tone(...a); } catch {} };
+  const NOTES = [523, 587, 659, 784, 880];
+  const tell = (w, more) => { for (let i = 0; i < w.B.nf; i++) if (more.in >> i & 1) tone(NOTES[i % 5], NOTES[i % 5] * 1.01, 0.35, 'sine', 0.08); if (more.bad) tone(150, 110, 0.18, 'sawtooth', 0.03); };
+  // the band's length says how high it sounds: a tight one higher
+  const pluck = (w, v) => { let l = 0; w.R.forEach((p, i) => { const a = w.B.P[p], b = w.B.P[pick(w.R, i + 1)]; l += Math.hypot(a[0] - b[0], a[1] - b[1]); }); const f = 120 + 60 * l; tone(f * 1.5, f, 0.16, 'triangle', v); };
+  // what putting the band where the hand is would make: `kind` 'edge' (a stretch) or 'peg' (one it was on), i its place in the ring, p the peg meant or -1
+  const madeOf = (w, kind, i, p) => p < 0 ? kind === 'peg' ? C.lift(w.B, w.R, i) : null : kind === 'peg' ? C.shift(w.B, w.R, i, p) : C.hook(w.B, w.R, i, p);
+  // one thing done by the player; it goes back as it was where it cannot be
+  function put(g, kind, i, p, at){
+    const w = g.W, now = clock(), R = madeOf(w, kind, i, p); if (!R){ w.grip = w.show = null; w.no = false; w.moved = true; w.twang = { E: new Set([w.R[i] + ',' + pick(w.R, i + 1), pick(w.R, i - 1) + ',' + w.R[i]]), at, t0: now }; look(w, now); pluck(w, 0.05); return false; }
+    g.n++; tell(w, setRing(w, R, at, now)); pluck(w, 0.1); g.state = 'play'; if (wonBy(w)){ const n = R.length, k = bestKey(g), was = BEST.get(k); g.state = 'done'; if (was == null || n < was){ BEST.delete(k); BEST.set(k, n); saveBest(); } g.doneAt = now; if (n < g.least){ g.least = n; [523, 659, 784, 1047].forEach((f, j) => tone(f, f, 0.45, 'triangle', 0.07, 0.12 + j * 0.09)); } } return true;
+  }
+  /* WHERE A FINGER POINTS: the band nearest it, a peg it is on before a stretch; and while it is held, the nearest peg within `REACH`, if the band is not on it already. The place is read from the field's own record of the press, for `onPan` is given that of
+     the step before (Rill's lesson). */
+  const fromScreen = (x, y) => { try { const hit = raycastGround(x, y), W = window.FIELD_WORLD, bW = W.boardW(); return hit && [0.5 - (hit.x - W.target.boardX) / bW, 0.5 - (hit.z - W.target.boardZ) / bW]; } catch { return null; } };
+  function gripAt(w, q){
+    let b = null, m = GRAB_PEG; w.R.forEach((p, i) => { const d = Math.hypot(w.B.P[p][0] - q[0], w.B.P[p][1] - q[1]); if (d < m){ m = d; b = { kind: 'peg', i }; } }); if (b) return b;
+    m = GRAB; w.R.forEach((p, i) => { const d = C.beside(w.B.P[p], w.B.P[pick(w.R, i + 1)], q); if (d < m){ m = d; b = { kind: 'edge', i }; } }); return b;
+  }
+  function pegAt(w, q){ let b = -1, m = REACH; w.B.P.forEach((p, k) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < m){ m = d; b = k; } }); return b >= 0 && w.R.includes(b) ? -1 : b; }
+  function follow(){
+    const H = HOLD; if (!H || !H.moved) return; const q = fromScreen(turn.currentX, turn.currentY); if (!q) return; const w = H.g.W; H.at = [clamp(q[0], 0.01, 0.99), clamp(q[1], 0.01, 0.99)]; const own = w.B.P[w.R[H.i]];
+    // (taken off a peg and brought back to it, the band is on it as it was: it is let go only if it is let go somewhere else)
+    H.back = H.kind === 'peg' && Math.hypot(own[0] - H.at[0], own[1] - H.at[1]) < KEEP; if (H.back){ if (w.grip || w.show || w.no){ H.p = -1; H.R = null; w.grip = w.show = null; w.no = false; w.moved = true; look(w, clock()); } return; }
+    const p = pegAt(w, H.at); if (p !== H.p){ H.p = p; H.R = p < 0 ? null : madeOf(w, H.kind, H.i, p); if (p >= 0 && H.R) tone(700, 520, 0.03, 'square', 0.02); }
+    w.grip = { i: H.i, off: H.kind === 'peg', at: H.at }; w.show = H.R; w.no = p >= 0 && !H.R; w.moved = true; tell(w, look(w, clock()));
+  }
+
+  /* ─── A BOARD NO ONE PLAYS ─── the way from the first ring to the answer, over and over: the band pulled to each peg in turn, or off one and let go; a rest with the flowers open; the first ring again. */
+  const IDLE = new Map(), START = BOARD_KIT.budget(4, 60);
+  function idleOf(X, k){
+    let o = IDLE.get(k); if (o && o.X === X){ IDLE.delete(k); IDLE.set(k, o); return o; }
+    START.take(() => { o = { X, w: worldOf(X), T: 1 + (X.steps.length - 1) * MOVE_T + 4.5, i: 0, put: true }; IDLE.set(k, o); if (IDLE.size > 400) IDLE.delete(IDLE.keys().next().value); }); return o && o.X === X ? o : null;
+  }
+  const midOf = (w, R, i) => { const a = w.B.P[R[i]], b = w.B.P[pick(R, i + 1)]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  function stepIdle(o, now){
+    const t = BOARD_KIT.loopT(BOARD_KIT.phase(o.X.idx), o.T, now) - 1, S = o.X.steps, n = S.length - 1, k = clamp(Math.floor(t / MOVE_T), t < 0 ? -1 : 0, n), f = t - k * MOVE_T, w = o.w, going = k >= 0 && k < n && f < PULL_T, at = clamp(going ? k : k + 1, 0, n);
+    if (going){
+      if (o.i !== k){ o.i = k; setRing(w, S[k].R.slice(), midOf(w, S[k].R, 0), now - 9); } const [kind, i, p] = S[k + 1].by, x = f / PULL_T, e = x * x * (3 - 2 * x), v = w.B.P[w.R[i]], from = kind === 'hook' ? midOf(w, w.R, i) : v; let to = p == null ? null : w.B.P[p];
+      if (!to){ const a = midOf(w, w.R, (i + w.R.length - 1) % w.R.length), b = midOf(w, w.R, i), dx = 2 * v[0] - a[0] - b[0], dy = 2 * v[1] - a[1] - b[1], l = Math.hypot(dx, dy) || 1; to = [v[0] + dx / l * 0.05, v[1] + dy / l * 0.05]; }   // (taken off, it is drawn a little way out first)
+      w.grip = { i, off: kind !== 'hook', at: [from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e] }; w.moved = true;
+    } else if (o.i !== at){ const last = w.grip ? w.grip.at : midOf(w, S[at].R, 0), next = o.i === at - 1; o.i = at; setRing(w, S[at].R.slice(), last, next ? now : now - 9); }
+    else if (w.grip){ w.grip = null; w.moved = true; }
+  }
+
+  /* ─── THE BAND AS A LINE ─── round each peg it is on, on the far side from what it holds back, and straight between: the line touching both circles, on the side of each that it bends about. A stretch let go rings: a wave between its
+     pegs, first toward the hand, dying in half a second. Points in order, closed by the first. */
+  function lineOf(w, now, few){
+    const R = w.grip && !w.show ? w.R : w.show || w.R, V = []; for (let i = 0; i < R.length; i++){ if (w.grip && !w.show && i === w.grip.i){ if (!w.grip.off) V.push({ p: w.B.P[R[i]], r: POST, k: R[i] }); V.push({ p: w.grip.at, r: 0.003, k: -1 }); } else V.push({ p: w.B.P[R[i]], r: POST, k: R[i] }); }
+    const n = V.length, L = []; for (let i = 0; i < n; i++) V[i].o = V[i].r * (C.cross(pick(V, i - 1).p, V[i].p, pick(V, i + 1).p) > 0 ? 1 : -1);
+    for (let i = 0; i < n; i++){ const a = V[i], b = pick(V, i + 1), x = b.p[0] - a.p[0], y = b.p[1] - a.p[1], d = Math.hypot(x, y) || 1e-6, k = clamp((a.o - b.o) / d, -0.99, 0.99), c = Math.sqrt(1 - k * k); a.n = [y / d * c + x / d * k, -x / d * c + y / d * k]; }
+    const t = w.twang ? now - w.twang.t0 : 9, ring = t < RING && !(w.grip && !w.show) ? Math.exp(-t / 0.13) * Math.cos(t * 52) : 0;
+    for (let i = 0; i < n; i++){
+      const a = V[i], b = pick(V, i + 1), m = pick(V, i - 1).n, arc = few ? 2 : 5; for (let s = 0; s < arc; s++){ const f = s / (arc - 1); let x = m[0] + (a.n[0] - m[0]) * f, y = m[1] + (a.n[1] - m[1]) * f; const l = Math.hypot(x, y) || 1; L.push([a.p[0] + a.o * x / l, a.p[1] + a.o * y / l]); }
+      if (ring && w.twang.E.has(a.k + ',' + b.k)){ const p = [a.p[0] + a.o * a.n[0], a.p[1] + a.o * a.n[1]], q = [b.p[0] + b.o * a.n[0], b.p[1] + b.o * a.n[1]], d = Math.hypot(q[0] - p[0], q[1] - p[1]), to = w.twang.at, s = Math.sign(C.cross(p, q, to)) || 1, h = ring * Math.min(0.045, d * 0.14) * s, nx = -(q[1] - p[1]) / d, ny = (q[0] - p[0]) / d; for (let j = 1; j < 7; j++){ const f = j / 7, z = h * Math.sin(Math.PI * f); L.push([p[0] + (q[0] - p[0]) * f + nx * z, p[1] + (q[1] - p[1]) * f + ny * z]); } }
+    }
+    return L;
+  }
+
+  /* ─── THE BED AND THE BAND AS A SHAPE ─── a board on the screen holds one of the `SLOTS`: a mesh, the floor with the band lying on it (whose points move), wearing a picture of the earth with the lawn on it. A board under STILL_PX, or
+     one more than there are slots, wears the bare earth (`ebS`). A change of a shape or a picture is no change the field can see, so the piece's colour goes between two whites a shade apart (`flip`, Bell pond's). */
+  const PX = { f: 448, c: 80 }, PTS = { f: 200, c: 80 }, ACROSS = { f: [[-1, 0.2], [-0.62, 0.8], [0, 1], [0.62, 0.8], [1, 0.2]], c: [[-1, 0.4], [0, 1], [1, 0.4]] }, BAR = 6;
+  const disc = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); }, sheet = n => { const cv = document.createElement('canvas'); cv.width = cv.height = n; return cv; };
+  // the earth and the lawn by themselves, once a size
+  const GROUND = {}; function groundOf(n){
+    if (GROUND[n]) return GROUND[n]; const R = BOARD_KIT.rng(31), make = (r, g, b, amp, f) => { const cv = sheet(n), ctx = cv.getContext('2d'), im = ctx.createImageData(n, n), D = im.data; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++){ const u = x / n, v = y / n, z = (R() - 0.5) * (n > 100 ? amp : 2) + f(u, v), o = (y * n + x) * 4; D[o] = r + z; D[o + 1] = g + z; D[o + 2] = b + z * 0.8; D[o + 3] = 255; } ctx.putImageData(im, 0, 0); return cv; };
+    const earth = make(206, 178, 134, 13, (u, v) => 5 * Math.sin(u * 9 + 2 * Math.sin(v * 5)) * Math.sin(v * 11) + (n > 100 ? 4 * Math.sin((v + 0.012 * Math.sin(u * 14)) * 150) : 0)), lawn = make(120, 176, 84, 15, (u, v) => ((u + v) * 7 % 1 < 0.5 ? 7 : -5));
+    return (GROUND[n] = { earth, lawn });
+  }
+  const RUBBER = ['#a32a1c', '#dd4630', '#ff8a6e'], REFUSED = ['#5c5a5e', '#87858a', '#b4b2b6'];
+  function slotNew(kind, t){ const n = PX[t], cv = document.createElement('canvas'); cv.width = n; cv.height = n + BAR; return { kind, t, n, cv, ctx: cv.getContext('2d'), pos: null, geo: null, tex: null, key: null, at: -1e9, w: null, ver: -1, flip: false, last: 0 }; }
+  const { SLOTS, slotFor, kinds } = BOARD_KIT.slots({ f: 'ebF', c: 'ebC' }, { f: 28, c: 220 }, slotNew, { fine: FINE_PX, still: STILL_PX });
+  function paint(S, w, L){
+    const { ctx, n } = S, G = groundOf(n), fine = S.t === 'f'; ctx.drawImage(G.earth, 0, 0);
+    // under the picture, the band's own colours: its edges, its sides, its shine
+    const col = w && w.no ? REFUSED : RUBBER; for (let k = 0; k < 3; k++){ ctx.fillStyle = col[k]; ctx.fillRect(0, n + k * 2, n, 2); } if (!w) return;
+    const trace = (dx, dy) => { ctx.beginPath(); L.forEach((p, i) => { if (i) ctx.lineTo(p[0] * n + dx, p[1] * n + dy); else ctx.moveTo(p[0] * n + dx, p[1] * n + dy); }); ctx.closePath(); };
+    ctx.save(); trace(0, 0); ctx.clip(); ctx.drawImage(G.lawn, 0, 0); ctx.lineJoin = 'round'; if (fine){ ctx.strokeStyle = 'rgba(40,74,22,.2)'; ctx.lineWidth = n * 0.045; trace(0, 0); ctx.stroke(); } ctx.restore();
+    if (fine){ trace(n * 0.004, n * 0.007); ctx.strokeStyle = 'rgba(50,34,14,.32)'; ctx.lineWidth = n * 0.02; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fillStyle = 'rgba(50,34,14,.26)'; for (const p of w.B.P){ disc(ctx, (p[0] + 0.004) * n, (p[1] + 0.007) * n, n * 0.021); ctx.fill(); } }
+  }
+  // the band's points: at each of the line's, a few across, the middle highest; what is left of them at the first again
+  function shapeUp(S, L){
+    const P = S.pos, A = ACROSS[S.t], m = PTS[S.t], n = L.length; let l = 0; for (let i = 0; i < n; i++){ const a = L[i], b = L[(i + 1) % n]; l += Math.hypot(a[0] - b[0], a[1] - b[1]); } const wide = (S.t === 'f' ? 0.0076 : 0.012) * clamp(Math.sqrt(2.2 / l), 0.8, 1.15); let o = 12, x = 0, y = 0;   // (the longer, the thinner)
+    for (let i = 0; i < m; i++){ const j = i < n ? i : 0, p = L[j]; let a = j, b = j; do a = (a + n - 1) % n; while (a !== j && Math.hypot(L[a][0] - p[0], L[a][1] - p[1]) < 1e-5); do b = (b + 1) % n; while (b !== j && Math.hypot(L[b][0] - p[0], L[b][1] - p[1]) < 1e-5);
+      const ax = p[0] - L[a][0], ay = p[1] - L[a][1], bx = L[b][0] - p[0], by = L[b][1] - p[1], al = Math.hypot(ax, ay) || 1, bl = Math.hypot(bx, by) || 1; x = ax / al + bx / bl; y = ay / al + by / bl; const d = Math.hypot(x, y); if (d < 0.2){ x = bx / bl; y = by / bl; } else { x /= d; y /= d; }
+      for (const [s, h] of A){ P[o++] = 0.5 - (p[0] - y * s * wide); P[o++] = 0.006 + 0.014 * h; P[o++] = 0.5 - (p[1] + x * s * wide); } }
+    if (S.geo) S.geo.attributes.position.needsUpdate = true;
+  }
+  function bedGeo(T, S){
+    const { n } = S, A = ACROSS[S.t], k = A.length, m = PTS[S.t], H = n + BAR, W = 4 + m * k, g = new T.BufferGeometry(), e = 0.5 / n, uv = [e, 0.5 / H, 1 - e, 0.5 / H, e, (n - 0.5) / H, 1 - e, (n - 0.5) / H], I = [0, 2, 1, 1, 2, 3], row = [1, 3, 5, 3, 1].map(y => (n + y) / H), rows = k === 5 ? row : [row[0], row[1], row[0]];
+    S.pos = new Float32Array(W * 3); S.pos.set([0.5, 0.001, 0.5, -0.5, 0.001, 0.5, 0.5, 0.001, -0.5, -0.5, 0.001, -0.5]); for (let i = 0; i < m; i++) for (let j = 0; j < k; j++) uv.push(0.5, rows[j]);
+    if (S.kind !== 'ebS') for (let i = 0; i + 1 < m; i++) for (let j = 0; j + 1 < k; j++){ const a = 4 + i * k + j, b = a + k; I.push(a, a + 1, b, b, a + 1, b + 1, a, b, a + 1, b, b + 1, a + 1); }   // (both ways round, for the ring may run either way)
+    if (S.w){ const L = lineOf(S.w, clock(), S.t === 'c'); shapeUp(S, L); } else if (S.kind === 'ebS') paint(S, null, null);
+    S.tex = new T.CanvasTexture(S.cv); S.tex.flipY = false; S.tex.minFilter = S.tex.magFilter = T.LinearFilter; S.tex.generateMipmaps = false;
+    g.setAttribute('position', new T.BufferAttribute(S.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); const up = new Float32Array(W * 3); for (let i = 1; i < up.length; i += 3) up[i] = 1; g.setAttribute('normal', new T.BufferAttribute(up, 3)); g.setIndex(I);
+    g.userData.unlit = true; g.userData.map = S.tex; return (S.geo = g);
+  }
+  const ringing = (w, now) => !!w.twang && now - w.twang.t0 < RING + 0.1;
+  function render(S, w, now){ const L = lineOf(w, now, S.t === 'c'); paint(S, w, L); if (S.pos) shapeUp(S, L); if (S.tex) S.tex.needsUpdate = true; S.w = w; S.ver = w.ver; S.last = now; S.flip = !S.flip; w.moved = false; }
+
+  /* ─── THE PIECES ─── */
+  function piecesOf(X, w, g, now, bed){
+    const out = [bed]; if (!X) return out; const R = w ? w.show || w.R : [], on = new Set(R), aim = HOLD && HOLD.g === g && HOLD.moved ? HOLD.p : -1, c = w ? w.c : { inside: 0, under: 0 }, nf = X.flowers.length, grow = i => w && w.since[i] != null ? clamp((now - w.since[i]) / 0.28, 0, 1) : 1;
+    X.pegs.forEach((p, i) => out.push({ kind: 'ebPeg', u: p[0], v: p[1], scale: i === aim ? 0.06 : 0.046, color: i === aim ? (w.no ? 0x8c8a90 : 0xffd36a) : on.has(i) ? 0xffffff : 0xb9a58c }));
+    X.flowers.forEach((p, i) => { const open = c.inside >> i & 1, f = grow(i); out.push({ kind: open ? 'ebBloom' + (i + X.idx) % 3 : 'ebBud' + (i + X.idx) % 3, u: p[0], v: p[1], scale: 0.078 * (open ? 0.6 + 0.4 * f + 0.25 * Math.sin(Math.PI * f) * (1 - f) : 1), yaw: 0.3 + i, color: 0xffffff }); });
+    X.thistles.forEach((p, i) => { const k = nf + i, bad = (c.inside | c.under) >> k & 1, f = grow(k); out.push({ kind: bad ? 'ebThistle' : 'ebDry', u: p[0], v: p[1], scale: 0.078 * (bad ? 0.8 + 0.2 * f : 0.92), yaw: 0.5 + i * 1.3, color: 0xffffff }); });
+    // the pegs the band is on, as beads along the far edge: as many as the par gold, those past it red, and a dark one for each it could still be on
+    const used = w ? R.length : 0, n = Math.max(X.par, used); for (let k = 0; k < n; k++) out.push({ kind: 'ebBead', u: 0.055 + k * 0.04, v: 0.036, scale: 0.027, color: k >= X.par ? 0xd8402a : k < used ? 0xf2b632 : 0x6d5a42 });
+    if (g && g.state === 'done' && !(HOLD && HOLD.g === g && HOLD.moved) && now > g.doneAt + 0.25) BOARD_KIT.type.put(out, BOARD_KIT.stars(starsOf(w.R.length, X.par)), { u: 0.5, v: 0.95, h: 0.07, color: 0xd07a00, lift: 0.02 });
+    return out;
+  }
+  function joined(T, parts){
+    const pos = [], nrm = [], col = [];
+    for (const [g0, c] of parts){ const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); for (let k = 0; k < g.attributes.position.count; k++) col.push((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.userData.vertexColors = true; return g;
+  }
+  const at = (g, x, y, z) => { g.translate(x, y, z); return g; }, leaf = (T, a, y, long, c) => { const g = new T.SphereGeometry(0.5, 8, 6); g.scale(long, 0.05, 0.14); g.rotateZ(0.35); at(g, long * 0.5, y, 0); g.rotateY(a); return [g, c]; };
+  const PETAL = [0xe8486a, 0xf5a623, 0x6f7fe0], spikes = (T, y, r, long, c, n) => { const L = []; for (let i = 0; i < n; i++){ const e = Math.acos(1 - 1.25 * (i + 0.5) / n), a = i * 2.39996, g = new T.ConeGeometry(0.035, long, 5); at(g, 0, r + long / 2 - 0.02, 0); g.rotateZ(-e); g.rotateY(a); at(g, 0, y, 0); L.push([g, i % 3 ? c : c + 0x101010]); } return L; };
+  const thistle = (T, head, tuft, green) => joined(T, [[at(new T.CylinderGeometry(0.03, 0.045, 0.42, 6), 0, 0.21, 0), green], ...[0, 1, 2, 3, 4].map(i => leaf(T, i * 1.2566, 0.07, 0.46, green)), [at(new T.SphereGeometry(0.15, 10, 8), 0, 0.46, 0), head], ...spikes(T, 0.48, 0.12, 0.2, tuft, 26)]);
+  const GEOS = {
+    ebS: T => bedGeo(T, slotNew('ebS', 'c')),
+    ebPeg: T => { const g = new T.CylinderGeometry(0.2, 0.25, 0.62, 18), top = new T.SphereGeometry(0.3, 18, 10); top.scale(1, 0.62, 1); return joined(T, [[at(g, 0, 0.31, 0), 0xa06a3a], [at(top, 0, 0.68, 0), 0xd99a5b]]); },
+    ...Object.fromEntries(PETAL.map((c, k) => ['ebBloom' + k, T => { const L = [[at(new T.CylinderGeometry(0.03, 0.04, 0.3, 6), 0, 0.15, 0), 0x4c8a3a], leaf(T, 0.5, 0.06, 0.44, 0x4f9440), leaf(T, 3.4, 0.06, 0.44, 0x4f9440)]; for (let i = 0; i < 7; i++){ const p = new T.SphereGeometry(0.5, 10, 6); p.scale(0.36, 0.09, 0.24); p.rotateZ(0.22); at(p, 0.25, 0.33, 0); p.rotateY(i * 0.8976); L.push([p, i % 2 ? c : c + 0x0a0a0a]); } L.push([at(new T.SphereGeometry(0.13, 12, 8), 0, 0.37, 0), k === 1 ? 0x7a4a20 : 0xffd84a]); return joined(T, L); }])),
+    ...Object.fromEntries(PETAL.map((c, k) => ['ebBud' + k, T => { const b = new T.SphereGeometry(0.15, 12, 9); b.scale(0.8, 1.25, 0.8); const s = new T.SphereGeometry(0.135, 12, 8); s.scale(1, 0.9, 1); return joined(T, [[at(new T.CylinderGeometry(0.03, 0.04, 0.28, 6), 0, 0.14, 0), 0x6f8f4a], leaf(T, 0.5, 0.06, 0.4, 0x7a9a50), leaf(T, 3.4, 0.06, 0.4, 0x7a9a50), [at(s, 0, 0.3, 0), 0x6f8f4a], [at(b, 0, 0.4, 0), c]]); }])),
+    ebThistle: T => thistle(T, 0x5f8a3a, 0xa03ad0, 0x4f7a34), ebDry: T => thistle(T, 0x8f8266, 0x9c8a86, 0x8f8a5e),
+    ebBead: T => at(new T.SphereGeometry(0.5, 14, 8), 0, 0.4, 0),
+    ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')),
+  };
+  Object.assign(GEOS, kinds(bedGeo));
+
+  const EARTH = 0xceb286, PAINT = BOARD_KIT.budget(4, 40);
+  const app = {
+    name: 'Rubber band',
+    menu: [{ head: 'Rubber band', items: [
+      { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); IDLE.clear(); JOBS.clear(); HOLD = LAST = null; try { fieldItemsChanged(); } catch {} } },
+      SND.item,
+    ]}],
+    cellFar: { light: 0xceb286, dark: 0xb9a076 },
+    itemMinPx: 12, claimMargin: 0.14,
+    get keepsPress(){ return !!(HOLD && HOLD.moved); },   // (a finger held still is the field's long press, as in the pool games; one that has moved is the band's)
+    itemCaps: k => /^eb[FC]\d/.test(k) ? 32 : 0,   // (a bed is one board's)
+    itemGeometries: GEOS,
+    cellGrid(){ return { n: 1, colors: [EARTH] }; },
+    cellItems(c, r, bp){
+      const key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), X = boardOf(idx, lv, bp, live), now = clock(), still = { kind: 'ebS', scale: 1, color: 0xffffff };
+      if (!X) return piecesOf(null, null, null, now, still); const mine = g && (live || g.n > 0), S = slotFor(key, bp, live); let w = null;
+      if (mine){ if (!g.W) g.W = worldOf(X); w = g.W; if (live) follow(); } else if (S){ const o = idleOf(X, pkey(idx, lv)); if (o){ stepIdle(o, now); w = o.w; } }
+      if (!S || !w) return piecesOf(X, w, mine ? g : null, now, still);
+      // drawn again only when it has changed: the one you play at once, another as often as the boards' share of time allows, fifteen times a second at most
+      const due = S.w !== w || w.moved || S.ver !== w.ver || ringing(w, now); if (S.w !== w || live && due) render(S, w, now); else if (due && now - S.last > 0.066) PAINT.take(() => render(S, w, now));
+      return piecesOf(X, w, mine ? g : null, now, { kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe });
+    },
+    cellTitle(c, r){
+      const idx = boardIdx(c, r), lv = levelAt(idx), X = BOARDS.get(pkey(idx, lv)), g = GAMES.get(gkey(c, r)), best = BEST.get(idx + '@' + lv), head = 'Rubber band — level ' + lv; if (!X) return head; const nf = X.flowers.length, nt = X.thistles.length;
+      const say = head + ' · ' + nf + ' flowers to fence in, ' + nt + (nt === 1 ? ' thistle' : ' thistles') + ' to keep out · par ' + X.par + ' pegs' + (best != null ? ' · best ' + best : ''); if (!g || !g.W || !g.n) return say + ' · pull the band onto a peg, or off one';
+      const w = g.W, goal = C.goalOf(w.B); return say + ' · ' + C.bits(w.c.inside & goal) + ' of ' + nf + ' flowers in, ' + C.bits((w.c.inside | w.c.under) & ~goal) + ' of ' + nt + (nt === 1 ? ' thistle' : ' thistles') + ' too, on ' + w.R.length + ' pegs' + (g.state === 'done' ? ' ' + BOARD_KIT.stars(starsOf(w.R.length, X.par)) : '');
+    },
+    onReset(c, r){ LIVE = { c, r }; HOLD = null; GAMES.set(gkey(c, r), fresh(c, r)); return true; },
+    onSelect(){ return true; },
+    onFramed(c, r){ const GS = BOARD_KIT.gs(), w = v => ((v % GS) + GS) % GS; if (HOLD) dropped(HOLD); LIVE = c == null ? null : { c: w(c), r: w(r) }; HOLD = null; },
+    // a drag that begins on the band is the band's; any other moves the view as everywhere
+    claimsPan(u, v, pt){
+      HOLD = null; const g = liveGame(); if (!g || !g.W || u == null) return false; const q = pt && fromScreen(pt[0], pt[1]) || [u, v], b = gripAt(g.W, q); if (!b) return false; HOLD = { g, ...b, p: -1, R: null, at: q, moved: false }; return true;
+    },
+    onPan(){ if (!HOLD) return false; HOLD.moved = true; return true; },
+    onPanEnd(){ follow(); const H = HOLD; HOLD = null; if (H && H.moved && !H.back) put(H.g, H.kind, H.i, H.p, H.at); },
+    onCellTap(c, r, u, v){
+      const was = LIVE && LIVE.c === c && LIVE.r === r; LIVE = { c, r }; const g = gameAt(c, r); if (!was || u == null) return true;   // (the tap that picks a board out only picks it)
+      if (g.state === 'done' && clock() - g.doneAt > GRACE){ app.onReset(c, r); LAST = { g, at: clock() }; } return true;
+    },
+    // (the first click of a double began a finished board again: the double gives it back as it stood)
+    onDoubleTap(c, r){ const L = LAST; LAST = null; if (L && L.g.c === c && L.g.r === r && clock() - L.at < 1) GAMES.set(gkey(c, r), L.g); return false; },
+    drawIcon(ctx, sz){
+      ctx.fillStyle = '#ceb286'; ctx.fillRect(0, 0, sz, sz); const P = [[0.2, 0.24], [0.8, 0.2], [0.62, 0.52], [0.84, 0.82], [0.22, 0.78]], tr = () => { ctx.beginPath(); P.forEach(([x, y], i) => i ? ctx.lineTo(sz * x, sz * y) : ctx.moveTo(sz * x, sz * y)); ctx.closePath(); }; ctx.lineJoin = 'round'; tr(); ctx.fillStyle = '#7cb458'; ctx.fill(); ctx.strokeStyle = '#a32a1c'; ctx.lineWidth = sz * 0.085; ctx.stroke(); ctx.strokeStyle = '#ee5a42'; ctx.lineWidth = sz * 0.05; ctx.stroke();
+      for (const [x, y] of P){ ctx.fillStyle = '#7a4d28'; disc(ctx, sz * x, sz * y, sz * 0.066); ctx.fill(); ctx.fillStyle = '#d99a5b'; disc(ctx, sz * x, sz * y, sz * 0.045); ctx.fill(); }
+      for (let i = 0; i < 6; i++){ ctx.fillStyle = '#e8486a'; disc(ctx, sz * (0.38 + 0.075 * Math.cos(i * 1.0472)), sz * (0.5 + 0.075 * Math.sin(i * 1.0472)), sz * 0.05); ctx.fill(); } ctx.fillStyle = '#ffd84a'; disc(ctx, sz * 0.38, sz * 0.5, sz * 0.045); ctx.fill(); ctx.strokeStyle = '#8b2fc0'; ctx.lineWidth = sz * 0.025; for (let i = 0; i < 8; i++){ ctx.beginPath(); ctx.moveTo(sz * 0.84, sz * 0.5); ctx.lineTo(sz * (0.84 + 0.08 * Math.cos(i * 0.7854)), sz * (0.5 + 0.08 * Math.sin(i * 0.7854))); ctx.stroke(); }
+    },
+    _debug: { C, CORE, slotFor, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, LV, boardOf, worldOf, look, wonBy, setRing, put, madeOf, gripAt, pegAt, fromScreen, lineOf, piecesOf, render, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey,
+              consts: { POST, GRAB, REACH, KEEP, MOVE_T, GRACE }, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get HOLD(){ return HOLD; }, fly: (c, r) => gotoCell(c, r) },
+  };
+  // a hold cut short by the view going to another board: the band back as it was
+  function dropped(H){ const w = H.g.W; w.grip = w.show = null; w.no = false; w.moved = true; look(w, clock()); }
   return app;
 })();
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
@@ -73135,7 +73427,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -73144,7 +73436,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],

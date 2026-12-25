@@ -1,6 +1,6 @@
 # Puzzles and makers
 
-The tilt maze, Bejeweled, Simon, Lights Out, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab.
+The tilt maze, Bejeweled, Simon, Lights Out, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab, Rubber band.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -759,3 +759,25 @@ and the notes return, H hints.
 - Then (Dec 15: "Highlight the selected cells"): the selected square was a pale gold (0xf3cf6b), hardly apart from the squares holding
   its digit (0xf6dd9a), and what it sees a faint tint (30% blue). Now the selected square is amber (0xf0a030) and its row, column and
   box 50% blue (`colorsOf`).
+
+### Rubber band: flowers in, thistles out, on as few pegs as you can (Dec 25)
+
+"Build Rubber band", put forward as a band round the outermost of a board's pegs, pulled onto another peg or let go off one, till every flower is inside it and every thistle outside. `BAND_APP`, id `rubberband`, after Burning
+glass. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+- **Is it a puzzle?** was tried before it was built. On boards strewn at random a made-up hand that does whatever one thing helps most made the par on 70 to 78 in 100. So past level 1 `board` takes only a layout on which such hands
+  (`hand`, two to five of them by level) miss it. Forty boards a level, sixteen looser hands a board that the choosing never saw: par on 37, 14, 9, 6 and 6 rounds in 100 at levels 1 to 5, within two pegs of it on 89, 63, 50, 42
+  and 34, every flower in and thistle out on however many pegs on 100, 89, 69, 65 and 60. How a person does has not been measured.
+- **The snap** (promised to be tried first): a band let go goes straight between its neighbours unless pegs stand in the corner it leaves, and then round those (`lift`), as a real one would. It does not touch the par: a tight band can
+  be held on any ring that does not cross itself, so the fewest pegs are the same whatever a move does. It changes only how one ring is come to from another, so a board is taken only if `way` finds its answer from the first ring by
+  the game's own moves: three to six of them for the middle boards, nine at most on the 1,549 looked at.
+- **A stretch rests on any peg within `PEG` (0.032) of its line**, and that peg counts. The posts are 0.0145 across the half and the band 0.0076, so under that the drawn band ran into a post it was not on.
+- **Refused**: a place that would have the band cross itself or be on a peg twice. It is grey while held there, and goes back when let go. A real band could be looped over itself; then inside and outside would mean nothing.
+- **Par is proved** (`fewest`): every ring of three, of four, and so on, with the ways that cannot come home in time cut short. Middle boards take 4, 31, 128, 109 and 343 ms by level, the slowest of 1,549 took 2.4 s, and every one was made at the first asking. Par is 3 to 5 at
+  level 1, 4 to 6, 5 to 7, 5 to 8, and 6 to 9 at level 5.
+- **Bring the band back to the peg it was taken off** (within `KEEP`) and nothing is done; let go anywhere else in the open it is off that peg. The first try took any release for letting go.
+- **Shared**: the pictures boards wear on the screen are `BOARD_KIT.slots` now (`docs/field.md`, the last note), with Bell pond, Rill and Burning glass on it too.
+- **Cost.** 196 boards no one plays, asked for 60 times a second, took 152 ms a second (Burning glass 171, Rill 203); the one you play 0.1 ms of script a frame while the band is held, its painting apart, and nothing while it is not. A board
+  under `ASK_PX` (40 px) is not made and is bare earth.
+- **Checked** (part 7, "rubberband"): what the check's own comment lists; with the band let go slipping past pegs, the par looked for from five pegs up, a flower under the band counted, a band through a peg, the way back to a peg
+  taken for letting go, no small picture where the large run out, or a finished round lost to a double click, it fails. By probes with a mouse, and with real touches at a phone's size upright and on its side in full page: whole
+  rounds to three stars. Not played on a phone; its sounds (a peg, the snap, a flower) not listened to.
