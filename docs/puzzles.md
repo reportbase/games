@@ -1,6 +1,6 @@
 # Puzzles and makers
 
-The tilt maze, Bejeweled, Simon, Lights Out, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab, Rubber band, Suds, Crackle.
+The tilt maze, Bejeweled, Simon, Lights Out, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab, Rubber band, Suds, Crackle, Crease.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -844,3 +844,29 @@ preview, ↶, the boards that play themselves, the pictures) has been `PEEK_KIT`
   next to its own, slivers let in, a crack that is not the one shown, ↶ that leaves the cracks drawn, a hold in the middle of a piece, a hold given to the field, a slide off that cracks all the same, a double click counted as two, or a board that
   never begins its round again, it fails. By probes: whole rounds with a mouse at level 2 and with touches at a phone's size in full page at level 5, three stars both. Not played on a phone; its sounds (a ticking along the crack, a ring as it comes
   through, a note for each piece now of one colour) not listened to.
+
+### Crease: fold the paper till every gold spot lies in one stack, in as few folds as you can (Dec 25)
+
+"suggest another new game we could create", and to the one put forward, "Build Crease": a sheet of thin paper with gold spots; drag one spot onto another and the sheet folds on the one line that brings them together, all that lies on that side of it going
+over too. `CREASE_APP`, id `crease`, after Crackle and on the same `PEEK_KIT`. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+- **To choose two spots is all there is to do.** Two spots have one line between them, so the fold is exact and no finger need be. On the way from one to the other the paper goes with the hand, faintly (`to`): a move only `begun`, which the kit shows
+  and does not make. Which of the two goes to the other makes no difference to the puzzle, only a mirror's.
+- **The par is the fewest there is** (`need`): every pair, and every pair after it. A plain search breadth first agrees on the twelve sheets in the check. Sheets are made backwards, from one stack unfolded so many times; of some 330,000 made that way for
+  the first trial, none could be folded up in fewer.
+- **Is it a puzzle?** Eight spots go into one stack in seven folds any way at all, and in four or five if the lines are found on which several pairs lie alike. `hand` always takes the fold that stacks the most at once; past level 1 only sheets it misses
+  are kept, and fresh hands make par on 93, 11, 29, 8 and 3 in 100 at levels 1 to 5. One that thinks two folds ahead makes it on all, all, 87, 74 and 55. There are 7, 10, 14, 23 and 24 first folds on average, and one in five of them keeps par in reach at
+  level 1, one in ten to twenty past it. How a person does has not been measured.
+- **No two stacks all but touch.** What looks like one stack and is not would be no fair sheet, so none is kept where any first two folds bring two within 2 to 4 px of each other at a phone's size, nor any fold on a way of the fewest within 20 (`gap`).
+  Three folds and more off the way are not looked at: at level 5 about one time in a hundred two lie within 6 px there, and hardly ever below it. Such are drawn small enough to be seen for two, and a finger that slides past the one is on the other.
+- **All of what would come is on the board.** With the sheet left where it was, one fold in eleven put a spot off the board in the preview. Now the picture draws back about the spot under the finger, which stays where it is (`fitted`): not at all for two folds in
+  three, by more than a tenth for one in four, to 0.45 at the least; and a hand is on another spot only when the finger itself has moved (`took`), for the others move under it. One fold in a hundred still leaves a spot off, big ends brought over small ones.
+- **A folded sheet is smaller, so it is brought nearer** (`viewOf`), up to 1.8 times. The field's own view is not touched.
+- **How many are in a stack** is the number of short arcs about it.
+- **Cost.** 196 boards no one plays at 60 px, asked for 60 times a second: 78 and 94 ms a second in two runs; all of them made in 3 to 4 s. Middle sheets take from 0.1 to 23 ms to make by level, the slowest of some thousands 0.18 s. A sheet folded one spot at a time is some sixty layers
+  thick at the end, a hundred at the most, and took 23 to 34 ms a picture; with a shadow for the topmost twelve only (`SHADES`), and the edges below drawn in one stroke, 8 to 12.
+- **Z was the field's too.** Its own Z draws the boards closer together, and undoing by the key did both: the board moved a little at every ↶. So it was in Suds, Crackle and the block builder; the other games catch the key first, and now these do. The checks
+  here and in the block builder hold it.
+- **Checked** (part 7, "crease"): what the check's own comment lists; with a mirror a hair off, layers put down in the wrong order or the wrong side up, paper lost, sheets kept that the hand makes, or where stacks all but touch, an answer that is none, a par one
+  too many, no drawing back, or not about the finger, a spot taken from anywhere on the board or reached from anywhere, a fold that is not the one shown, ↶ that leaves the sheet folded, a hold or Z given to the field, or a board that never begins its round
+  again, it fails (or, for two of them, never comes to an end). By probes: whole rounds with a mouse at levels 3 and 5 and with touches at a phone's size in full page at level 5, three stars each; two folds with no pause; a second finger. Not played on a phone;
+  its sounds (paper going over and pressed flat, a bell for every two stacks that meet, the pin) not listened to.
