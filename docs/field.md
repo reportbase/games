@@ -1000,3 +1000,6 @@ left its drag on, and the next press went on with it (a handle left 6 notches ba
 run by themselves.
 - **`BOARD_KIT.maker(CORE, C, { still, ask })`** (the same day): boards made on workers, the board played first and then the largest, asks not made again dropped. Bell pond and Rill carried it word for word; they and Burning
   glass use the one copy.
+- **`BOARD_KIT.slots(names, many, make, { fine, still })`** (the same day, for Rubber band): the meshes and pictures lent to the boards on the screen, which Bell pond, Rill and Burning glass each carried word for word. All four use
+  the one copy. It showed a fault in them: a board 200 px across or more took only a large picture, and with more of those in view than there were (16, or 24 for Bell pond) the rest held still: a dark floor, a calm
+  pond, a hill as it began. Now such a board wears a small one, the one being played always has a large one, and there are 28.
