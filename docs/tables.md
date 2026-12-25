@@ -1,6 +1,6 @@
 # Table and ball games
 
-Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, the tilt table, marble run, the tanks, trick shots, and the three taken out.
+Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, the tilt table, marble run, the tanks, trick shots, and the three taken out.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -3084,7 +3084,7 @@ turn with their neighbours, so the flock swerves as fish do. The first game on b
 - **The same shot is the same shot**: the noise is drawn from where the white lies, so the aim shows what will be flown and a replay is the shot again. The level
   is kept on the balls (`flk`), so a flight anywhere, a worker's too, is the board's own.
 - **The eyes** (`flkEyes`, the kind `tsEyes`): each ball looks at the white while calm and the way it runs when not.
-- **A board no one plays** stands with its flock whole until a worker has picked its shot out of forty (`flkPick`, `flkShow`; `MATCH`'s new `wait`), then plays it.
+- **A board no one plays** stands with its flock whole until a worker has picked its shot out of forty (`flkPick`, `picked`; `MATCH`'s new `wait`), then plays it.
 - **Tried in Node first, to be dropped if aim did not matter.** The best first shot a search found, at three levels: at a run of 7 (`FLK_V`) it sank two thirds to three
   quarters of the flock, too much for five shots; at 3 a fifth to a third; 4 was kept, about a third. With the fright switched off, plain pool, the best first shot at 7 sank
   about a third as many, so the flock is the game.
@@ -3118,3 +3118,30 @@ string, held at the line, and the title says so (`place` in `MATCH`, `brkHand`, 
 Noticed while building flock pool, then "yes, fix the shared stars": bumper pool and burst pool both kept their best under `bp:`, so stars won in one showed in the other on the
 same board and level. Burst pool's are under `bu:` now. A star kept before does not say which game won it, so all of those stay with bumper pool, and burst pool starts afresh.
 The last check of part 5 fails if two pool games ever share a name again.
+
+### Opposites: red and blue find each other (Dec 24)
+
+"build Opposites next", the second of the three put forward with flock pool: red and blue balls pull on each other, and a red and a blue that touch both vanish. An entry of
+`MATCH` (`opp`, id `opposites`), after flock pool, on wander's pool table with no pockets (`noPock`); the engine is not changed, the pull is a push on each ball before its step.
+- **The pull** (`oppPull`, once a frame): K 4 over the square of the distance, a red and a blue together and two alike apart. The pushing apart was not in what was put forward;
+  it is Charge lab's own law, and without it no crystal but the widest stood still. A ball at rest stays until the pushes on it pass 3 (`OPP_HOLD`), so a pair by itself stirs
+  within 1.15 of each other, about a ball and a half; a rolling ball feels all of them.
+- **The racks are crystals** (`OPP_RACKS`, `OPP_MAKE`), red beside blue as salt is: blocks, rings, slants, a plus, a stepped diamond, one to three on a board; 16 to 18 balls at
+  level 1, 20 to 24, 24 to 32, 28 to 36 and 32 to 44 at 5, smaller and closer farther out. Always as many red as blue. The hardest any ball of one is pushed is 2.8 of the 3; the
+  diamond at level 5's spacing came to 3.1 and fell in by itself on 55 boards of 300, so it is not used there.
+- **Scattered balls were tried first** and dropped: with a pull weak enough to leave them standing, a shot read ahead met 3.6 to 5.8 pairs of ten and one at random 2.2 to 3.
+  In a crystal, 8.2 to 3.
+- **The chain is the score**: the first pair of a shot is worth 1, the second 2, and so on; three shots. Clearing the table took a reader 7 to 12 shots, the last pair or two a
+  slog, and by the count of pairs three shots at random took eleven of fifteen to a reader's fourteen.
+- **Par** (`CR_SPEC`, 0.67, 0.72, 0.67, 0.66, 0.74 of all the points there are) is the middle score of a steady reader who sees as far ahead as you do, 1.8 s at level 1 to 1.1 at 5
+  (`OPP_AHEAD`, `oppRead`, `oppPlanGen`), 56 to 120 boards a level. Aimed anywhere near the crystal unread, three shots score 40 to 45%.
+- **The aim starts on the nearest ball**, as the other pool games' does. It started on the crystal's middle at first, and pressing Space three times made par on half the boards;
+  that par player was sending most of its tries past the balls too. Untouched, the aim now makes par on 0 to 5 boards in a hundred, and the middle on 13 to 34.
+- **Seen**: a plus on the red and a minus on the blue, for whoever cannot tell the colours; a gold ring where a pair meets and its worth rising off the cloth; the meetings in
+  the shot seen ahead ringed. Heard: a note for each pair, a half step up from the last.
+- **A board no one plays** shows a shot picked on a worker, as flock pool's do. The two share that now: an entry's `picker` names it (`picked`, `pickShow`, `pickWait`). It was
+  `pick` for an hour, already the hook that says which ball a finger takes up; the break check's real finger found it.
+- **Measured** (Node): 4,507 shots at random over the five levels all came to rest, 10 s at the longest and 4.4 on average; none left a ball off the table or in another, and
+  every tenth flown again came out the same. 5 to 14 ms a flight.
+- **Checked** (part 5, "opposites", and the last check for the break): what the check's own comment lists. Looked at in a headless browser at a desk's size and a phone's. Not
+  played on a phone, its sound not listened to.
