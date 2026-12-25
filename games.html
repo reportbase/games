@@ -69430,6 +69430,489 @@ const BELL_APP = (() => {
   };
   return app;
 })();
+/* ═══ RILL (Dec 25: "suggest another new game we could create", and to the one put forward, "build Rill") ══════════════════════════════════════════════════
+   A hillside a board, a spring near its top that never stops, dry gardens lower down and a house or two. The water finds its own way. You move earth: drag from where you dig
+   to where the earth goes. Water every garden in as few spadefuls as you can, and keep the houses dry. (A rill is a very small stream.)
+   - EVERY SPADEFUL DOES TWO THINGS: a hole lets the stream through in one place and the heap turns it in another. The first try let earth be carried anywhere, and nine spadefuls in ten
+     used one end, the other put out of the way; so earth goes a quarter of the board at most (`CARRY`), a spadeful is small, and past level 1 a board is one where a player who
+     thinks of one end alone needs more spadefuls than the par (`single` in `solve`; so on 67 to 97 boards in 100 by level, the rest the best of what was laid).
+   - THE WATER (`route`) is worked out exactly, and at once: down the steepest way, filling a hollow to its lowest lip and on from there. What is seen follows after (`frontOf`), so there is
+     nothing to time. The board you play, the boards that play themselves and the par are all that one function.
+   - NO FINE AIMING: holes and heaps go on 16 × 16 spots, a finger off the reach of the spade means the nearest spot in it, and a place that will not do the nearest that will. Two taps do as well
+     as a drag. While you drag, dots show the water's new course: all of it on the first two levels (`GUIDE_LV`), past them its first stretch.
+   - A GARDEN ONCE WATERED STAYS GREEN, wherever the water goes next. A house flooded is one star at most, and no best.
+   - JUDGING SLOPES: the ground is a mesh that changes shape as it is dug, shaded and drawn with contour lines, which water crosses square.
+   - EVERY BOARD ITS OWN HILL from its number and level (`board`), made on a worker with its par, the fewest spadefuls a wide search found (not proved the fewest there are). A board no one
+     plays shows that round. */
+const RILL_APP = (() => {
+  /* ─── THE GROUND, THE WATER AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run.
+     The ground is N × N heights (in board widths; v runs down the hill to the near edge), the water a walk over them, and a spadeful a hole and a heap of the same earth. */
+  const CORE = rngOf => {
+    const N = 64, NN = N * N, SP = 16, RS = 0.06, DS = 0.016, CARRY = 0.25, FLOOR = 0.006, HILLS = 48, GR = 0.05, HR = 0.045, SPR = 0.08, EDGE = 0.04;
+    // gardens, houses, rocks, and the pars wanted, by level
+    const LV = [{ g: 2, h: 0, r: 0, par: [2, 3] }, { g: 3, h: 1, r: 0, par: [2, 4] }, { g: 3, h: 1, r: 2, par: [3, 4] }, { g: 4, h: 1, r: 3, par: [3, 5] }, { g: 4, h: 2, r: 3, par: [4, 6] }];
+    const uq = q => (q % N + 0.5) / N, vq = q => (Math.floor(q / N) + 0.5) / N, dist = (a, b) => Math.hypot(a.u - b.u, a.v - b.v), bits = x => { let n = 0; for (; x; x >>= 1) n += x & 1; return n; };
+    const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
+    function noise(R, n){
+      const G = Float64Array.from({ length: (n + 2) * (n + 2) }, () => R() * 2 - 1), g = (p, q) => G[Math.min(n + 1, q) * (n + 2) + Math.min(n + 1, p)];
+      return (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = ease(x - i), b = ease(y - j); return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b; };
+    }
+    // a slope down to the near edge with hollows and knolls on it, turned up at its two sides so the water stays on the board (the last, tiny term leaves no two cells level)
+    function hillOf(id){
+      const R = rngOf((id * 2654435761) ^ 0x5111), big = noise(R, 10), small = noise(R, 18), h = new Float32Array(NN), a = R(), b = R();
+      for (let q = 0; q < NN; q++){ const u = uq(q), v = vq(q), side = Math.max(0, Math.abs(u - 0.5) - 0.38) / 0.12; h[q] = 0.035 + 0.13 * (1 - v) + 0.028 * big(u * 3.2 + a, v * 2.56 + b) + 0.008 * small(u * 7 + a, v * 7 + b) + 0.03 * side * side + 1e-5 * R(); }
+      return h;
+    }
+    // one end of a spadeful: s = -1 a hole, 1 a heap, round, DS deep at its middle and nothing RS away
+    function spade(h, u, v, s){
+      const r = RS * N, x = u * N - 0.5, y = v * N - 0.5;
+      for (let j = Math.max(0, Math.ceil(y - r)); j <= Math.min(N - 1, y + r); j++) for (let i = Math.max(0, Math.ceil(x - r)); i <= Math.min(N - 1, x + r); i++){ const d = ((i - x) * (i - x) + (j - y) * (j - y)) / (r * r), q = j * N + i; if (d < 1) h[q] = Math.max(FLOOR, h[q] + s * DS * (1 - d) * (1 - d)); }
+    }
+    const back = (h, was, u, v) => { const r = RS * N, x = u * N - 0.5, y = v * N - 0.5, a = Math.max(0, Math.ceil(x - r)), b = Math.min(N - 1, Math.floor(x + r)); for (let j = Math.max(0, Math.ceil(y - r)); j <= Math.min(N - 1, y + r); j++) for (let i = a; i <= b; i++) h[j * N + i] = was[j * N + i]; };   // (the ground there as it was)
+    const move = (h, m) => { const n = h.slice(); spade(n, m.a.u, m.a.v, -1); spade(n, m.b.u, m.b.v, 1); return n; };
+
+    /* WHERE THE WATER GOES: from the spring to the lowest of the eight cells round it (by the slope), and on. Where none is lower it stands in a hollow: the cells round
+       it are taken lowest first, the water rising over each, till one lies below the water, and there it spills and runs on. `P` is every cell the stream runs through, in order;
+       `ponds` the hollows it filled: at which step, to what height, their cells, how much water. A course over ground changed in one place is the old one until it comes there: given
+       that one (`was`) and the step it is still good to (`upto`), only the rest is walked, which is most of what makes a board in good time. */
+    const DI = [1, -1, 0, 0, 1, 1, -1, -1], DJ = [0, 0, 1, -1, 1, -1, 1, -1], mark = new Int32Array(NN), queued = new Int32Array(NN); let gen = 0;
+    function route(h, start, was, upto){
+      const P = was ? was.P.slice(0, upto + 1) : [], ponds = was ? was.ponds.filter(p => p.at <= upto) : [], wet = ++gen; let cur = was ? P[upto] : start; if (was){ for (const q of P) mark[q] = wet; for (const p of ponds) for (const q of p.cells) mark[q] = wet; }
+      for (;;){
+        if (mark[cur] !== wet){ mark[cur] = wet; P.push(cur); }
+        const i = cur % N, j = (cur - i) / N; if (i === 0 || j === 0 || i === N - 1 || j === N - 1) break;
+        let best = -1, most = 0; for (let k = 0; k < 8; k++){ const q = (j + DJ[k]) * N + i + DI[k]; if (mark[q] === wet) continue; const s = (h[cur] - h[q]) * (k < 4 ? 1 : 0.7071); if (s > most){ most = s; best = q; } }
+        if (best >= 0){ cur = best; continue; }
+        const heap = [cur], cells = [], mine = ++gen; queued[cur] = mine;
+        let level = h[cur], out = -1; const swap = (a, b) => { const t = heap[a]; heap[a] = heap[b]; heap[b] = t; };
+        const push = q => { heap.push(q); let a = heap.length - 1; while (a > 0){ const b = (a - 1) >> 1; if (h[heap[b]] <= h[heap[a]]) break; swap(a, b); a = b; } };
+        const pop = () => { const r = heap[0], l = heap.pop(); if (heap.length){ heap[0] = l; let a = 0; for (;;){ let b = 2 * a + 1; if (b >= heap.length) break; if (b + 1 < heap.length && h[heap[b + 1]] < h[heap[b]]) b++; if (h[heap[a]] <= h[heap[b]]) break; swap(a, b); a = b; } } return r; };
+        while (heap.length){
+          const q = pop(), x = q % N, y = (q - x) / N; if (h[q] < level && mark[q] !== wet){ out = q; break; }
+          level = Math.max(level, h[q]); cells.push(q); if (x === 0 || y === 0 || x === N - 1 || y === N - 1) break;
+          for (let k = 0; k < 8; k++){ const p = (y + DJ[k]) * N + x + DI[k]; if (queued[p] !== mine){ queued[p] = mine; push(p); } }
+        }
+        let vol = 0; for (const q of cells){ mark[q] = wet; vol += level - h[q]; }
+        ponds.push({ at: P.length, level, cells, vol: vol / NN }); if (out < 0) break; cur = out;
+      }
+      return { P, ponds };
+    }
+
+    // the first step of a course that looks at each cell, and so the last one that a spadeful (its hole at a, its heap at b) leaves as it was; -1 for none it touches
+    function looksOf(r){ const F = new Int32Array(NN).fill(1e9), see = (q, i) => { const x = q % N, y = (q - x) / N; for (let b = Math.max(0, y - 1); b <= Math.min(N - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(N - 1, x + 1); a++) if (F[b * N + a] > i) F[b * N + a] = i; }; r.P.forEach(see); for (const p of r.ponds) for (const q of p.cells) see(q, p.at - 1); return F; }
+    function touched(F, a, b){ let m = 1e9; const r = RS * N; for (const p of [a, b]){ const x = p.u * N - 0.5, y = p.v * N - 0.5; for (let j = Math.max(0, Math.ceil(y - r)); j <= Math.min(N - 1, y + r); j++) for (let i = Math.max(0, Math.ceil(x - r)); i <= Math.min(N - 1, x + r); i++) if (F[j * N + i] < m && (i - x) * (i - x) + (j - y) * (j - y) < r * r) m = F[j * N + i]; } return m > 1e8 ? -1 : m; }
+
+    /* A HILL, its spring (the lowest place of a row near the top) and the stream it starts with: one that comes down to the near edge and leaves no great lake. The odd numbers are the even ones mirrored. */
+    const HILL = new Map();
+    function ground(id){
+      let G = HILL.get(id); if (G) return G;
+      for (let t = 0; ; t++){
+        let h = hillOf((id >> 1) + 100 * t), start = 0, low = 1e9; const j = Math.floor(0.075 * N) * N;
+        for (let i = Math.floor(N * 0.3); i < N * 0.7; i++) if (h[j + i] < low){ low = h[j + i]; start = j + i; }
+        if (id & 1){ const m = new Float32Array(NN), over = q => q - 2 * (q % N) + N - 1; for (let q = 0; q < NN; q++) m[over(q)] = h[q]; h = m; start = over(start); }
+        const r = route(h, start); if (t < 12 && (vq(r.P[r.P.length - 1]) < 0.9 || r.ponds.some(p => p.cells.length > 110))) continue;
+        G = { id, h, start, s: { u: uq(start), v: vq(start) }, r }; HILL.set(id, G); return G;
+      }
+    }
+    /* THE SPOTS: a hole or a heap goes on one of SP × SP places, so a finger need not be exact, and the earth is carried CARRY at most. None at the spring, a garden, a house
+       or the board's edge; no hole in a rock (a heap may lie on one). */
+    const spotAt = (i, j) => ({ u: (i + 0.5) / SP, v: (j + 0.5) / SP }), in01 = x => Math.min(SP - 1, Math.max(0, Math.floor(x * SP))), snap = p => spotAt(in01(p.u), in01(p.v));
+    const free = (X, u, v, dig) => u > EDGE && v > EDGE && u < 1 - EDGE && v < 1 - EDGE && Math.hypot(u - X.s.u, v - X.s.v) > SPR && X.gardens.every(g => Math.hypot(u - g.u, v - g.v) > GR + 0.02) && X.houses.every(g => Math.hypot(u - g.u, v - g.v) > HR + 0.03) && (!dig || X.rocks.every(g => Math.hypot(u - g.u, v - g.v) > g.r));
+    const inCarry = (a, b) => { const d = dist(a, b) * SP; return d > 0.5 && d <= CARRY * SP + 1e-6; }, legal = (X, a, b) => inCarry(a, b) && free(X, a.u, a.v, true) && free(X, b.u, b.v, false);
+    // whose ground a cell is: a garden's number, 100 and a house's, or -1; and what a stream reaches: the gardens as bits, and whether a house
+    function nearOf(X){ const M = new Int16Array(NN).fill(-1), put = (p, r, k) => { for (let q = 0; q < NN; q++) if (Math.hypot(uq(q) - p.u, vq(q) - p.v) <= r) M[q] = k; }; X.gardens.forEach((g, i) => put(g, GR, i)); X.houses.forEach((g, i) => put(g, HR, 100 + i)); return M; }
+    function reach(r, M){ let g = 0, house = 0; const see = q => { const k = M[q]; if (k >= 100) house |= 1 << (k - 100); else if (k >= 0) g |= 1 << k; }; r.P.forEach(see); for (const p of r.ponds) p.cells.forEach(see); return { g, house }; }
+
+    /* THE STEADY PLAYER, whose spadefuls are the par: from each of the best few states it tries every hole by the stream (its earth put out of the way), every heap on it (its earth from out of
+       the way), and the best of each together, keeps the `wide` states that have watered most and run nearest the dry gardens, and goes on till every garden is green. With `single` it
+       never tries the two together: the par of a player who thinks of one end alone. */
+    const NEAR = []; for (let j = -SP; j <= SP; j++) for (let i = -SP; i <= SP; i++) if (inCarry({ u: 0, v: 0 }, { u: i / SP, v: j / SP })) NEAR.push([i, j]);
+    function worth(X, r, done, M){
+      const R = reach(r, M); if (R.house) return null; const d = done | R.g; let s = 10 * bits(d), near = 9;
+      for (let i = 0; i < X.gardens.length; i++){ if (d >> i & 1) continue; const g = X.gardens[i]; let m = 9; for (let k = 0; k < r.P.length; k += 2){ const x = uq(r.P[k]) - g.u, y = vq(r.P[k]) - g.v, e = Math.sqrt(x * x + y * y) + (y > 0 ? 0.4 * y : 0); if (e < m) m = e; } near = Math.min(near, m); s -= m; }
+      return { s: s - (near < 9 ? 3 * near : 0), d };
+    }
+    function spots(X, r){
+      const near = new Float32Array(SP * SP).fill(9), see = q => { const u = uq(q) * SP - 0.5, v = vq(q) * SP - 0.5; for (let j = Math.max(0, Math.ceil(v - 2)); j <= Math.min(SP - 1, v + 2); j++) for (let i = Math.max(0, Math.ceil(u - 2)); i <= Math.min(SP - 1, u + 2); i++){ const d = Math.hypot(i - u, j - v) / SP, k = j * SP + i; if (d < near[k]) near[k] = d; } };
+      r.P.forEach(see); for (const o of r.ponds) for (let k = 0; k < o.cells.length; k += 3) see(o.cells[k]);
+      const D = [], H = []; for (let k = 0; k < SP * SP; k++){ if (near[k] > 0.1) continue; const p = spotAt(k % SP, Math.floor(k / SP)); if (free(X, p.u, p.v, true)) D.push(p); if (near[k] < 0.075 && free(X, p.u, p.v, false)) H.push(p); }
+      return { D, H, near };
+    }
+    function aside(X, near, p, dig){ const i = in01(p.u), j = in01(p.v); let b = null, m = 0; for (const [x, y] of NEAR){ const k = i + x, l = j + y; if (k < 0 || l < 0 || k >= SP || l >= SP || near[l * SP + k] <= m) continue; const q = spotAt(k, l); if (free(X, q.u, q.v, dig)){ m = near[l * SP + k]; b = q; } } return b; }
+    function solve(X, M, most, wide, single){
+      const all = (1 << X.gardens.length) - 1; let beam = [{ h: X.G.h, r: X.G.r, d: 0, sol: [] }];
+      for (let n = 1; n <= most; n++){
+        const next = new Map();
+        for (const S of beam){
+          const { D, H, near } = spots(X, S.r), F = looksOf(S.r), g = S.h.slice(), A = [], B = [], up = (x, y) => y.s - x.s;
+          const look = (a, b, L) => { const t = touched(F, a, b); if (t < 0) return; const m = { a, b }; spade(g, a.u, a.v, -1); spade(g, b.u, b.v, 1); const r = route(g, X.G.start, S.r, t); for (const p of [a, b]) back(g, S.h, p.u, p.v); const w = worth(X, r, S.d, M); if (!w) return; if (L) L.push({ m, s: w.s }); const key = w.d + ':' + r.P[r.P.length - 1] + ':' + r.P[r.P.length >> 1], was = next.get(key); if (!was || was.s < w.s) next.set(key, { S, m, r, d: w.d, s: w.s }); };
+          for (const a of D){ const e = aside(X, near, a, false); if (e) look(a, e, A); } for (const b of H){ const e = aside(X, near, b, true); if (e) look(e, b, B); }
+          if (single) continue; A.sort(up); B.sort(up); for (const x of A.slice(0, 12)) for (const y of B.slice(0, 12)) if (inCarry(x.m.a, y.m.b)) look(x.m.a, y.m.b, null);
+        }
+        const L = [...next.values()].sort((x, y) => y.s - x.s); if (!L.length) return null; const won = L.find(o => o.d === all); if (won) return [...won.S.sol, won.m]; beam = L.slice(0, wide).map(o => ({ h: move(o.S.h, o.m), r: o.r, d: o.d, sol: [...o.S.sol, o.m] }));
+      }
+      return null;
+    }
+
+    /* A BOARD: a hill, and its gardens and houses where a spadeful or two could bring the water (`fan`: where the stream went after a few hundred of them), away from where it runs now, rocks beside the
+       stream. Of up to `TRIES` layouts that can be done, the first with a par in its level's range and, past level 1, one that a player who thinks of one end alone does not reach. */
+    const FAN = new Map(), TRIES = 12;
+    function fanOf(G){
+      let F = FAN.get(G.id); if (F) return F; const R = rngOf(G.id * 77 + 5), X = { s: G.s, gardens: [], houses: [], rocks: [] }; F = { one: new Uint16Array(NN), two: new Uint16Array(NN), off: new Float32Array(NN) };
+      const pick = r => { const q = r.P[Math.floor(R() * r.P.length)], p = r.P[Math.floor(R() * r.P.length)]; return { a: snap({ u: uq(q) + (R() - 0.5) * 0.18, v: vq(q) + (R() - 0.5) * 0.18 }), b: snap({ u: uq(p), v: vq(p) }) }; };
+      for (let k = 0; k < 700; k++){ const m = pick(G.r); if (!legal(X, m.a, m.b)) continue; const h = move(G.h, m), r = route(h, G.start); for (const q of r.P) F.one[q]++; for (let i = 0; i < 2; i++){ const n = pick(r); if (legal(X, n.a, n.b)) for (const q of route(move(h, n), G.start).P) F.two[q]++; } }
+      const wet = [...G.r.P, ...G.r.ponds.flatMap(p => p.cells)]; for (let q = 0; q < NN; q++){ let m = 9; for (const w of wet) m = Math.min(m, Math.hypot(uq(q) - uq(w), vq(q) - vq(w))); F.off[q] = m; }
+      FAN.set(G.id, F); return F;
+    }
+    function lay(idx, lv, salt){
+      const R = rngOf((idx * 2654435761) ^ (lv * 40503) ^ (salt * 7919) ^ 0x4177), G = ground(Math.floor(R() * HILLS)), F = fanOf(G), L = LV[lv - 1], X = { idx, lv, hill: G.id, s: G.s, gardens: [], houses: [], rocks: [], G };
+      const spot = (f, m, gap, v0) => { for (let t = 0; t < 1500; t++){ const q = Math.floor(R() * NN), u = uq(q), v = vq(q); if (f[q] < 2 || F.off[q] < m || v < v0 || v > 0.92 || u < 0.09 || u > 0.91 || Math.hypot(u - G.s.u, v - G.s.v) < 0.17 || [...X.gardens, ...X.houses].some(o => Math.hypot(o.u - u, o.v - v) < gap)) continue; return { u, v }; } return null; };
+      for (let k = 0; k < L.g; k++){ const p = spot(k < 1 ? F.one : F.two, GR + 0.03, 0.16, 0.2); if (!p) return null; X.gardens.push(p); }
+      for (let k = 0; k < L.h; k++){ const p = spot(F.two, HR + 0.04, 0.14, 0.25); if (!p) return null; X.houses.push(p); }
+      for (let k = 0; k < L.r; k++) for (let t = 0; t < 60; t++){ const q = G.r.P[Math.floor((0.1 + 0.75 * R()) * G.r.P.length)], a = R() * 6.283, d = 0.03 + 0.05 * R(), p = { u: uq(q) + d * Math.cos(a), v: vq(q) + d * Math.sin(a), r: 0.05 + 0.025 * R() };
+        if (p.u < 0.08 || p.u > 0.92 || p.v > 0.93 || dist(p, G.s) < 0.13 || [...X.gardens, ...X.houses].some(o => dist(o, p) < p.r + 0.06) || X.rocks.some(o => dist(o, p) < 0.13)) continue; X.rocks.push(p); break; }
+      return X;
+    }
+    function board(idx, lv){
+      let best = null, done = 0; const [lo, hi] = LV[lv - 1].par;
+      for (let salt = 0; salt < 60 && done < TRIES; salt++){
+        const X = lay(idx, lv, salt); if (!X) continue; const M = nearOf(X), sol = solve(X, M, hi + 1, 6); if (!sol) continue; done++;
+        const n = sol.length, one = lv > 1 && n >= lo && n <= hi ? solve(X, M, n, 8, true) : null, off = 2 * Math.max(0, lo - n, n - hi) + (one ? 1 : 0);
+        if (!best || off < best.off) best = { off, X, M, sol }; if (!off) break;
+      }
+      if (!best) return null; const { X, M } = best, finer = best.sol.length > 1 ? solve(X, M, best.sol.length - 1, 24) : null, sol = finer || best.sol;   // (a wider search last: it found a spadeful fewer on one board in ten)
+      return { idx, lv, hill: X.hill, s: X.s, gardens: X.gardens, houses: X.houses, rocks: X.rocks, par: sol.length, sol, both: best.off === 0 };
+    }
+    return { N, NN, SP, RS, DS, CARRY, GR, HR, LV, HILLS, uq, vq, dist, bits, ground, spade, move, route, looksOf, touched, snap, spotAt, free, inCarry, legal, nearOf, reach, solve, lay, board, fanOf };
+  };
+  const C = CORE(BOARD_KIT.rng), { N, NN, SP, RS, LV, GR, HR, CARRY } = C;
+  const GUIDE_LV = 2, GRACE = 0.8, FINE_PX = 200, STILL_PX = 56, ASK_PX = 40, DIG = 0.3, STEP = 1 / 62, AHEAD = 13;
+  const DL = ARCADE.difficulty('rill.level', 'Every board is its own hillside, harder the farther it is from the corner: more gardens, a house or two to keep dry, rock you cannot dig, and past the second level only the first stretch of the water\'s new course drawn while you drag. Easy, Normal and Hard move every board a level up.', true);
+  const SND = ARCADE.sounds('rill.sound', 'The spade, a garden turning green, a house flooded.');
+  const { gkey, boardIdx, clamp } = BOARD_KIT, levelAt = idx => BOARD_KIT.levelAt(idx, DL), clock = () => performance.now() / 1000;
+
+  /* ─── THE BOARDS, MADE ON WORKERS ─── up to a second each at the last levels, a fifth of one on the whole, so not on the page's thread; the board framed goes first, then the largest. A board waiting for its gardens shows
+     its hill and stream (`hillAt`: its first layout's hill). Where a worker cannot be made the page makes them, the framed board's at once and another only in `HERE`'s share of time. */
+  const BOARDS = new Map(), JOBS = new Map(), WK = { list: null }, HERE = BOARD_KIT.budget(6, 60);
+  const pkey = (idx, lv) => idx * 8 + lv, hillAt = (idx, lv) => { const X = BOARDS.get(pkey(idx, lv)); return X ? X.hill : Math.floor(BOARD_KIT.rng((idx * 2654435761) ^ (lv * 40503) ^ 0x4177)() * C.HILLS); };
+  function keep(k, X){ BOARDS.set(k, X); if (BOARDS.size > 2000) BOARDS.delete(BOARDS.keys().next().value); JOBS.delete(k); }
+  let told = 0; const tell = () => { if (told) return; told = setTimeout(() => { told = 0; try { fieldItemsChanged(); } catch {} }, 120); };
+  function workers(){
+    if (WK.list) return WK.list;
+    WK.list = [];
+    try {
+      const url = URL.createObjectURL(new Blob(['const C = (' + CORE.toString() + ')(' + BOARD_KIT.rng.toString() + ');\nonmessage = e => { const { idx, lv } = e.data; let X = null; try { X = C.board(idx, lv); } catch (err) {} postMessage({ idx, lv, X }); };'], { type: 'text/javascript' }));
+      for (let i = 0, n = clamp(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 3) - 1, 1, 4); i < n; i++){
+        const V = { w: new Worker(url), busy: null };
+        V.w.onmessage = e => { const { idx, lv, X } = e.data; V.busy = null; if (X) keep(pkey(idx, lv), X); else JOBS.delete(pkey(idx, lv)); tell(); next(); };
+        V.w.onerror = () => { for (const U of WK.list) try { U.w.terminate(); } catch {} WK.list = []; for (const J of JOBS.values()) J.sent = false; };
+        WK.list.push(V);
+      }
+    } catch { WK.list = []; }
+    return WK.list;
+  }
+  function next(){
+    const now = performance.now(); for (const [k, J] of JOBS) if (!J.sent && now - J.at > 3000 && J.bp >= STILL_PX) JOBS.delete(k);
+    for (const V of WK.list){ if (V.busy != null) continue; let B = null; for (const [k, J] of JOBS) if (!J.sent && (!B || J.bp > B.J.bp)) B = { k, J }; if (!B) return; B.J.sent = true; V.busy = B.k; V.w.postMessage({ idx: B.J.idx, lv: B.J.lv }); }
+  }
+  function boardOf(idx, lv, bp, live){
+    const k = pkey(idx, lv), X = BOARDS.get(k); if (X || !live && bp < ASK_PX) return X || null;   // (smaller than that its gardens could not be made out: it shows its hill and its stream)
+    if (workers().length){ let J = JOBS.get(k); if (!J) JOBS.set(k, J = { idx, lv }); J.at = performance.now(); J.bp = live ? 1e9 : bp || 0; if (!J.sent) next(); return null; }
+    if (live) keep(k, C.board(idx, lv)); else HERE.take(() => keep(k, C.board(idx, lv)));
+    return BOARDS.get(k) || null;
+  }
+
+  /* ─── A HILLSIDE UNDER WAY ─── the same for the one you play and the ones that play themselves. The ground and where its water ends up are settled the moment a spadeful is done (`dig`);
+     what is seen follows after: the earth moves in `DIG` seconds, then the water runs its new way a cell every `STEP`, filling each hollow as it comes to it, while the old way runs dry. */
+  function planOf(r){
+    const T = new Float32Array(r.P.length), F = []; let t = 0, k = 0; const fill = () => { const p = r.ponds[k++], t0 = t; t += clamp(0.2 + p.vol * 9000, 0.25, 1.3); F.push({ t0, t1: t }); };
+    for (let i = 0; i < T.length; i++){ while (k < r.ponds.length && r.ponds[k].at === i) fill(); T[i] = t; t += STEP; } while (k < r.ponds.length) fill();
+    return { T, F, end: t };
+  }
+  // the stream as lines, smoothed (its cells go by eighths of a turn), a line from each pond's lip to the next pond or the board's edge; `i` the cell each point stands for
+  function lineOf(r){
+    const L = [], cut = [0, ...r.ponds.map(p => p.at), r.P.length], at = q => [C.uq(q), C.vq(q)];
+    for (let k = 0; k + 1 < cut.length; k++){
+      let A = []; for (let i = cut[k]; i < cut[k + 1]; i++) A.push([...at(r.P[i]), i]); if (!A.length) continue;
+      if (k){ const p = r.ponds[k - 1], [u, v] = A[0], L = p.cells.map(q => [...at(q)]).sort((a, b) => Math.hypot(a[0] - u, a[1] - v) - Math.hypot(b[0] - u, b[1] - v)); for (const j of L.length > 14 ? [0, 3] : [0]) if (L[j]) A.unshift([...L[j], cut[k]]); if (L.length <= 14 && cut[k]) A.unshift([...at(r.P[cut[k] - 1]), cut[k]]); }
+      const e = A[A.length - 1], q = r.P[e[2]], x = q % N, y = Math.floor(q / N); if (k + 2 === cut.length) if (y === N - 1) A.push([e[0], 1, e[2]]); else if (x === 0 || x === N - 1) A.push([x ? 1 : 0, e[1], e[2]]);
+      for (let s = 0; s < 3; s++) A = A.map((p, i) => i === 0 || i === A.length - 1 ? p : [(A[i - 1][0] + 2 * p[0] + A[i + 1][0]) / 4, (A[i - 1][1] + 2 * p[1] + A[i + 1][1]) / 4, p[2]]);
+      // (a stream wanders a little: the cells' long straight runs looked ruled)
+      A = A.map((p, i) => { if (i < 2 || i > A.length - 3) return p; const a = A[i - 1], b = A[i + 1], x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1, d = 0.005 * Math.sin(p[2] * 0.52) + 0.002 * Math.sin(p[2] * 1.3 + 1); return [p[0] - y / l * d, p[1] + x / l * d, p[2]]; });
+      L.push({ pts: A, pond: k < r.ponds.length && r.ponds[k].cells.length > 14 ? k : -1 });
+    }
+    return L;
+  }
+  // (a pond's own cells and the higher ones round them, so its shore is where the ground crosses the water and not the cells' edges; never the lower ground past its lip)
+  function maskOf(p, h){ if (p.mask) return p.mask; const m = new Uint8Array(NN); let a = N, b = N, c = 0, d = 0; for (const q of p.cells){ const x = q % N, y = Math.floor(q / N); a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++){ const k = (y + j) * N + x + i; if (x + i >= 0 && x + i < N && y + j >= 0 && y + j < N && h[k] >= p.level) m[k] = 1; } } for (const q of p.cells) m[q] = 1; p.low = Math.min(...p.cells.map(q => h[q])); p.box = [Math.max(0, a - 1), Math.max(0, b - 1), Math.min(N - 1, c + 1), Math.min(N - 1, d + 1)]; return (p.mask = m); }
+  const runOf = (h, start) => { const r = C.route(h, start); return { r, plan: planOf(r), line: lineOf(r), h }; };
+  const FIRST = new Map(), firstRun = G => { let R = FIRST.get(G.id); if (!R) FIRST.set(G.id, R = runOf(G.h, G.start)); return R; };
+  const worldOf = X => { const G = C.ground(X.hill); return { X: { ...X, G }, G, M: C.nearOf(X), h: G.h, was: null, run: firstRun(G), old: null, oldTo: 0, cut: 0, t0: 0, at: clock() - DIG, n: 0, done: 0, flood: 0, wet: [], sunk: [], soil: null, spade: null, ver: 0 }; };
+  // where two courses part, as the time each gets there
+  function partOf(A, B){
+    const t = (R, i) => i ? R.plan.T[i - 1] + STEP : 0, len = Math.min(A.r.P.length, B.r.P.length); let k = 0;
+    for (let i = 0; i <= len; i++){ for (;;){ const p = A.r.ponds[k], q = B.r.ponds[k], a = p && p.at === i, b = q && q.at === i; if (!a && !b) break; if (a !== b || Math.abs(p.level - q.level) > 1e-7 || p.cells.length !== q.cells.length) return [t(A, i), t(B, i)]; k++; } if (i === len || A.r.P[i] !== B.r.P[i]) return [t(A, i), t(B, i)]; }
+    return [0, 0];
+  }
+  const legal = (w, a, b) => C.legal(w.X, a, b), frontOf = (w, now) => w.t0 + Math.max(0, now - w.at - DIG);
+  const restAt = w => w.at + DIG + Math.max(w.run.plan.end - w.t0, w.old ? (w.oldTo - w.cut) / 1.6 + 0.4 : 0);   // (when the water has got there)
+  function dig(w, a, b, now){
+    const h = C.move(w.h, { a, b }), was = w.run; w.was = w.h; w.h = h; w.run = runOf(h, w.G.start); const f0 = Math.min(frontOf(w, now), was.plan.end + 1); [w.cut, w.t0] = partOf(was, w.run); w.old = was; w.oldTo = f0; if (f0 < w.cut){ w.old = null; w.t0 = f0; }   // (a spadeful before the last one's water had come: it goes on from where it had got to)
+    w.at = now; w.spade = { a, b }; w.n++; w.ver++;
+    if (!w.soil) w.soil = new Float32Array(NN); for (const p of [a, b]) for (let q = 0; q < NN; q++){ const d = Math.hypot(C.uq(q) - p.u, C.vq(q) - p.v) / RS; if (d < 1) w.soil[q] = Math.max(w.soil[q], Math.min(1, 1.5 * (1 - d))); }
+    const e = C.reach(w.run.r, w.M), P = w.run.r.P, when = k => { let t = 1e9; for (let i = 0; i < P.length; i++) if (w.M[P[i]] === k){ t = w.run.plan.T[i]; break; } w.run.r.ponds.forEach((p, i) => { if (p.cells.some(q => w.M[q] === k)) t = Math.min(t, w.run.plan.F[i].t1); }); return now + DIG + Math.max(0, t - w.t0); };
+    for (let i = 0; i < w.X.gardens.length; i++) if ((e.g & ~w.done) >> i & 1) w.wet[i] = when(i); for (let i = 0; i < w.X.houses.length; i++) if ((e.house & ~w.flood) >> i & 1) w.sunk[i] = when(100 + i);
+    const more = { g: C.bits(e.g & ~w.done), house: C.bits(e.house & ~w.flood) }; w.done |= e.g; w.flood |= e.house; return more;
+  }
+  const allWet = w => w.done === (1 << w.X.gardens.length) - 1;
+
+  /* ─── PLAYING ─── g.state 'play' or 'done' (every garden watered). A garden once watered stays green, wherever the water goes next. */
+  const GAMES = new Map(); let LIVE = null, HOLD = null;
+  const { BEST, saveBest } = BOARD_KIT.best('rill.best');
+  const fresh = (c, r) => { const idx = boardIdx(c, r), lv = levelAt(idx); return { c, r, idx, lv, state: 'play', W: null, from: null, told: 0, doneAt: 0 }; };
+  const gameAt = BOARD_KIT.gameAt(GAMES, fresh), liveGame = BOARD_KIT.liveGame(() => app, () => LIVE, gameAt), bestKey = g => g.idx + '@' + g.lv;
+  const starsOf = (n, par, flood) => flood ? 1 : n <= par ? 3 : n <= par + 2 ? 2 : 1;
+  const tone = (...a) => { if (SND.on) try { if (ARCADE.audio()) ARCADE.tone(...a); } catch {} };
+  const NOTES = [523, 659, 784, 988];
+  // one spadeful by the player: the hole at a, the heap at b; it counts, whatever comes of it
+  function spadeful(g, a, b){
+    const w = g.W; g.from = null; if (!w || g.state !== 'play' || !legal(w, a, b)) return false;
+    const now = clock(); dig(w, a, b, now); tone(150, 70, 0.12, 'triangle', 0.16); tone(95, 60, 0.16, 'triangle', 0.16, 0.2);
+    w.wet.forEach((t, i) => { if (t >= now) for (const [k, d] of [[1, 0], [1.5, 0.09]]) tone(NOTES[i % 4] * k, NOTES[i % 4] * k, 0.7, 'sine', 0.09, t - now + d); }); w.sunk.forEach(t => { if (t >= now) tone(220, 90, 0.5, 'sawtooth', 0.05, t - now); });
+    if (allWet(w)){ g.state = 'done'; g.doneAt = Math.max(...w.wet); const k = bestKey(g), was = BEST.get(k); if (!w.flood && (was == null || w.n < was)){ BEST.delete(k); BEST.set(k, w.n); saveBest(); } }   // (a round that flooded a house is no best)
+    return true;
+  }
+  const canDig = (w, p) => C.free(w.X, p.u, p.v, true), canDrop = (w, a, p) => C.inCarry(a, p) && C.free(w.X, p.u, p.v, false);
+  // the spot meant by a finger at p: its own, or the nearest that will do within `far`
+  function nearSpot(p, ok, far){ const s = C.snap(p); let b = null, m = far; for (let j = 0; j < SP; j++) for (let i = 0; i < SP; i++){ const q = C.spotAt(i, j), d = q.u === s.u && q.v === s.v ? 0 : Math.hypot(q.u - p.u, q.v - p.v); if (d < m && ok(q)){ m = d; b = q; } } return b; }
+  const digSpot = (w, p) => nearSpot(p, q => canDig(w, q), 0.8 / SP);   // (no farther: a drag begun on a garden, to turn the view, dug beside it)
+  // the heap's spot for a finger at p: past the reach of the spade it is the nearest within it; back at the hole it is none, and letting go there does nothing
+  const dropSpot = (w, a, p) => { const s = C.snap(p); if (s.u === a.u && s.v === a.v) return null; const d = Math.hypot(p.u - a.u, p.v - a.v), k = Math.min(1, CARRY / d); return nearSpot({ u: a.u + (p.u - a.u) * k, v: a.v + (p.v - a.v) * k }, q => canDrop(w, a, q), 2.2 / SP); };
+  function tapAt(g, p){
+    const w = g.W; if (!w || g.state !== 'play') return null;
+    if (g.from){ const a = g.from, b = dropSpot(w, a, p); if (!b){ g.from = null; return 'none'; } if (Math.hypot(p.u - a.u, p.v - a.v) <= CARRY + 0.6 / SP) return spadeful(g, a, b) ? 'dug' : 'none'; }
+    g.from = digSpot(w, p); if (g.from) SND.play('tap'); return g.from ? 'from' : 'none';
+  }
+  // what the spadeful in hand would do to the water: its new course, whole on the first levels, past them only the first `AHEAD` cells after it leaves the old
+  function guessOf(g, a, b){
+    const w = g.W, key = w.ver + ':' + a.u + ',' + a.v + ',' + b.u + ',' + b.v; if (g.guess && g.guess.key === key) return g.guess;
+    const R = runOf(C.move(w.h, { a, b }), w.G.start), [, t] = partOf(w.run, R), i = R.plan.T.findIndex(x => x >= t - 1e-6); return (g.guess = { key, R, i0: i < 0 ? R.r.P.length : i, i1: g.lv <= GUIDE_LV ? 1e9 : (i < 0 ? 1e9 : i + AHEAD) });
+  }
+
+  /* ─── A BOARD NO ONE PLAYS ─── the steady player's round, over and over: the stream comes down, a spadeful, the water let run, the next; a rest on the green gardens; the hill as it was. */
+  const IDLE = new Map(), START = BOARD_KIT.budget(5, 60);
+  function idleOf(X, k){
+    let o = IDLE.get(k); if (o && o.X === X){ IDLE.delete(k); IDLE.set(k, o); return o; }
+    START.take(() => { o = { X, w: worldOf(X), i: 0, go: clock() + 1 + 4 * BOARD_KIT.phase(X.idx) }; o.w.at = -1e6; IDLE.set(k, o); if (IDLE.size > 400) IDLE.delete(IDLE.keys().next().value); }); return o && o.X === X ? o : null;
+  }
+  function stepIdle(o, now){
+    if (now < o.go) return; if (now - o.go > 5) now = o.go = clock();   // (a board come back into view goes on from where it was)
+    if (o.i < o.X.sol.length){ const m = o.X.sol[o.i++]; dig(o.w, m.a, m.b, now); o.go = Math.max(restAt(o.w), now + 0.8) + (o.i < o.X.sol.length ? 0.9 : 3.5); } else { o.w = worldOf(o.X); o.i = 0; o.go = restAt(o.w) + 1; }
+  }
+
+  /* ─── THE HILL AS A SHAPE AND A PICTURE ─── a board on the screen holds one of the `SLOTS`: a mesh whose points stand at the heights of its ground (and at the water where it stands), wearing a picture of
+     grass, earth, contour lines and the running water. The lines are for judging slopes: water crosses them square. A board under STILL_PX, or one more than there are slots, wears its
+     hill as it began (`rlS`). A change of a shape or a picture is no change the field can see, so the piece's colour goes between two whites a shade apart each time (`flip`). */
+  const SLOTS = { f: [], c: [] }, SLOT_N = { f: 16, c: 220 }, PX = { f: 288, c: 72 }, MESH = { f: 64, c: 32 }, LINES = 0.0125, EARTH = [146, 104, 66];
+  function slotNew(kind, t){
+    const n = PX[t], m = MESH[t], bar = 4, cv = document.createElement('canvas'); cv.width = n; cv.height = n + bar; const ctx = cv.getContext('2d', { willReadFrequently: true });
+    const img = ctx.createImageData(n, n + bar), D = img.data; for (let o = n * n * 4; o < D.length; o += 4){ D[o] = 122; D[o + 1] = 88; D[o + 2] = 58; D[o + 3] = 255; }
+    return { kind, t, n, m, bar, cv, ctx, img, wet: null, pos: new Float32Array(((m + 1) * (m + 1) + 8 * (m + 1)) * 3), geo: null, tex: null, key: null, at: -1e9, w: null, ver: -1, k: -1, flat: '', flip: false, last: 0, sh: new Float32Array(NN), gr: new Float32Array(NN), hh: new Float32Array(NN) };
+  }
+  function slotFor(key, t){
+    const now = performance.now(), L = SLOTS[t]; let S = null; for (const x of L) if (x.key === key){ S = x; break; }
+    if (!S){ S = L.find(x => now - x.at > 1500) || null; if (!S && L.length < SLOT_N[t]) L.push(S = slotNew((t === 'f' ? 'rlF' : 'rlC') + L.length, t)); if (!S) return null; S.key = key; S.w = null; }
+    S.at = now; return S;
+  }
+  const lerpAt = (A, x, y) => { x = clamp(x, 0, N - 1.001); y = clamp(y, 0, N - 1.001); const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, q = j * N + i; return (A[q] * (1 - a) + A[q + 1] * a) * (1 - b) + (A[q + N] * (1 - a) + A[q + N + 1] * a) * b; };
+  const heightAt = (h, u, v) => lerpAt(h, u * N - 0.5, v * N - 0.5);
+  const GRAIN = (() => { let g = null; return () => { if (g) return g; const R = BOARD_KIT.rng(7); g = new Float32Array(4096); for (let i = 0; i < 4096; i++) g[i] = (R() - 0.5) * 9; return g; }; })();
+  function paintGround(S, w, k, box){
+    const { n, hh, sh, gr } = S, [x0, y0, x1, y1] = box || [0, 0, N - 1, N - 1], h = w.h, was = w.was, D = S.img.data, soil = w.soil, st = N / n, grain = GRAIN();
+    if (k < 1 && was) for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++){ const q = j * N + i; hh[q] = was[q] + (h[q] - was[q]) * k; } else if (box) for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++){ const q = j * N + i; hh[q] = h[q]; } else hh.set(h);
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++){ const q = j * N + i, a = (hh[j * N + Math.min(N - 1, i + 1)] - hh[j * N + Math.max(0, i - 1)]) * N / 2, b = (hh[Math.min(N - 1, j + 1) * N + i] - hh[Math.max(0, j - 1) * N + i]) * N / 2, e = 2.4, l = (0.55 * a * e + 0.45 * (b + 0.13) * e + 0.7) / Math.sqrt(1 + (a * a + b * b) * e * e); sh[q] = 0.62 + 0.54 * l; gr[q] = Math.hypot(a, b); }
+    for (let y = Math.floor(y0 / st), ye = Math.min(n, Math.ceil((y1 + 1) / st)); y < ye; y++) for (let x = Math.floor(x0 / st), xe = Math.min(n, Math.ceil((x1 + 1) / st)); x < xe; x++){
+      const X = (x + 0.5) * st - 0.5, Y = (y + 0.5) * st - 0.5, H = lerpAt(hh, X, Y), l = lerpAt(sh, X, Y), f = clamp(H / 0.21, 0, 1), o = (y * n + x) * 4, z = grain[(x * 7 + y * 131 + ((x * y) >> 3)) & 4095], s = soil ? lerpAt(soil, X, Y) : 0;
+      let R = 92 + 92 * f + z, G = 144 + 44 * f + z, B = 72 + 44 * f + z; if (s > 0){ R += (EARTH[0] + z - R) * s; G += (EARTH[1] + z - G) * s; B += (EARTH[2] + z - B) * s; }
+      const c = H / LINES, d = Math.abs(c - Math.round(c)) * LINES / Math.max(0.03, lerpAt(gr, X, Y)) * n, ink = d < 1.1 ? (d < 0.4 ? 1 : (1.1 - d) / 0.7) * (S.t === 'f' ? 0.3 : 0.2) : 0, m = l * (1 - ink);
+      D[o] = R * m; D[o + 1] = G * m; D[o + 2] = B * m; D[o + 3] = 255;
+    }
+  }
+  // the ponds as they stand: [the pond, its height now, how solid it is drawn], the old ones the water has left fading
+  function pondsNow(w, now){
+    const f = frontOf(w, now), L = [], add = (R, i, t, a) => { const p = R.r.ponds[i], F = R.plan.F[i]; if (t <= F.t0 || a <= 0) return; maskOf(p, R.h); L.push([p, p.low + (p.level - p.low) * Math.sqrt(clamp((t - F.t0) / (F.t1 - F.t0), 0, 1)), a, i]); };
+    w.run.r.ponds.forEach((p, i) => add(w.run, i, f, 1));
+    if (w.old){ const e = Math.max(0, now - w.at - DIG); w.old.r.ponds.forEach((p, i) => { const F = w.old.plan.F[i]; if (F.t0 >= w.cut - 1e-6 && F.t0 < w.oldTo) add(w.old, i, w.oldTo, clamp(1 - (e - (F.t0 - w.cut) / 1.6) / 0.6, 0, 1)); }); }
+    return L;
+  }
+  function paintPonds(S, L, now){
+    const n = S.n, st = N / n, D = S.wet.data, A = S.img.data, hh = S.hh, fine = S.t === 'f';
+    for (const [p, level, a] of L){ const [x0, y0, x1, y1] = p.box; for (let y = Math.floor(y0 / st), ye = Math.min(n, Math.ceil((y1 + 1) / st)); y < ye; y++) for (let x = Math.floor(x0 / st), xe = Math.min(n, Math.ceil((x1 + 1) / st)); x < xe; x++){
+      const k = lerpAt(p.mask, (x + 0.5) * st - 0.5, (y + 0.5) * st - 0.5); if (k <= 0.45) continue; const d = level - lerpAt(hh, (x + 0.5) * st - 0.5, (y + 0.5) * st - 0.5); if (d <= 0) continue;
+      const o = (y * n + x) * 4, f = Math.min(1, d / 0.014), s = fine ? 6 * Math.sin(x * 0.23 + now * 1.7) * Math.sin(y * 0.29 - now * 1.3) : 0, e = a * Math.min(1, 0.6 + d * 300) * Math.min(1, (k - 0.45) / 0.1), R = 108 - 66 * f + s, G = 184 - 66 * f + s, B = 214 - 44 * f + s; D[o] = A[o] + (R - A[o]) * e; D[o + 1] = A[o + 1] + (G - A[o + 1]) * e; D[o + 2] = A[o + 2] + (B - A[o + 2]) * e; } }
+  }
+  // the stretch of a course between two times, as strokes; it goes under a pond where the ground does
+  function stroke(S, R, t0, t1, levels){
+    const { ctx, n } = S, T = R.plan.T, P = R.r.P; let any = false; ctx.beginPath();
+    for (const L of R.line){ const lv = L.pond >= 0 && levels ? levels.get(L.pond) : null; let on = false; for (const [u, v, i] of L.pts){ if (T[i] > t1) break; if (T[i] < t0) continue; if (lv != null && R.h[P[i]] < lv - 0.0025) break; if (on) ctx.lineTo(u * n, v * n); else ctx.moveTo(u * n, v * n); on = any = true; } }
+    return any;
+  }
+  const disc = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); };
+  function paintWater(S, w, now, g){
+    const { ctx, n, img } = S, fine = S.t === 'f', L = pondsNow(w, now); let src = img;
+    if (L.length){ if (!S.wet) S.wet = ctx.createImageData(n, n + S.bar); S.wet.data.set(img.data); paintPonds(S, L, now); src = S.wet; } ctx.putImageData(src, 0, 0);
+    ctx.lineCap = ctx.lineJoin = 'round'; ctx.setLineDash([]); const px = n / 288, f = frontOf(w, now), e = Math.max(0, now - w.at - DIG), wide = (R, a, b, lv, al) => { if (!stroke(S, R, a, b, lv)) return; ctx.globalAlpha = al; ctx.strokeStyle = 'rgba(52,72,44,.55)'; ctx.lineWidth = Math.max(2.2, 8.5 * px); ctx.stroke(); ctx.strokeStyle = '#5fb2d6'; ctx.lineWidth = Math.max(1.5, 5.6 * px); ctx.stroke(); };
+    const lv = new Map(); for (const [p, level, , i] of L) if (p === w.run.r.ponds[i]) lv.set(i, level);
+    if (w.old && e < (w.oldTo - w.cut) / 1.6 + 0.4) wide(w.old, w.cut + 1.6 * e, w.oldTo, new Map(w.old.r.ponds.map((p, i) => [i, p.level])), 1);
+    wide(w.run, 0, f, lv, 1); if (fine){ ctx.strokeStyle = '#d8f1fa'; ctx.lineWidth = 1.7; ctx.globalAlpha = 0.85; ctx.setLineDash([7, 19]); ctx.lineDashOffset = -now * 58; ctx.stroke(); ctx.setLineDash([]); }
+    ctx.globalAlpha = 1;
+    if (g && g.state === 'play') paintHand(S, w, g, now);
+    ctx.fillStyle = '#7a583a'; ctx.fillRect(0, n, n, S.bar);   // (the sides' own strip, under the picture: a stream leaving by the near edge is drawn a little way into it)
+    if (S.tex) S.tex.needsUpdate = true; S.flip = !S.flip; return L;
+  }
+  // the spadeful in hand: the places its earth can go, the hole, the heap, and the water's new course in dots
+  function paintHand(S, w, g, now){
+    const hand = HOLD && HOLD.g === g && HOLD.moved ? HOLD : g.from ? { a: g.from, b: null } : null; if (!hand) return; const { ctx, n } = S, { a, b } = hand, r = RS * 0.74 * n;
+    ctx.fillStyle = 'rgba(255,248,220,.75)'; for (let j = 0; j < SP; j++) for (let i = 0; i < SP; i++){ const q = C.spotAt(i, j); if (canDrop(w, a, q)){ disc(ctx, q.u * n, q.v * n, 1.9); ctx.fill(); } }
+    if (b){ const { R, i0, i1 } = guessOf(g, a, b), T = R.plan.T, t0 = T[Math.min(i0, T.length - 1)], t1 = i1 < T.length ? T[i1] : 1e9;
+      R.r.ponds.forEach((p, i) => { const F = R.plan.F[i]; if (F.t0 < t0 - STEP * 1.5 || F.t0 > t1) return; ctx.fillStyle = 'rgba(70,150,200,.45)'; const c = n / N; ctx.beginPath(); for (const q of p.cells){ const x = (q % N + 0.5) * c, y = (Math.floor(q / N) + 0.5) * c; ctx.moveTo(x + c, y); ctx.arc(x, y, c, 0, 6.2832); } ctx.fill(); });
+      if (i0 < T.length && stroke(S, R, t0, t1, null)){ ctx.setLineDash([0.1, 9]); ctx.lineDashOffset = -now * 26; ctx.strokeStyle = '#1d5f86'; ctx.lineWidth = 6.4; ctx.stroke(); ctx.strokeStyle = '#f4fcff'; ctx.lineWidth = 4; ctx.stroke(); ctx.setLineDash([]); } }
+    ctx.lineWidth = 3; ctx.strokeStyle = '#fff3c4'; ctx.fillStyle = 'rgba(74,46,24,.62)'; disc(ctx, a.u * n, a.v * n, r); ctx.fill(); ctx.stroke();
+    if (b){ const x0 = a.u * n, y0 = a.v * n, x1 = b.u * n, y1 = b.v * n, d = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / d, uy = (y1 - y0) / d; ctx.fillStyle = 'rgba(196,146,92,.86)'; disc(ctx, x1, y1, r); ctx.fill(); ctx.stroke();
+      if (d > 2 * r + 5){ const p = r + 3, q = d - r - 4; ctx.beginPath(); ctx.moveTo(x0 + ux * p, y0 + uy * p); ctx.lineTo(x0 + ux * q, y0 + uy * q); ctx.moveTo(x0 + ux * (q - 7) - uy * 6, y0 + uy * (q - 7) + ux * 6); ctx.lineTo(x0 + ux * q, y0 + uy * q); ctx.lineTo(x0 + ux * (q - 7) + uy * 6, y0 + uy * (q - 7) - ux * 6); ctx.stroke(); } }
+  }
+  // the mesh's points: the ground, or the water where it stands over it; then the four sides down to the board
+  function shapeUp(S, L){
+    const { m, pos, hh } = S, W = m + 1, top = (i, j) => { const u = i / m, v = j / m; let y = heightAt(hh, u, v); if (L) for (const [p, level, a] of L) if (a > 0.5 && y < level && p.mask[Math.min(N - 1, Math.floor(v * N)) * N + Math.min(N - 1, Math.floor(u * N))]) y = level; return y; };
+    let o = 0; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++){ pos[o++] = 0.5 - i / m; pos[o++] = top(i, j); pos[o++] = 0.5 - j / m; }
+    for (const f of [i => [i, 0], i => [i, m], i => [0, i], i => [m, i]]) for (let i = 0; i < W; i++){ const [x, y] = f(i), h = top(x, y); for (const e of [h, -0.004]){ pos[o++] = 0.5 - x / m; pos[o++] = e; pos[o++] = 0.5 - y / m; } }
+    if (S.geo) S.geo.attributes.position.needsUpdate = true;
+  }
+  function hillGeo(T, S){
+    if (S.kind.startsWith('rlS') && !S.w){ const G = C.ground(+S.kind.slice(3)), w = worldOf({ hill: G.id, gardens: [], houses: [], rocks: [] }); w.at = -1e6; render(S, w, clock(), null); }
+    const { m, n, bar } = S, W = m + 1, g = new T.BufferGeometry(), uv = [], I = [], k = n / (n + bar), low = (n + bar / 2) / (n + bar);
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) uv.push(clamp(i / m, 0.5 / n, 1 - 0.5 / n), clamp(j / m * k, 0.5 / (n + bar), k - 0.5 / (n + bar))); for (let i = 0; i < 8 * W; i++) uv.push(0.5, low);
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++){ const a = j * W + i; I.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); }
+    for (let s = 0; s < 4; s++) for (let i = 0; i < m; i++){ const a = W * W + s * 2 * W + i * 2; if (s === 0 || s === 3) I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    S.tex = new T.CanvasTexture(S.cv); S.tex.flipY = false; S.tex.minFilter = S.tex.magFilter = T.LinearFilter; S.tex.generateMipmaps = false;
+    g.setAttribute('position', new T.BufferAttribute(S.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); const up = new Float32Array(S.pos.length); for (let i = 1; i < up.length; i += 3) up[i] = 1; g.setAttribute('normal', new T.BufferAttribute(up, 3)); g.setIndex(I);
+    g.userData.unlit = true; g.userData.map = S.tex; return (S.geo = g);
+  }
+  // a slot brought up to `now`: the ground where the spade is at work, the water, and the shape if either moved it
+  function render(S, w, now, g){
+    const k = w.was ? clamp((now - w.at) / DIG, 0, 1) : 1; let moved = false;
+    if (S.w !== w || w.ver !== S.ver && w.ver !== S.ver + 1){ paintGround(S, w, k, null); moved = true; }
+    else if (S.ver !== w.ver || S.k !== k) for (const p of [w.spade.a, w.spade.b]){ const r = RS + 0.03; paintGround(S, w, k, [p.u - r, p.v - r, p.u + r, p.v + r].map(x => clamp(Math.round(x * N), 0, N - 1))); moved = true; }
+    S.w = w; S.ver = w.ver; S.k = k; const L = paintWater(S, w, now, g), flat = L.map(([p, l, a]) => p.at + ':' + l.toFixed(5) + (a > 0.5)).join(); if (moved || flat !== S.flat){ shapeUp(S, L); S.flat = flat; } S.last = now;
+  }
+
+  /* ─── WHERE A FINGER POINTS ─── the field reads a press on the flat board; the hill stands above it, so seen at a slant that place is behind the one pointed at. The line from the eye is followed down to the
+     ground it meets first. */
+  function onHill(w, u, v){
+    try { const bW = window.FIELD_WORLD.boardW(), c = window.FIELD_WORLD.camera.position, T = window.FIELD_WORLD.target, cu = 0.5 - (c.x - T.boardX) / bW, cv = 0.5 - (c.z - T.boardZ) / bW, cy = (c.y - 0.02) / bW;
+      for (let y = Math.min(0.24, cy * 0.9); y >= 0; y -= 0.002){ const s = y / cy, a = u + (cu - u) * s, b = v + (cv - v) * s; if (a > -0.001 && b > -0.001 && a < 1.001 && b < 1.001 && heightAt(w.h, a, b) >= y) return { u: a, v: b }; } } catch {}
+    return { u, v };
+  }
+  const fromScreen = (w, pt) => { try { const hit = raycastGround(pt[0], pt[1]), W = window.FIELD_WORLD, bW = W.boardW(); return hit && onHill(w, 0.5 - (hit.x - W.target.boardX) / bW, 0.5 - (hit.z - W.target.boardZ) / bW); } catch { return null; } };
+
+  // (where the finger is now, from the field's own record of the press: the place `onPan` is given is the step before's, so a quick drag's heap fell a spot short)
+  function follow(){ if (!HOLD || !HOLD.moved) return; const p = fromScreen(HOLD.g.W, [turn.currentX, turn.currentY]); if (p) HOLD.b = dropSpot(HOLD.g.W, HOLD.a, p); }
+
+  /* ─── THE PIECES ─── */
+  function piecesOf(X, w, g, now, hill){
+    const out = [hill], G = C.ground(X.hill), h = w ? w.h : G.h, at = p => heightAt(G.h, p.u, p.v), terrace = (p, r) => { let y = at(p); for (let k = 0; k < 8; k++) y = Math.max(y, heightAt(G.h, p.u + r * Math.cos(k * 0.7854), p.v + r * Math.sin(k * 0.7854))); return y; }, grow = t => t == null || now < t ? 0 : Math.min(1, (now - t) / 0.7);
+    out.push({ kind: 'rlSpring', u: G.s.u, v: G.s.v, scale: 0.085, lift: at(G.s) - 0.004, color: 0xffffff });
+    X.rocks.forEach((p, i) => out.push({ kind: 'rlRock', u: p.u, v: p.v, scale: p.r * 2, lift: at(p) - 0.004, yaw: BOARD_KIT.yawOf(i * 2.1 + p.u * 9), color: 0xffffff }));
+    X.gardens.forEach((p, i) => { const y = terrace(p, GR * 0.85) - 0.003, f = grow(w && w.wet[i]), e = 1 - (1 - f) * (1 - f); out.push({ kind: 'rlBed', u: p.u, v: p.v, scale: GR * 2, lift: y, yaw: 0.4 + i, color: f > 0 ? 0x9a7a58 : 0xffffff });
+      if (f < 1) out.push({ kind: 'rlDry', u: p.u, v: p.v, scale: GR * 2 * (1 - 0.6 * f), lift: y, yaw: 0.4 + i, color: 0xffffff }); if (f > 0) out.push({ kind: 'rlGreen' + i % 3, u: p.u, v: p.v, scale: GR * 2 * (0.35 + 0.65 * e), lift: y, yaw: 0.4 + i, color: 0xffffff }); });
+    X.houses.forEach((p, i) => { const y = terrace(p, HR * 0.5) - 0.003, f = grow(w && w.sunk[i]); out.push({ kind: 'rlHouse', u: p.u, v: p.v, scale: HR * 2, lift: y - 0.012 * f, yaw: 0.35 + i * 0.8, color: f > 0 ? 0xa8b8c8 : 0xffffff }); if (f > 0) out.push({ kind: 'rlPool', u: p.u, v: p.v, scale: HR * 2.7 * f, lift: y + 0.012, color: 0x4d9cc4 }); });
+    // the par as heaps of earth along the near edge: one goes dark with each spadeful, and those past the par are laid on in red
+    const used = w ? w.n : 0, over = Math.min(12, Math.max(0, used - X.par)), n = X.par + over, gap = Math.min(0.045, 0.8 / n); for (let k = 0; k < n; k++){ const u = 0.5 + (k - (n - 1) / 2) * gap, v = 0.972; out.push({ kind: 'rlHeap', u, v, scale: Math.min(0.036, gap * 0.85), lift: heightAt(h, u, v), color: k >= X.par ? 0xd8482e : k < used ? 0x4a4438 : 0xf0c890 }); }
+    if (g && g.state === 'done' && now > g.doneAt + 0.4) BOARD_KIT.type.put(out, BOARD_KIT.stars(starsOf(w.n, X.par, w.flood)), { u: 0.5, v: 0.9, h: 0.085, color: 0xffe08a, lift: Math.max(...[0.4, 0.45, 0.5, 0.55, 0.6].flatMap(u => [0.87, 0.93].map(v => heightAt(h, u, v)))) + 0.012 });
+    return out;
+  }
+  function joined(T, parts){
+    const pos = [], nrm = [], col = [];
+    for (const [g0, c] of parts){ const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); for (let k = 0; k < g.attributes.position.count; k++) col.push((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.userData.vertexColors = true; return g;
+  }
+  const SEED = (() => { const R = BOARD_KIT.rng(41), L = []; for (let k = 0; k < 13; k++){ const a = k * 2.39996, r = 0.095 * Math.sqrt(k + 0.4); L.push([r * Math.cos(a), r * Math.sin(a), 0.75 + 0.5 * R(), 6.28 * R()]); } return L; })();   // (a bed's plants, by the sunflower's spiral)
+  const plants = (T, bloom) => { const L = []; for (const [x, z, s, a] of SEED){ for (let i = 0; i < 3; i++){ const b = new T.SphereGeometry(0.055 * s, 6, 4); b.scale(1, 0.8, 1); b.translate(x + 0.045 * Math.cos(a + i * 2.1), 0.09 + 0.03 * i * s, z + 0.045 * Math.sin(a + i * 2.1)); L.push([b, i & 1 ? 0x3f9a45 : 0x57b552]); } const f = new T.SphereGeometry(0.042 * s, 7, 5); f.translate(x, 0.2 * s + 0.03, z); L.push([f, bloom]); } return joined(T, L); };
+  const rough = (g, y) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++){ const a = P.getX(i), b = P.getY(i), c = P.getZ(i), k = 0.92 + 0.12 * Math.sin(8 * a + 3 * c) * Math.cos(6 * b + 2 * a); P.setXYZ(i, a * k, b * k * y, c * k); } g.computeVertexNormals(); return g; };
+  const GEOS = {
+    rlRock: T => { const a = rough(new T.IcosahedronGeometry(0.5, 2), 0.5), b = rough(new T.IcosahedronGeometry(0.26, 1), 0.7); b.translate(0.3, 0.06, 0.26); return joined(T, [[a, 0x8d8a84], [b, 0xa09c94]]); },
+    rlSpring: T => { const L = []; for (let k = 0; k < 9; k++){ const a = k * 2 * Math.PI / 9, g = rough(new T.IcosahedronGeometry(0.15, 1), 0.8); g.rotateY(k); g.translate(0.4 * Math.cos(a), 0.05, 0.4 * Math.sin(a)); L.push([g, k % 2 ? 0xb8b2a6 : 0x9f9a90]); } const w = new T.CylinderGeometry(0.36, 0.36, 0.12, 20); w.translate(0, 0.02, 0); L.push([w, 0x5fb2d6]); return joined(T, L); },
+    rlBed: T => { const e = new T.CylinderGeometry(0.44, 0.5, 0.56, 24); e.translate(0, -0.22, 0); const rim = new T.TorusGeometry(0.455, 0.045, 6, 24); rim.rotateX(Math.PI / 2); rim.translate(0, 0.05, 0); return joined(T, [[e, 0xc09a6c], [rim, 0xe0d4b8]]); },
+    rlDry: T => { const L = []; for (const [x, z, s, a] of SEED) for (let i = 0; i < 2; i++){ const g = new T.ConeGeometry(0.02, 0.17 * s, 4); g.translate(0, 0.085 * s, 0); g.rotateZ(i ? 0.35 : -0.3); g.rotateY(a + i); g.translate(x, 0.05, z); L.push([g, i ? 0xd8bd74 : 0xc2a055]); } return joined(T, L); },
+    rlHouse: T => { const w = new T.BoxGeometry(0.72, 0.72, 0.56); w.translate(0, 0.08, 0); const r = new T.CylinderGeometry(0.42, 0.42, 0.84, 3); r.rotateX(Math.PI / 2); r.rotateY(Math.PI / 2); r.rotateX(0); const P = new T.BufferGeometry(), a = 0.44, b = 0.36, y = 0.42, t = 0.78, v = [[-a, y, -b], [a, y, -b], [a, y, b], [-a, y, b], [-a, t, 0], [a, t, 0]], q = []; for (const f of [[3, 2, 5], [3, 5, 4], [1, 0, 4], [1, 4, 5], [2, 1, 5], [0, 3, 4], [0, 1, 2], [0, 2, 3]]) for (const i of f) q.push(...v[i]); P.setAttribute('position', new T.Float32BufferAttribute(q, 3)); P.computeVertexNormals();
+      const c = new T.BoxGeometry(0.1, 0.3, 0.1); c.translate(0.22, 0.74, 0.1); const d = new T.BoxGeometry(0.16, 0.3, 0.02), L = [[w, 0xf4e9d2], [P, 0xc4503a], [c, 0x9a7d68]]; for (const s of [1, -1]){ const e = d.clone(); e.translate(0, 0.03, 0.29 * s); L.push([e, 0x6b4a34]); for (const x of [-0.23, 0.23]){ const k = new T.BoxGeometry(0.13, 0.13, 0.02); k.translate(x, 0.2, 0.29 * s); L.push([k, 0x6fa3bd]); } } return joined(T, L); },
+    rlPool: T => { const g = new T.CircleGeometry(0.5, 28); g.rotateX(-Math.PI / 2); g.userData.unlit = true; g.userData.opacity = 0.78; return g; },
+    rlHeap: T => { const g = new T.SphereGeometry(0.5, 16, 7, 0, 2 * Math.PI, 0, Math.PI / 2); g.scale(1, 0.72, 1); return g; },
+    ...Object.fromEntries([0xf2c14e, 0xe8657a, 0xb58be0].map((b, i) => ['rlGreen' + i, T => plants(T, b)])),
+    ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')),
+  };
+  const STILL = []; for (let i = 0; i < C.HILLS; i++) GEOS['rlS' + i] = T => hillGeo(T, STILL[i] = slotNew('rlS' + i, 'c'));
+  for (let i = 0; i < SLOT_N.f; i++) GEOS['rlF' + i] = T => hillGeo(T, SLOTS.f[i]);
+  for (let i = 0; i < SLOT_N.c; i++) GEOS['rlC' + i] = T => hillGeo(T, SLOTS.c[i]);
+
+  const GREEN = 0x6f9f52, PAINT = BOARD_KIT.budget(4, 40);
+  const app = {
+    name: 'Rill',
+    menu: [{ head: 'Rill', items: [
+      { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); IDLE.clear(); JOBS.clear(); HOLD = null; try { fieldItemsChanged(); } catch {} } },
+      SND.item,
+    ]}],
+    cellFar: { light: 0x86a862, dark: 0x7c9e5a },
+    itemMinPx: 12, claimMargin: 0.14,
+    get keepsPress(){ return !!(HOLD && HOLD.moved); },   // (a finger held still is the field's long press, as in the pool games; one that has moved is the spade's)
+    itemCaps: k => /^rl[FC]\d/.test(k) ? 32 : 0,   // (a hill is one board's)
+    itemGeometries: GEOS,
+    cellGrid(){ return { n: 1, colors: [GREEN] }; },
+    cellItems(c, r, bp){
+      const key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), X = boardOf(idx, lv, bp, live), now = clock();
+      const still = { kind: 'rlS' + hillAt(idx, lv), scale: 1, color: 0xffffff }; if (!X) return [still];
+      const mine = g && (live || (g.W && g.W.n)), S = bp >= STILL_PX ? slotFor(key, bp >= FINE_PX ? 'f' : 'c') : null; let w = null;
+      if (mine){ if (!g.W) g.W = worldOf(X); w = g.W; } else if (S){ const o = idleOf(X, pkey(idx, lv)); if (o){ stepIdle(o, now); w = o.w; } }
+      if (!S || !w) return piecesOf(X, w, mine ? g : null, now, still);
+      // the one you play is drawn every frame it is asked for; another while its water is on the move, ten times a second, in the boards' share of time, and its running water only if it is large
+      const busy = now < restAt(w) + 0.2, due = S.w !== w || S.ver !== w.ver || now - S.last > (busy ? 0.1 : S.t === 'f' ? 0.14 : 1e9) || busy !== S.busy;
+      if (live){ follow(); render(S, w, now, g); } else if (due){ if (S.w !== w) render(S, w, now, null); else PAINT.take(() => render(S, w, now, null)); } S.busy = busy;
+      return piecesOf(X, w, mine ? g : null, now, { kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe });
+    },
+    cellTitle(c, r){
+      const idx = boardIdx(c, r), lv = levelAt(idx), X = BOARDS.get(pkey(idx, lv)), g = GAMES.get(gkey(c, r)), best = BEST.get(idx + '@' + lv), head = 'Rill — level ' + lv; if (!X) return head;
+      const say = head + ' · ' + X.gardens.length + ' gardens' + (X.houses.length ? X.houses.length > 1 ? ' and two houses to keep dry' : ' and a house to keep dry' : '') + ' · par ' + X.par + ' spadefuls' + (best != null ? ' · best ' + best : '');
+      if (!g || !g.W || !g.W.n) return say + ' · drag from where you dig to where the earth goes';
+      const w = g.W; return say + ' · ' + C.bits(w.done) + ' of ' + X.gardens.length + ' watered, ' + w.n + (w.n === 1 ? ' spadeful' : ' spadefuls') + (w.flood ? ' (a house is flooded: one star at most)' : '') + (g.state === 'done' ? ' ' + BOARD_KIT.stars(starsOf(w.n, X.par, w.flood)) : '');
+    },
+    onReset(c, r){ LIVE = { c, r }; HOLD = null; GAMES.set(gkey(c, r), fresh(c, r)); return true; },
+    onSelect(){ return true; },
+    onFramed(c, r){ const GS = BOARD_KIT.gs(), w = v => ((v % GS) + GS) % GS; LIVE = c == null ? null : { c: w(c), r: w(r) }; HOLD = null; },
+    // a drag that begins where one can dig is a spadeful; any other moves the view as everywhere
+    claimsPan(u, v, pt){
+      HOLD = null; const g = liveGame(); if (!g || !g.W || g.state !== 'play' || u == null) return false;
+      const p = pt ? fromScreen(g.W, pt) : onHill(g.W, u, v), a = p && p.u >= 0 && p.v >= 0 && p.u <= 1 && p.v <= 1 && digSpot(g.W, p); if (!a) return false; HOLD = { g, a, b: null, moved: false }; return true;
+    },
+    onPan(){ if (!HOLD) return false; HOLD.moved = true; HOLD.g.from = null; return true; },
+    onPanEnd(){ follow(); const H = HOLD; HOLD = null; if (H && H.moved && H.b) spadeful(H.g, H.a, H.b); },
+    onCellTap(c, r, u, v){
+      const was = LIVE && LIVE.c === c && LIVE.r === r; LIVE = { c, r }; const g = gameAt(c, r); if (!was || u == null) return true;   // (the tap that picks a board out only picks it)
+      if (g.state === 'done'){ if (clock() - g.doneAt > GRACE) app.onReset(c, r); return true; }
+      if (g.W) tapAt(g, onHill(g.W, u, v)); return true;
+    },
+    // (the first click of a double only marks where to dig, and the double takes the mark away)
+    onDoubleTap(c, r){ const g = GAMES.get(gkey(c, r)); if (g) g.from = null; return false; },
+    drawIcon(ctx, sz){
+      ctx.fillStyle = '#7fae5c'; ctx.fillRect(0, 0, sz, sz); ctx.strokeStyle = 'rgba(50,80,35,.35)'; ctx.lineWidth = sz * 0.02; for (const y of [0.18, 0.36, 0.56, 0.78]){ ctx.beginPath(); ctx.moveTo(0, sz * y); ctx.bezierCurveTo(sz * 0.3, sz * (y + 0.12), sz * 0.6, sz * (y - 0.1), sz, sz * (y + 0.05)); ctx.stroke(); }
+      const run = () => { ctx.beginPath(); ctx.moveTo(sz * 0.42, sz * 0.08); ctx.bezierCurveTo(sz * 0.7, sz * 0.3, sz * 0.2, sz * 0.42, sz * 0.4, sz * 0.62); ctx.quadraticCurveTo(sz * 0.52, sz * 0.72, sz * 0.72, sz * 0.74); }; ctx.lineCap = 'round'; ctx.strokeStyle = '#3f7f9e'; ctx.lineWidth = sz * 0.13; run(); ctx.stroke(); ctx.strokeStyle = '#7cc7e6'; ctx.lineWidth = sz * 0.085; run(); ctx.stroke();
+      ctx.fillStyle = '#8a5f3a'; disc(ctx, sz * 0.76, sz * 0.74, sz * 0.15); ctx.fill(); for (const [x, y, c] of [[0.7, 0.7, '#f2c14e'], [0.82, 0.7, '#e8657a'], [0.76, 0.8, '#b58be0'], [0.76, 0.66, '#57b552'], [0.68, 0.79, '#57b552'], [0.85, 0.79, '#57b552']]){ ctx.fillStyle = c; disc(ctx, sz * x, sz * y, sz * 0.04); ctx.fill(); }
+      ctx.fillStyle = '#a87848'; disc(ctx, sz * 0.24, sz * 0.62, sz * 0.09); ctx.fill();
+    },
+    _debug: { C, CORE, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, STILL, BEST, LV, boardOf, worldOf, dig, spadeful, tapAt, digSpot, dropSpot, guessOf, restAt, frontOf, planOf, partOf, heightAt, onHill, fromScreen, piecesOf, render, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, hillAt, pkey, canDig, canDrop,
+              consts: { DIG, STEP, GUIDE_LV, AHEAD, GRACE, SP, CARRY }, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get HOLD(){ return HOLD; }, fly: (c, r) => gotoCell(c, r) },
+  };
+  return app;
+})();
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -72375,7 +72858,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -72384,7 +72867,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],

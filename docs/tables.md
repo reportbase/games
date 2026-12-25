@@ -1,6 +1,6 @@
 # Table and ball games
 
-Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, dark table, Encore, the tilt table, marble run, Bell pond, the tanks, trick shots, and the three taken out.
+Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, dark table, Encore, the tilt table, marble run, Bell pond, Rill, the tanks, trick shots, and the three taken out.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -3237,3 +3237,28 @@ went to where the finger was and kept to it (Dec 12), the whole 58 in 236 px: a 
 - The row's − and + (1) and the up and down keys (0.5) are as they were, and nothing on the bar shoots.
 - **Checked** (part 5, "the power is the player's"): real drags and a tap; on the page before this it fails. By a probe with real touches at a phone's size, upright and on its side: 70 px
   moved the power 4 (it was some 17), the view and the aim still. Not tried on a phone: whether a quarter is slow enough, or too slow, is for the hand to say.
+
+### Rill: steer a stream by moving earth (Dec 25)
+
+"build Rill", put forward as "a game where you steer a stream down a hill by moving earth": a hillside a board with a spring that never stops, dry gardens and a house or two; a drag from where you dig to
+where the earth goes is a spadeful, a hole in one place and a heap in another; water every garden in as few as you can, and flood no house. `RILL_APP`, id `rill`, after Bell pond. It uses no pool
+engine. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+- **One water** (`route` in `CORE`): the steepest way down a 64 × 64 grid of heights, a hollow filled to its lowest lip. The board you play, the boards that play themselves and the par all use it. A course over
+  ground changed in one place is walked again only from the first step that looked at that place (`looksOf`, `touched`): the same course on 19,200 of 19,200, in half the time. `CORE`'s text also makes the
+  worker, so it may use nothing outside itself but the random numbers.
+- **Both ends of a spadeful.** With earth carried anywhere, about one spadeful in ten needed both its ends. A smaller spadeful (`DS`) carried a quarter of the board at most (`CARRY`) made two ends better than
+  one on about half the layouts at the harder levels, and `board` picks those: on 97, 67, 87 and 93 boards in 100 at levels 2 to 5 (30 a level) a player who thinks of one end alone needs more than the par. Of the
+  par's spadefuls one to three in ten leave a pond of 40 cells or more, and from level 2 one to four in ten water two gardens at once.
+- **Par** is the fewest spadefuls a wide search found, which is not a proof: the narrower search before it (6 states kept, now 24 at the end) missed one on about one board in ten, so a round under par can
+  happen. The middle par is 2, 2, 3, 3 and 4 by level. A made-up hand that looks at 40 spadefuls before each and takes the one that does most makes par on 50, 13, 13, 3 and 0 boards in 100 and comes within two of it
+  on 80, 60, 50, 33 and 27; one that looks at 6 makes it on 10 at level 1 and none above. How a person does has not been measured.
+- **Spots, not places** (`SP`, 16 each way): with free aim, the par's own spadefuls done with a hand 1% of the board out failed on about half the boards. On the spots a hand 2.5% out does the same as an exact one.
+- **The field gives `onPan` the place of the step before**, so a quick drag's heap fell a spot short: the game reads the press itself (`follow`), at each frame and at the end. The hill stands above the flat board the field
+  reads a press on, so the line from the eye is followed to the ground it meets (`onHill`, `fromScreen`): within 0.007 of a board of where each spot is drawn.
+- **Drawing it.** A mesh whose points move (the field keeps the geometry it is given, so new heights in it are drawn) wearing a canvas: 288 px and 64 squares from 200 px, 72 and 32 under. Ponds are the ground raised to the
+  water. Beds and houses stand on the highest ground under them, or the hill covers half of them. The two whites (`flip`) are Bell pond's.
+- **Cost.** The board you play takes about 0.1 ms a frame in a headless browser and 1.7 while the earth moves. 200 boards no one plays, asked for 60 times a second, took 203 ms a second with 5 ms of painting allowed in 30;
+  it is 4 in 40 now. A board is made in 12 to 335 ms by level (the middle ones), so one under `ASK_PX` (40 px) is not made and shows its hill and stream.
+- **Left out**: the second, muddy spring that was put forward as one way to make boards harder. The harder boards have more gardens, rock and a second house.
+- **Checked** (part 7, "rill"): what the check's own comment lists; with a pond spilling below its lip, the drag's end not read, the double click's mark kept, or a flooded round kept as best, it fails. By a probe with
+  real touches at a phone's size: a drag, two taps, a held finger tilting the view, a double tap, a tap to play again. Not played on a phone; its sounds (the spade, a garden, a house) not listened to.
