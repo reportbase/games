@@ -973,11 +973,24 @@ across and no word or number (`VIEW_PICS`, two inline SVGs, drawn again by `upda
 
 They move because the view does: nothing plays on a clock, so they never lag behind the hand or go on after it. Every line lies on a dark one, for behind
 them is whatever board is there. They come up with a short growth (0.16 s, none with reduced motion). A pinch, which twists as well, shows the turn beside
-the height; the height is still a number, since only the tilt and the turn were asked for. The numbers are still there for a screen reader (`aria-label`).
+the height (a picture too since later the same day, below). The numbers are still there for a screen reader (`aria-label`).
 Checked in part 1 (view pictures): a real press held and pulled in four steps, over 60° of turn and 13° of tilt, the drawn board turned as `st.yaw` and the same
 way as the real one on the screen, the drawn eye at `st.pitch` and inside the bright part, no words, gone after; it fails on nine broken copies (the
 turn mirrored or halved, the eye's place wrong or still, the whole way bright, the words back, the label or the height missing, never put away). By a probe:
 two fingers pinched and twisted, a turn past half way round (the arc changes sides), 320×568, 844×390 and 390×844. Not checked: a real phone.
+
+**The height is a picture that moves too** (Dec 25 2026: "replace the height readout on bottom for an animation"). While two fingers pinch (or a trackpad
+does) "Height 1.09" stood beside the turn; there is now an eye on an upright pole over a row of boards seen from the side (`VIEW_PICS.high`):
+- **the eye** climbs the pole as the view rises. The pole's foot is as low as the camera may come over the pieces (`camGeom`'s own floor) and its top as high
+  as this game lets it go (`zoomMaxH`, or the field's 46.55), so you see when it is at a stop: in Crease the top is near, in 9-ball far. It goes by the
+  height's logarithm, so that a pinch of the same size is a step of the same size anywhere on the pole, as it is on the boards;
+- **the row** is your board, red, among its neighbours, as many as lie across the screen right now (`gridSpacingX` or `Z`, by the turn), so your board shrinks
+  and more come in from both sides as you rise. Past some thirty they are fine teeth.
+
+No word and no number on the screen; "height 1.32" is in the `aria-label`. Checked in part 1 (view pictures): pinched at five heights, the eye at the pole's
+foot and at its top where the view can go no farther, higher at each step between, and the red board as wide in its row as a board in the middle of the
+screen is on the screen (to 15%); it fails on seven broken copies (the pole by plain height, the row always the same, the eye still or upside down, the pole's
+ends wrong, the word back, the label missing). By a probe: 390×844, 1280×800 and 1600×700; Crease, mini golf, 9-ball and Suds. Not checked: a real phone.
 
 **The board you are on has a bright red border** (Dec 8 2026: "The selected board uses dark maroon and does not contrast the background color
 of black"). `SELECT_MARGIN`, the border round the framed board, was 0x7a1a14, a maroon that sank into the black ground; it is 0xff3b30 now, a clear

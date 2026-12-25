@@ -1592,7 +1592,8 @@ play: the computer at the board's level plans each side's shot in slices of the 
 the aim a moment (`BG_AIM`), the shot is flown when struck (the game's own `sim`) and played by the clock, the rules judge it (`finish`), a pause
 (`RUN_GAP`), the next shot; a game over (or past `recShots`) is held `HOLD_T` and a new one racked. Nothing is worked out ahead of what is shown.
 Each board's games differ and repeat each visit: the planners' hand error, drawn from `Math.random`, is drawn while a background board plans from
-`rng(board · 7919 + game · 104729 + 17)` (`bgSeeded`). The latest `BG_CAP` (48) boards are kept, and one out of view stops where it is. Checked by a
+`rng(board · 7919 + game · 104729 + 17)` (`bgSeeded`). The latest `BG_CAP` (48) boards are kept (and, since Dec 25, every board in view: Zoomed far out, the boards take
+turns), and one out of view stops where it is. Checked by a
 probe in 9-ball, 8-ball, straight pool, three-cushion, bowling and bumper pool: three boards' views read every 250 ms aim, run, rest and aim again,
 their shots after the break different board from board, no page error. Not seen: a game played to its end and racked again, or on a device.
 
@@ -1720,7 +1721,7 @@ Tom: "The pool engine is very realistic.   I wonder if we could create a scaled 
 - **The preview** (`pathItems`): with more than 40 balls the ways of every ball and the touches drew a blot over the rack; there the white's way
   is drawn and the ways of the balls it would put down. A ball's end ring is its own size (`b.r`; bowling's balls, 1.15 R, have rings that much
   larger now).
-- **A board no one plays** (`crowdView`, `CR_VIEW`, 40 boards kept): its own break, flown once in the field's share of time and played again and
+- **A board no one plays** (`crowdView`, `CR_VIEW`, 40 boards kept and all in view): its own break, flown once in the field's share of time and played again and
   again (planning shot after shot at a tenth of a second a flight would not fit the share).
 - Checked (smoke part 5, "crowd pool", run alone): the rack sizes by level, unique numbers, the same board the same colours and another board
   other colours; three balls one shot, the white down two shots gone; the table clear three stars; one ball with the last shot one star; the
@@ -2249,6 +2250,57 @@ for Gas lab's board brought in what it heard, which the page plays (`W.ear`). A 
 Measured with the probe's default view (the page's time in the labs' `cellItems` a frame, the worker's then the page's own): Gas lab 0.27 against
 47.6 ms, Gravity lab 0.05 against 58.9, Charge lab 0.12 against 13.2, and Charge lab drew 46 frames in 6 s against 30. Part 5 checks that each lab
 is answered by the worker, its pieces and title arrive, and Gas lab's board brought in is heard.
+
+### Zoomed far out, the boards take turns (Dec 25)
+
+"yes, fix the 9-ball zoom-out problem". Zoomed far out in 9-ball the page all but stopped, and its memory climbed about 2 GB a minute until the
+browser killed it; it had stopped part 1's last check (far boards) from ending.
+
+Why: some 440 boards over 50 px were in view and `BG` kept 48. Each board asked for pushed out one asked for a moment before, so every one of them
+was made afresh every frame, and each, being new, asked the workers for its shot at once. Nearly every answer was for a board already thrown away, and
+the answers came back faster than the page could take them in. None of those boards ever played. 9-ball, 8-ball, one-pocket, bank pool, straight pool,
+three-cushion, bowling and bumper pool had it so; flock pool, Opposites, dark table and Encore had it by asking for the choice of each board's shot
+(`PICKED`, 200 kept); crowd pool, stack pool, weak spot and burst pool asked for little but never played past the 40th board; pool golf and domino chains
+sorted some 400 waiting boards again for each of 400 boards (`aheadOf`).
+
+Now, for all of them, above `aheadOf` in the trick shots' code:
+- **a board in view is never pushed out** (`keepSeen`): the caps are for the boards left behind, not asked for in 1.5 s and three frames;
+- **a board asks only when it can be seen to move and only a few at a time** (`boardAsk`): one under 50 px, which holds still, shows its table with
+  its shot aimed and asks nothing; the workers have at most three asks each in hand, six for a board of 200 px or more, so the near ones do not
+  wait behind the far. A board told no stands with its cue on the ball and asks again;
+- **the flights kept are under 64 MB** (`airMB`; a crowd pool break is half a megabyte): past that, boards left behind lose theirs first, and a
+  board that has played its break through gives it up to one that waits, so that all of them play in the end;
+- a flight comes back from a worker as two arrays and not some 550 (`pack`, `unpack`), and the numbers in it are the same to the bit;
+- `aheadOf` sorts only when a worker is free to take the first in the line.
+
+Measured headless at 1280×800, zoomed right out for 20 s (this machine draws in software, a frame or three a second, so only the columns between
+themselves mean anything): the page's time in the boards a frame, the shots asked for, and the page's memory at the end.
+
+| | before | | | after | | |
+|---|---|---|---|---|---|---|
+| 9-ball | 74 ms | 8,125 | 1,378 MB | 12 ms | 329 | 433 MB |
+| 8-ball | 94 | 5,659 | 1,125 | 19 | 262 | 436 |
+| straight pool | 92 | 5,248 | 1,045 | 34 | 259 | 444 |
+| one-pocket | 75 | 5,712 | 1,130 | 16 | 257 | 446 |
+| bank pool | 65 | 5,686 | 1,057 | 23 | 273 | 414 |
+| three-cushion | no answer in 15 s | | 1,980 | 12 | 398 | 406 |
+| bowling | 107 | 3,630 | 1,026 | 24 | 216 | 374 |
+| bumper pool | 55 | 4,842 | 1,092 | 17 | 257 | 382 |
+| dark table | 49 | 1,458 | 646 | 31 | 303 | 553 |
+| pool golf | 164 | 50 | 561 | 12 | 52 | 516 |
+| domino chains | 79 | 19 | 596 | 20 | 19 | 558 |
+
+Every shot asked for is answered and used, and between 25 and 106 boards were playing when looked at. Over a minute 9-ball stayed between 410 and 520 MB. Flock
+pool and Opposites still take 160 to 260 ms a frame for the first twenty seconds, while some 600 boards are laid out (flock pool's had been 590 ms and
+3,786 asks waiting by the half minute; it is 39 ms by then, and none waiting). Crowd pool, stack pool and weak spot cost **more** than they did, because their
+boards play where they stood still: stack pool's page did 0.7 s of its own work in 20 s, against 0.4.
+
+Checked in part 5 (far boards take turns), in a game of each kind (9-ball, crowd pool, Opposites): 130 boards asked for every frame ask for nothing at 40 px;
+at 100 px each is the same board from first to last and every one plays; never more in the workers' hands than the turns allow; and once left they are
+let go. It fails on five broken copies (boards in view pushed out, no limit on the asks, small boards asking, boards never let go, a
+played break never given up). The 64 MB itself is not checked, only that boards past it get their turn. By a probe: 9-ball and flock pool zoomed right out
+and back in, the table you play ready and the far ones let go. Not seen on a phone. Not looked into:
+the trick shots' own recordings (`REC_CAP`, 300) when more than 300 of its boards are in view.
 
 ### More bodies: a tree, a mesh and a pool of workers (1 Dec 2026)
 "5", from the list of what next: "More bodies. With the physics off the page, a tree method (Barnes–Hut) could take the collapse, clumping and
