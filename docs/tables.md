@@ -1,6 +1,6 @@
 # Table and ball games
 
-Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, the tilt table, marble run, the tanks, trick shots, and the three taken out.
+Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, dark table, the tilt table, marble run, the tanks, trick shots, and the three taken out.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -3145,3 +3145,29 @@ The last check of part 5 fails if two pool games ever share a name again.
   every tenth flown again came out the same. 5 to 14 ms a flight.
 - **Checked** (part 5, "opposites", and the last check for the break): what the check's own comment lists. Looked at in a headless browser at a desk's size and a phone's. Not
   played on a phone, its sound not listened to.
+
+### Dark table: only what the white lights (Dec 25)
+
+"build Dark table next", the last of the three put forward with flock pool: "the cloth is black, and you see only what the white lights up as it rolls. You remember where the
+balls were and shoot from memory." An entry of `MATCH` (`dark`, id `darktable`), after Opposites, on wander's pool table and engine; neither is changed, only what is shown of
+them. Crowd pool's game: you alone, eight shots, sink as many as you can, no order; the white down a pocket is one shot more gone.
+- **The light** (`dkLight`): full near the white, none at its reach. 8 to 12 balls, a reach of 3.4 to 2.2 and a fade of 3 s to 1 by level (`DK_N`, `DK_REACH`, `DK_GLOW`). A ball
+  the white has lit fades where it is, or where it rolls (`dkLit`, read back from the shot's own frames, nothing kept from frame to frame), and goes on fading after the balls
+  have stopped. The rack over, the lights come up.
+- **The fade is 3 s at the longest**, for a longer one leaves little to remember. A hand that remembers each place to within half a ball sank 4.1 of 10 with no fade and one that
+  forgets 3.0; at 1.5 s, 4.0 and 3.3; at 3 s, 4.7 and 3.7; at 5 s, 5.1 and 4.8 (18 boards each, so half a ball is noise). One that sees all sinks 8.6. A ball that stayed lit
+  once you had hit it lifted both hands alike, and was dropped.
+- **One veil** (`dkVeil`) over every view, before anything is drawn from it: a ball with no light on it is not in the view. So the board, the trails, the minimap, First person
+  and its read, and a replay cannot show one, and a new thing drawn from a view cannot either. What reads the table's own balls goes by the mark on them (`dim`, `dkMark`): the
+  slope beside the ball ahead (`cutOf`) and the shot seen ahead, which is flown with the balls you can see and no others (`dkPrev`) and so goes straight through one in the dark.
+  Whatever else comes to read `g.balls` for this game must mind `dim`.
+- **The cue starts toward the table's middle**, lit balls or not. It started at the nearest lit ball at first, as the other pool games' does at the nearest: that found the balls
+  for you, and Space pressed eight times untouched did as well as the remembering hand on half the boards at levels 3 and 4 and 71 in a hundred at 5.
+- **Heard, not seen**: every click sounds, in the light or not, and a gold ring shows at a pocket a ball drops in. The racks keep 1.5 clear of the head string, so the white
+  dragged for the break never comes up against a ball in the dark, and hold no 8: black on a black cloth, it was not seen in the light either.
+- **Par is 4 at every level** (`CR_SPEC`, a share of the balls), the middle score of the hand that remembers (`dkMind`, `dkPlanGen`), 74 boards a level; it makes par on 54 to 73
+  in a hundred. One that shoots only at what is lit makes it on 42, 34, 25, 12 and 14 by level, Space untouched on 3 to 15, a shot at random on 1 to 9. That hand is a steady
+  one, not a person: how well a person remembers has not been measured.
+- **A board no one plays** has its shot picked on a worker (`dkPick`: the one of forty that sinks and lights the most) and is as dark as yours.
+- **Checked** (part 5, "darktable", and the last check for the break): what the check's own comment lists; with the veil off the minimap, the slope or the shot seen ahead reading
+  the hidden balls, or the cue starting at the nearest, it fails. Looked at in a headless browser at a desk's size and a phone's. Not played on a phone, its sound not listened to.

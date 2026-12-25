@@ -1968,6 +1968,43 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} opposites: a red and a blue near enough draw together and vanish, two alike push apart, farther off none stirs; every crystal of ${op && op.racks} balls at levels 2 to 5 stands, half of it red; the same twice and on a worker, the preview the flight's own start; a real Space met ${n} pairs in one chain for ${o1.pts} points, each heard`);
   }
 
+  // DARK TABLE (Dec 25: "build Dark table next"): only what the white lights is seen. Mostly what must not be: at the start not a ball is drawn, on the board or its
+  // minimap, nor is one in the view that First person reads; aimed dead at one in the dark, the shot seen ahead goes straight through it, no slope is shown beside it and the cue has not turned to
+  // it. A ball the white is by is drawn, seen ahead and sloped; one it has passed fades to nothing in DK_GLOW seconds; a replay is as dark; the rack over, all are lit.
+  // The racks keep clear of where the white is dragged; a board no one plays has its shot picked on a worker and is dark too; the real Space shoots.
+  {
+    current = 'darktable';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'darktable')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const dk = await page.evaluate(async () => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Dark table' }, by = (lv, n) => { const o = []; for (let i = 0; o.length < n; i++) if (D.levelAt(i) === lv) o.push(i); return o; }, L = D.LIVE;
+      out.racks = [2, 3, 4, 5].map(lv => { const R = by(lv, 40).map(D.rackDk); return R.every(B => B.every((a, i) => a.face !== 8 && Math.abs(a.x) < 10 - a.r && Math.abs(a.z) < 5 - a.r && (a.cue ? a.x <= -D.LX / 4 : a.x > -D.LX / 4 + 1) && B.every((b, j) => j >= i || Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r + 0.1))) ? [...new Set(R.map(B => B.length - 1))].join('/') : 'bad'; }).join();
+      const balls = V => D.itemsOf(V).filter(i => /^tsB\d+$/.test(i.kind)).length, view = () => D.viewOf(L.c, L.r, 900), onMap = () => D.MAP.sig.split('#')[0].split('|').filter(q => q.includes(':')).length;
+      const g = D.gameAt(L.c, L.r), w = g.balls[0], far = g.balls.slice(1).reduce((a, b) => b.x > a.x ? b : a), at = b => Math.atan2(b.z - w.z, b.x - w.x), save = g.balls.map(b => ({ ...b })), a0 = g.ang; let V = view();
+      out.dark = balls(V) === 1 && V.pos.filter(Boolean).length === 1 && onMap() === 1 && V.B.every(b => b.cue || b.sunk) && Math.abs(Math.tan(a0) - w.z / w.x) < 1e-9;
+      g.balls.forEach((b, i) => { if (i && b !== far){ b.sunk = true; } }); g.ang = at(far); g.dirty = true; V = view();
+      const st = D.strikeOf(g.ang, 0, 0, 31, 0.6, 0), real = D.simulate(g.balls, st.u, st.speed, st.w, st.vy), K = 1 + g.balls.indexOf(far) - 1; out.through = !!V.sim && !V.sim.first && !V.sim.contacts.length && real.first && real.first.n === far.n && !D.cutOf(g, w);
+      w.x = far.x - 1.6; w.z = far.z; g.ang = 0.1; g.dirty = true; V = view(); out.lit = balls(V) === 2 && onMap() === 2 && !!V.sim && V.sim.first && V.sim.first.n === far.n && !!D.cutOf(g, w);
+      { const T = (real.frames.length - 1) / 60, G = D.DK_GLOW[1], e = real.final[K], pos = real.final.map(b => b.sunk ? null : [b.x, b.z, 0]), hit = real.contacts.find(c => c.a === far.n || c.b === far.n).t, P = t => { const F = real.frames[Math.min(real.frames.length - 1, Math.floor(t * 60))]; return real.final.map((b, i) => isNaN(F[2 * i]) ? null : [F[2 * i], F[2 * i + 1], 0]); };
+        const now = D.dkLit(P(hit), 0, 2, { s: real, t: hit })[K], B2 = [{ ...real.final[0], x: -9, z: -4 }], end = t => D.dkLit(real.final.map((b, i) => i ? [b.x, b.z, 0] : [30, 30, 0]), 0, 2, { s: real, t })[K]; out.fades = now > 0.9 && end(T + G + 0.1) === 0 && [0.2, 0.6, 1, 1.4, 1.8, 2.2].map(d => end(hit + d)).every((x, i, q) => !i || x <= q[i - 1] + 1e-9 || hit + 0.2 * i < T); }
+      g.balls = save; g.ang = a0; g.dirty = true; view();
+      const m = D.MATCH.dark, wake = () => {}, i4 = by(4, 9)[8]; let t = performance.now(), W = D.crowdView(i4, m, t, wake); out.stands = W.B.length === 12 && balls(D.dkVeil(W)) === 1;
+      for (let k = 0; k < 800 && !W.trail; k++){ await new Promise(q => setTimeout(q, 25)); t += 30; W = D.crowdView(i4, m, t, wake); }
+      const G = D.CR_VIEW.get(m.pre + i4 + '@4'); out.worker = !!(G && G.s); let most = 0, least = 99; for (let k = 0; out.worker && k < G.s.frames.length; k += 10){ const n = balls(D.dkVeil(D.crowdView(i4, m, G.at + k * 1000 / 60, wake))); most = Math.max(most, n); least = Math.min(least, n); } out.shows = most > 2 && least <= 2 && most < 12 || [most, least];
+      out.title = /^Dark table — level 2 · 8 shots left · 0 of 9 down · par 4 · your break: drag the white/.test(D.titleOf(g)) || D.titleOf(g); g.ang = 0.12; D.setPower(g, D.POWER_0); return out;
+    });
+    const gD = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = L && D.GAMES.get(L.c + '_' + L.r), V = D.viewOf(L.c, L.r, 900); return g ? { shots: g.shots, anim: !!g.anim, left: g.nine.left, on: g.balls.filter(b => !b.sunk).length, seen: V.pos.filter(Boolean).length, over: g.nine.over } : null; });
+    await page.evaluate(() => { const D = window.getFieldApp()._debug; D.crLeft(D.gameAt(D.LIVE.c, D.LIVE.r)); });
+    const d0 = await gD(); await page.keyboard.press('Space'); await drawn(page, 300); let d1 = await gD(), most = 0; const s1 = d1; for (let k = 0; k < 90 && d1.anim; k++){ await drawn(page, 200); d1 = await gD(); most = Math.max(most, d1.seen); }
+    await drawn(page, 3200); const d2 = await gD(), near = await page.evaluate(() => { const D = window.getFieldApp()._debug, g = D.gameAt(D.LIVE.c, D.LIVE.r), w = g.balls[0]; return g.balls.filter(b => !b.sunk && (b.cue || D.dkLight(Math.hypot(b.x - w.x, b.z - w.z), D.DK_REACH[1]) > D.DK_LEAST)).length; });
+    // (the replay, then the lights at the end)
+    const rp = await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = D.gameAt(L.c, L.r); window.getFieldApp().onPlayAct(L.c, L.r, 'rp'); const V = D.viewOf(L.c, L.r, 900), r = !!g.rp && !V.sim && V.pos.filter(Boolean).length === 1; D.rpGo(g, g.log.length); return r && !g.rp; });
+    await page.evaluate(() => { const D = window.getFieldApp()._debug, g = D.gameAt(D.LIVE.c, D.LIVE.r); g.nine.left = 1; g.ang = 0.5; g.dirty = true; }); await page.keyboard.press('Space'); for (let k = 0, q = null; k < 90 && !(q && q.over); k++){ await drawn(page, 200); q = await gD(); } await drawn(page, 1500); const d3 = await gD();   // (waited for, not skipped by a second Space: on a slow machine the shot had ended by then, and that racked a new game)
+    const ok = dk && dk.app && dk.racks === '9,10,11,12' && ['dark', 'through', 'lit', 'fades', 'stands', 'worker', 'shows', 'title'].every(k => dk[k] === true) && d0 && d0.seen === 1 && s1.shots === 1 && !d1.anim && d1.left < 8 && most > 1 && d2.seen === near && rp && d3.over === 1 && d3.seen === d3.on;
+    if (!ok) failures.push('[darktable] ' + JSON.stringify({ dk, d0, s1, d1, most, d2, near, rp, d3 }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} dark table: of ${dk && dk.racks} balls at levels 2 to 5 none is drawn at the start, on the table or its minimap; the shot seen ahead goes straight through a ball in the dark and nothing marks it; one by the white is seen, and one it has passed fades away; a real Space lit ${most - 1} at once, the replay as dark; at the end all ${d3.on} are lit`);
+  }
+
   // THE POWER IS THE PLAYER'S (Dec 22: "The power bar resets when I move to a new board.  Only the player should be able to change it.   The default power
   // bar setting should be 50%."): half the bar the first time; a real press on the bar sets it for the board, the next board, another game and the next
   // visit; the computer strikes at its own power and the player's is back for the player's shot; a solution asked for lends its power for one shot.
@@ -2748,7 +2785,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     // (Dec 24: "also on break all pool games should let the player move the cue ball.   some games already do this.": every game that has a break, by the app's own
     //  hooks, and flock pool by a real finger; bumper pool, pool golf and domino chains have none, and bowling's slides along the string only)
     const r = {};
-    for (const id of ['nineball', 'eightball', 'onepocket', 'bankpool', 'straightpool', 'threecushion', 'crowdpool', 'stackpool', 'weakspot', 'burstpool', 'flockpool', 'opposites']){
+    for (const id of ['nineball', 'eightball', 'onepocket', 'bankpool', 'straightpool', 'threecushion', 'crowdpool', 'stackpool', 'weakspot', 'burstpool', 'flockpool', 'opposites', 'darktable']){
       await page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id); await drawn(page, id === 'nineball' ? 2500 : 800);
       r[id] = await page.evaluate(() => {
         const A = window.getFieldApp(), D = A._debug, W = window.FIELD_WORLD, f = W.cellAt(W.target.boardX, W.target.boardZ);

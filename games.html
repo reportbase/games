@@ -59719,7 +59719,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     while ((i = t.indexOf(O, i)) >= 0){ const j = t.indexOf(C, i); if (j < 0) break; more += t.slice(i + O.length, j); i = j + C.length; }
     // (and the swarm engine, for flock pool: Shepherd's copy of it, the only one in the page, Dec 24)
     { const j = t.indexOf('// >>> copied from wander, ' + 'unchanged: swarm-engine'), k = t.indexOf('  // <<< end of ' + 'swarm-engine', j); if (j >= 0 && k > j) more = t.slice(j, k) + more; }
-    return t.slice(a, b) + more + '\nconst FLY = { simulate, simB, simBpOn, simC, simPgOn, simStk, simBurst, simFlk, flkPick, simOpp, oppPick };\nonmessage = e => { const d = e.data;'
+    return t.slice(a, b) + more + '\nconst FLY = { simulate, simB, simBpOn, simC, simPgOn, simStk, simBurst, simFlk, flkPick, simOpp, oppPick, dkPick };\nonmessage = e => { const d = e.data;'
       // (a board's flight, Nov 29: the engine's `simulate` on the table it is handed, the frames' buffers handed back, the touches without their balls)
       + ' if (d.simId){ let s = null; try { s = FLY[d.fn || "simulate"](...d.args); if (s) for (const c of s.contacts){ delete c.A; delete c.Bb; } } catch (err) { s = null; }'
       + ' postMessage({ simId: d.simId, s }, s ? [...s.frames, ...s.heights].map(f => f.buffer) : []); return; }'
@@ -60263,6 +60263,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
                 planGen: (g, lv) => flkPlanGen(g, lv), title: g => crTitle(g), sim: (...a) => simFlk(...a), wsim: () => ({ fn: 'simFlk', more: [] }), prev: (B, ...a) => simFlk(B, ...a, FLK_AHEAD[flkLv(B) - 1]), brk: false, place: true, recShots: () => 1, loop: true, picker: 'flkPick', show: idx => pickShow(MATCH.flock, idx), wait: idx => pickWait(MATCH.flock, idx), app: null },   // (flock pool: the balls take fright at the white and turn together, Dec 24)
     opp:      { key: 'opp', pre: 'i', best: 'op:', games: new Map(), rack: idx => rackOpp(idx), cue: B => ({ ang: crAim(B), power: 31, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => oppFinish(g, s),
                 planGen: (g, lv) => oppPlanGen(g, lv), title: g => oppTitle(g), sim: (...a) => simOpp(...a), wsim: () => ({ fn: 'simOpp', more: [] }), prev: (B, ...a) => simOpp(B, ...a, OPP_AHEAD[oppLv(B) - 1]), brk: false, place: true, recShots: () => 1, loop: true, bare: true, picker: 'oppPick', show: idx => pickShow(MATCH.opp, idx), wait: idx => pickWait(MATCH.opp, idx), app: null },   // (Opposites: a red and a blue draw together and vanish where they meet, Dec 24)
+    dark:     { key: 'dark', pre: 'j', best: 'dk:', games: new Map(), rack: idx => rackDk(idx), cue: B => ({ ang: dkAim(B), power: 31, elev: 0 }), fresh: () => crNew(), see: () => CROWD_SEE, finish: (g, s) => dkFinish(g, s),
+                planGen: g => dkPlanGen(g), title: g => crTitle(g), sim: (...a) => simulate(...a), wsim: true, prev: (...a) => dkPrev(...a), brk: false, place: true, recShots: () => 1, loop: true, picker: 'dkPick', show: idx => pickShow(MATCH.dark, idx), wait: idx => pickWait(MATCH.dark, idx), app: null },   // (dark table: only what the white lights is seen, Dec 25)
     chain:    { key: 'chain', pre: 'y', best: 'dc:', games: new Map(), rack: idx => rackCh(idx), cue: B => ({ ang: chnAim(B), power: 40, elev: 0 }), fresh: () => chnNew(), see: () => CHN_SEE, finish: (g, s) => chnFinish(g, s),
                 planGen: g => chnPlanGen(g), title: g => chnTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: false, recShots: () => 1, loop: true, show: idx => chnShow(idx), app: null },
     pgolf:    { key: 'pgolf', pre: 'f', best: 'pg:', games: new Map(), rack: idx => rackPg(idx), cue: B => ({ ang: pgAim(B), power: 16, elev: 0 }), fresh: () => pgNew(), see: () => [3, 2, 2, 1, 1], finish: (g, s) => pgFinish(g, s),
@@ -60277,7 +60279,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      x ≤ HEAD[0]), as the rules give the breaker. After a scratch the white was already in hand anywhere (`N.hand`). The computer breaks from
      the head spot as before.
      EVERY GAME WITH A BREAK (Dec 24: "also on break all pool games should let the player move the cue ball.   some games already do this."): the games
-     that rack something of their own (crowd, stack, burst and flock pool, weak spot, Opposites) and three-cushion's opening shot do the same (`place`; `brk` says
+     that rack something of their own (crowd, stack, burst and flock pool, weak spot, Opposites, dark table) and three-cushion's opening shot do the same (`place`; `brk` says
      too that the computer breaks as in 9-ball, which these do not). Bowling's white already slides along the head string (`kitchen`). Bumper pool has no
      white, and pool golf's tee and domino chains' white are the hole's and the puzzle's own. */
   function brkHand(g){ return !!(g && g.nine && !g.nine.over && !g.nine.rt && g.nine.turn === 0 && MATCH[g.nine.kind] && (MATCH[g.nine.kind].brk || MATCH[g.nine.kind].place) && !g.shots && !g.anim); }
@@ -61715,7 +61717,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
                     weak: { name: 'Weak spot', shots: [7, 7, 6, 6, 5], base: [8, 13, 11, 16, 18], par: [0.15, 0.15, 0.15, 0.15, 0.15], respot: B => stkRespot(B) },
                     burst: { name: 'Burst pool', shots: [5, 6, 6, 6, 6], par: [1, 1, 1, 1, 1], respot: B => respot(B) },
                     flock: { name: 'Flock pool', shots: [5, 5, 5, 5, 5], par: [0.66, 0.74, 0.8, 0.72, 0.77], respot: B => respot(B) },
-                    opp: { name: 'Opposites', shots: [3, 3, 3, 3, 3], par: [0.67, 0.72, 0.67, 0.66, 0.74], respot: B => respot(B) } };   // (stack pool's par measured the same way, crAuto on all eight shapes a level, again on Dec 22 as the heap's fall was changed, `stkPull`)
+                    opp: { name: 'Opposites', shots: [3, 3, 3, 3, 3], par: [0.67, 0.72, 0.67, 0.66, 0.74], respot: B => respot(B) },
+                    dark: { name: 'Dark table', shots: [8, 8, 8, 8, 8], par: [0.5, 0.45, 0.4, 0.36, 0.34], respot: B => respot(B) } };   // (stack pool's par measured the same way, crAuto on all eight shapes a level, again on Dec 22 as the heap's fall was changed, `stkPull`)
   const crSpec = g => CR_SPEC[g.nine.kind] || CR_SPEC.crowd;
   const crKey = g => kindOf(g).best + g.idx + '@' + g.lv;
   const crPar = g => Math.round(((crSpec(g).base || [])[crLv(g) - 1] || 0) + crSpec(g).par[crLv(g) - 1] * crTotal(g));   // (`base`, weak spot: in so few shots a building of twice the balls gives only a few more)
@@ -62469,6 +62472,116 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       [...txt].forEach((ch, i) => { out.push({ kind: TY.kind(ch), u: Ub(o.x), v: Vb(z + ws[i] / 2), scale: Sb(h), lift: Sb(0.5 + 0.9 * dt), rot: AV_TXT_Q, color: GOLD }); z += ws[i]; }); });
     if (V.live && V.sim && V.sim.met){ const see = sightFor(V.sim, null, V.see); for (const o of V.sim.met) if (o.t <= see.cut(o.a) + 0.02 && o.t <= see.cut(o.b) + 0.02) out.push({ kind: 'tsRing', u: Ub(o.x), v: Vb(o.z), scale: Sb(1), lift: Sb(0.03), color: GOLD }); }
   }
+  /* DARK TABLE (Dec 25: "build Dark table next", the last of the three put forward with flock pool: "the cloth is black, and you see only what the white
+     lights up as it rolls. You remember where the balls were and shoot from memory."). An entry of `MATCH` ('dark', id `darktable`), crowd pool's game (you
+     alone, a few shots, sink as many as you can) on the pool table and its engine, neither changed: only what is shown is.
+     - THE LIGHT (`dkLight`): the white is a lamp, bright to about half its reach and gone at it; a ball it has lit fades over DK_GLOW seconds, wherever it
+       rolls meanwhile (`dkLit`, read back from the shot's own frames). What you do not see you may still hear.
+     - ONE VEIL (`dkVeil`): every view of a board goes through it, and a ball with no light on it is not in the view at all, so the balls, their trails, the
+       minimap, First person and a replay cannot give it away. Nor can what reads the table itself: `dim` marks the unlit balls of the game being played
+       (`dkMark`), and the slope beside the ball ahead (`cutOf`) passes over them. The cue starts toward the table's middle, whatever is lit (`dkAim`).
+     - THE SHOT SEEN AHEAD is flown with the balls you can see and no others (`dkPrev`): the white goes straight through a ball in the dark, as far as you know.
+     - DOES REMEMBERING PAY? Tried first with four hands: one that sees all, one that remembers a place to within half a ball, one that forgets what is not
+       lit, one at random. It does, by about a ball in eight shots, with no fade or one of up to three seconds; with five there is little left to remember (docs/tables.md).
+     - The rack over, the lights come up. A board no one plays shows a shot picked for it on a worker (`picked`, `dkPick`), in the dark as yours is. */
+  // >>> ON THE WORKERS TOO
+  const DK_N = [8, 9, 10, 11, 12], DK_REACH = [3.4, 3.1, 2.8, 2.5, 2.2], DK_GLOW = [3, 2.5, 2, 1.5, 1], DK_LEAST = 0.06;   // (by level: the balls, how far the white lights, the seconds a ball goes on glowing; the least light a ball is seen by)
+  const dkLight = (d, r) => { const x = Math.max(0, Math.min(1, (r - d) / (0.5 * r))); return x * x * (3 - 2 * x); };
+  const dkLv = B => (B.find(b => b.dk) || { dk: 1 }).dk;
+  // a shot for a board no one plays: of forty at the nearest balls, a little to either side, the one that sinks and lights the most
+  function dkPick(B){
+    const w = B[0], r = DK_REACH[dkLv(B) - 1]; let best = null;
+    for (const b of B.slice(1).sort((a, c) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(c.x - w.x, c.z - w.z)).slice(0, 10)) for (const o of [-0.5, 0.5]) for (const p of [24, 40]){
+      const a = Math.atan2(b.z - w.z, b.x - w.x) + o / Math.max(1, Math.hypot(b.x - w.x, b.z - w.z)), st = strikeOf(a, 0, 0, p, MU_TIP, 0), s = simulate(B, st.u, st.speed, st.w, st.vy); if (!s) continue;
+      const seen = new Set(); for (let k = 0; k < s.frames.length; k += 8){ const F = s.frames[k]; for (let i = 1; i < B.length; i++) if (dkLight(Math.hypot(F[2 * i] - F[0], F[2 * i + 1] - F[1]), r) > 0.3) seen.add(i); }
+      const q = 3 * s.sunk.filter(e => e.n && e.pocket >= 0).length + seen.size - (s.sunk.some(e => !e.n) ? 6 : 0); if (!best || q > best.q) best = { q, a, p }; }
+    return best && { frames: [], heights: [], contacts: [], a: best.a, p: best.p };
+  }
+  // <<< end of ON THE WORKERS TOO
+  // (scattered, none nearer the head string than 1.5: dragged about behind it for the break, the white never comes up against a ball in the dark)
+  function rackDk(idx){
+    const lv = Math.max(1, Math.min(5, levelAt(idx || 0))), rnd = rng((idx || 0) * 7919 + 131), faces = Array.from({ length: 15 }, (_, k) => k + 1), B = [ballOf(0, HEAD[0] - 1.5, (rnd() - 0.5) * 3)];
+    for (let i = 14; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [faces[i], faces[j]] = [faces[j], faces[i]]; }
+    faces.splice(faces.indexOf(8), 1);   // (no 8: black on a black cloth, it is not seen in the light either)
+    for (let k = 0; k < 4000 && B.length <= DK_N[lv - 1]; k++){ const x = -3.5 + rnd() * (LX / 2 + 3.5 - 1.1), z = (2 * rnd() - 1) * (LZ / 2 - 1.1), n = B.length, face = faces[n - 1];
+      if (B.every(b => Math.hypot(b.x - x, b.z - z) > 1.5)) B.push({ ...ballOf(n, x, z), face, col: COLS[face], stripe: face >= 9, dk: lv, dim: true }); }
+    return B;
+  }
+  /* how much light is on each ball of a view (`pos`, the white's place in it `wi`): the white's now, and what is left of the light it gave earlier in the
+     shot D.s, D.t seconds in or since it was struck; D.up, the lights coming up at the rack's end */
+  function dkLit(pos, wi, lv, D){
+    const r = DK_REACH[lv - 1], G = DK_GLOW[lv - 1], w = pos[wi], on = w ? (w[3] == null ? 1 : w[3]) : 0;
+    const L = pos.map((p, i) => i === wi ? 1 : p && w ? on * dkLight(Math.hypot(p[0] - w[0], p[1] - w[1]), r) : 0);
+    if (D && D.s){ const fr = D.s.frames;
+      for (let k = Math.min(fr.length - 1, Math.floor(D.t * 60)); k >= 0; k -= 2){ const f = 1 - (D.t - k / 60) / G, F = fr[k]; if (f <= 0) break; if (isNaN(F[2 * wi])) continue;
+        for (let i = 0; i < pos.length; i++) if (pos[i] && i !== wi && L[i] < f){ const q = f * dkLight(Math.hypot(F[2 * i] - F[2 * wi], F[2 * i + 1] - F[2 * wi + 1]), r); if (q > L[i]) L[i] = q; } } }   // (a sunk ball's NaN is never more)
+    return D && D.up ? L.map(x => Math.max(x, D.up)) : L;
+  }
+  const dkSince = g => { const N = g.nine, now = performance.now(); return N.dk ? { s: N.dk.s, t: (now - N.dk.t0) / 1000, up: N.upAt ? Math.max(0, Math.min(1, (now - N.upAt) / 900)) : 0 } : null; };
+  // the game being played: which of its balls are in the dark, marked on the balls themselves; the shot seen ahead is flown again when that changes
+  function dkMark(g){
+    const L = dkLit(g.balls.map(b => b.sunk ? null : [b.x, b.z, 0]), g.balls.findIndex(b => b.cue), g.lv || 1, dkSince(g)); let any = false;
+    g.balls.forEach((b, i) => { const dim = !b.cue && !(L[i] > DK_LEAST); if (dim !== !!b.dim){ b.dim = dim; any = true; } }); if (any) g.dirty = true;
+  }
+  const dkSeen = B => B.map(b => b.dim && !b.sunk ? { ...b, sunk: true } : b), dkPrev = (B, ...a) => simulate(dkSeen(B), ...a);
+  // the cue starts toward the table's middle, whatever is lit (the other pool games' starts at the nearest ball: here that found the balls for you, and pressing Space did as well from level 3 up as remembering)
+  const dkAim = B => { const w = B.find(b => b.cue && !b.sunk); return w && Math.hypot(w.x, w.z) > 1 ? Math.atan2(-w.z, -w.x) : 0; };
+  function dkVeil(V){
+    if (!V || !V.pos || (M() || {}).key !== 'dark') return V;
+    const wi = V.B.findIndex(b => b.cue), lv = V.lv || 1, D = V.dk; if (wi < 0) return V;
+    const lit = dkLit(V.pos, wi, lv, D), pos = V.pos.map((p, i) => !p || i === wi ? p : lit[i] > DK_LEAST ? [p[0], p[1], p[2] || 0, (p[3] == null ? 1 : p[3]) * lit[i]] : null);
+    if (D && (D.t < (D.s.frames.length - 1) / 60 + DK_GLOW[lv - 1] || (D.up > 0 && D.up < 1))) try { window.fieldWake && window.fieldWake(); } catch {}   // (drawn on while a ball is fading)
+    return { ...V, pos, lit, B: V.B.map((b, i) => pos[i] || b.cue || b.sunk ? b : { ...b, sunk: true }), ...(V.rp ? { sim: null, paths: 'off' } : null) };   // (a replay's shot seen ahead is the true one: not shown)
+  }
+  const dkShade = (hex, f) => (Math.round((hex >> 16 & 255) * f) << 16) | (Math.round((hex >> 8 & 255) * f) << 8) | Math.round((hex & 255) * f);
+  const DK_CUSH = 0x15171c, DK_CLOTH = 0x0a0b0e;
+  // the pool of light under the white, the pockets' mouths just told from the cloth, and a gold ring where a ball has dropped, seen or not
+  function dkItems(out, V){
+    const w = V.pos[V.B.findIndex(b => b.cue)], r = DK_REACH[(V.lv || 1) - 1];
+    if (w && !(w[2] < -0.3)) out.push({ kind: 'tsLamp', u: Ub(w[0]), v: Vb(w[1]), scale: Sb(2 * r), lift: Sb(0.012), color: 0xb9c4cf });
+    for (const [x, z] of POCKETS) out.push({ kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK), lift: Sb(0.01), color: 0x3c3a36 });
+    if (V.dk && V.dk.s) for (const q of V.dk.s.sunk){ const dt = V.dk.t - q.t; if (q.pocket >= 0 && q.n && dt >= 0 && dt < 0.7){ const [x, z] = POCKETS[q.pocket]; out.push({ kind: 'tsRing', u: Ub(x), v: Vb(z), scale: Sb(2 * POCK + 2 * dt), lift: Sb(0.02), color: dkShade(GOLD, 1 - dt / 0.7) }); } }
+  }
+  function dkPaint(S){   // the table's picture with the lights out: the cloth black, the wood dim
+    const cv = paint(S); if (!cv) return null; const c = cv.getContext('2d');
+    c.fillStyle = 'rgba(4,5,8,0.5)'; c.fillRect(-BW / 2, -BH / 2, BW, BH);
+    c.fillStyle = '#0c0e12'; c.fillRect(-LX / 2 - CUSH_W, -LZ / 2 - CUSH_W, LX + 2 * CUSH_W, LZ + 2 * CUSH_W); c.fillStyle = '#0a0b0e'; c.fillRect(-LX / 2, -LZ / 2, LX, LZ);
+    c.strokeStyle = 'rgba(255,255,255,0.07)'; c.lineWidth = 0.04; c.beginPath(); c.moveTo(HEAD[0], -LZ / 2); c.lineTo(HEAD[0], LZ / 2); c.stroke();
+    c.fillStyle = '#000'; for (const [x, z] of POCKETS){ c.beginPath(); c.arc(x, z, POCK, 0, 7); c.fill(); }
+    return cv;
+  }
+  function dkLampGeo(T){   // a unit across: white, as thick as the light falls (`dkLight`), tinted by its item
+    const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'), gr = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    for (let k = 0; k <= 16; k++) gr.addColorStop(k / 16, 'rgba(255,255,255,' + (0.34 * dkLight(k / 16, 1) * (1 - 0.35 * k / 16)).toFixed(3) + ')'); c.fillStyle = gr; c.fillRect(0, 0, n, n);
+    const g = new T.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); g.userData.unlit = true; g.userData.glyph = true; g.userData.map = new T.CanvasTexture(cv); return g;
+  }
+  // the hand par is measured with keeps what it saw: each ball's place when last lit, whether that was just now, and where the light has been
+  function dkMind(g, s){
+    const N = g.nine, B = g.balls, m = N.mind || (N.mind = { K: new Map(), been: new Set() }), r = DK_REACH[(g.lv || 1) - 1], late = DK_GLOW[(g.lv || 1) - 1] / 2;
+    const look = (w, at, now) => { if (!w) return; for (let i = 1; i < B.length; i++){ const p = at(i); if (p && dkLight(Math.hypot(p[0] - w[0], p[1] - w[1]), r) > 0.12) m.K.set(i, { x: p[0], z: p[1], now }); else if (m.K.has(i)){ const k = m.K.get(i); if (dkLight(Math.hypot(k.x - w[0], k.z - w[1]), r) > 0.3) m.K.delete(i); } }
+      for (let x = -9.5; x < 10; x++) for (let z = -4.5; z < 5; z++) if (Math.hypot(x - w[0], z - w[1]) < 0.8 * r) m.been.add(x * 100 + z); };
+    if (s){ m.K.forEach(k => { k.now = false; }); s.frames.forEach((F, k) => { if (k % 3 === 0) look(isNaN(F[0]) ? null : [F[0], F[1]], i => isNaN(F[2 * i]) ? null : [F[2 * i], F[2 * i + 1]], (s.frames.length - k) / 60 < late); }); }
+    look([B[0].x, B[0].z], i => B[i].sunk ? null : [B[i].x, B[i].z], true); m.K.forEach((k, i) => { if (B[i].sunk) m.K.delete(i); });
+    return m;
+  }
+  function dkFinish(g, s){
+    const N = g.nine, now = performance.now(), T = (s.frames.length - 1) / 60; N.dk = { s, t0: g.anim ? Math.min(g.anim.t0, now - T * 1000) : now - T * 1000 };   // (a shot skipped to its end by a tap: the glow as it stands there)
+    crFinish(g, s); if (g.auto) dkMind(g, s); if (N.over) N.upAt = now;
+    dkMark(g); if (!N.over) g.ang = dkAim(g.balls); g.dirty = true;
+  }
+  /* (that hand: pots of the balls it knows, each remembered place half a ball out and tried three ways, and sixteen ways besides; the most sunk, then the most balls about
+     the white where it stops and the most cloth not yet lit) */
+  function* dkPlanGen(g){
+    const m = (g.nine.mind || dkMind(g)), w = g.balls[0], n1 = () => Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(2 * Math.PI * Math.random()), r = DK_REACH[(g.lv || 1) - 1]; let best = null;
+    const Ms = [0, 1, 2].map(() => g.balls.map((b, i) => { const k = m.K.get(i); return b.cue ? b : b.sunk || !k ? { ...b, sunk: true } : { ...b, x: k.x + (k.now ? 0 : 0.4 * n1()), z: k.z + (k.now ? 0 : 0.4 * n1()) }; }));
+    const T = crCands(Ms[0]).slice(0, 6).map(c => c.a); for (let k = 0; k < 16; k++) T.push((k + Math.random()) * Math.PI / 8);
+    for (const a of T) for (const p of [14, 26, 40]){ const st = strikeOf(a, 0, 0, p, MU_TIP, 0); let v = 0, f = null;
+      for (const B of Ms){ const s = simulate(B, st.u, st.speed, st.w, st.vy); if (!s) continue; f = f || s; v += (10 * s.sunk.filter(q => q.n && q.pocket >= 0).length - (whiteOut(s) ? 15 : 0)) / 3; } yield; if (!f) continue;
+      const e = f.final[0], C = new Set(); if (!e.sunk) for (const b of f.final) if (!b.cue && !b.sunk) v += dkLight(Math.hypot(b.x - e.x, b.z - e.z), r);
+      for (let j = 0; j < f.frames.length; j += 6){ const x0 = Math.floor(f.frames[j][0]) + 0.5, z0 = Math.floor(f.frames[j][1]) + 0.5; if (isNaN(x0)) break; for (let x = x0 - 2; x <= x0 + 2; x++) for (let z = z0 - 2; z <= z0 + 2; z++) if (Math.abs(x) < 10 && Math.abs(z) < 5 && !m.been.has(x * 100 + z)) C.add(x * 100 + z); }
+      v += 0.08 * C.size; if (!best || v > best.score) best = { a, p, tip: [0, 0], score: v }; }
+    return best || { a: g.ang, p: 24, tip: [0, 0], score: -1 };
+  }
   // a board no one plays: its break, flown once (CR_VIEW, a few dozen boards kept) and played again and again
   const CR_VIEW = new Map();
   function crowdView(idx0, m, now, wake){
@@ -62504,14 +62617,14 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (; G.rk < k; G.rk++){ const a = fr[G.rk], b = fr[G.rk + 1], h = G.s.heights[G.rk + 1];
         for (let i = 0; i < B.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) G.rot[i] = roll(G.rot[i], (b[2 * i] - a[2 * i]) * R / B[i].r, (b[2 * i + 1] - a[2 * i + 1]) * R / B[i].r); }
       wake();
-      if (k < fr.length - 1) return { ...rest, pos: sinking(G.s, B, B.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], G.s.heights[k][i]]), (now - G.at) / 1000, 60), trail: { fr, k, hz: 60 }, bst: G.s.bursts && { s: G.s, L: G.s.bursts, t: (now - G.at) / 1000, add: true }, op: G.s.met && { L: G.s.met, t: (now - G.at) / 1000 } };
+      if (k < fr.length - 1) return { ...rest, pos: sinking(G.s, B, B.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], G.s.heights[k][i]]), (now - G.at) / 1000, 60), trail: { fr, k, hz: 60 }, bst: G.s.bursts && { s: G.s, L: G.s.bursts, t: (now - G.at) / 1000, add: true }, op: G.s.met && { L: G.s.met, t: (now - G.at) / 1000 }, dk: { s: G.s, t: (now - G.at) / 1000 } };
       G.phase = 'hold'; G.at = now;
     }
     if (G.phase === 'hold'){
       const fr = G.s ? G.s.frames : null, last = fr && fr[fr.length - 1];
       if (now - G.at > HOLD_T * 1000){ G.phase = 'aim'; G.at = now; G.rot = G.rot0.slice(); }
       wake();
-      if (last) return { ...rest, pos: B.map((b, i) => isNaN(last[2 * i]) ? null : [last[2 * i], last[2 * i + 1], G.s.heights[fr.length - 1][i]]), bst: G.s.bursts && { s: G.s, L: G.s.bursts, t: Infinity, add: true } };
+      if (last) return { ...rest, pos: B.map((b, i) => isNaN(last[2 * i]) ? null : [last[2 * i], last[2 * i + 1], G.s.heights[fr.length - 1][i]]), bst: G.s.bursts && { s: G.s, L: G.s.bursts, t: Infinity, add: true }, dk: { s: G.s, t: (fr.length - 1) / 60 + (now - G.at) / 1000 } };
     }
     return rest;
   }
@@ -63393,7 +63506,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     for (; rp.rk < k; rp.rk++){ const a = fr[rp.rk], b = fr[rp.rk + 1], h = s.heights[rp.rk + 1];
       for (let i = 0; i < B.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) rp.rot[i] = roll(rp.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
     if (!rp.paused && e > (fr.length - 1) / 60 + RP_HOLD){ rpGo(g, rp.k + 1); return liveView(g); }
-    return { B, pos: sinking(s, B, B.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], s.heights[k][i]]), e, 60), ch: null, lv: g.lv, rot: rp.rot, trail: { fr, k, hz: 60 }, rp: true, bst: s.bursts && { s, L: s.bursts, t: e, add: true }, op: s.met && { L: s.met, t: e } };
+    return { B, pos: sinking(s, B, B.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], s.heights[k][i]]), e, 60), ch: null, lv: g.lv, rot: rp.rot, trail: { fr, k, hz: 60 }, rp: true, bst: s.bursts && { s, L: s.bursts, t: e, add: true }, op: s.met && { L: s.met, t: e }, dk: { s, t: e } };
   }
   function shoot(g){
     if (!g || g.anim || g.rp || (g.nine && g.nine.rt)) return false;
@@ -63504,7 +63617,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      the shot seen ahead (the preview, as far as `see` reaches). */
   function liveView(g){
     if (g.rp) return rpView(g);
-    ownPower(g);
+    ownPower(g); const dark = !!g.nine && g.nine.kind === 'dark'; if (dark && !g.anim) dkMark(g);   // (dark table: which balls are in the dark, before the shot is seen ahead)
     let pos = g.balls.map(b => b.sunk ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [b.x, b.z, b.ditch ? BWL_SINK : b.cup != null ? TT_SIT : b.y || 0]);   // (the tilt table: a ball in a hole sits in it, `cup`, Dec 6)   // (domino chains: a ball in the tray is drawn on the rail)   // (bowling: a ball in the ditch lies sunk in it)
     if (g.nine && g.nine.kind === 'avalanche') pos = pos.map((p, i) => p || avFallPos(g.balls[i], g.nine.t));   // (avalanche: a ball falling into its hole)
     if (g.nine && g.nine.rt) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, av: g.nine.kind === 'avalanche' ? { t: g.nine.t, flash: g.nine.flash || [], over: g.nine.over, started: g.nine.started } : null, dm: g.nine.kind === 'demolition' ? { C: g.nine.C, pend: g.nine.pend } : null, slPath: g.nine.sl ? slPreview(g) : null, slTrue: g.nine.sl ? slTruePath(g) : null, slCue: g.nine.sl ? slCueOf(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
@@ -63515,9 +63628,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         for (let i = 0; i < g.balls.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) g.rot[i] = roll(g.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
       pos = sinking(an.s, g.balls, g.balls.map((b, i) => isNaN(fr[k][2 * i]) ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [fr[k][2 * i], fr[k][2 * i + 1], an.s.heights[k][i]]), el, 60);
       if (k >= fr.length - 1 && !an.wait && el > dropsEnd(an.s) && (!g.ch || el > (fr.length - 1) / 60 + 0.9)){ finish(g); behindCue(g); return liveView(g); }   // a try's end held a moment
-      return { B: g.balls, pos, ch: g.ch, rot: g.rot, trail: { fr, k, hz: 60 }, lv: g.lv, bst: an.s.bursts && { s: an.s, L: an.s.bursts, t: el, add: true }, op: an.s.met && { L: an.s.met, t: el } };
+      return { B: g.balls, pos, ch: g.ch, rot: g.rot, trail: { fr, k, hz: 60 }, lv: g.lv, bst: an.s.bursts && { s: an.s, L: an.s.bursts, t: el, add: true }, op: an.s.met && { L: an.s.met, t: el }, dk: { s: an.s, t: el } };
     }
-    return { B: g.balls, pos, ch: g.ch, rot: g.rot, lv: g.lv, live: true, sim: SET.paths === 'off' ? null : previewOf(g), hz: 60, see: g.see, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: g.tip, chalk: g.chalk }, paths: SET.paths, bst: g.nine && g.nine.kind === 'burst' ? { L: g.nine.mark, t: Infinity } : null };
+    return { B: g.balls, pos, ch: g.ch, rot: g.rot, lv: g.lv, live: true, sim: SET.paths === 'off' ? null : previewOf(g), hz: 60, see: g.see, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: g.tip, chalk: g.chalk }, paths: SET.paths, bst: g.nine && g.nine.kind === 'burst' ? { L: g.nine.mark, t: Infinity } : null, dk: dark ? dkSince(g) : null };
   }
   function shownOf(R){
     const t = (pageT() + phaseOf(R.idx) * R.cycle) % R.cycle, s = R.s, B = R.S.B;
@@ -63580,11 +63693,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (!here && LIVE && g && !g.anim){ GAMES.delete(gkey(c, r)); g = null; }
     if (here && g.nine){ if (g.nine.rt) (kindOf(g).live || hkLive)(g); else nineTick(g); }   // (the tilt table steps its own, Dec 6)
     if (here) ctlSync(g);   // (whatever the board's size: the inset and the bar show only when the hand asks for them, Nov 22; until then from CTL_PX across)
-    if (g){ const V = liveView(g); if (here) mapDraw(g, V); return V; }
+    if (g){ const V = dkVeil(liveView(g)); if (here) mapDraw(g, V); return V; }   // (dark table: every view goes through `dkVeil`)
     const idx = boardIdx(c, r), making = { B: [], pos: [], ch: null, making: true };
     // (asked for every frame it is in view, so its job stays in the queue; the demo after it is made, one board in 30 ms)
     if (!NINE() && idx >= CHALLENGES.length && !MINE.has(idx) && !puzzleSoon(idx, levelAt(idx))) return making;
-    if (NINE() && !M().rt) return bgView(idx);   // (A BOARD NO ONE PLAYS PLAYS ITS GAME LIVE, above)
+    if (NINE() && !M().rt) return dkVeil(bgView(idx));   // (A BOARD NO ONE PLAYS PLAYS ITS GAME LIVE, above)
     const R = recSoon(idx);
     // (nine-ball's rack still being played out for this board: the rack at rest meanwhile)
     if (!R && NINE()){ const B = M().rack(idx); return { B, pos: B.map(b => [b.x, b.z, 0]), ch: null, lv: levelAt(idx), rot: B.map(b => rotStart(idx, b.n)) }; }
@@ -63701,7 +63814,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const bare = (M() || {}).bare;
     const ditch = (M() || {}).ditch;   // (bowling: no cushions, a dark ditch round the table, NO CUSHIONS, A DITCH)
     const W2 = BWL_DW, DITCHES = [[-LX / 2 - W2, -LZ / 2 - W2, LX / 2 + W2, -LZ / 2], [-LX / 2 - W2, LZ / 2, LX / 2 + W2, LZ / 2 + W2], [-LX / 2 - W2, -LZ / 2, -LX / 2, LZ / 2], [LX / 2, -LZ / 2, LX / 2 + W2, LZ / 2]];
-    for (const [x0, z0, x1, z1] of ditch ? DITCHES : bare ? CUSHIONS_C : CUSHIONS3) out.push({ kind: 'tsBox', u: Ub((x0 + x1) / 2), v: Vb((z0 + z1) / 2), scale: Sb(1), sx: x1 - x0, sy: ditch ? 0.02 : CUSH_H, sz: z1 - z0, color: ditch ? DITCH_C : CUSH });
+    for (const [x0, z0, x1, z1] of ditch ? DITCHES : bare ? CUSHIONS_C : CUSHIONS3) out.push({ kind: 'tsBox', u: Ub((x0 + x1) / 2), v: Vb((z0 + z1) / 2), scale: Sb(1), sx: x1 - x0, sy: ditch ? 0.02 : CUSH_H, sz: z1 - z0, color: ditch ? DITCH_C : V.lit ? DK_CUSH : CUSH });
     // (pool hockey's rounded corners, `HK_CORNER`: each a quarter circle of cushion pieces, each reaching back from the arc to the rail behind it, so no cloth shows behind and none sticks out)
     if ((M() || {}).key === 'hockey') for (const sx of [-1, 1]) for (const sz of [-1, 1]){ const rc = HK_CORNER, cx = sx * (LX / 2 - rc), cz = sz * (LZ / 2 - rc), n = 16;
       for (let k = 0; k < n; k++){ const a = (k + 0.5) / n * Math.PI / 2, nx = sx * Math.cos(a), nz = sz * Math.sin(a), th = Math.atan2(nz, nx) + Math.PI / 2;
@@ -63760,6 +63873,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (V.bst) bstItems(out, V);
     if ((M() || {}).key === 'flock') flkEyes(out, V);
     if ((M() || {}).key === 'opp') oppItems(out, V);
+    if (V.lit) dkItems(out, V);
     // (each ball its own kind, wearing its number and colour (ballTex), turned as it has rolled: `rot`, the table's frame)
     V.B.forEach((b, i) => {
       const p = V.pos[i]; if (!p) return; const hgt = p[2] || 0;
@@ -63809,7 +63923,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function trailItems(out, V){
     const { fr, k, hz } = V.trail, step = Math.max(1, Math.round(hz * 0.04));
     V.B.forEach((b, i) => {
-      const p = V.pos[i]; if (!p || p[2] > 0.05) return; const col = b.cue ? 0xf2f0ea : hexOf(b.col);
+      const p = V.pos[i]; if (!p || p[2] > 0.05) return; const col = b.cue ? 0xf2f0ea : V.lit ? dkShade(hexOf(b.col), V.lit[i]) : hexOf(b.col);
       let lx = p[0], lz = p[1];
       for (let j = 1; j <= 5; j++){ const kk = k - j * step; if (kk < 0) break; const x = fr[kk][2 * i], z = fr[kk][2 * i + 1]; if (isNaN(x)) break;
         if (Math.hypot(x - lx, z - lz) < 0.18) continue; lx = x; lz = z;
@@ -63863,6 +63977,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (const s of [-1, 1]) for (const [az, el, d, r] of [[0.5, 0.62, 0.43, 0.17], [0.44, 0.6, 0.545, 0.095]]){ const g = new T.SphereGeometry(r, 10, 8); g.translate(...at(s * az, el, d)); L.push(g); n.push(g.attributes.position.count); }
       const g = mergeGeos(T, L), col = new Float32Array(g.attributes.position.count * 3); let o = 0; n.forEach((c, k) => { col.fill(k % 2 ? 0.04 : 1, 3 * o, 3 * (o + c)); o += c; });
       g.setAttribute('color', new T.BufferAttribute(col, 3)); g.userData.vertexColors = true; return g; },
+    tsLamp: T => dkLampGeo(T),   // (dark table: the light round the white)
     tsDot: T => { const g = FieldKit.disc(T, 0.5, 0.02, 12); g.userData.unlit = true; return g; },
     tsWell: T => { const g = FieldKit.disc(T, 0.5, 0.0005, 48); g.userData.unlit = true; return g; },
     ...Object.fromEntries(BOARD_KIT.type.kinds('0123456789:.')),   // (avalanche's clock)   // (gravity wells' dents: round, and thin whatever their size, so the smaller darker ones show on the larger)
@@ -63928,6 +64043,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       colors.push(POCKETS.some(p => Math.hypot(p[0] - x, p[1] - z) < POCK) ? 0x060608 : Math.abs(x) < LX / 2 && Math.abs(z) < LZ / 2 ? CLOTH : WOOD);
     }
     return { n: GRID_N, colors }; })();
+  const GRID_D = { n: GRID_N, colors: GRID.colors.map(c => c === CLOTH ? 0x0a0b0e : c === WOOD ? 0x2a1a10 : c) };   // (dark table)
   const GRID_C = { n: GRID_N, colors: GRID.colors.map((c, k) => { if (c !== 0x060608) return c; const [x, z] = toTable((k % GRID_N + 0.5) / GRID_N, (Math.floor(k / GRID_N) + 0.5) / GRID_N); return Math.abs(x) < LX / 2 && Math.abs(z) < LZ / 2 ? CLOTH : WOOD; }) };
 
   // the board's line of text: wander's readout, shortened
@@ -64159,7 +64275,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      followed), and shown beside that ball while it is your shot. */
   function cutOf(g, w){
     const ca = Math.cos(g.ang), sa = Math.sin(g.ang); let best = null;
-    for (const b of g.balls){ if (b === w || b.sunk) continue;
+    for (const b of g.balls){ if (b === w || b.sunk || b.dim) continue;   // (`dim`: dark table's balls with no light on them)
       const rr = (w.r || R) + (b.r || R), dx = b.x - w.x, dz = b.z - w.z, t = dx * ca + dz * sa, off = -dx * sa + dz * ca;
       if (t <= 0 || Math.abs(off) >= rr) continue;
       const s = t - Math.sqrt(rr * rr - off * off); if (s < 0 || (best && s >= best.s)) continue;
@@ -64234,14 +64350,14 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     let rot = 0, mir = false;
     { const o = ballScreen(0, 0), ax = ballScreen(1, 0), az = ballScreen(0, 1);
       if (o && ax && az){ const a = [ax[0] - o[0], ax[1] - o[1]], b = [az[0] - o[0], az[1] - o[1]]; rot = Math.atan2(a[1], a[0]); mir = a[0] * b[1] - a[1] * b[0] < 0; } }
-    const sig = (rot.toFixed(2) + (mir ? 'm' : '') + '|') + V.B.map((b, i) => { const q = V.pos ? V.pos[i] : [b.x, b.z]; return q && !(b.sunk && !V.pos) ? b.n + ':' + q[0].toFixed(2) + ',' + q[1].toFixed(2) : ''; }).join('|') + '#' + (cue == null ? '' : cue.toFixed(3)) + (m.key || '');
+    const sig = (rot.toFixed(2) + (mir ? 'm' : '') + '|') + V.B.map((b, i) => { const q = V.pos ? V.pos[i] : [b.x, b.z]; return q && !(b.sunk && !V.pos) ? b.n + ':' + q[0].toFixed(2) + ',' + q[1].toFixed(2) + (V.lit ? ',' + (q[3] == null ? 1 : q[3]).toFixed(1) : '') : ''; }).join('|') + '#' + (cue == null ? '' : cue.toFixed(3)) + (m.key || '');
     if (sig === MAP.sig) return; MAP.sig = sig;
     const c = MAP.cv.getContext('2d'), Wd = MAP.cv.width, k = Wd * 0.97 / BW, X = x => x * k, Z = z => z * k, hex = n => '#' + n.toString(16).padStart(6, '0');
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, Wd, Wd); c.translate(Wd / 2, Wd / 2); c.rotate(rot); if (mir) c.scale(1, -1);
     // (Nov 26: "Only the minimap background should be transparent": the frame and the cloth at MAP_BG, the pockets, bumpers, balls and aim whole)
     c.globalAlpha = MAP_BG; c.fillStyle = hex(WOOD2); c.beginPath(); c.roundRect ? c.roundRect(X(-BW / 2), Z(-BH / 2), BW * k, BH * k, 10) : c.rect(X(-BW / 2), Z(-BH / 2), BW * k, BH * k); c.fill();
     c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 2; c.stroke();
-    c.fillStyle = hex(CLOTH); c.fillRect(X(-LX / 2), Z(-LZ / 2), LX * k, LZ * k); c.globalAlpha = 1;
+    c.fillStyle = hex(V.lit ? DK_CLOTH : CLOTH); c.fillRect(X(-LX / 2), Z(-LZ / 2), LX * k, LZ * k); c.globalAlpha = 1;
     if (m.bumper){ c.fillStyle = '#07090c'; for (const [x, z] of BP_POCK){ c.beginPath(); c.arc(X(x), Z(z), POCK * k * 0.8, 0, 7); c.fill(); }
       c.fillStyle = '#1c1c20'; for (const [x, z] of bpPostsOf(V.B)){ c.beginPath(); c.arc(X(x), Z(z), Math.max(2, BP_BR * k), 0, 7); c.fill(); } }
     if (m.key === 'wells' || m.key === 'sling'){ c.save(); c.beginPath(); c.rect(X(-LX / 2), Z(-LZ / 2), X(LX / 2) - X(-LX / 2), Z(LZ / 2) - Z(-LZ / 2)); c.clip(); c.fillStyle = '#062a1f'; for (const [x, z, , e] of ttLayoutOf(V.B).wells){ c.beginPath(); c.arc(X(x), Z(z), e * 2 * k, 0, 7); c.fill(); } c.restore(); }   // (gravity wells' dents)
@@ -64252,10 +64368,11 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     let w = null; const turn = bstTurns(V);
     V.B.forEach((b, i) => { const q = V.pos ? V.pos[i] : (b.sunk ? null : [b.x, b.z]); if (!q) return; if (b.cue) w = q;
       const x = X(q[0]), z = Z(q[1]), r = Math.max(3.2, (b.r || R) * k * 1.25), col = b.n === 0 ? '#f2f0ea' : b.col || COLS[b.n > 8 ? b.n - 8 : b.n] || '#c8c4b8';
+      if (V.lit) c.globalAlpha = q[3] == null ? 1 : q[3];   // (dark table: a ball fades here as it does on the table)
       c.beginPath(); c.arc(x, z, r, 0, 7); c.fillStyle = b.stripe ? '#f2f0ea' : col; c.fill();
       if (b.stripe){ c.beginPath(); c.arc(x, z, r * 0.58, 0, 7); c.fillStyle = COLS[b.n - 8] || col; c.fill(); }
       if (b.q){ const a = bstLine(turn && turn.get(b.n) || b.q), dx = Math.cos(a) * r * 2.6, dz = Math.sin(a) * r * 2.6; c.strokeStyle = '#a9f6ff'; c.lineWidth = Math.max(1, r * 0.5); c.beginPath(); c.moveTo(x - dx, z - dz); c.lineTo(x + dx, z + dz); c.stroke(); }   // (burst pool: a line ball's line)
-      c.lineWidth = 1; c.strokeStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(x, z, r, 0, 7); c.stroke(); });
+      c.lineWidth = 1; c.strokeStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(x, z, r, 0, 7); c.stroke(); c.globalAlpha = 1; });
     if (w && cue != null){ c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; c.setLineDash([5, 5]); c.beginPath(); c.moveTo(X(w[0]), Z(w[1])); c.lineTo(X(w[0] + Math.cos(cue) * 6), Z(w[1] + Math.sin(cue) * 6)); c.stroke(); c.setLineDash([]); }
   }
   let HOLD_TM = 0;
@@ -64885,6 +65002,13 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       ctx.strokeStyle = '#e3b23c'; ctx.lineWidth = Math.max(1, sz * 0.02); ctx.beginPath(); ctx.arc(sz * 0.47, sz * 0.5, sz * 0.06, 0, 7); ctx.stroke();
       dot(ctx, sz * 0.22, sz * 0.5, sz * 0.05, '#f2f0ea'); },
     debug: { rackOpp, simOpp, oppPull, oppRead, oppPick, oppPlanGen, oppMid, oppLv, oppFinish, oppTitle, oppPar, oppPts, oppItems, OPP_K, OPP_HOLD, OPP_AHEAD, OPP_RACKS, OPP_MAKE, OPP_FACE, picked, PICKED, heard, strikeOf, CR_SPEC, crLeft, crowdView, CR_VIEW } });
+  app.dark = matchApp(MATCH.dark, { name: 'Dark table', hint: 'the lights are out: you see only what the white lights up as it rolls, and a ball it has passed soon fades; remember where they were and sink as many as you can, par or better for three stars',
+    level: 'How many balls are on the table, how far the white lights and how soon a ball it has lit fades; a step harder farther out.', again: 'Start this board again', againTip: 'The balls back where they stood, in the dark, every shot to come.',
+    more: { cellPhoto(c, r, bp){ return (bp || 0) >= HI_PX ? 'dark:h' : 'dark:l'; }, photoCanvas(key){ return dkPaint(key === 'dark:h' ? 1024 : 256); }, cellGrid(){ return GRID_D; }, cellFar: { light: DK_CLOTH, dark: 0x2a1a10 } },
+    icon(ctx, sz){ TABLE_ICON(ctx, sz, false); ctx.fillStyle = '#07080b'; ctx.fillRect(sz * 0.06, sz * 0.26, sz * 0.88, sz * 0.48);
+      const gr = ctx.createRadialGradient(sz * 0.4, sz * 0.5, 0, sz * 0.4, sz * 0.5, sz * 0.24); gr.addColorStop(0, 'rgba(220,230,240,.75)'); gr.addColorStop(1, 'rgba(220,230,240,0)'); ctx.fillStyle = gr; ctx.fillRect(sz * 0.14, sz * 0.26, sz * 0.52, sz * 0.48);
+      dot(ctx, sz * 0.53, sz * 0.4, sz * 0.05, '#e8c12a'); dot(ctx, sz * 0.5, sz * 0.63, sz * 0.05, '#7a1f1b'); dot(ctx, sz * 0.74, sz * 0.42, sz * 0.05, '#12182c'); dot(ctx, sz * 0.8, sz * 0.62, sz * 0.05, '#1c1322'); dot(ctx, sz * 0.4, sz * 0.5, sz * 0.055, '#ffffff'); },
+    debug: { rackDk, dkLight, dkLit, dkVeil, dkMark, dkSince, dkPrev, dkSeen, dkAim, dkPick, dkFinish, dkPlanGen, dkMind, dkItems, dkLv, DK_N, DK_REACH, DK_GLOW, DK_LEAST, picked, PICKED, cutOf, rpGo, strikeOf, simulate, CR_SPEC, crTitle, crPar, crLeft, crAuto, crowdView, CR_VIEW, MAP } });
   app.chain = matchApp(MATCH.chain, { name: 'Domino chains', hint: 'drag the tray\'s balls onto the cloth, then one shot sets off every ball, the gold into the ringed pocket',
     level: 'How long the chain is, how many of its balls you place and how many reds stand in the way; a step harder farther out.', again: 'Start this board again', againTip: 'The tray full again, the tries at nothing.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
@@ -64922,6 +65046,7 @@ const WEAK_APP = TRICK_APP.weak;   // (weak spot: stack pool's balls in a buildi
 const BURST_APP = TRICK_APP.burst;   // (burst pool: a ball is a hundred motions that cancel, and opens, Dec 22)
 const FLOCK_APP = TRICK_APP.flock;   // (flock pool: the balls take fright at the white and turn together, on the pool engine and the swarm's, Dec 24)
 const OPP_APP = TRICK_APP.opp;   // (Opposites: a red and a blue draw together and vanish where they meet, Dec 24)
+const DARK_APP = TRICK_APP.dark;   // (dark table: the lights out, only what the white lights is seen, Dec 25)
 const STACK_APP = TRICK_APP.stack;   // (stack pool: the rack a shape in three dimensions, Dec 22)
 const CROWD_APP = TRICK_APP.crowd;   // (crowd pool: a big rack of small balls, a few shots to sink as many as you can, Nov 29)
 const BUMPER_APP = TRICK_APP.bumper;   // (bumper pool on the pool table, Nov 25)
@@ -71675,7 +71800,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -71684,7 +71809,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
