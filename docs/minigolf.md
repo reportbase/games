@@ -243,6 +243,9 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
   an open fence through its leaves. TVF curves are closed, so `curveOf` mirrors the leaves (x0…xn, xn…x0) into a closed
   curve, rebuilds it with draw's kernel, and keeps the half from the first leaf to the last (`CURVE_S` points a leaf,
   cached by array).
+  - A `.tvf` file can say the same of itself since Dec 25 (draw's `papers/tvf.md` §2.11; Tom: "copy the lines into 3d and
+    games"): `#meta ends:mirror` or `ends:chord`, and `TVF_CURVE.parse` hands back the leaves and their mirror image, 2N of
+    them, out and back. Copied from draw with its reader; nothing on the page calls `parse` yet, and `curveOf` is as it was.
   - The ball meets the nearest point of its line (`curveNear`), as it meets a fence. It is drawn as half-cell fence pieces in
     the hole's material, stretched along each chord (`sx`).
   - The editor's Curved fence tool (〰️): a drag draws it, a tap lays an arc of five. It stays selected with its leaves
