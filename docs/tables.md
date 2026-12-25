@@ -1,6 +1,6 @@
 # Table and ball games
 
-Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, dark table, the tilt table, marble run, the tanks, trick shots, and the three taken out.
+Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, dark table, Encore, the tilt table, marble run, the tanks, trick shots, and the three taken out.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -3171,3 +3171,30 @@ them. Crowd pool's game: you alone, eight shots, sink as many as you can, no ord
 - **A board no one plays** has its shot picked on a worker (`dkPick`: the one of forty that sinks and lights the most) and is as dark as yours.
 - **Checked** (part 5, "darktable", and the last check for the break): what the check's own comment lists; with the veil off the minimap, the slope or the shot seen ahead reading
   the hidden balls, or the cue starting at the nearest, it fails. Looked at in a headless browser at a desk's size and a phone's. Not played on a phone, its sound not listened to.
+
+### Encore: every shot comes back (Dec 25)
+
+"build Encore", put forward as "a pool game where every shot you've played comes back. You get five shots. After each one, the balls go back to where they started. When you
+shoot again, all your earlier shots fire at the same moment as the new one. By the fifth there are five whites on the table at once, and only that last run counts." An entry of
+`MATCH` (`enc`, id `encore`), after dark table, on wander's pool table and engine, neither changed. Fifteen balls scattered over the foot of the table; you alone; the score is
+the balls the fifth run sinks, and a white down a pocket costs nothing.
+- **An earlier shot is a ball** (`encOf`): the white it was struck with stands where it was struck from, pale blue and numbered 1 to 4, and carries its strike (`enc`: speed,
+  spin, leap). `simEnc` puts the strikes on and flies them all in one go, for the engine moves any ball that starts moving. So the shot seen ahead, a replay (`g.log` keeps the
+  balls) and a worker have the earlier shots with nothing said to them. Their `n` is 101 to 104: `encDown` counts 1 to 99, and what draws or counts "every ball but the
+  white" for this game must mind them. The slope (`cutOf`) and the straight aim (`cueItems`) pass over them, as they are gone the moment the shot is struck.
+- **It fires the same** every time: one shot alone and the same as an earlier one, the new white nearly still in a corner, came out within 1e-7 of a unit over 60 racks, 12 of
+  them jumped. What becomes of it once something new touches it is the game.
+- **After each run** (`encFinish`) it is seen backwards in 0.8 s (`encBack`, read back from the run's own frames, the balls rolling back too) and the table is as it was, to the
+  bit. A press while it goes back ends it and shoots nothing. The new white stands in the first of five places behind the head string that no other holds (`encPlace`), and can be
+  dragged about there before every shot: `place: 'each'`, which `brkHand` reads.
+- **Seen ahead** (`encPrev`): the first 2.4, 1.6, 1.1, 0.75 or 0.5 s of the whole run by level, and nothing else changes by level. From 1.5 s to 1 a steady hand lost next to
+  nothing (5.3 balls and 5.2), at 0.8 it sank 4.2, at 0.45 3.6, at 0.15 2.2. The earlier shots' part is known, so it is drawn small and dim as far as that; the new white's, and what it
+  touches, bright and only as far as an aim can say (`aimSight`: its doubt starts at the white, so a ball with none is one the new shot has no part in).
+- **Par is 5, 5, 5, 4, 4 by level** (`CR_SPEC`), the middle fifth run of a hand that looks at fourteen shots before each it plays, some from other places, and keeps the one that
+  sinks the most in what is seen ahead (`encPlanGen`), 40 boards a level: it makes par on 83, 80, 55, 75 and 60 in a hundred. As good a hand that forgets its earlier shots
+  makes it on 8, 3, 5, 20 and 10, Space untouched on 1, 1, 1, 7 and 7, a shot at random on 4, 3, 4, 12 and 9. The runs grow: 1.7, 3.0, 3.8, 4.6, 5.3 at level 2, where the hand
+  that forgets goes 1.5, 1.9, 2.4, 2.8, 2.5. How a person does has not been measured.
+- **A board no one plays** fires a fifth run, its five shots picked on a worker (`encPick`, the best of a dozen each, about 0.4 s a board here); its answer brings the earlier
+  whites (`s.B`), which `picked` puts on the board.
+- **Checked** (part 5, "encore"): what the check's own comment lists; with the earlier shots' spin lost, every run counted, or a press shooting while the balls go back, it fails.
+  Looked at in a headless browser at a desk's size and a phone's: a shot seen ahead with four before it takes 7 to 11 ms there. Not played on a phone, its sound not listened to.
