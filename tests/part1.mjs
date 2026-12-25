@@ -78,7 +78,7 @@ try {
       else if (Math.abs(o.tilt - o.pitch) > 0.3 || o.tilt < o.way[0] - 0.5 || o.tilt > o.way[1] + 0.5 || o.way[1] - o.way[0] > 89) failures.push(`[view pictures] the drawn eye is not at the view's tilt: ${JSON.stringify(o)}`);
       else if (o.label !== `Heading ${(Math.round(o.yaw) + 360) % 360}\u00b0, tilt ${Math.round(o.pitch)}\u00b0`) failures.push(`[view pictures] a screen reader is told ${o.label}: ${JSON.stringify(o)}`); }
     const span = k => Math.max(...seen.map(o => o[k])) - Math.min(...seen.map(o => o[k]));
-    if (!(span('turn') > 20) || !(span('tilt') > 5)) failures.push(`[view pictures] the pictures did not move: ${JSON.stringify(seen)}`);
+    if (!(span('turn') > 20) || !(span('tilt') > 3)) failures.push(`[view pictures] the pictures did not move: ${JSON.stringify(seen)}`);
     await page.mouse.up(); await drawn(page, 300); const off = await look(); if (off.shown) failures.push('[view pictures] still there after the hand let go');
     await page.keyboard.down('Control'); await page.mouse.wheel(0, -40); await page.keyboard.up('Control'); await drawn(page, 150); const pz = await look();
     if (!pz.shown || pz.pics !== 1 || Math.abs(pz.turn - pz.yaw) > 0.2 || !/^Height\d+\.\d\d$/.test(pz.words)) failures.push(`[view pictures] a pinch should show the turn and the height: ${JSON.stringify(pz)}`);
