@@ -1,5 +1,5 @@
 // Smoke test, part 7 of 7: bowling, bumper pool, the marble run, playing with the row shut, Bejeweled, air hockey's corners, Asteroids, the Difficulty and
-// the board lock, Invaders, Board War and Simon's songs.
+// the board lock, Invaders, Board War, Simon's songs and Bell pond.
 //
 //   node tests/part7.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
 //   SHARD=7/7 node tests/smoke.mjs  the same, by the runner
@@ -1037,6 +1037,45 @@ try {
 
   // (CURLING FROM BEHIND THE STONE and THE PULL BAR IN CURLING were checked here until Nov 25, when curling became a pool game: its view and
   // its shot are pool's, checked with pool's)
+
+  // BELL POND (Dec 25: "build Bell pond"): the pond a worker makes is the one the page makes, level by level; one ring alone never rings a bell; the steady player's round thrown
+  // through the game's own tap rings every bell at the steps it did there, for the par and three stars; a pebble on a dash of a closing circle rings that bell; two quick taps are
+  // two pebbles a gap apart, never one ring of twice the height; a tap in a lily's ring or on a rock drops nothing, one at the water's edge falls in from it; a duck woken costs two.
+  // Then with a real mouse: a click drops a pebble where it points, and a double click opens the board full screen and leaves no pebble of its own. A board no one plays rings bells.
+  {
+    current = 'bellpond'; const before = failures.length;
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'bellpond'))); await drawn(page, 1500);
+    const at = [2, 1]; await page.evaluate(([c, r]) => window.getFieldApp()._debug.fly(c, r), at); await page.evaluate(([c, r]) => window.__settle(c, r), at);
+    await page.waitForFunction(([c, r]) => !!window.getFieldApp()._debug.gameAt(c, r).W, at, { timeout: 120000 });
+    const p = await page.evaluate(([c, r]) => {
+      const A = window.getFieldApp(), D = A._debug, { C } = D, W = C.W, out = {}; let sd = 11; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+      const spot = (X, w, near, d) => { for (let t = 0; t < 9000; t++){ const u = R(), v = R(); if (C.mayDrop(X, u, v, w && w.rung, w && w.woke) && (!near || Math.hypot(u - near.u, v - near.v) * W < d)) return { u, v }; } return null; };
+      const idx = D.boardIdx(c, r), lv = D.levelAt(idx), by = D.PONDS.get(D.pkey(idx, lv)); out.worker = D.WK.list.length > 0 && JSON.stringify(by) === JSON.stringify(C.board(idx, lv));
+      const L = [1, 2, 3, 4, 5].map(lv => C.board(700 + lv * 31, lv)); out.bells = L.map(X => X.bells.length); out.duck = L.map(X => X.duck ? 1 : 0); out.par = L.map(X => X.par);
+      const step = g => D.stepGame(g, D.consts.DT / D.LV[g.lv - 1].speed * 1.0000001), game = X => { const g = D.fresh(0, 0); g.idx = 'test' + X.idx; g.lv = X.lv; g.W = D.pondNow(X); return g; };
+      out.alone = 0; for (const X of L) for (let k = 0; k < 12; k++){ const w = D.pondNow(X), q = spot(X); D.throwIn(w, q.u, q.v); for (let i = 0; i < 180; i++) D.stepPond(w); out.alone += w.rung.size + (w.woke ? 1 : 0); }
+      out.round = L.map(X => { const g = game(X); for (let s = 0, i = 0; s < 1500 && g.state === 'play'; s++){ while (i < X.sol.length && X.sol[i].s <= g.W.s) D.tapAt(g, X.sol[i].u, X.sol[i++].v); step(g); }
+        const ok = g.state === 'done' && D.spent(g) === X.par && D.starsOf(D.spent(g), X.par) === 3 && JSON.stringify([...g.W.rung]) === JSON.stringify(X.rings.map(q => [q.b, q.s])); D.BEST.delete('test' + X.idx + '@' + X.lv); return ok; });
+      let n = 0, hit = 0; for (let k = 0; k < 40; k++){ const B = C.build(40 + k * 7, 1 + k % 2, 0); if (!B) continue; const X = B.X, w = D.pondNow(X), q = spot(X); D.throwIn(w, q.u, q.v); let o = null;
+        for (let i = 0; i < 70 && !o; i++){ D.stepPond(w); if (i % 6 === 5) for (const c of D.circlesOf(w)){ const b = X.bells[c.i], a = 6.283 * R(), u = b.u + c.r * Math.cos(a), v = b.v + c.r * Math.sin(a); if (C.mayDrop(X, u, v, w.rung)){ o = { u, v, i: c.i }; break; } } }
+        if (!o) continue; n++; D.throwIn(w, o.u, o.v); for (let i = 0; i < 90; i++) D.stepPond(w); if (w.rung.has(o.i)) hit++; } out.dash = [hit, n];
+      { const X = L[0], g = game(X), q = spot(X), a = [D.tapAt(g, q.u, q.v), D.tapAt(g, q.u, q.v), g.W.drops.length]; for (let i = 0; i < 40; i++) step(g); const s = g.W.drops.map(d => d.s); out.quick = [...a, g.W.drops.length, s[1] - s[0], Math.ceil(D.consts.GAP * D.LV[0].speed / D.consts.DT)];
+        const b = X.bells[1], k = X.rocks[0], t = 0.7, rim = C.rimAt(X.shape, t) - 0.01, e = { u: 0.5 + rim * Math.cos(t), v: 0.5 + rim * Math.sin(t) }, h = game({ ...X, bells: [] , par: 1 }), f = D.fallsAt(h.W, e.u, e.v);
+        out.no = [D.tapAt(g, b.u + 0.05, b.v), D.tapAt(g, k.u, k.v), D.tapAt(g, 0.01, 0.01), g.W.drops.length]; out.edge = f ? [C.mayDrop(X, e.u, e.v), +C.inside(X.shape, f.u, f.v).toFixed(3), Math.hypot(f.u - e.u, f.v - e.v) < 0.06] : null; }
+      { const X = L[2], g = game(X); for (let k = 0; k < 60 && !g.W.woke; k++){ const q = spot(X, g.W, X.duck, 3.6); D.tapAt(g, q.u, q.v); for (let i = 0; i < 9; i++) step(g); } out.woken = [!!g.W.woke, D.spent(g) - g.W.drops.length]; D.BEST.delete(g.idx + '@' + g.lv); }
+      // (a board no one plays is started and stepped in the boards' share of time, so it is asked for as the field asks, a millisecond between)
+      { let w = null, most = 0; const rest = ms => { const t = performance.now(); while (performance.now() - t < ms); }; for (let i = 0; i < 900 && most < L[1].bells.length; i++){ w = D.idleOf(L[1], -5); if (w){ w.last = performance.now() / 1000 - 0.25; D.stepIdle(w); most = Math.max(most, w.rung.size); } rest(1); } out.idle = [most, L[1].bells.length]; D.IDLE.delete(-5); }
+      return out; }, at);
+    const spotOn = await page.evaluate(([c, r]) => { const D = window.getFieldApp()._debug, g = D.gameAt(c, r), W = window.FIELD_WORLD, T = W.target, bW = W.boardW(); for (const [u, v] of [[0.5, 0.55], [0.45, 0.6], [0.6, 0.5], [0.5, 0.4], [0.4, 0.62], [0.65, 0.6]]){ if (!D.C.mayDrop(g.W.X, u, v) || !D.C.mayDrop(g.W.X, u + 0.02, v)) continue;
+        const q = (u, v) => { const p = new W.THREE.Vector3(T.boardX + (0.5 - u) * bW, 0.02, T.boardZ + (0.5 - v) * bW).project(W.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }; return { u, v, a: q(u, v), b: q(u + 0.02, v) }; } return null; }, at);
+    const drops = () => page.evaluate(([c, r]) => { const g = window.getFieldApp()._debug.gameAt(c, r); return { n: g.W.drops.length, last: g.W.drops[g.W.drops.length - 1] || null, wait: !!g.wait, full: document.body.classList.contains('focus') }; }, at);
+    await page.mouse.click(...spotOn.a); await drawn(page, 1500); const one = await drops(); await page.mouse.dblclick(...spotOn.b); await drawn(page, 1500); const two = await drops(); await page.keyboard.press('Escape'); await drawn(page, 800);
+    const real = one.n === 1 && Math.hypot(one.last.u - spotOn.u, one.last.v - spotOn.v) < 0.02 && two.n === 1 && !two.wait && two.full;
+    const ok = p.worker && p.bells.join() === '3,4,4,5,5' && p.duck.join() === '0,0,1,1,1' && p.alone === 0 && p.round.every(Boolean) && p.dash[1] >= 25 && p.dash[0] >= 0.8 * p.dash[1] && p.quick[0] === 'drop' && p.quick[1] === 'wait' && p.quick[2] === 1 && p.quick[3] === 2 && p.quick[4] >= p.quick[5]
+      && p.no.join() === 'no,no,no,2' && p.edge && p.edge[0] === false && p.edge[1] >= 0.045 && p.edge[2] && p.woken.join() === 'true,2' && p.idle[0] === p.idle[1] && real;
+    if (!ok) failures.push(`[${current}] ${JSON.stringify({ p, spotOn, one, two })}`);
+    console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} bell pond (${p.bells.join('/')} bells and par ${p.par.join('/')} by level, the worker's pond the page's own; one ring alone rang none in 60 throws; the steady rounds came out the same by the game's taps, for par; a pebble on a dash rang its bell ${p.dash.join(' of ')}; two quick taps fell ${p.quick[4]} steps apart; a real click dropped a pebble and a double click left none)`);
+  }
 
 } catch (e){
   failures.push(`[${current}] ${e.message}`);

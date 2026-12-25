@@ -1,6 +1,6 @@
 # Table and ball games
 
-Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, dark table, Encore, the tilt table, marble run, the tanks, trick shots, and the three taken out.
+Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, dark table, Encore, the tilt table, marble run, Bell pond, the tanks, trick shots, and the three taken out.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -3198,3 +3198,29 @@ the balls the fifth run sinks, and a white down a pocket costs nothing.
   whites (`s.B`), which `picked` puts on the board.
 - **Checked** (part 5, "encore"): what the check's own comment lists; with the earlier shots' spin lost, every run counted, or a press shooting while the balls go back, it fails.
   Looked at in a headless browser at a desk's size and a phone's: a shot seen ahead with four before it takes 7 to 11 ms there. Not played on a phone, its sound not listened to.
+
+### Bell pond: ring bells where two waves meet (Dec 25)
+
+"build Bell pond", put forward as "you ring bells by making waves meet": a pond a board with rocks in it and bells afloat; a tap drops a pebble, its ring spreads slowly; one ring
+is too low to ring a bell, two that reach it at the same moment lift the water high enough; ring them all with as few pebbles as you can. `BELL_APP`, id `bellpond`, after marble
+run. It uses no pool engine. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+- **One water** (`CORE`): a wave equation on 96 × 96 cells moves the board you play, the boards that play themselves and the par, and a bell rings when the water where it floats
+  passes `MARK`. No ring or bell is worked out apart from it. `CORE`'s text also makes the worker, so it may use nothing outside itself but the random numbers it is given.
+- **What keeps one ring from ringing a bell.** `SOAK`: the banks give back a part of a wave, for with all of it back one ring rang a bell from 1 place in 100. `PAD`: no pebble falls in the
+  ring drawn round a silent bell or the duck. `EDGE`: one at the very edge is doubled by its own echo, so it lands 0.045 in and a tap nearer is moved there. `alone`: a place one pebble could
+  raise to within 3% of the mark gets no bell. `GAP`: two pebbles on one spot at once are one ring of twice the height, so a second within 0.4 s waits.
+- **The circles** (`circlesOf`, levels 1 and 2): dashes round a bell, as far out as the nearest ring still is, only where a pebble may fall. Drawn when the two would pass the mark by 12%
+  or more (`SURE`): of 445 throws at one, the bell rang on 93 in 100 where they would pass it by over 20%, 80 at 10 to 20%, 66 under that. By eye the rule holds about 9 times in 10 when the farther
+  of the two rings has under 4 units to go (14 to a board), 3 in 4 at 4 to 5.5, a third at 5.5 to 7, 1 in 10 beyond.
+- **Par is the best of three rounds of a steady player** (`play`) that reads the rings as open-water circles. One that foresaw every echo set pars of 3 to 6, which no one going by the
+  rule could reach. By level the middle par is 6, 7, 7, 9, 8 (24 boards a level). Hands out by 0.08 s and 0.2 of a unit made par on 29, 33, 29, 33 and 29 in 100 boards and came within
+  two of it on 63, 63, 50, 54 and 42; hands out by 0.3 s and 0.7, on 21, 4, 4, 13 and 4. Pebbles at random took 28 at level 1 (the middle) and most often did not finish in 60 above it;
+  one spot over and over never did. Those are made-up hands: how well a person judges it by eye has not been measured.
+- **Drawing it.** The water is a picture on a flat square (`paint`; 96² from 200 px, 48² under), crests pale and troughs dark by height: lit by its slopes alone a ring showed as two halves. The field
+  cannot see a picture change, so the square's colour goes between two whites (`flip`). Dry cells beside the water wear their wet neighbour's height (`shoreOf`), or the bank had a jagged dark rim. Flat
+  pieces lie above 0.003, where the square is, and a piece given no colour is tinted by the field.
+- **A board no one plays** shows the steady player's round. Under `STILL_PX` (56 px), or past the 264 pictures there are, it holds still and is not run: run without a picture, each
+  was made anew every time it was asked for, 600 ms a second. Now 126 to 323 ponds on the screen take 51 to 69 ms a second in a headless browser, and the marble run's boards 9 to 14.
+- **Checked** (part 7, "bellpond"): what the check's own comment lists; with the circles too wide, the double click's pebble kept, or the idle boards never throwing (they did not, for a
+  while: a comment put in mid-line had shut off their start), it fails. Looked at in a headless browser at a desk's size and a phone's. Not played on a phone; its sounds (a plop, a note for
+  each bell, the duck) not listened to.

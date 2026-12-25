@@ -68999,6 +68999,417 @@ const MARBLE_APP = (() => {
   }
   return app;
 })();
+/* ═══ BELL POND (Dec 25: "suggest another new game we could create", and to the one put forward, "build Bell pond") ═══════════════════════════════════════
+   A pond a board, with rocks in it and bells afloat. A tap drops a pebble and its ring spreads out. One ring is too low to ring a bell; two that reach it at
+   the same moment lift the water high enough. Ring every bell with as few pebbles as you can.
+   - THE WATER (`CORE`) is one wave equation on a grid of 96 × 96, and everything is that water: the board you play, the boards that play themselves, the par.
+     Nothing is worked out for a ring or a bell apart: a bell rings when the water where it floats rises past `MARK`. The banks and the rocks throw a wave
+     back, the banks a part of it only (`SOAK`): with the whole of it back, a single ring could ring a bell from a hundredth of the pond, its echoes met on it.
+   - THE RULE A PLAYER GOES BY: every ring travels at one speed, so a pebble dropped as far from a bell as the last ring still is from it meets that ring there.
+     On the easier boards (`GUIDE_LV`) that distance is drawn as a circle closing on the bell: drop on it and the bell rings, where two cross, both do.
+   - ONE RING NEVER RINGS A BELL. No pebble falls within `PAD` of a silent bell (its lily's ring) or at the very edge (`EDGE`, where its own echo doubles
+     it: a tap there is moved in), and a place where one pebble, from anywhere left, would come within 3% of the mark is given no bell (`alone`).
+   - PEBBLES ARE `GAP` (0.4 s) APART: two at once on one spot are one ring of twice the height, and would ring everything.
+   - A SLEEPING DUCK (from level 3) is a bell not to ring: woken, it flies off and costs two pebbles (`WOKE`).
+   - EVERY BOARD ITS OWN POND from its number and level (`board`), made on a worker with its par: the best of three rounds of a steady player (`play`) that
+     goes by what anyone sees, the rings as circles in open water, not the echoes. A board no one plays shows that round. */
+const BELL_APP = (() => {
+  const rngOf = BOARD_KIT.rng;
+  /* THE POND'S OWN PART, in one function that uses nothing outside it but the random numbers it is given, because a worker is made from its text (`CORE.toString()`).
+     Lengths are in units, `W` (14) to a board; a ring goes one unit in one unit of time, and a level's `speed` is how many of those a second holds, so a faster
+     board is the same water played quicker. `a` is the water a step ago, `b` now. */
+  function CORE(rngOf){
+    const N = 96, W = 14, H = W / N, K0 = 0.36, DT = 0.6 * H, NN = N * N;
+    const SIG = 0.6, DROP = 4, DAMP = 0.05, SOAK = 0.2, MARK = 0.66, PAD = 2.1, GAP = 0.4, LONG = 20, EDGE = 0.045;
+    const LV = [{ bells: 3, rocks: 1, duck: 0, speed: 1.6 }, { bells: 4, rocks: 2, duck: 0, speed: 1.8 }, { bells: 4, rocks: 2, duck: 1, speed: 2 }, { bells: 5, rocks: 3, duck: 1, speed: 2.2 }, { bells: 5, rocks: 4, duck: 1, speed: 2.5 }];
+    const SHAPES = Array.from({ length: 8 }, (_, k) => {
+      const R = rngOf(0x90d + k * 7919), p = [2, 4, 2.6, 2.2, 3, 2.2, 5, 2.4][k], w = [0, 0, 0.05, 0.08, 0.04, 0.09, 0.02, 0.06][k], a = 6.283 * R(), b = 6.283 * R(), m = []; let top = 0;
+      for (let i = 0; i < 128; i++){ const t = i / 64 * Math.PI, c = Math.cos(t), s = Math.sin(t), r = Math.pow(Math.pow(Math.abs(c), p) + Math.pow(Math.abs(s), p), -1 / p) * (1 + w * Math.cos(2 * t + a) + 0.6 * w * Math.cos(3 * t + b)); m.push(r); top = Math.max(top, r * Math.abs(c), r * Math.abs(s)); }
+      return m.map(r => r * 0.462 / top); });
+    const rimAt = (k, t) => { const S = SHAPES[k], f = ((t / (2 * Math.PI)) % 1 + 1) % 1 * 128, i = Math.floor(f), g = f - i; return S[i % 128] * (1 - g) + S[(i + 1) % 128] * g; };
+    const inside = (k, u, v) => rimAt(k, Math.atan2(v - 0.5, u - 0.5)) - Math.hypot(u - 0.5, v - 0.5);
+    // (how far each cell of the grid is in from a shape's edge, worked out once a shape: a pond is set up in a tenth of the time)
+    const DEPTH = [], depthOf = k => DEPTH[k] || (DEPTH[k] = Float32Array.from({ length: NN }, (_, q) => inside(k, (q % N + 0.5) / N, (Math.floor(q / N) + 0.5) / N)));
+    const far = (p, q) => Math.hypot(p.u - q.u, p.v - q.v);
+    function waterOf(shape, rocks){
+      const wet = new Uint8Array(NN), E = depthOf(shape), A = new Float32Array(NN), B = new Float32Array(NN), K = new Float32Array(NN);
+      for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) if (E[j * N + i] > 0 && rocks.every(r => Math.hypot((i + 0.5) / N - r.u, (j + 0.5) / N - r.v) > r.r)) wet[j * N + i] = 1;
+      for (let q = 0; q < NN; q++) if (wet[q]){ const n = wet[q - 1] + wet[q + 1] + wet[q - N] + wet[q + N], d = DAMP * DT + SOAK * (4 - n); A[q] = 2 - d - K0 * n; B[q] = 1 - d; K[q] = K0; }
+      return { wet, A, B, K };
+    }
+    const calm = () => ({ a: new Float32Array(NN), b: new Float32Array(NN) });
+    function step(M, P){
+      const { A, B, K } = M, a = P.a, b = P.b;
+      for (let j = 1; j < N - 1; j++) for (let q = j * N + 1, e = q + N - 2; q < e; q++) a[q] = A[q] * b[q] - B[q] * a[q] + K[q] * (b[q - 1] + b[q + 1] + b[q - N] + b[q + N]);
+      P.a = b; P.b = a;
+    }
+    function drop(M, P, u, v){
+      const x = u * N - 0.5, y = v * N - 0.5, s = SIG / H, R = 4.2 * s;
+      for (let j = Math.max(1, Math.ceil(y - R)); j <= Math.min(N - 2, y + R); j++) for (let i = Math.max(1, Math.ceil(x - R)); i <= Math.min(N - 2, x + R); i++){ const q = j * N + i; if (!M.wet[q]) continue;
+        const d = ((i - x) ** 2 + (j - y) ** 2) / (s * s), h = DROP * (1 - d / 2) * Math.exp(-d / 2); P.a[q] += h; P.b[q] += h; }
+    }
+    const heightAt = (b, u, v) => { const x = Math.max(0, Math.min(N - 1.001, u * N - 0.5)), y = Math.max(0, Math.min(N - 1.001, v * N - 0.5)), i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, q = j * N + i;
+      return (b[q] * (1 - f) + b[q + 1] * f) * (1 - g) + (b[q + N] * (1 - f) + b[q + N + 1] * f) * g; };
+    const open = (shape, rocks, u, v) => inside(shape, u, v) > EDGE && rocks.every(r => Math.hypot(r.u - u, r.v - v) > r.r + 0.02);
+    const mayDrop = (X, u, v, rung, woke) => open(X.shape, X.rocks, u, v) && X.bells.every((b, i) => (rung && rung.has(i)) || Math.hypot(b.u - u, b.v - v) > PAD / W) && !(X.duck && !woke && Math.hypot(X.duck.u - u, X.duck.v - v) <= PAD / W);
+    // the most one pebble alone can raise the water at p, from anywhere a pebble may fall: the water is linear and the same both ways, so one run of a pebble at p says it
+    function alone(M, p, may){
+      const P = calm(), top = new Float32Array(NN), S = Math.floor(LONG / DT); drop(M, P, p.u, p.v);
+      for (let s = 0; s < S; s++){ if (s > 12 && s % 2 === 0){ const h = P.b; for (let q = 0; q < NN; q++) if (h[q] > top[q]) top[q] = h[q]; } step(M, P); }
+      let m = 0; for (let j = 0, q = 0; j < N; j++) for (let i = 0; i < N; i++, q++) if (top[q] > m && may[q] && Math.hypot((i + 0.5) / N - p.u, (j + 0.5) / N - p.v) > PAD / W - 0.004) m = top[q];
+      return m;
+    }
+    function build(idx, lv, salt){
+      const D = LV[lv - 1], R = rngOf((idx * 2654435761) ^ (lv * 40503) ^ (salt * 7919) ^ 0xbe11), shape = Math.floor(R() * SHAPES.length), rocks = [], X = { idx, lv, salt, shape, rocks, bells: [], duck: null };
+      for (let t = 0; rocks.length < D.rocks && t < 400; t++){ const p = { u: 0.1 + 0.8 * R(), v: 0.1 + 0.8 * R(), r: 0.03 + 0.035 * R(), a: 6.283 * R() }; if (inside(shape, p.u, p.v) > p.r + 0.05 && rocks.every(q => far(p, q) > p.r + q.r + 0.09)) rocks.push(p); }
+      const M = waterOf(shape, rocks), all = [], want = D.bells + D.duck, may = M.wet.map((w, q) => w && open(shape, rocks, (q % N + 0.5) / N, (Math.floor(q / N) + 0.5) / N) ? 1 : 0);
+      for (let t = 0, g = 0.32, runs = 0; all.length < want && t < 4000 && runs < 4 * want; t++, g = Math.max(0.17, g * 0.997)){
+        const p = { u: R(), v: R() }; if (inside(shape, p.u, p.v) < 0.085 || rocks.some(q => far(p, q) < q.r + 0.055) || all.some(q => far(p, q) < g)) continue;
+        runs++; if (alone(M, p, may) < 0.97 * MARK) all.push(p);
+      }
+      if (all.length < want) return null;
+      if (D.duck) X.duck = all.splice(Math.floor(R() * all.length), 1)[0];
+      X.bells = all; return { X, M };
+    }
+    // a ring in open water, by how far and how old: what anyone sees a ring do, and all the steady player goes by
+    const RD = 0.15, RN = 41, RS = Math.floor(12 / DT); let RING = null;
+    function rings(){ if (RING) return RING; const M = waterOf(1, []), P = calm(); RING = Array.from({ length: RN }, () => new Float32Array(RS)); drop(M, P, 0.5, 0.5);
+      for (let s = 0; s < RS; s++){ for (let i = 0; i < RN; i++) if (s * DT < 12 - i * RD) RING[i][s] = heightAt(P.b, 0.5 + i * RD / W, 0.5); step(M, P); } return RING; }
+    function play({ X, M }, seed, et = 0.04, ex = 0.1, cap = 30, tries = 500){
+      const E = rings(), R = rngOf(seed), D = LV[X.lv - 1], P = calm(), S = X.duck ? [...X.bells, X.duck] : X.bells, nb = X.bells.length, rung = new Set(), Q = [], out = [], gap = Math.ceil(GAP * D.speed / DT), look = Math.floor(7 / DT); let s = 0, woke = 0; out.rings = [];
+      const ring = (d, a) => { if (a < 0 || a >= RS) return 0; const x = d / RD, i = Math.floor(x); return i >= RN - 1 ? 0 : E[i][a] * (1 - x + i) + E[i + 1][a] * (x - i); };
+      const spot = () => { for (;;){ const u = R(), v = R(); if (mayDrop(X, u, v, rung, woke)) return { u, v }; } };
+      const to = k => { while (s < k && rung.size < nb){ step(M, P); s++; for (let i = 0; i < nb; i++) if (!rung.has(i) && heightAt(P.b, S[i].u, S[i].v) > MARK){ rung.add(i); out.rings.push({ b: i, s }); } if (X.duck && !woke && heightAt(P.b, X.duck.u, X.duck.v) > MARK) woke = 1; } };
+      const plan = (Q, from, n) => {
+        const H = S.map((b, i) => { const h = new Float32Array(look + 80); if (i < nb ? rung.has(i) : woke) return h; for (const q of Q){ const e = far(q, b) * W; if (e < (RN - 1) * RD) for (let k = Math.max(0, q.s - from), a = from + k - q.s; k < h.length && a < RS; k++, a++) h[k] += ring(e, a); } return h; });
+        let B = null; for (let t = 0; t < n; t++){ const c = spot(), k = gap + Math.floor(R() * (look - gap)); let w = -0.01 * k * DT;
+          for (let i = 0; i < S.length; i++){ if (i < nb ? rung.has(i) : woke) continue; const e = far(c, S[i]) * W; if (e >= (RN - 1) * RD) continue; const a = Math.round((e - 0.25) / DT); let m = 0; for (let f = Math.max(0, a - 4); f <= a + 4; f++){ const x = H[i][k + f] + ring(e, f); if (x > m) m = x; } m /= MARK; w += i >= nb ? (m > 0.92 ? -15 : 0) : m > 1.08 ? 10 + Math.min(1.4, m) : m * m * m; }
+          if (!B || w > B.w) B = { c, k, w }; }
+        return B; };
+      // (nothing under way worth meeting: a pebble thrown for the sake of the one after it)
+      const setUp = at => { let B = null; for (let t = 0; t < 12; t++){ const c = spot(), w = plan([...Q.filter(q => at - q.s < 80), { ...c, s: at }], at, 60).w; if (!B || w > B.w) B = { c, w }; } return B.c; };
+      while (rung.size < nb && Q.length < cap){
+        let p, at = 0; if (!Q.length) p = setUp(0); else { const B = plan(Q.filter(q => s - q.s < 130), s, tries); if (B.w < 9){ at = s + gap; p = setUp(at); } else { p = B.c; at = s + B.k; } }
+        for (let t = 0; t < 9 && ex; t++){ const e = { u: p.u + (R() * 2 - 1) * ex / W, v: p.v + (R() * 2 - 1) * ex / W }; if (mayDrop(X, e.u, e.v, rung, woke)){ p = e; break; } }
+        if (Q.length) at = Math.max(Q[Q.length - 1].s + gap, at + Math.round((R() * 2 - 1) * et * D.speed / DT));
+        to(at); if (rung.size === nb) break; drop(M, P, p.u, p.v); Q.push({ u: p.u, v: p.v, s }); out.push({ u: p.u, v: p.v, s });
+      }
+      if (rung.size < nb) to(s + Math.floor(8 / DT));
+      out.woke = woke; out.all = rung.size === nb; return out;
+    }
+    // a board: its pond, and the best of three rounds of the steady player, whose pebbles are the par
+    function board(idx, lv){
+      let last = null;
+      for (let salt = 0; salt < 12; salt++){ const B = build(idx, lv, salt); if (!B) continue; let best = null;
+        for (let g = 0; g < 3; g++){ const r = play(B, idx * 31 + g * 7 + salt, 0.04, 0.1, 3 * B.X.bells.length); if (r.all && !r.woke && (!best || r.length < best.length)) best = r; }
+        if (best) return { ...B.X, par: best.length, sol: [...best], rings: best.rings }; last = B; }
+      return last && { ...last.X, par: 2 * last.X.bells.length, sol: [], rings: [] };
+    }
+    return { N, NN, W, H, DT, MARK, PAD, GAP, EDGE, LV, SHAPES, RD, RN, rings, open, rimAt, inside, depthOf, waterOf, calm, step, drop, heightAt, mayDrop, alone, board, build, play };
+  }
+  const C = CORE(rngOf), { N, NN, W, DT, MARK, PAD, GAP, EDGE, LV, SHAPES } = C;
+  const GUIDE_LV = 2, WOKE = 2, GRACE = 0.8, FINE_PX = 200, STILL_PX = 56;
+  const DL = ARCADE.difficulty('bellpond.level', 'Every board is its own pond, harder the farther it is from the corner: more bells and rocks, quicker water, a sleeping duck not to wake, and past the second level no circles to show where the next pebble meets the last. Easy, Normal and Hard move every board a level up.', true);
+  const SND = ARCADE.sounds('bellpond.sound', 'The pebbles, a note for each bell, the duck.');
+  const { gkey, boardIdx, clamp } = BOARD_KIT, levelAt = idx => BOARD_KIT.levelAt(idx, DL);
+  const clock = () => performance.now() / 1000;
+
+  /* ─── THE PONDS, MADE ON WORKERS ─── a tenth to a fifth of a second each, so not on the page's thread; the board framed goes first, then the largest. A board waiting
+     for its bells shows its water and bank (`shapeAt`: the first number of its first try, right all but once in many). Where a worker cannot be made the page makes
+     them itself, the framed board's at once and another only as `HERE`'s share of time allows. */
+  const PONDS = new Map(), JOBS = new Map(), WK = { list: null }, HERE = BOARD_KIT.budget(6, 60);
+  const pkey = (idx, lv) => idx * 8 + lv, shapeAt = (idx, lv) => { const X = PONDS.get(pkey(idx, lv)); return X ? X.shape : Math.floor(rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0xbe11)() * SHAPES.length); };
+  function keep(k, X){ PONDS.set(k, X); if (PONDS.size > 2000) PONDS.delete(PONDS.keys().next().value); JOBS.delete(k); }
+  let told = 0; const tell = () => { if (told) return; told = setTimeout(() => { told = 0; try { fieldItemsChanged(); } catch {} }, 120); };   // (boards under 50 px are not asked again till told, and the answers come in dozens)
+  function workers(){
+    if (WK.list) return WK.list;
+    WK.list = [];
+    try {
+      const url = URL.createObjectURL(new Blob(['const rngOf = ' + rngOf.toString() + ';\nconst C = (' + CORE.toString() + ')(rngOf);\nonmessage = e => { const { idx, lv } = e.data; let X = null; try { X = C.board(idx, lv); } catch (err) {} postMessage({ idx, lv, X }); };'], { type: 'text/javascript' }));
+      for (let i = 0, n = clamp(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 3) - 1, 1, 4); i < n; i++){
+        const V = { w: new Worker(url), busy: null };
+        V.w.onmessage = e => { const { idx, lv, X } = e.data; V.busy = null; if (X) keep(pkey(idx, lv), X); else JOBS.delete(pkey(idx, lv)); tell(); next(); };
+        V.w.onerror = () => { for (const U of WK.list) try { U.w.terminate(); } catch {} WK.list = []; for (const J of JOBS.values()) J.sent = false; };
+        WK.list.push(V);
+      }
+    } catch { WK.list = []; }
+    return WK.list;
+  }
+  function next(){
+    const now = performance.now(); for (const [k, J] of JOBS) if (!J.sent && now - J.at > 3000 && J.bp >= STILL_PX) JOBS.delete(k);
+    for (const V of WK.list){ if (V.busy != null) continue; let B = null; for (const [k, J] of JOBS) if (!J.sent && (!B || J.bp > B.J.bp)) B = { k, J }; if (!B) return; B.J.sent = true; V.busy = B.k; V.w.postMessage({ idx: B.J.idx, lv: B.J.lv }); }
+  }
+  function pondOf(idx, lv, bp, live){
+    const k = pkey(idx, lv), X = PONDS.get(k); if (X) return X;
+    if (workers().length){ let J = JOBS.get(k); if (!J) JOBS.set(k, J = { idx, lv }); J.at = performance.now(); J.bp = live ? 1e9 : bp || 0; if (!J.sent) next(); return null; }
+    if (live) keep(k, C.board(idx, lv)); else HERE.take(() => keep(k, C.board(idx, lv)));
+    return PONDS.get(k) || null;
+  }
+
+  /* ─── A POND UNDER WAY ─── the same for the one you play and the ones that play themselves: `s` steps done, `acc` the part of the next one gone by */
+  const poolOf = M => Object.assign(C.calm(), { wet: M.wet });
+  const pondNow = X => { const M = C.waterOf(X.shape, X.rocks); return { X, M, P: poolOf(M), s: 0, acc: 0, last: 0, rung: new Map(), woke: 0, tops: new Float32Array(X.bells.length + 1), drops: [], quiet: 0 }; };
+  function stepPond(g, ring){
+    const { X, P } = g; C.step(g.M, P); g.s++;
+    for (let i = 0; i < X.bells.length; i++){ const b = X.bells[i], h = C.heightAt(P.b, b.u, b.v) / MARK; g.tops[i] = Math.max(h, g.tops[i] - 0.02); if (h > 1 && !g.rung.has(i)){ g.rung.set(i, g.s); if (ring) ring(i); } }
+    if (X.duck && !g.woke){ const h = C.heightAt(P.b, X.duck.u, X.duck.v) / MARK; if (h > 1){ g.woke = g.s; if (ring) ring(-1); } }
+  }
+  function throwIn(g, u, v){ C.drop(g.M, g.P, u, v); g.drops.push({ u, v, s: g.s }); }
+
+  /* ─── PLAYING ─── g.state 'play' or 'done' (every bell rung). The water runs on the page's clock while its board is the one framed; a frame that took longer than a
+     quarter of a second is counted as that, so a page that stalls stops the water rather than have it leap. */
+  const GAMES = new Map(); let LIVE = null;
+  const { BEST, saveBest } = BOARD_KIT.best('bellpond.best');
+  const fresh = (c, r) => { const idx = boardIdx(c, r), lv = levelAt(idx); return { c, r, idx, lv, state: 'play', W: null, last: 0, wait: null, no: null, snap: null, doneAt: 0 }; };
+  const gameAt = BOARD_KIT.gameAt(GAMES, fresh), liveGame = BOARD_KIT.liveGame(() => app, () => LIVE, gameAt);
+  const bestKey = g => g.idx + '@' + g.lv, spent = g => g.W ? g.W.drops.length + (g.W.woke ? WOKE : 0) : 0;
+  const starsOf = (n, par) => n <= par ? 3 : n <= par + 3 ? 2 : 1;
+  const NOTES = [523, 587, 659, 784, 880, 1047];
+  const chime = i => { if (SND.on) try { if (ARCADE.audio()){ const f = NOTES[i % NOTES.length]; ARCADE.tone(f, f, 1.8, 'sine', 0.13); ARCADE.tone(f * 2.76, f * 2.76, 0.6, 'sine', 0.04); } } catch {} };
+  const quack = () => { if (SND.on) try { if (ARCADE.audio()) for (const at of [0, 0.16, 0.3]) ARCADE.tone(430, 250, 0.12, 'sawtooth', 0.05, at); } catch {} };
+  const plop = () => { if (SND.on) try { if (ARCADE.audio()) ARCADE.tone(340, 110, 0.14, 'sine', 0.12); } catch {} };
+  const gapSteps = g => Math.ceil(GAP * LV[g.lv - 1].speed / DT);
+  const ready = g => !g.W.drops.length || g.W.s - g.W.drops[g.W.drops.length - 1].s >= gapSteps(g);
+  function stepGame(g, dt){
+    const w = g.W; if (!w) return;
+    const t = clock(); if (dt == null) dt = g.last ? Math.min(0.25, t - g.last) : 0; g.last = t;
+    w.acc += dt * LV[g.lv - 1].speed / DT;
+    while (w.acc >= 1){
+      w.acc--; stepPond(w, i => { if (i < 0) quack(); else chime(i); });
+      if (g.wait && ready(g)){ const p = g.wait; g.wait = null; letGo(g, p.u, p.v); }
+      if (g.state === 'play' && w.rung.size === w.X.bells.length) finish(g);
+    }
+  }
+  function finish(g){
+    g.state = 'done'; g.doneAt = clock(); g.wait = null; const n = spent(g), k = bestKey(g), was = BEST.get(k);
+    if (was == null || n < was){ BEST.delete(k); BEST.set(k, n); saveBest(); }
+    if (SND.on) try { if (ARCADE.audio()) g.W.X.bells.forEach((b, i) => ARCADE.tone(NOTES[i], NOTES[i], 2.2, 'sine', 0.07, 0.5 + i * 0.09)); } catch {}
+  }
+  function letGo(g, u, v){
+    const w = g.W; g.snap = { a: w.P.a.slice(), b: w.P.b.slice(), s: w.s, rung: new Map(w.rung), woke: w.woke, tops: w.tops.slice(), at: clock() };
+    throwIn(w, u, v); plop();
+  }
+  /* where a tap's pebble falls: there, or for one at the water's edge the nearest place in from it; null on the bank, a rock or within a silent bell's lily ring */
+  function fallsAt(w, u, v){
+    const X = w.X, on = (a, b) => C.mayDrop(X, a, b, w.rung, w.woke); if (on(u, v)) return { u, v };
+    if (C.inside(X.shape, u, v) < -0.01 || C.inside(X.shape, u, v) > EDGE) return null;
+    const d = Math.hypot(u - 0.5, v - 0.5) || 1, k = Math.max(0, C.rimAt(X.shape, Math.atan2(v - 0.5, u - 0.5)) - EDGE - 0.002) / d, p = { u: 0.5 + (u - 0.5) * k, v: 0.5 + (v - 0.5) * k };
+    return on(p.u, p.v) ? p : null;
+  }
+  // a tap: a pebble let go, or kept in the hand till the gap is over (a quick second tap is meant, and is only late), or refused with the ring it broke shown
+  function tapAt(g, u, v){
+    const w = g.W; if (!w || g.state !== 'play') return null;
+    const p = fallsAt(w, u, v);
+    if (!p){ g.no = { u, v, at: clock() }; SND.play('tap'); return 'no'; }
+    if (ready(g)){ letGo(g, p.u, p.v); return 'drop'; }
+    g.wait = p; return 'wait';
+  }
+  /* THE FIRST CLICK OF A DOUBLE IS NO MOVE: a double click on the board opens it full screen, as on every other, and its first click had dropped a pebble. The water is put
+     back as it was before that pebble and run on to now. */
+  function takeBack(g){
+    const w = g.W, S = g.snap; g.snap = null; g.wait = null; if (!w || !S || g.state !== 'play' || clock() - S.at > 1) return false;
+    const n = w.s - S.s; w.P.a = S.a; w.P.b = S.b; w.s = S.s; w.rung = S.rung; w.woke = S.woke; w.tops = S.tops; w.drops.pop();
+    for (let i = 0; i < n; i++) stepPond(w); return true;
+  }
+
+  /* ─── A BOARD NO ONE PLAYS ─── the steady player's round, over and over: its pebbles at their steps, a rest on the rung bells, the water let settle, again. Each begins
+     after a wait of its own. The water is stepped as the board is asked for its pieces, in the boards' share of time; one that runs short of it goes slower. */
+  const IDLE = new Map(), TIME = BOARD_KIT.budget(7, 30), START = BOARD_KIT.budget(4, 30), REST_S = 45, FALL_S = 34;
+  function idleOf(X, k){
+    let g = IDLE.get(k); if (g && g.X === X){ IDLE.delete(k); IDLE.set(k, g); return g; }
+    // (started a few at a time as boards come into view: a board waiting is still)
+    g = START.take(() => pondNow(X)); if (!g) return null;
+    g.i = 0; g.s = -Math.floor(BOARD_KIT.phase(X.idx) * 60); g.end = (X.rings.length ? X.rings[X.rings.length - 1].s : 0) + REST_S;
+    IDLE.set(k, g); if (IDLE.size > 300) IDLE.delete(IDLE.keys().next().value); return g;
+  }
+  function stepIdle(g){
+    const X = g.X, now = clock(), dt = g.last ? Math.min(0.25, now - g.last) : 0; g.last = now; g.acc = Math.min(6, g.acc + dt * LV[X.lv - 1].speed / DT);
+    if (g.acc >= 1) TIME.take(left => { const t0 = performance.now(); while (g.acc >= 1 && performance.now() - t0 < left){ g.acc--;
+      if (g.s < 0){ g.s++; continue; }
+      while (g.i < X.sol.length && X.sol[g.i].s <= g.s){ throwIn(g, X.sol[g.i].u, X.sol[g.i].v); g.i++; }
+      stepPond(g);
+      if (g.s > g.end){ const { a, b } = g.P; for (let q = 0; q < NN; q++){ a[q] *= 0.88; b[q] *= 0.88; } }
+      if (g.s > g.end + FALL_S){ g.P.a.fill(0); g.P.b.fill(0); g.rung.clear(); g.tops.fill(0); g.drops.length = 0; g.i = 0; g.s = -20; g.woke = 0; }
+    } });
+  }
+
+  /* ─── THE WATER AS A PICTURE ─── its crests pale and its troughs dark (the height, for a ring lit by its slopes alone
+     shows as two halves, and it is the whole circle a player goes by), a little light from the upper left, over the pond's own colours (paler where it is shallow), 96 × 96 for a board
+     FINE_PX across or more and half that for a smaller one, worn by a flat square. A board on the screen holds one of the pictures (`SLOTS`) while it is asked for; its kind is
+     its picture's number. A board under
+     STILL_PX holds still (the field's own rule is 50 px), as does one more than there are pictures for, and wears its shape's calm water (`bpS`). A change of the picture alone is no
+     change the field can see, so the square's colour goes between two whites a shade apart each time it is painted (`flip`). */
+  const SHALLOW = [112, 178, 172], DEEP = [30, 98, 126], BASE = [], SLOTS = { f: [], c: [] }, SLOT_N = { f: 24, c: 240 }, SIZE = { f: N, c: N / 2 };
+  function baseOf(shape){
+    if (BASE[shape]) return BASE[shape];
+    const o = new Float32Array(NN * 3), d = C.depthOf(shape); for (let q = 0; q < NN; q++){ const e = clamp(d[q] / 0.2, 0, 1), f = 1 - (1 - e) * (1 - e); for (let k = 0; k < 3; k++) o[q * 3 + k] = SHALLOW[k] + (DEEP[k] - SHALLOW[k]) * f; }
+    return (BASE[shape] = o);
+  }
+  const FILM = new Float32Array(NN);
+  /* The cells just past the water's edge (the bank's and the rocks') are dry and always at nothing, so beside a wave they drew a jagged dark rim: each wears the height of the wet
+     cell nearest it. Pairs, the dry cell and its wet one, kept with the pond (`P.shore`). */
+  function shoreOf(P, shape){
+    if (P.shore) return P.shore; const wet = P.wet, L = []; if (!wet) return (P.shore = L);
+    for (let j = 3; j < N - 3; j++) for (let i = 3; i < N - 3; i++){ const q = j * N + i; if (wet[q]) continue; let m = 99, to = -1; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (wet[q + y * N + x] && x * x + y * y < m){ m = x * x + y * y; to = q + y * N + x; } if (to >= 0) L.push(q, to); }
+    return (P.shore = Int32Array.from(L));
+  }
+  function paint(S, shape, P, f){
+    const B = baseOf(shape), n = S.n, st = N / n, D = S.data, H = FILM; let most = 0;
+    if (P){ const { a, b } = P, E = shoreOf(P, shape); if (st === 1) for (let q = 0; q < NN; q++) H[q] = a[q] + (b[q] - a[q]) * f; else for (let q = 0; q < NN; q++) H[q] = b[q]; for (let k = 0; k < E.length; k += 2) H[E[k]] = H[E[k + 1]]; } else H.fill(0);
+    for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o += 4){
+      const y = Math.min(N - 2, Math.max(1, j * st)), x = Math.min(N - 2, Math.max(1, i * st)), q = y * N + x, h = H[q], sl = (H[q + 1] - H[q - 1]) * 0.62 + (H[q + N] - H[q - N]) * 0.78;
+      const s = sl * 3.5, l = s / (1 + (s < 0 ? -s : s)), up = h > 0 ? h / (0.35 + h) : h / (0.6 - h), m = 1 + 0.2 * l + (up > 0 ? 0.28 : 0.42) * up, w = up > 0.12 ? (up - 0.12) * (up - 0.12) * 260 : 0;
+      if (h > most) most = h; else if (-h > most) most = -h;
+      const p = q * 3; D[o] = B[p] * m + w; D[o + 1] = B[p + 1] * m + w; D[o + 2] = B[p + 2] * m + w; }
+    if (S.tex) S.tex.needsUpdate = true; S.flip = !S.flip; return most;
+  }
+  const slotNew = (kind, n) => { const data = new Uint8ClampedArray(n * n * 4).fill(255); return { kind, n, data, tex: null, key: null, at: -1e9, s: -1, flip: false }; };
+  function slotFor(key, t){
+    const now = performance.now(), L = SLOTS[t]; let S = null; for (const x of L){ if (x.key === key){ S = x; break; } }
+    if (!S){ S = L.find(x => now - x.at > 1500) || null; if (!S && L.length < SLOT_N[t]) L.push(S = slotNew((t === 'f' ? 'bpW' : 'bpw') + L.length, SIZE[t])); if (!S) return null; S.key = key; S.s = -1; }
+    S.at = now; return S;
+  }
+  const STILL = SHAPES.map((_, i) => slotNew('bpS' + i, N / 2));
+  // (the water's square: the picture's first row at the board's far edge, as u and v run)
+  function waterGeo(T, S){
+    if (!S.tex){ if (S.kind.startsWith('bpS')) paint(S, +S.kind.slice(3), null, 0); S.tex = new T.DataTexture(new Uint8Array(S.data.buffer), S.n, S.n, T.RGBAFormat); S.tex.minFilter = S.tex.magFilter = T.LinearFilter; S.tex.generateMipmaps = false; S.tex.needsUpdate = true; }
+    const g = BOARD_KIT.flat.geo(T, [BOARD_KIT.flat.rect(-0.5, -0.5, 0.5, 0.5)]), P = g.attributes.position, uv = []; for (let i = 0; i < P.count; i++) uv.push(0.5 - P.getX(i), 0.5 - P.getZ(i));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.userData.map = S.tex; return g;
+  }
+
+  /* ─── THE PIECES ─── */
+  // how high a ring in open water stands at a distance, and how long after its pebble (for the circles)
+  const CREST = (() => { let L = null; return () => L || (L = C.rings().map((r, i) => { let h = 0, at = 0; if (i > 4) for (let s = 0; s < r.length; s++) if (r[s] > h){ h = r[s]; at = s; } return { h, at: at * DT }; })); })();
+  const ACROSS = d => { const L = CREST(), x = clamp(d / C.RD, 5, C.RN - 1.001), i = Math.floor(x), f = x - i; return { h: L[i].h * (1 - f) + L[i + 1].h * f, at: L[i].at * (1 - f) + L[i + 1].at * f }; };
+  /* The circles: for each silent bell the last ring still on its way to it, as far from the bell as a pebble must fall now to meet it there; none where the two would not be
+     high enough together, or the place is within the bell's own ring. Drawn in dashes, and only where a pebble may fall. */
+  const SURE = 1.12;   // (how far over the mark the two must come: past 1.2 the bell rang on 93 of 100 throws at a dash, from 1.1 to 1.2 on 80, under it on 66, the rocks and older rings taking the rest)
+  function circlesOf(w){
+    const out = []; w.X.bells.forEach((b, i) => { if (w.rung.has(i)) return;
+      for (let k = w.drops.length - 1; k >= Math.max(0, w.drops.length - 4); k--){ const p = w.drops[k], d = Math.hypot(p.u - b.u, p.v - b.v) * W; if (d > 5.8) continue; const A = ACROSS(d), left = A.at - (w.s + w.acc - p.s) * DT + 0.25; if (left < PAD) continue;
+        const e = ACROSS(left), sure = (A.h + e.h) / MARK; if (sure > SURE) out.push({ i, r: left / W, sure: Math.min(1, (sure - SURE) / 0.2) }); break; } }); return out; }
+  const BELL_OFF = 0x9fb4bd, BELL_ON = 0xffc93c, PETAL_ON = 0xffd84a, STONE = 0xd9d4c6, STONE_USED = 0x4c5a45, STONE_OVER = 0xc8553d, LAND = 0xf0e6d2;
+  function ringPiece(out, X, p, color){
+    const r = PAD / W, e = Math.min(p.u, p.v, 1 - p.u, 1 - p.v); if (e > r) return out.push({ kind: 'bpPad', u: p.u, v: p.v, scale: 2 * r, lift: 0.0045, color });
+    for (let k = 0; k < 20; k++){ const a = (k + 0.5) * Math.PI / 10; if (C.inside(X.shape, p.u + r * Math.cos(a), p.v + r * Math.sin(a)) > -0.012) out.push({ kind: 'bpArc', u: p.u, v: p.v, scale: 2 * r, lift: 0.0045, yaw: BOARD_KIT.yawOf(a), color }); }   // (one that would reach past the board's edge, in arcs, those over the grass left out)
+  }
+  const mix = (a, b, f) => { let o = 0; for (const k of [16, 8, 0]) o |= Math.round(((a >> k) & 255) * (1 - f) + ((b >> k) & 255) * f) << k; return o; };
+  const tip = (a, yaw) => { const s = Math.sin(a / 2), c = Math.cos(a / 2); return [s * Math.cos(yaw), 0, s * Math.sin(yaw), c]; };
+  function piecesOf(X, w, g, water, sp){
+    const out = [water, { kind: 'bpBank' + X.shape, scale: 1, color: LAND }], b = w && w.P.b, h = (u, v) => b ? clamp(C.heightAt(b, u, v), 0, 1.6) * 0.012 : 0;   // (up on a crest; down in a trough a lily would go under the flat water)
+    for (const r of X.rocks) out.push({ kind: 'bpRock', u: r.u, v: r.v, scale: r.r * 2, yaw: BOARD_KIT.yawOf(r.a), color: LAND });
+    const broke = p => g && g.no && clock() - g.no.at < 0.4 && Math.hypot(g.no.u - p.u, g.no.v - p.v) < PAD / W;   // (the ring a refused tap fell in, red a moment)
+    const since = s => (w.s + w.acc - s) * DT / sp;   // (seconds of the pond's own clock)
+    X.bells.forEach((p, i) => {
+      const on = w && w.rung.has(i), t = on ? since(w.rung.get(i)) : 9, lift = 0.005 + h(p.u, p.v);
+      if (!on) ringPiece(out, X, p, broke(p) ? 0xff8a70 : 0xbfe3dc);
+      out.push({ kind: 'bpLily', u: p.u, v: p.v, scale: 0.1, lift, yaw: 0.3 + i, color: 0xffffff });
+      const lit = on ? 8 : w ? clamp(Math.floor(w.tops[i] * 8), 0, 7) : 0; for (let k = 0; k < lit; k++) out.push({ kind: 'bpPetal', u: p.u, v: p.v, scale: 0.1, lift: lift + 0.0006, yaw: 0.3 + i + k * Math.PI / 4, color: PETAL_ON });
+      out.push({ kind: 'bpBell', u: p.u, v: p.v, scale: 0.058, lift: lift + 0.004, rot: t < 2.5 ? tip(0.5 * Math.sin(11 * t) * Math.exp(-1.6 * t), i) : null, color: on ? (t < 0.12 ? 0xffffff : BELL_ON) : BELL_OFF });
+      if (t < 0.9) out.push({ kind: 'bpGlow', u: p.u, v: p.v, scale: 0.1 + 0.16 * t, lift: 0.02, color: mix(0xfff0b0, 0x4d9aa5, t / 0.9) });
+    });
+    if (X.duck){ const p = X.duck, t = w && w.woke ? since(w.woke) : -1, a = p.u < 0.5 ? 0.5 : 2.6;
+      if (t < 0){ ringPiece(out, X, p, broke(p) ? 0xff8a70 : 0xd8c9a8); out.push({ kind: 'bpDuck', u: p.u, v: p.v, scale: 0.078, lift: 0.002 + h(p.u, p.v), yaw: a, color: 0xffffff }); }
+      else if (t < 1.4) out.push({ kind: 'bpDuck', u: p.u + Math.cos(a) * 0.5 * t * t, v: p.v + Math.sin(a) * 0.5 * t * t, scale: 0.078 * Math.max(0.05, 1 - t / 1.4), lift: 0.16 * t, sz: 1.25 + 0.5 * Math.sin(40 * t), yaw: a, color: 0xffffff }); }
+    if (w) for (let k = w.drops.length - 1; k >= 0; k--){ const t = since(w.drops[k].s); if (t > 0.35) break; out.push({ kind: 'bpPebble', u: w.drops[k].u, v: w.drops[k].v, scale: 0.026 * (1 - 0.6 * t / 0.35), lift: 0.012 - 0.03 * t, color: 0x6d675e }); }
+    if (g && g.wait) out.push({ kind: 'bpPebble', u: g.wait.u, v: g.wait.v, scale: 0.026, lift: 0.05, color: 0x8d877d });
+    if (g && g.state === 'play' && g.lv <= GUIDE_LV) for (const c of circlesOf(w)){ const p = X.bells[c.i], n = Math.max(20, Math.round(c.r * 200)), col = mix(0x7fc0bd, 0xfff2b8, 0.3 + 0.7 * c.sure);
+      for (let k = 0; k < n; k++){ const a = k / n * 2 * Math.PI, u = p.u + c.r * Math.cos(a), v = p.v + c.r * Math.sin(a); if (C.mayDrop(X, u, v, w.rung, w.woke)) out.push({ kind: 'bpDash', u, v, scale: 0.016, lift: 0.0055, yaw: BOARD_KIT.yawOf(a + Math.PI / 2), color: col }); } }
+    // the par as a row of stones on the near bank: one goes dark with each pebble, and those past the par are laid on in red
+    const used = g ? spent(g) : w ? w.drops.length : 0, over = Math.min(12, Math.max(0, used - X.par)), n = X.par + over, gap = Math.min(0.03, 0.8 / n);
+    for (let k = 0; k < n; k++) out.push({ kind: 'bpStone', u: 0.5 + (k - (n - 1) / 2) * gap, v: 0.978, scale: Math.min(0.02, gap * 0.7), lift: 0.012, color: k >= X.par ? STONE_OVER : k < used ? STONE_USED : STONE });
+    if (g && g.state === 'done') BOARD_KIT.type.put(out, BOARD_KIT.stars(starsOf(spent(g), X.par)), { u: 0.5, v: 0.03, h: 0.045, color: 0xffe08a, lift: 0.014 });
+    return out;
+  }
+  const smooth = g => { g.computeVertexNormals(); return g; };
+  function joined(T, parts){
+    const pos = [], nrm = [], col = [];
+    for (const [g0, c] of parts){ const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); for (let k = 0; k < g.attributes.position.count; k++) col.push((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.userData.vertexColors = true; return g;
+  }
+  // the bank: from the water's rim up a pale stone lip and out over grass to the board's edge, the board's corners among its points
+  function bankGeo(T, shape){
+    const A = []; for (let i = 0; i < 128; i++) A.push(i / 64 * Math.PI); for (let k = 0; k < 4; k++) A.push(Math.PI / 4 + k * Math.PI / 2); A.sort((a, b) => a - b);
+    const R = f => A.map(a => { const c = Math.cos(a), s = Math.sin(a), edge = 0.5 / Math.max(Math.abs(c), Math.abs(s)), r = C.rimAt(shape, a), [d, y] = f(r, edge); return [-c * d, y, -s * d]; });
+    const rows = [R(r => [r - 0.004, -0.002]), R(r => [r + 0.003, 0.009]), R((r, e) => [Math.min(e, r + 0.014), 0.011]), R((r, e) => [Math.min(e, r + 0.02), 0.008]), R((r, e) => [e, 0.007])], cols = [0xb9ad94, 0xe2d8bf, 0xcfc4a8, 0x6d9a52], parts = [];
+    for (let k = 0; k < 4; k++){ const pos = [], n = A.length; for (let i = 0; i < n; i++){ const j = (i + 1) % n, a = rows[k][i], b = rows[k][j], c = rows[k + 1][i], d = rows[k + 1][j]; pos.push(...a, ...c, ...b, ...b, ...c, ...d); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0){ for (let i = 0; i < pos.length; i += 9) for (let m = 0; m < 3; m++){ const t = pos[i + 3 + m]; pos[i + 3 + m] = pos[i + 6 + m]; pos[i + 6 + m] = t; } g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); }
+      parts.push([g, cols[k]]); }
+    return joined(T, parts);
+  }
+  const leaf = (T, r0, r1, w, y) => { const P = [], n = 8; const at = k => { const f = k / n, r = r0 + (r1 - r0) * f, h = w * Math.sin(Math.PI * Math.pow(f, 0.75)); return [r, h]; };
+    for (let k = 0; k < n; k++){ const [a, h] = at(k), [b, i] = at(k + 1); P.push(a, y, h, b, y, i, a, y, -h, a, y, -h, b, y, i, b, y, -i); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); return smooth(g); };
+  const GEOS = {
+    bpRock: T => { const g = new T.IcosahedronGeometry(0.5, 1), P = g.attributes.position; for (let i = 0; i < P.count; i++){ const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 0.94 + 0.1 * Math.sin(7 * x + 3 * z) * Math.cos(5 * y + 2 * x); P.setXYZ(i, x * k, Math.max(-0.05, y * k * 0.62), z * k); } g.computeVertexNormals(); return joined(T, [[g, 0x8f8a80]]); },
+    bpPad: T => { const g = new T.RingGeometry(0.484, 0.5, 72); g.rotateX(-Math.PI / 2); g.userData.unlit = true; g.userData.opacity = 0.5; return g; },
+    bpArc: T => { const g = new T.RingGeometry(0.484, 0.5, 5, 1, -Math.PI / 20, Math.PI / 10); g.rotateX(-Math.PI / 2); g.userData.unlit = true; g.userData.opacity = 0.5; return g; },
+    bpDash: T => { const g = new T.PlaneGeometry(1, 0.24); g.rotateX(-Math.PI / 2); g.userData.unlit = true; return g; },
+    bpGlow: T => { const g = new T.RingGeometry(0.42, 0.5, 48); g.rotateX(-Math.PI / 2); g.userData.unlit = true; return g; },
+    bpLily: T => { const L = []; for (let k = 0; k < 8; k++){ const g = leaf(T, 0.2, 0.5, 0.085, 0.01); g.rotateY(k * Math.PI / 4); L.push([g, 0xf3f0ea]); } const d = new T.CylinderGeometry(0.27, 0.3, 0.03, 20); L.push([d, 0x5f9c57]); return joined(T, L); },
+    bpPetal: T => { const g = leaf(T, 0.2, 0.5, 0.085, 0.012); g.userData.unlit = true; return g; },
+    bpBell: T => { const pts = [[0, 0.86], [0.1, 0.85], [0.12, 0.76], [0.2, 0.72], [0.29, 0.6], [0.33, 0.36], [0.39, 0.16], [0.5, 0.04], [0.5, 0], [0.42, 0]].map(([x, y]) => new T.Vector2(x, y)).reverse(); const g = new T.LatheGeometry(pts, 24); g.computeVertexNormals(); return joined(T, [[g, 0xffffff], [(() => { const k = new T.TorusGeometry(0.09, 0.035, 6, 14); k.translate(0, 0.93, 0); return k; })(), 0xb0a890]]); },
+    bpDuck: T => { const body = new T.SphereGeometry(0.34, 16, 10); body.scale(1.35, 0.72, 0.92); body.translate(0, 0.16, 0); const tail = new T.ConeGeometry(0.13, 0.3, 8); tail.rotateZ(1.1); tail.translate(-0.48, 0.3, 0);
+      const wing = s => { const w = new T.SphereGeometry(0.24, 10, 8); w.scale(1.2, 0.5, 0.42); w.translate(-0.08, 0.28, s * 0.24); return w; }, head = new T.SphereGeometry(0.17, 12, 10); head.translate(0.2, 0.42, 0); const beak = new T.ConeGeometry(0.07, 0.2, 8); beak.scale(1, 1, 1.5); beak.rotateZ(-Math.PI / 2); beak.translate(0.42, 0.39, 0);
+      return joined(T, [[body, 0xb48a5a], [tail, 0x8a663e], [wing(1), 0x94703f], [wing(-1), 0x94703f], [head, 0x2f7a55], [beak, 0xe8a52c]]); },
+    bpPebble: T => { const g = new T.SphereGeometry(0.5, 12, 8); g.scale(1, 0.8, 1); return g; },
+    bpStone: T => { const g = new T.SphereGeometry(0.5, 14, 6, 0, 2 * Math.PI, 0, Math.PI / 2); g.scale(1, 0.45, 1); return g; },
+    ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')),
+  };
+  for (let i = 0; i < SHAPES.length; i++){ GEOS['bpBank' + i] = T => bankGeo(T, i); GEOS['bpS' + i] = T => waterGeo(T, STILL[i]); }
+  for (let i = 0; i < SLOT_N.f; i++) GEOS['bpW' + i] = T => waterGeo(T, SLOTS.f[i]);
+  for (let i = 0; i < SLOT_N.c; i++) GEOS['bpw' + i] = T => waterGeo(T, SLOTS.c[i]);
+
+  const GREEN = 0x6d9a52;
+  const app = {
+    name: 'Bell pond',
+    menu: [{ head: 'Bell pond', items: [
+      { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); IDLE.clear(); JOBS.clear(); try { fieldItemsChanged(); } catch {} } },
+      SND.item,
+    ]}],
+    cellFar: { light: 0x3f8288, dark: 0x37767e },
+    itemMinPx: 12,
+    itemCaps: k => /^bpw\d/i.test(k) ? 32 : 0,   // (a picture is one board's)
+    itemGeometries: GEOS,
+    cellGrid(){ return { n: 1, colors: [GREEN] }; },
+    cellItems(c, r, bp){
+      const key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), X = pondOf(idx, lv, bp, live), sp = LV[lv - 1].speed;
+      const still = { kind: 'bpS' + shapeAt(idx, lv), scale: 1, color: 0xffffff }; if (!X) return [still, { kind: 'bpBank' + shapeAt(idx, lv), scale: 1, color: LAND }];
+      const mine = g && (live || (g.W && g.W.drops.length)), S = bp >= STILL_PX ? slotFor(key, bp >= FINE_PX ? 'f' : 'c') : null; let w = null;
+      // (a board without a picture of its own does not run: with more boards on the screen than are kept, each was made again every time it was asked for)
+      if (mine){ if (!g.W) g.W = pondNow(X); w = g.W; if (live) stepGame(g); else g.last = 0; } else if (S){ w = idleOf(X, pkey(idx, lv)); if (w) stepIdle(w); }
+      if (!S || !w) return piecesOf(X, w, mine ? g : null, still, sp);
+      // (painted again only if the water moved: a pond gone calm lets the field rest)
+      const at = w.s + (S.n === N ? w.acc : 0); if (S.w !== w || S.s !== at || S.tex == null){ if (S.w !== w || w.quiet < 2 || w.drops.length && w.s - w.drops[w.drops.length - 1].s < 3) w.quiet = paint(S, X.shape, w.P, Math.min(1, w.acc)) < 0.004 ? w.quiet + 1 : 0; S.w = w; S.s = at; }
+      return piecesOf(X, w, mine ? g : null, { kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe }, sp);
+    },
+    cellTitle(c, r){
+      const idx = boardIdx(c, r), lv = levelAt(idx), X = PONDS.get(pkey(idx, lv)), g = GAMES.get(gkey(c, r)), best = BEST.get(idx + '@' + lv), head = 'Bell pond — level ' + lv;
+      if (!X) return head;
+      const say = head + ' · ' + X.bells.length + ' bells' + (X.duck ? ' and a sleeping duck' : '') + ' · par ' + X.par + ' pebbles' + (best != null ? ' · best ' + best : '');
+      if (!g || !g.W || !g.W.drops.length) return say + ' · one ring is too low: let two meet at a bell';
+      return say + ' · ' + g.W.rung.size + ' of ' + X.bells.length + ' rung, ' + spent(g) + (spent(g) === 1 ? ' pebble' : ' pebbles') + (g.W.woke ? ' (the duck woke: ' + WOKE + ')' : '') + (g.state === 'done' ? ' ' + BOARD_KIT.stars(starsOf(spent(g), X.par)) : '');
+    },
+    onReset(c, r){ LIVE = { c, r }; GAMES.set(gkey(c, r), fresh(c, r)); return true; },
+    onSelect(){ return true; },
+    onFramed(c, r){ const GS = BOARD_KIT.gs(), w = v => ((v % GS) + GS) % GS; LIVE = c == null ? null : { c: w(c), r: w(r) }; },
+    onCellTap(c, r, u, v){
+      const was = LIVE && LIVE.c === c && LIVE.r === r; LIVE = { c, r }; const g = gameAt(c, r);
+      if (!was || u == null) return true;   // (the tap that picks a board out only picks it)
+      if (g.state === 'done'){ if (clock() - g.doneAt > GRACE) app.onReset(c, r); return true; }
+      stepGame(g); tapAt(g, u, v); return true;
+    },
+    onDoubleTap(c, r){ const g = GAMES.get(gkey(c, r)); if (g) takeBack(g); return false; },
+    drawIcon(ctx, sz){
+      ctx.fillStyle = '#6d9a52'; ctx.fillRect(0, 0, sz, sz); ctx.fillStyle = '#2f7f94'; ctx.beginPath(); ctx.arc(sz / 2, sz / 2, sz * 0.45, 0, 6.283); ctx.fill();
+      ctx.save(); ctx.clip(); ctx.strokeStyle = '#bfe6e4'; ctx.lineWidth = sz * 0.035; for (const [x, y] of [[0.2, 0.62], [0.8, 0.62]]) for (const r of [0.14, 0.33]){ ctx.beginPath(); ctx.arc(sz * x, sz * y, sz * r, 0, 6.283); ctx.stroke(); } ctx.restore();
+      ctx.fillStyle = '#ffc93c'; ctx.beginPath(); ctx.moveTo(sz * 0.36, sz * 0.52); ctx.quadraticCurveTo(sz * 0.42, sz * 0.46, sz * 0.42, sz * 0.34); ctx.arc(sz * 0.5, sz * 0.32, sz * 0.08, Math.PI, 0); ctx.quadraticCurveTo(sz * 0.58, sz * 0.46, sz * 0.64, sz * 0.52); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(sz * 0.5, sz * 0.54, sz * 0.035, 0, 6.283); ctx.fill();
+    },
+    _debug: { C, CORE, PONDS, JOBS, WK, GAMES, IDLE, SLOTS, STILL, BEST, LV, pondOf, pondNow, stepPond, throwIn, stepGame, stepIdle, idleOf, tapAt, fallsAt, takeBack, letGo, ready, circlesOf, ACROSS, piecesOf, paint, spent, starsOf, gameAt, fresh, finish, levelAt, boardIdx, shapeAt, pkey,
+              consts: { GAP, PAD, MARK, W, DT, WOKE, GUIDE_LV }, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, fly: (c, r) => gotoCell(c, r), uvAt: (x, y) => _framedUV(x, y) },
+  };
+  return app;
+})();
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -71944,7 +72355,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -71953,7 +72364,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
