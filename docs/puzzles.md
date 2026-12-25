@@ -1,6 +1,6 @@
 # Puzzles and makers
 
-The tilt maze, Bejeweled, Simon, Lights Out, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab, Rubber band.
+The tilt maze, Bejeweled, Simon, Lights Out, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab, Rubber band, Suds.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -781,3 +781,35 @@ glass. The game's own comment, over the app, says how it goes; this is what was 
 - **Checked** (part 7, "rubberband"): what the check's own comment lists; with the band let go slipping past pegs, the par looked for from five pegs up, a flower under the band counted, a band through a peg, the way back to a peg
   taken for letting go, no small picture where the large run out, or a finished round lost to a double click, it fails. By probes with a mouse, and with real touches at a phone's size upright and on its side in full page: whole
   rounds to three stars. Not played on a phone; its sounds (a peg, the snap, a flower) not listened to.
+
+### Suds: all the gold into one bubble, no soot let in, in as few pops as you can (Dec 25)
+
+"suggest another new game we could create", and to the one put forward, "Build Suds": a dish of bubbles, a few with gold in them and some with soot; pop a wall and its two bubbles become one, and the whole foam slides and settles, so
+bubbles that did not touch now touch and others part. `SUDS_APP`, id `suds`, after Rubber band. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+- **The foam is a real one** (`CORE`, a map of half-walls): walls that all pull alike, three to a corner, each an arc bent by the pressures on its two sides. Measured on the lines as drawn, left to settle: corners within 1.7° of 120°, films within
+  2.1° of square to the rim, each bubble's air within 3% of its own. A pop takes 1 ms to settle, 240 steps for the most part. Some 124,000 pops of any wall at all, down to the last film in the dish, never
+  broke the map. Before that one in some 20,000 did: where a wall turned about right at the place the rim is measured from, its corner's place came out a hair under nothing and the corner was let off the rim. Four such foams are in the check, for
+  random ones would hardly ever show it. The last film of all cannot be popped, nor now and then one of the last four.
+- **The air of the smaller bubble gets out.** It is the one rule that is ours. With all the air kept, as in a closed dish, a pop changed who touched whom hardly more than one time in four, and a hand that planned by the walls it saw made the fewest
+  pops on 35 in 100; with the smaller's air gone the rest swells into its room, about one pair newly meets a pop, and that hand makes 13. Letting small bubbles shrink and large ones grow, as an old foam does, went the other way: 75 to 83.
+- **No corner has any speed of its own.** Foam with some settled no sooner and was shaken to pieces (the air's push comes a step late). What looks lively is only the clock: `run` takes the steps slowly at first, since most of the way is gone in the
+  first of them, and the corners drawn run a little after the real ones, so a wall that turns about is seen to turn.
+- **Is it a puzzle?** `hand` begins the shortest way there is by the walls as they stand, looks at what came of it and plans again. Fresh ones, which the choosing never saw, make par on 54, 20, 12, 4 and 7 rounds in 100 at levels 1 to 5, and are cut
+  off by soot on none, 3, 26, 39 and 52. Does the preview give it away? A hand that looks at the preview of every wall before each pop, and takes what then looks shortest, makes par on 43, 30 and 6 at levels 3 to 5. How a person does has not been
+  measured.
+- **Par is found, not proved** (`best`: one number of pops after another, the ten most hopeful kept at each depth). A search six times wider that tries every pop found fewer on none of 114 boards at level 3, 1 of 51 at level 4 and 4 of 25 at level 5. So
+  par can be beaten now and then far out; it is three stars all the same, and the best shown is the player's own. Par is 3 or 4 at level 1, 3 to 5, 4 to 6, 5 to 7, and 5 to 8 at level 5. Middle boards take 20, 62, 104, 273 and 397 ms by level, the
+  slowest of some 500 took 2 s.
+- **The preview is the pop**: the same foam always settles the same way, on a worker, for the preview (`onto`) or played out in frames of any length (`run`); the check holds them to it. So a press begun while the foam still slides first finishes
+  the sliding (`rest`).
+- **A hold is the game's here** (`keepsPress` while a wall is held), since looking is done by holding; a press in the middle of a bubble or off the dish is the field's as everywhere, its long press too. The nearest wall within `GRAB` is taken: on a level 5
+  board at a phone's size all 66 walls are taken by a press on their middle, and 99 in 100 by one 7 px off it, the shortest being 11 px. A second finger, or a press the system takes away, pops nothing. The field says a press is over
+  (`turn.active`) before it tells the game, so letting go is told from being cut short only in `onPanEnd`; the first try took every release for a cancel and popped nothing.
+- **A double click on a wall** has popped by the time the field knows it is a double: `onDoubleTap` takes back what the last two presses popped (`PRESS`).
+- **Soot with gold spoils the round** and is not the end of anything: ↶ in the tool bar (or Z) takes it back, uncounted, ↻ begins again, and so does a tap on a spoilt or finished board. The preview of such a pop is red.
+- **Cost.** 196 boards no one plays, asked for 60 times a second, took 210 ms a second (Rill 203, Burning glass 171); the first try took 370, till a small board was worked out only as often as it is painted and given no preview of its own. The one you
+  play: 1.2 ms a frame while a hand slides over the walls, 0.7 while it settles, its painting apart, nothing while it is still. A field of 196 boards far out took half a minute to make on three workers; till then they are a dish of suds
+  like any other.
+- **Checked** (part 7, "suds"): what the check's own comment lists; with walls pulling the wrong way, no wall ever turning about, the seam's fault put back, all the air kept, frames that settle it otherwise, soot let in, a par that is only some way there, a hold given to the
+  field, a slide off that pops all the same, a double click counted as two pops, or an undo that leaves the specks behind, it fails. By probes with a mouse and with real touches at a phone's size in full page: whole rounds to
+  three stars at levels 2 and 5. Not played on a phone; its sounds (a pop, higher for a small bubble, the gold meeting, the soot getting in) not listened to.
