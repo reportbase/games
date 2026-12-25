@@ -1,6 +1,6 @@
 # Puzzles and makers
 
-The tilt maze, Bejeweled, Simon, Lights Out, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab, Rubber band, Suds.
+The tilt maze, Bejeweled, Simon, Lights Out, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab, Rubber band, Suds, Crackle.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -785,7 +785,8 @@ glass. The game's own comment, over the app, says how it goes; this is what was 
 ### Suds: all the gold into one bubble, no soot let in, in as few pops as you can (Dec 25)
 
 "suggest another new game we could create", and to the one put forward, "Build Suds": a dish of bubbles, a few with gold in them and some with soot; pop a wall and its two bubbles become one, and the whole foam slides and settles, so
-bubbles that did not touch now touch and others part. `SUDS_APP`, id `suds`, after Rubber band. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+bubbles that did not touch now touch and others part. `SUDS_APP`, id `suds`, after Rubber band. The game's own comment, over the app, says how it goes; this is what was measured and what to mind. All of it that is not foam (the hold and its
+preview, ↶, the boards that play themselves, the pictures) has been `PEEK_KIT`'s since Crackle, later the same day: `docs/field.md`.
 - **The foam is a real one** (`CORE`, a map of half-walls): walls that all pull alike, three to a corner, each an arc bent by the pressures on its two sides. Measured on the lines as drawn, left to settle: corners within 1.7° of 120°, films within
   2.1° of square to the rim, each bubble's air within 3% of its own. A pop takes 1 ms to settle, 240 steps for the most part. Some 124,000 pops of any wall at all, down to the last film in the dish, never
   broke the map. Before that one in some 20,000 did: where a wall turned about right at the place the rim is measured from, its corner's place came out a hair under nothing and the corner was let off the rim. Four such foams are in the check, for
@@ -813,3 +814,33 @@ bubbles that did not touch now touch and others part. `SUDS_APP`, id `suds`, aft
 - **Checked** (part 7, "suds"): what the check's own comment lists; with walls pulling the wrong way, no wall ever turning about, the seam's fault put back, all the air kept, frames that settle it otherwise, soot let in, a par that is only some way there, a hold given to the
   field, a slide off that pops all the same, a double click counted as two pops, or an undo that leaves the specks behind, it fails. By probes with a mouse and with real touches at a phone's size in full page: whole rounds to
   three stars at levels 2 and 5. Not played on a phone; its sounds (a pop, higher for a small bubble, the gold meeting, the soot getting in) not listened to.
+
+### Crackle: crack the plate till no piece holds both colours, in as few cracks as you can (Dec 25)
+
+"suggest another new game we could create like suds", and to the one put forward, "Build Crackle": a glazed plate with gold and blue spots; press by an edge, and a crack runs from there to the next edge and makes two pieces of one. `CRACKLE_APP`, id
+`crackle`, after Suds and on the same `PEEK_KIT`. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+- **How a crack runs** (`CORE.run`): square off its edge, then turned across the pull, which an edge near by has let go; so it meets the next edge near square (5° off in the middle of some 700, more where a spot stands close by) and bends less the farther
+  from any. It is a rule after the way glaze cracks, not a reckoning of stresses, and the game's comment says so. In the first trial a crack started anywhere in a piece and ran both ways; near the middle, where no edge pulls more than another, it
+  went in steps.
+- **It goes round the spots.** Without that, two starts in three ran into one and gave no crack at all; with it, one in a thousand.
+- **A piece has only so many cracks** (`CORE.cuts`): one for each way of parting its spots that has a stretch of edge as wide as `ROOM` (25 px on a board 360 px across), from the middle of the widest such stretch, six to ten or so for a whole plate. A
+  press takes the one its place stands for. At first every last place on the edge gave a crack of its own, and a finer search beat the par on 28 of 57 plates at level 2 and 11 of 13 at level 4, by cracks from slivers of edge no finger would look
+  for. Now what can be searched is what can be played.
+- **So the par is the fewest there is** (`need`): every crack, and every one after it. The pieces do not touch each other's insides, so what two of them need adds up, and that makes it quick. A plain search breadth first, with no such adding, agreed on
+  all 226 plates tried (and on 83 more after the last change), and the check has ten.
+- **Is it a puzzle?** `hand` looks at every crack there is and takes the one that parts the most. On plates as they come it makes par on 78, 49, 39 and 27 in 100 with 6, 8, 10 and 12 spots. From level 2 up only plates it misses are kept, and fresh
+  hands make par on 5, 1, 2 and 2 in 100 there (78 at level 1, where they are not picked). One that thinks two cracks ahead makes it on 97, 69, 52, 50 and 29 at levels 1 to 5: looking ahead is what it asks for. A quarter of the first cracks keep
+  par in reach. How a person does has not been measured.
+- **No dead ends.** A piece with no crack as wide as `ROOM` gives its widest. Till then one play in 40 at level 3 ran into a small piece with both colours that could not be cracked; since, none in a thousand. Should one turn up the round is spoilt and
+  says so (`over`).
+- **No tangles.** A crack is kept as a line with fewer points than it ran by, and one in some 30,000 cut across a corner it had gone round, so that its piece crossed itself. `clear` refuses those; since, none in 1.7 million cracks. Four plates where it
+  happened are in the check.
+- **Under a finger** (`find`): of the pieces with both colours, the one it is in, or by; the one it was in before for a little way past its edge, so that sliding along a crack does not waver between its two sides. At a phone's size on level 5 plates
+  a press at a nick takes its crack always, one 7 px off it 97 times in 100, one 12 px off 94. A piece of one colour is cracked no more. The nicks are on the plate you play alone.
+- **Gold is round and blue is cut to a point**, small boards' painted spots too, so the colours are not all there is to tell them by.
+- **Cost.** 196 plates no one plays at 60 px, asked for 60 times a second: 63 ms a second (Suds 210). The one you play: 0.3 ms a frame while a hand slides, as much while a crack runs, 6 to 10 ms once for the cracks of a whole plate, nothing while it
+  is still. Middle plates take 14, 93, 108, 198 and 424 ms to make by level, the slowest of some 400 took 1.9 s; 196 boards at levels 3 and 4 took 35 s on three workers with all else going on, till when they wear a plate like any other.
+- **Checked** (part 7, "crackle"): what the check's own comment lists; with cracks that start askew, turn to no edge, run at the spots or straight on through where they stand, a tangle let by, a par that is not the fewest, a press that means the crack
+  next to its own, slivers let in, a crack that is not the one shown, ↶ that leaves the cracks drawn, a hold in the middle of a piece, a hold given to the field, a slide off that cracks all the same, a double click counted as two, or a board that
+  never begins its round again, it fails. By probes: whole rounds with a mouse at level 2 and with touches at a phone's size in full page at level 5, three stars both. Not played on a phone; its sounds (a ticking along the crack, a ring as it comes
+  through, a note for each piece now of one colour) not listened to.

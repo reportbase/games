@@ -1003,6 +1003,11 @@ run by themselves.
 - **`BOARD_KIT.slots(names, many, make, { fine, still })`** (the same day, for Rubber band): the meshes and pictures lent to the boards on the screen, which Bell pond, Rill and Burning glass each carried word for word. All four use
   the one copy. It showed a fault in them: a board 200 px across or more took only a large picture, and with more of those in view than there were (16, or 24 for Bell pond) the rest held still: a dark floor, a calm
   pond, a hill as it began. Now such a board wears a small one, the one being played always has a large one, and there are 28.
+- **`PEEK_KIT(G)`** (the same day, for Crackle; Suds' own lines, moved out whole): a game of a few moves, each looked at before it is made. Press and what would come of a move is shown, slide to another, let go and it is made, slide off and
+  nothing is. The kit has the hold, the claim on the press, ↶ ↻ and Z, par, stars and best, the levels and the sounds' settings, the boards that play their answer, the pictures and when they are painted, the title; the game brings what a
+  board is, what a finger means, what a move does and how it all looks (the list is over the kit, in `games.html`). What to mind: `keepsPress` while something is held, or the long press takes it; the field says a press is over
+  (`turn.active`) before it tells the game, so letting go is told from being cut short only in `onPanEnd`; a double click has made its moves by the time it is known for one, so `onDoubleTap` takes them back (`PRESS`); a board
+  is never written on, for the checks hold it against what a worker makes. It stands just before Suds. Suds' check was run again on it, with five faults put in the kit: it fails on each, and so does Crackle's on those that touch it.
 
 ### Full page: Escape goes back to the board, not out to the field (Dec 25)
 
