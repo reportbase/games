@@ -17388,7 +17388,7 @@ function handleGroundTap(hit, ev){
             try {
               _ate = !!_app.onCellTap(w3(Math.round(target.boardX / gridSpacingX())),
                                       w3(Math.round(target.boardZ / gridSpacingZ())),
-                                      0.5 - dxT / bWX3, 0.5 - dzT / bWZ3);
+                                      0.5 - dxT / bWX3, 0.5 - dzT / bWZ3, _tapAt);   // (and when the tap was made, for a game that counts two as a pair: Dec 25)
             } catch {}
             if (_ate) return;
           }
@@ -46028,7 +46028,7 @@ const GOLF_MAKE = SIZE => {
   /* (Oct 9: "remove that popup panel, its not needed." The bar of buttons that followed the selection on the screen is
      gone; what it did is still done by the tiles below (Higher, Lower, Delete) and by selAct, the keys' way in later.) */
   // (u, v) on the board, 0 to 1 across and down; drag: part of a stroke rather than a tap. True if the hole changed.
-  function editApply(u, v, drag){
+  function editApply(u, v, drag, tapAt){
     if (!ED.on || u == null || v == null) return false;
     const x = u * NX, y = v * NY, i = Math.floor(x), j = Math.floor(y), S = ED.src, t = ED.tool;
     if (i < 0 || j < 0 || i >= NX || j >= NY) return false;
@@ -46090,7 +46090,9 @@ const GOLF_MAKE = SIZE => {
            tap on a leaf within half a second takes that leaf away (a loop keeps three at least, a fence three). */
         const LS = leafSel(), sKey = LS && LS.key;          // (and on a lake, sand or a green: Oct 10)
         if (sKey){
-          const v = LS.v, n = LS.n, tol = Math.min(0.7, Math.max(0.3, PICK_PX / cellPx())), now = performance.now();
+          const v = LS.v, n = LS.n, tol = Math.min(0.7, Math.max(0.3, PICK_PX / cellPx())), now = tapAt != null ? tapAt : performance.now();
+          // (the pair is timed by when the taps were made, not when they were handled, as the field's own double is: a slow frame
+          //  held the second of two quick taps past the half second, and the leaf stayed: Dec 25)
           // (on a leaf: within a fingertip, but never more than a third of the way to the next leaf, so a tap between two
           //  leaves set close together is on the line, not on either)
           let leaf = -1, ld = Infinity;
@@ -46891,11 +46893,11 @@ const GOLF_MAKE = SIZE => {
        first drag aims. A game already there, finished or under way, is left alone, and so is the editor. */
     onFramed(c, r){ LIVE = (c == null) ? null : { key: gkey(c, r), c, r };
       if (c != null && !ED.on && !GAMES.get(gkey(c, r))){ try { app.startOnDouble(c, r); } catch {} } },
-    onCellTap(c, r, u, v){
+    onCellTap(c, r, u, v, tapAt){
       if (ED.on){
         const at = ED.ateTap; ED.ateTap = null;
         if (at && gkey(c, r) === ED.key && performance.now() - at.t < 400 && Math.hypot(u * NX - at.x, v * NY - at.y) < 0.05) return true;   // (the end of a drag: see onPanEnd)
-        if (gkey(c, r) === ED.key){ const t0 = ED.tool; snapEdit(); if (editApply(u, v, false)){ editRefresh(true); placedOnce(t0); } else ED.undo.pop();
+        if (gkey(c, r) === ED.key){ const t0 = ED.tool; snapEdit(); if (editApply(u, v, false, tapAt)){ editRefresh(true); placedOnce(t0); } else ED.undo.pop();
           try { bbRefreshNow(); } catch {}                     // (the quick buttons follow the selection: Smoother and Rougher, Oct 11)
           return true; }
         /* THE EDITOR GOES WHERE YOU TAP (Oct 8: "in edit mode, i should be able to add features to any board, not just the

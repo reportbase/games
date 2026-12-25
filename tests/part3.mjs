@@ -1287,7 +1287,7 @@ try {
     // CURVED FENCES, AND LEAVES ADDED AND TAKEN AWAY (Oct 10: "6,4,2,3", 2 curved fences as TVF curves, 3 "a tap on the loop
     // between two leaves adds one, a double-tap on a leaf removes it"), by real touches: a curved fence drawn with its tool
     // runs through its leaves from end to end, is drawn in fence pieces and kept in files; a tap on its line adds a leaf
-    // and two quick taps on a leaf take it away, on a path's loop as on a fence; a ball putted at a fence across the board
+    // and two quick taps on a leaf take it away (two slow ones do not; Dec 25: the second held up by the page still does), on a path's loop as on a fence; a ball putted at a fence across the board
     // does not get through it
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
     const cf = await page.evaluate(async () => {
@@ -1298,6 +1298,13 @@ try {
       const fire = (type, t) => cv.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], targetTouches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
       const ptr = (type, [x, y]) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 9, isPrimary: true, clientX: x, clientY: y }));
       const gest = async (pts, after = 300) => { ptr('pointerdown', pts[0]); let t = mk(pts[0]); fire('touchstart', t); for (let q = 1; q < pts.length; q++){ await wait(16); t = mk(pts[q]); fire('touchmove', t); } await wait(16); ptr('pointerup', pts[pts.length - 1]); fire('touchend', t); await wait(after); };
+      // two taps on one spot, stamped `apart` ms from each other, the second handed over `held` ms late (Dec 25: this counted on a real 40 ms between them, and a
+      // slow frame made that 580; the pair is timed by when the taps were made, and so is this)
+      const twice = async (p, apart = 60, held = 0) => { const t0 = performance.now() - apart - 1;
+        for (const at of [t0, t0 + apart]){ if (held && at > t0) await wait(held);
+          cv.dispatchEvent = e => { Object.defineProperty(e, 'timeStamp', { value: at }); return EventTarget.prototype.dispatchEvent.call(cv, e); };
+          ptr('pointerdown', p); const t = mk(p); fire('touchstart', t); ptr('pointerup', p); fire('touchend', t); delete cv.dispatchEvent; }
+        await wait(300); };
       A.onQuickAct(f.c, f.r, 'select'); ED.src.toys = []; ED.src.land = []; delete ED.src.lift; E.editAction('level');
       A.onStatTap(f.c, f.r, E.TOOLS.findIndex(x => x[0] === 'curve')); const tool = ED.tool;
       const line = []; for (let q = 0; q <= 24; q++) line.push(S(1.2 + 5.6 * q / 24, 7 - 1.5 * Math.sin(Math.PI * q / 24)));
@@ -1311,20 +1318,21 @@ try {
       // a tap on the fence's line halfway between its first two leaves, then two quick taps on the leaf it made
       const C = v0 && E.curveOf(v0), mx = C ? C.pts[8] : 0, my = C ? C.pts[9] : 0;
       await gest([S(mx, my)]); const nAdd = ED.src.toys[ci].curve.length / 2, added = ED.src.toys[ci].curve.slice(2, 4);
-      await gest([S(added[0], added[1])], 40); await gest([S(added[0], added[1])]); const nDel = ED.src.toys[ci].curve.length / 2;
+      await twice(S(added[0], added[1]), 700); const nSlow = ED.src.toys[ci].curve.length / 2; await wait(600);   // (two slow taps are two taps, however soon they are handled)
+      await twice(S(added[0], added[1]), 60, 700); const nDel = ED.src.toys[ci].curve.length / 2;   // (two quick ones take it away, the second held up by a slow page)
       // the same on a path's loop: a tap with Path lays a round loop of eight round (4, 3); a tap on the loop between its
       // first two leaves (at 22.5° and 67.5°) adds one; two quick taps on it take it away
       A.onStatTap(f.c, f.r, E.TOOLS.findIndex(x => x[0] === 'path')); A.onCellTap(f.c, f.r, 4 / D.NX, 3 / D.NY);
       const pi = ED.src.toys.findIndex(T => T.path), pN0 = (ED.src.toys[pi].path.length - 4) / 2, pSel = ED.pick && ED.pick.i === pi;
       await gest([S(4 + 1.3 * Math.cos(Math.PI / 4), 3 + 1.3 * Math.sin(Math.PI / 4))]); const pN1 = (ED.src.toys[pi].path.length - 4) / 2, pl = ED.src.toys[pi].path.slice(2, 4);
-      await gest([S(pl[0], pl[1])], 40); await gest([S(pl[0], pl[1])]); const pN2 = (ED.src.toys[pi].path.length - 4) / 2;
+      await twice(S(pl[0], pl[1])); const pN2 = (ED.src.toys[pi].path.length - 4) / 2;
       // a ball putted straight up the board at a fence right across it stays below the fence
       const k = E.addHole(E.cleanSrc({ name: 'fence test', par: 3, land: [], toys: [{ curve: [0.2, 6.5, 2, 6.1, 4, 6.7, 6, 6.1, 7.8, 6.5] }],
         map: ['........', '........', '...O....', '........', '........', '........', '........', '........', '........', '........', '........', '........', '...T....'] }));
       const g = D.holeGame({ start: k, card: [], single: true }, k); g.pull = { x: 0, y: 0.4 }; D.putt(g);
       let minY = 9; for (let q = 0; q < 1200 && g.state === 'play' && (g.moving || q < 2); q++){ D.step(g, 1 / 120); minY = Math.min(minY, g.ball.y / D.CW); }
       ED.src.toys = []; E.editRefresh && E.editRefresh(true);
-      return { tool, n0, ends, through, sel, pieces, kept, inFile, nAdd, nDel, pN0, pSel, pN1, pN2, minY: +minY.toFixed(2) };
+      return { tool, n0, ends, through, sel, pieces, kept, inFile, nAdd, nSlow, nDel, pN0, pSel, pN1, pN2, minY: +minY.toFixed(2) };
     });
     // LAKES, SAND AND GREENS AS TVF SHAPES (Oct 10: "yes, lakes, sand and greens could use tvf."), by real touches: a lake drawn
     // with its tool is a closed shape of leaves, selected; a tap on its line adds a leaf, two quick taps on a leaf take it
@@ -1338,6 +1346,13 @@ try {
       const fire = (type, t) => cv.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], targetTouches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
       const ptr = (type, [x, y]) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 9, isPrimary: true, clientX: x, clientY: y }));
       const gest = async (pts, after = 300) => { ptr('pointerdown', pts[0]); let t = mk(pts[0]); fire('touchstart', t); for (let q = 1; q < pts.length; q++){ await wait(16); t = mk(pts[q]); fire('touchmove', t); } await wait(16); ptr('pointerup', pts[pts.length - 1]); fire('touchend', t); await wait(after); };
+      // two taps on one spot, stamped `apart` ms from each other, the second handed over `held` ms late (Dec 25: this counted on a real 40 ms between them, and a
+      // slow frame made that 580; the pair is timed by when the taps were made, and so is this)
+      const twice = async (p, apart = 60, held = 0) => { const t0 = performance.now() - apart - 1;
+        for (const at of [t0, t0 + apart]){ if (held && at > t0) await wait(held);
+          cv.dispatchEvent = e => { Object.defineProperty(e, 'timeStamp', { value: at }); return EventTarget.prototype.dispatchEvent.call(cv, e); };
+          ptr('pointerdown', p); const t = mk(p); fire('touchstart', t); ptr('pointerup', p); fire('touchend', t); delete cv.dispatchEvent; }
+        await wait(300); };
       A.onQuickAct(f.c, f.r, 'select'); ED.src.toys = []; ED.src.land = []; delete ED.src.lift; E.editAction('level');
       A.onStatTap(f.c, f.r, E.TOOLS.findIndex(x => x[0] === 'lake')); const tool = ED.tool;
       const loop = []; for (let q = 0; q <= 28; q++){ const a = q / 28 * 2 * Math.PI * 0.97; loop.push(S(4 + 2 * Math.cos(a), 6.5 + 1.5 * Math.sin(a))); }
@@ -1347,7 +1362,7 @@ try {
       // a tap on its line between its first two leaves (the loop's point between them), then two quick taps on the new leaf
       const B = v0 && E.blobOf(v0, n0), mq = B ? Math.round(B.M / n0) : 0, mx = B ? B.pts[2 * mq] : 0, my = B ? B.pts[2 * mq + 1] : 0;
       await gest([S(mx, my)]); const nAdd = ED.src.land[li].lake.length / 2, nl = ED.src.land[li].lake.slice(2, 4);
-      await gest([S(nl[0], nl[1])], 40); await gest([S(nl[0], nl[1])]); const nDel = ED.src.land[li].lake.length / 2;
+      await twice(S(nl[0], nl[1])); const nDel = ED.src.land[li].lake.length / 2;
       // a tap with Bunker, away from the lake
       A.onStatTap(f.c, f.r, E.TOOLS.findIndex(x => x[0] === 'bunker')); A.onCellTap(f.c, f.r, 4 / D.NX, 2.5 / D.NY);
       const bunker = !!ED.src.land.find(x => x.sand);
@@ -1528,7 +1543,7 @@ try {
     if (!onBeat || !(ke.minGap > 0) || ke.meets0 || !(ke.ringed >= 1) || !ke.stayed || ke.item)
       failures.push(`[${current}] movers kept apart in the editor: ${JSON.stringify(ke)}`);
     if (cf.tool !== 'curve' || !(cf.n0 >= 4 && cf.n0 <= 8) || !cf.ends || cf.ends.some(e => e > 0.6) || cf.through > 0.001 || !cf.sel || !(cf.pieces >= 8) || !cf.kept || !cf.inFile
-        || cf.nAdd !== cf.n0 + 1 || cf.nDel !== cf.n0 || cf.pN0 !== 8 || !cf.pSel || cf.pN1 !== 9 || cf.pN2 !== 8 || !(cf.minY > 6))
+        || cf.nAdd !== cf.n0 + 1 || cf.nSlow !== cf.n0 + 1 || cf.nDel !== cf.n0 || cf.pN0 !== 8 || !cf.pSel || cf.pN1 !== 9 || cf.pN2 !== 8 || !(cf.minY > 6))
       failures.push(`[${current}] curved fences and leaves: ${JSON.stringify(cf)}`);
     // the tiles (Oct 10: "remove the in hand, paint, editing anything on the top line of the button. when the object is
     // selected, change the color of the button to selected. the buttons should toggle on/off thats it. remove the

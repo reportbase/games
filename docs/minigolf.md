@@ -424,6 +424,10 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
 - **Leaves added and taken away** (Oct 10: "6,4,2,3", 3): with a path or a curved fence selected (Select), a tap on its
   line puts a leaf there, between the two it falls between. Two taps on a leaf within half a second take it away (three
   is the fewest). "On a leaf" means within a fingertip but no more than a third of the way to the next leaf (`ED.leafTap`).
+  **The half second is between the taps, not between the page's handling of them** (Dec 25: "look into the hole editor double
+  tap"): it was read off the clock as each tap was handled, so a slow frame between two quick taps left the leaf, and two slow
+  ones handled together took it. The field gives the time a tap was made as `onCellTap`'s fifth argument, for any game that
+  counts two taps as a pair; its own double tap has gone by that time since October.
 - **The hole editor** (Oct 8, in mini golf's menu: Edit this hole, New hole, My holes)
   puts its tools in the bottom panel. **The row is the editor** (Oct 10: "remove the game mode"): opening mini golf's
   bottom row (the dots) starts the editor on the selected hole, shutting it leaves the editor, and leaving the editor any
