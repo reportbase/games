@@ -247,7 +247,8 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
     games"): `#meta ends:mirror` or `ends:chord`, and `TVF_CURVE.parse` hands back the leaves and their mirror image, 2N of
     them, out and back. Copied from draw with its reader; nothing on the page calls `parse` yet, and `curveOf` is as it was.
     Copied again the same day (Tom: "copy the lines into 3d and games"): a curve whose header has miscounted its leaves is
-    read by its rows where x and y agree, and refused where they do not (§2.1).
+    read by its rows where x and y agree, and refused where they do not (§2.1). And again (Tom: "merge 195 and update 3d and
+    games"): a shape draw saved by its corners alone, with no rows, gets its leaves from them (`tvfLeavesOf`, §2.9).
   - The ball meets the nearest point of its line (`curveNear`), as it meets a fence. It is drawn as half-cell fence pieces in
     the hole's material, stretched along each chord (`sx`).
   - The editor's Curved fence tool (〰️): a drag draws it, a tap lays an arc of five. It stays selected with its leaves
