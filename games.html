@@ -70930,9 +70930,11 @@ const SUDS_APP = (() => {
   }
 
   /* ─── THE PIECES ─── */
+  // (a board with no foam under way: its specks where they lie to begin with, kept beside the board, never on it, for a board is just what the workers make)
+  const LYING = new WeakMap(), lying = X => { let L = LYING.get(X); if (!L){ L = worldOf(X).specks; placesOf(X.S, L).forEach(([x, y], i) => { L[i].x = x; L[i].y = y; }); LYING.set(X, L); } return L; };
   function piecesOf(X, w, g, now, dish){
-    const out = [dish]; if (!X) return out; const L = w ? w.specks : (X.at ||= placesOf(X.S, worldOf(X).specks).map((p, i) => ({ x: p[0], y: p[1], i }))), G = w ? null : worldOf(X).specks;
-    L.forEach((s, i) => { const gold = w ? s.gold : G[i].gold, dull = w && gold && w.S.soot[s.c]; if (s.x != null) out.push({ kind: gold ? 'sdGold' : 'sdSoot', u: s.x + 0.5, v: s.y + 0.5, scale: gold ? 0.05 : 0.046, yaw: 0.4 + i, color: dull ? 0x8a6a48 : 0xffffff }); });
+    const out = [dish]; if (!X) return out;
+    (w ? w.specks : lying(X)).forEach((s, i) => { const { gold } = s, dull = w && gold && w.S.soot[s.c]; if (s.x != null) out.push({ kind: gold ? 'sdGold' : 'sdSoot', u: s.x + 0.5, v: s.y + 0.5, scale: gold ? 0.05 : 0.046, yaw: 0.4 + i, color: dull ? 0x8a6a48 : 0xffffff }); });
     // the pops as beads along the far edge: as many as the par gold, those past it red, and a dark one for each still to be had
     const used = w ? w.pops : 0, n = Math.max(X.par, used); for (let k = 0; k < n; k++) out.push({ kind: 'sdBead', u: 0.5 + (k - (n - 1) / 2) * 0.036, v: 0.021, scale: 0.022, color: k >= X.par ? 0xd8402a : k < used ? 0xf2b632 : 0x6f8296 });
     if (g && g.state !== 'play' && now > g.doneAt + 0.7) BOARD_KIT.type.put(out, BOARD_KIT.stars(g.state === 'done' ? starsOf(w.pops, X.par) : 0), { u: 0.5, v: 0.979, h: 0.05, color: g.state === 'done' ? 0xd07a00 : 0x6b5a5a, lift: 0.02 });
