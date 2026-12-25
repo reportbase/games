@@ -2559,6 +2559,26 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} the pool games' boards on the other cores: ${pw.workers} workers, a flight the page's own to the bit (${JSON.stringify(pw.kinds)}), ${n && n.back} of the boards' shots flown there`);
   }
 
+  // ZOOMED FAR OUT, THE BOARDS TAKE TURNS (Dec 25: "yes, fix the 9-ball zoom-out problem"; docs/tables.md): with more boards in view than were kept, each asked for pushed out another, was made afresh every frame and asked the
+  // workers for its shot again: some 400 a frame in 9-ball, till the page ran out of memory. In a game of each kind (one that plays written games, one that loops its own break, one whose shot is chosen on a worker), 130 boards are
+  // asked for every frame as the field asks: too small to be seen to move, not one asks for a shot; at 100 px every one is the same board from first to last, is flown and plays; the workers never hold more than the turns allow;
+  // and once those boards are left behind they are let go, down to the few that are kept.
+  {
+    const far = {};
+    for (const id of ['nineball', 'crowdpool', 'opposites']){
+      current = id; await page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id); await drawn(page, 900);
+      far[id] = await page.evaluate(async () => { const A = window.getFieldApp(), D = A._debug, m = Object.values(D.MATCH).find(q => q.app === A), out = {}, C = [], key = (c, r) => m.pre + D.boardIdx(c, r) + (m.loop ? '@' + D.levelAt(D.boardIdx(c, r)) : ''), K = m.loop ? D.CR_VIEW : D.BG;
+        for (let k = 0; k < 130; k++) C.push([300 + k % 13, 300 + Math.floor(k / 13)]); const tick = () => new Promise(ok => setTimeout(ok, 16)), all = bp => { for (const [c, r] of C) A.cellItems(c, r, bp); };
+        for (let k = 0; k < 6; k++){ all(40); await tick(); } out.small = C.filter(([c, r]) => { const G = K.get(key(c, r)), S = m.picker && D.PICKED.get(key(c, r)); return (G && (G.ask || G.s)) || (S && S.ask); }).length;
+        D.SIM_N.most = 0; const first = new Map(), played = new Set(), t0 = performance.now(); let made = 0;
+        while (performance.now() - t0 < 60000 && played.size < C.length){ all(100); for (const [c, r] of C){ const k = key(c, r), G = K.get(k); if (!G) continue; if (!first.has(k)) first.set(k, G); else if (first.get(k) !== G){ made++; first.set(k, G); } if (G.phase === 'run') played.add(k); } await tick(); }
+        out.played = played.size; out.made = made; out.most = D.SIM_N.most; out.may = 2 * D.ASK_EACH * D.WK_N; out.failed = D.WK.failed; out.s = +((performance.now() - t0) / 1000).toFixed(1); out.kept = K.size;
+        await new Promise(ok => setTimeout(ok, 2500)); for (let k = 0; k < 5; k++){ A.cellItems(290, 290 + k, 100); await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))); } out.left = K.size; return out; }).catch(e => ({ error: e.message.slice(0, 200) })); }
+    const ok = Object.values(far).every(o => o.small === 0 && o.played === 130 && o.made === 0 && o.most > 0 && o.most <= o.may && !o.failed && o.kept >= 130 && o.left <= 60);
+    if (!ok) failures.push('[far boards take turns] ' + JSON.stringify(far));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} far boards take turns: 130 at 40 px ask for nothing; at 100 px all play, none made twice, ${Object.entries(far).map(([k, o]) => `${k} in ${o.s} s with ${o.most} of ${o.may} in hand at most and ${o.left} kept after`).join('; ')}`);
+  }
+
   // GAS LAB (Nov 30: "Seems to me that this demo could be a playground to visualize many 3d phenomenon", then "New app, start with the gas and
   // mixing"): even boards a gas, odd boards mixing, more balls farther out; a gas keeps its energy and every ball inside the glass, and its speeds
   // settle into Maxwell's law (the share slower than the rms speed 0.608); mixing starts at 0 and passes 80% within a minute; the title says it

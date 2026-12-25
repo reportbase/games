@@ -61,15 +61,19 @@ try {
   // THE HEADING AND THE TILT AS PICTURES THAT MOVE (Dec 25: "could you convert the readout on the  bottom for tilt and rotation to an animation"; docs/field.md): a real press held and pulled in steps brings up two pictures and no word or
   // number; at every step the drawn board is turned by the view's heading, the way the real one has turned on the screen, and the drawn eye stands over its board at the view's tilt, inside the bright part of its way, all read from where they are
   // drawn; the numbers are still said to a screen reader; a trackpad's pinch shows the turn with the height beside it; both gone when the hand lets go.
+  // THE HEIGHT A PICTURE TOO (later the same day: "replace the height readout on bottom for an animation"): at each step of a pinch the drawn eye is higher up its pole the higher the view is, at the foot and the top of it where the view can go no
+  // lower or higher, and the board drawn under it takes as much of the row as a board in the middle of the screen takes of the screen's width.
   {
     current = 'view pictures';
-    const before = failures.length, was = await page.evaluate(async () => { const S = window.FIELD_WORLD.st, w = { app: window.FIELD_APPS.indexOf(window.getFieldApp()), yaw: S.yaw, pitch: S.pitch }; window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'checkers')); await new Promise(ok => setTimeout(ok, 1500)); return w; });
+    const before = failures.length, was = await page.evaluate(async () => { const S = window.FIELD_WORLD.st, w = { app: window.FIELD_APPS.indexOf(window.getFieldApp()), yaw: S.yaw, pitch: S.pitch, zoom: S.zoom }; window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'checkers')); await new Promise(ok => setTimeout(ok, 1500)); return w; });
     const look = () => page.evaluate(() => { const W = window.FIELD_WORLD, G = W.target, S = W.st, el = document.getElementById('ringValue'), shown = !!el && getComputedStyle(el).display !== 'none', q = k => el && el.querySelector(k);
       const V = W.THREE.Vector3, sc = d => { const p = new V(G.boardX, 0, G.boardZ + d * W.boardW()).project(W.camera); return [p.x * innerWidth, -p.y * innerHeight]; }, [m, t] = [sc(0), sc(.5)];
-      const on = q('.rvBoard'), eye = q('.rvEye'), way = q('.rvWay'), o = { shown, yaw: S.yaw, pitch: S.pitch, real: Math.atan2(t[0] - m[0], m[1] - t[1]) * 180 / Math.PI, words: el ? el.textContent : '', label: el ? el.getAttribute('aria-label') : '', pics: el ? el.querySelectorAll('svg').length : 0 };
+      const on = q('.rvBoard'), eye = q('.rvTilt .rvEye'), way = q('.rvWay'), o = { shown, yaw: S.yaw, pitch: S.pitch, real: Math.atan2(t[0] - m[0], m[1] - t[1]) * 180 / Math.PI, words: el ? el.textContent : '', label: el ? el.getAttribute('aria-label') : '', pics: el ? el.querySelectorAll('svg').length : 0 };
       if (shown && on){ const M = on.getCTM(); o.turn = Math.atan2(M.b, M.a) * 180 / Math.PI; }
       if (shown && eye){ const M = eye.getCTM(), B = eye.ownerSVGElement.querySelector('.rvSees').getCTM(), k = B.a, x = (M.e - B.e) / k, y = (M.f - B.f) / k; o.tilt = Math.atan2(80 - y, x - 24) * 180 / Math.PI;
         const n = way.getTotalLength(), P = [0, n].map(v => { const p = way.getPointAtLength(v); return Math.atan2(80 - p.y, p.x - 24) * 180 / Math.PI; }); o.way = [Math.min(...P), Math.max(...P)]; }
+      const hi = q('.rvHigh .rvEye'), mine = q('.rvMine'); if (shown && hi){ const M = hi.getCTM(), B = hi.ownerSVGElement.querySelector('.rvSees').getCTM(); o.zoom = S.zoom; o.eye = (M.f - B.f) / B.a; o.mine = mine.getTotalLength() / 84;
+        const c = W.camera, d = new V(0, 0, -1).applyQuaternion(c.quaternion), r = new V(1, 0, 0).applyQuaternion(c.quaternion), P = c.position.clone().addScaledVector(d, -c.position.y / d.y), at = k => P.clone().addScaledVector(r, k * W.boardW() / 2).project(c).x; o.board = (at(1) - at(-1)) / 2; }
       return o; });
     const seen = []; await page.mouse.move(640, 60); await page.mouse.down(); await drawn(page, 900);
     for (const [x, y] of [[700, 60], [760, 90], [760, 130], [560, 130]]){ await page.mouse.move(x, y, { steps: 4 }); await drawn(page, 250); const o = await look(); seen.push(o);
@@ -80,11 +84,14 @@ try {
     const span = k => Math.max(...seen.map(o => o[k])) - Math.min(...seen.map(o => o[k]));
     if (!(span('turn') > 20) || !(span('tilt') > 3)) failures.push(`[view pictures] the pictures did not move: ${JSON.stringify(seen)}`);
     await page.mouse.up(); await drawn(page, 300); const off = await look(); if (off.shown) failures.push('[view pictures] still there after the hand let go');
-    await page.keyboard.down('Control'); await page.mouse.wheel(0, -40); await page.keyboard.up('Control'); await drawn(page, 150); const pz = await look();
-    if (!pz.shown || pz.pics !== 1 || Math.abs(pz.turn - pz.yaw) > 0.2 || !/^Height\d+\.\d\d$/.test(pz.words)) failures.push(`[view pictures] a pinch should show the turn and the height: ${JSON.stringify(pz)}`);
+    const pinched = async dy => { await page.keyboard.down('Control'); await page.mouse.wheel(0, dy); await page.keyboard.up('Control'); await drawn(page, 150); return look(); }, to = z => page.evaluate(z => { window.FIELD_WORLD.st.zoom = z; }, z), rise = [];
+    await to(0); rise.push(await pinched(-1)); for (const z of [25, 90, 280]){ await to(z); rise.push(await pinched(40)); } await to(1000); rise.push(await pinched(1));
+    for (const o of rise) if (!o.shown || o.pics !== 2 || o.words.trim() || Math.abs(o.turn - o.yaw) > 0.2 || !/, height \d+\.\d\d$/.test(o.label)) failures.push(`[view pictures] a pinch should show the turn and the height as pictures: ${JSON.stringify(o)}`);
+      else if (o.mine > 1.001 || (o.board < 0.9 && Math.abs(o.mine / o.board - 1) > 0.15)) failures.push(`[view pictures] the board drawn under the eye is not as wide in its row as the real one is on the screen: ${JSON.stringify(o)}`);
+    if (Math.abs(rise[0].eye - 64) > 0.5 || Math.abs(rise[4].eye - 11) > 0.5 || !rise.every((o, i) => !i || (o.zoom > rise[i - 1].zoom && o.eye < rise[i - 1].eye - 3))) failures.push(`[view pictures] the eye does not climb its pole with the view: ${JSON.stringify(rise.map(o => [o.zoom, o.eye]))}`);
     await drawn(page, 1700); if ((await look()).shown) failures.push('[view pictures] still there after the pinch');
-    await page.evaluate(async w => { const S = window.FIELD_WORLD.st; S.yaw = w.yaw; S.pitch = w.pitch; if (w.app >= 0) window.setFieldApp(window.FIELD_APPS[w.app]); await new Promise(ok => setTimeout(ok, 1500)); }, was);
-    console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} view pictures: over ${span('turn').toFixed(0)}\u00b0 of turn and ${span('tilt').toFixed(0)}\u00b0 of tilt the drawn board and eye stood as the view did, no words; the height beside the turn for a pinch; gone after`);
+    await page.evaluate(async w => { const S = window.FIELD_WORLD.st; S.yaw = w.yaw; S.pitch = w.pitch; S.zoom = w.zoom; if (w.app >= 0) window.setFieldApp(window.FIELD_APPS[w.app]); await new Promise(ok => setTimeout(ok, 1500)); }, was);
+    console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} view pictures: over ${span('turn').toFixed(0)}\u00b0 of turn and ${span('tilt').toFixed(0)}\u00b0 of tilt the drawn board and eye stood as the view did, no words; for a pinch the eye up its pole from ${rise[0].eye.toFixed(0)} to ${rise[4].eye.toFixed(0)} and its board from ${(100 * rise[0].mine).toFixed(0)} to ${(100 * rise[4].mine).toFixed(0)}% of the row; gone after`);
   }
 
   // BIGGER ON A TOUCH SCREEN (Oct 17: "why is the button and menu so small in mobile, but not desktop.", then "yes"): with a
