@@ -54380,8 +54380,8 @@ const BLOCKS_APP = (() => {
   addEventListener('keydown', e => {
     if (!(e.key === 'z' || e.key === 'Z') || e.altKey || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
     let a = null; try { a = window.getFieldApp && window.getFieldApp(); } catch {} if (a !== app) return;
-    const g = liveGame(); if (g && undo(g)){ e.preventDefault(); try { fieldItemsChanged(); bbRefreshNow(); } catch {} }
-  });
+    const g = liveGame(); if (!g) return; e.preventDefault(); e.stopImmediatePropagation(); if (undo(g)) try { fieldItemsChanged(); bbRefreshNow(); } catch {}
+  }, true);   // (caught before the field has it, whose own Z draws the boards closer together, Dec 25)
   // a board no one plays: its model built a block at a time, held, and cleared
   function shownOf(S){
     const k = S.order.length, t = BOARD_KIT.loopT(S.phase, HOLD0 + k * STEP + HOLD1), m = t < HOLD0 ? 0 : Math.min(k, Math.floor((t - HOLD0) / STEP) + 1);
@@ -70819,7 +70819,7 @@ const BAND_APP = (() => {
    - `id`, `name`, `pre` (what its pieces' names begin with), `levels`, `sounds` (the two settings' words), `count` (['pop', 'pops']), `ask` (what to do, for the board's title), `far` (its colours from far off), `MOVE_T` (how long a move takes on a board no one plays)
    - `CORE`, `C`: the boards' maker (BOARD_KIT.maker); a board has `idx`, `lv`, `par` and its `way`, the moves of an answer
    - `worldOf(X, was)`; `rest(w)`: what is still under way, finished; `run(w, now, live)`: gone on with, by the clock; `chase(w, now)`: what is drawn, brought after what is, true while any of it moves
-   - `find(w, [u, v], first)`: the move a finger there means, or null; `hold(w, m, blind)`: a hand on it, and what would come of it unless `blind`; true if that is another than before; `make(w, m, now)`: made; false if it cannot be
+   - `find(w, [u, v], first)`: the move a finger there means, or null; `hold(w, m, blind)`: a hand on it, and what would come of it unless `blind`; true if that is another than before; `begun(m)` (if the game has it): a move only begun, which letting go does not make; `make(w, m, now)`: made; false if it cannot be
    - `keep(w)`, `back(w, was)`: the board as it is, and that put back; `over(w)`: '', 'done' or 'spoilt'; `heard(w, was, m)`: the sound of the move `m`
    - `ground(ctx, n)`, `paint(ctx, n, few, w, now)`, `still(ctx, n)`: the empty board, the board as it is over that, and one for all the boards too small to be made out; `few` where little can be seen
    - `specks(X, w, small)`: what lies on it, as the field's pieces; `geos`; `say(X)`, `tell(w)`, `spoilt`: its title's words; `icon(ctx, size)`; `debug`
@@ -70827,7 +70827,7 @@ const BAND_APP = (() => {
 const PEEK_KIT = G => {
   const { id, pre, C } = G, FINE_PX = 200, STILL_PX = 56, ASK_PX = 40, GRACE = 0.8, LOOK_T = 0.55, { MOVE_T } = G;
   const DL = ARCADE.difficulty(id + '.level', G.levels, true), SND = ARCADE.sounds(id + '.sound', G.sounds);
-  const { gkey, boardIdx, clamp } = BOARD_KIT, levelAt = idx => BOARD_KIT.levelAt(idx, DL), clock = () => performance.now() / 1000;
+  const { gkey, boardIdx, clamp } = BOARD_KIT, begun = m => !!(G.begun && G.begun(m)), levelAt = idx => BOARD_KIT.levelAt(idx, DL), clock = () => performance.now() / 1000;
   const { BOARDS, JOBS, WK, pkey, boardOf } = BOARD_KIT.maker(G.CORE, C, { still: STILL_PX, ask: ASK_PX });   // (a board waiting to be made, or too small for one to be made out, wears the still picture)
 
   /* ─── PLAYING ─── g.state 'play', 'done' or 'spoilt'. `hist` holds what each move changed, for ↶. */
@@ -70848,7 +70848,7 @@ const PEEK_KIT = G => {
 
   /* ─── A FINGER ─── its place is read from the field's own record of the press, for `onPan` is given that of the step before (Rill's lesson). */
   const fromScreen = (x, y) => { try { const hit = raycastGround(x, y), W = window.FIELD_WORLD, bW = W.boardW(); return hit && [0.5 - (hit.x - W.target.boardX) / bW, 0.5 - (hit.z - W.target.boardZ) / bW]; } catch { return null; } };
-  function onto(w, m, heard, blind){ if (G.hold(w, m, blind)){ w.moved = true; if (heard && m != null) tone(1500, 1300, 0.02, 'sine', 0.025); } }
+  function onto(w, m, heard, blind){ if (G.hold(w, m, blind)){ w.moved = true; if (heard && m != null && !begun(m)) tone(1500, 1300, 0.02, 'sine', 0.025); } }
   function follow(){ const q = HOLD && fromScreen(turn.currentX, turn.currentY); if (q) onto(HOLD.g.W, G.find(HOLD.g.W, q, false), true); }
   function letGo(){ const H = HOLD; HOLD = null; if (H && H.g.W) onto(H.g.W, null); }
 
@@ -70930,7 +70930,7 @@ const PEEK_KIT = G => {
       letGo(); PRESS++; const g = liveGame(); if (!g || !g.W || g.state !== 'play' || u == null) return false; const w = g.W; G.rest(w); const m = G.find(w, pt && fromScreen(pt[0], pt[1]) || [u, v], true); if (m == null) return false; HOLD = { g }; onto(w, m, true); try { fieldItemsChanged(); } catch {} return true;
     },
     onPan(){ return !!HOLD; },
-    onPanEnd(){ const H = HOLD; if (!H) return; if (turn.multi){ letGo(); return; } follow(); const m = H.g.W.held; letGo(); if (m != null) play(H.g, m); },   // (the field says the press is over before it says so here)
+    onPanEnd(){ const H = HOLD; if (!H) return; if (turn.multi){ letGo(); return; } follow(); const m = H.g.W.held; letGo(); if (m != null && !begun(m)) play(H.g, m); },   // (the field says the press is over before it says so here)
     onCellTap(c, r, u){
       const was = LIVE && LIVE.c === c && LIVE.r === r; LIVE = { c, r }; const g = gameAt(c, r); if (!was || u == null) return true;   // (the tap that picks a board out only picks it)
       if (g.state !== 'play' && clock() - g.doneAt > GRACE){ app.onReset(c, r); LAST = { g, at: clock() }; touched(); } return true;
@@ -70946,8 +70946,8 @@ const PEEK_KIT = G => {
   };
   addEventListener('keydown', e => {
     if (!(e.key === 'z' || e.key === 'Z') || e.altKey || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
-    let a = null; try { a = window.getFieldApp && window.getFieldApp(); } catch {} if (a === app && undo(liveGame())) e.preventDefault();
-  });
+    let a = null; try { a = window.getFieldApp && window.getFieldApp(); } catch {} const g = a === app && liveGame(); if (g){ undo(g); e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);   // (caught before the field has it, whose own Z draws the boards closer together: every ↶ by the key had moved the board a little, found with Crease)
   return { app, tone, puff, onto };
 };
 // a piece built of parts, each in its own colour, and a part put in its place
@@ -71353,6 +71353,153 @@ const CRACKLE_APP = (() => {
       for (const [x, y, k] of [[0.34, 0.33, 1], [0.26, 0.75, 1], [0.66, 0.42, 0], [0.62, 0.72, 0]]){ spotAt(ctx, x * sz, y * sz, sz * 0.075, k); ctx.fillStyle = k ? '#b97a08' : '#1f4f9c'; ctx.fill(); }
     },
     debug: { LV, rng: BOARD_KIT.rng, left, midOf, timeOf, GRAB, HANG, OPEN },
+  });
+  return K.app;
+})();
+/* ═══ CREASE (Dec 25: "suggest another new game we could create", and to the one put forward, "Build Crease") ═════════════════════════════════════════════════
+   A sheet of thin paper a board, with gold spots on it that show through every layer. Take one spot and bring it to another: the sheet folds on the one line that does that, and all that lies on that side of the line goes over with it, other spots
+   and all. Fold till every spot lies in one stack, in as few folds as you can; then one pin goes through them all. Played as Suds and Crackle are (PEEK_KIT, above): you see where it would all come to lie, and letting go folds it.
+   - THE FOLD IS EXACT AND NO FINGER NEED BE: two spots have one line between them, so to choose the two is all there is to do. While a hand is on the way from one to the other the paper goes with it, faintly.
+   - ONE FOLD CAN DO SEVERAL PAIRS AT ONCE, if they lie alike about one line: that is what there is to look for. Eight spots go into one stack in seven folds any way at all, and in four if the lines are found.
+   - THE PAR IS THE FEWEST THERE IS: every fold of one stack to another is tried, and every one after it (`need`). Past level 1 a sheet is one where a trial hand that always takes the fold that stacks the most does not make it.
+   - NO TWO STACKS ALL BUT TOUCH, after any first two folds: what looks like one stack and is not would be no fair sheet (`gap`). */
+const CREASE_APP = (() => {
+  /* ─── THE PAPER AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    const E = 1e-6, near = (p, q) => Math.abs(p[0] - q[0]) < E && Math.abs(p[1] - q[1]) < E;
+    // the line a sheet folds on when the spot at `a` is brought to `b`: straight across the middle between them; [u, v, c], `b` on the side where u x + v y > c
+    const lineOf = (a, b) => { const nx = b[0] - a[0], ny = b[1] - a[1], l = Math.hypot(nx, ny), u = nx / l, v = ny / l; return [u, v, u * (a[0] + b[0]) / 2 + v * (a[1] + b[1]) / 2]; };
+    const over = (p, [u, v, c]) => { const d = u * p[0] + v * p[1] - c; return d < 0 ? [p[0] - 2 * d * u, p[1] - 2 * d * v] : p; };
+    /* FOR THE SEARCH only the places matter where a stack lies, one point a stack: which of the two sides goes over makes no difference but that of a mirror. `folds` is every different fold of them. */
+    const fold = (S, a, b) => { const l = lineOf(a, b), N = []; for (const p of S){ const q = over(p, l); if (!N.some(r => near(r, q))) N.push(q); } return N; };
+    function folds(S){ const M = []; for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++){ const N = fold(S, S[i], S[j]); if (!M.some(m => m.N.length === N.length && m.N.every((p, k) => near(p, N[k])))) M.push({ i, j, N }); } return M; }
+    // THE FEWEST THERE IS: every fold, and every one after it, for one number after another. (A fold brings two spots together at the most wherever it brings any, so `d` folds never make one stack of more than 2 to the `d`.)
+    const can = (S, d) => S.length < 2 || d > 0 && S.length <= 2 ** d && folds(S).some(m => can(m.N, d - 1)), need = (S, most) => { for (let d = 0; d <= most; d++) if (can(S, d)) return d; return 99; };
+    // how near two stacks lie that are not one: what looks like one stack and is not would be no fair sheet
+    const gap = S => { let m = 9; for (let i = 1; i < S.length; i++) for (let j = 0; j < i; j++) m = Math.min(m, Math.hypot(S[i][0] - S[j][0], S[i][1] - S[j][1])); return m; };
+    // A TRIAL HAND that looks at every fold and takes the one that brings the most together, any one of those that do so alike, and goes on so: the folds it takes
+    function hand(S, G){ let n = 0; for (; S.length > 1; n++){ const M = folds(S), m = Math.min(...M.map(x => x.N.length)), B = M.filter(x => x.N.length === m); S = B[Math.floor(G() * B.length)].N; } return n; }
+    /* A SHEET UNDER WAY: `at` where each spot is, `st` the stack it is in (called by the first spot of it), `L` the layers of paper from the lowest up, each a convex shape as a flat list of points and whether its face is up. */
+    const start = X => { const w = X.w / 2, h = X.h / 2; return { at: X.spots, st: X.spots.map((_, i) => i), L: [{ P: [-w, -h, w, -h, w, h, -w, h], up: true }] }; };
+    const areaOf = P => { let a = 0; for (let i = 0, n = P.length, j = n - 2; i < n; j = i, i += 2) a += P[j] * P[i + 1] - P[i] * P[j + 1]; return Math.abs(a / 2); };
+    function cut(P, [u, v, c], s){ const o = [], n = P.length; for (let i = 0; i < n; i += 2){ const x = P[i], y = P[i + 1], X = P[(i + 2) % n], Y = P[(i + 3) % n], d = s * (u * x + v * y - c), D = s * (u * X + v * Y - c); if (d >= 0) o.push(x, y); if (d > 0 && D < 0 || d < 0 && D > 0){ const t = d / (d - D); o.push(x + (X - x) * t, y + (Y - y) * t); } } return o.length > 5 && areaOf(o) > 1e-6 ? o : null; }
+    const flip = (P, l) => { const o = []; for (let i = 0; i < P.length; i += 2){ const d = l[0] * P[i] + l[1] * P[i + 1] - l[2]; o.push(P[i] - 2 * d * l[0], P[i + 1] - 2 * d * l[1]); } return o; };
+    // the sheet parted by a line: the layers that lie still, and those that go over, both from the lowest up and as they lie now
+    const parted = (S, l) => { const stay = [], go = []; for (const q of S.L){ const a = cut(q.P, l, 1), b = cut(q.P, l, -1); if (a) stay.push({ P: a, up: q.up }); if (b) go.push({ P: b, up: q.up }); } return { stay, go }; };
+    // a fold: the stack of spot `a` brought to that of `b`, or, while a hand has it on the way, to the place `to`; every layer on its side goes over, the topmost landing lowest. The sheet it leaves, the line, and `met`, the stacks of it that were two
+    function crease(S, m){
+      const a = m && S.at[m.a], b = m && (m.to || S.at[m.b]); if (!a || !b || (m.to ? near(a, b) : S.st[m.a] === S.st[m.b])) return null; const l = lineOf(a, b), at = S.at.map(p => over(p, l)), st = at.map((p, i) => at.findIndex((q, j) => j <= i && near(p, q))), { stay, go } = parted(S, l);
+      return { at, st, L: [...stay, ...go.reverse().map(q => ({ P: flip(q.P, l), up: !q.up }))], line: l, met: [...new Set(st)].filter(k => new Set(S.st.filter((_, i) => st[i] === k)).size > 1) };
+    }
+    const stacks = S => [...new Set(S.st)], done = S => S.st.every(k => k === 0);
+    /* A BOARD: made backwards from one stack, unfolded `f` times by its number, each spot leaving its double on the other side, or only one of the two; kept if there are `n` spots, none too near another; if no fold there is, first or second, leaves
+       two stacks that all but touch, nor any on a way of the fewest; if it takes all `f` folds; and past level 1 if it takes a trial hand more, each of the `hands` times it tries: `of` is [f, n, hands]. */
+    const LV = [{ of: [[2, 4, 0], [3, 5, 0]], gap: 0.16, one: 0.05, two: 0.01, way: 0.1 }, { of: [[3, 5, 4]], gap: 0.14, one: 0.045, two: 0.01, way: 0.1 }, { of: [[3, 6, 5], [4, 6, 10]], gap: 0.13, one: 0.04, two: 0.01, way: 0.09 }, { of: [[4, 7, 8], [4, 8, 8]], gap: 0.12, one: 0.03, two: 0.007, way: 0.08 }, { of: [[5, 7, 8], [5, 8, 8]], gap: 0.115, one: 0.025, two: 0.005, way: 0.06 }], TRIES = 60000, WIDE = 0.68, EDGE = 0.06;
+    function unfolded(G, f, n){
+      let S = [[0, 0]]; for (let d = 0; d < f; d++){ let N = null; for (let t = 0; t < 20 && !N; t++){ const a = G() * Math.PI * 2, u = Math.cos(a), v = Math.sin(a), lo = Math.min(...S.map(p => p[0] * u + p[1] * v)), l = [u, v, lo - 0.05 - G() * 0.3], o = []; for (const p of S){ const e = 2 * (p[0] * u + p[1] * v - l[2]), q = [p[0] - e * u, p[1] - e * v], r = G(); if (r < 0.75) o.push(p); if (r < 0.5 || r >= 0.75) o.push(q); } if (o.length > S.length) N = o; } if (!N || N.length > n) return null; S = N; }
+      if (S.length !== n) return null; const x = S.map(p => p[0]), y = S.map(p => p[1]), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), k = WIDE / Math.max(x1 - x0, y1 - y0); return S.map(p => [(p[0] - (x0 + x1) / 2) * k, (p[1] - (y0 + y1) / 2) * k]);
+    }
+    const waysClear = (S, d, m) => gap(S) >= m && (!d || folds(S).every(x => !can(x.N, d - 1) || waysClear(x.N, d - 1, m)));
+    function board(idx, lv){
+      const V = LV[lv - 1], G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x43e5), [f, n, hands] = V.of[Math.floor(G() * V.of.length)]; let S = null, spare = null, tried = 0;
+      while (++tried <= TRIES || !spare){ const Q = unfolded(G, f, n); if (!Q || gap(Q) < V.gap) continue; if (!spare) spare = Q; if (hands){ let easy = false; for (let i = 0; i < hands && !easy; i++) easy = hand(Q, G) <= f; if (easy) continue; } const M = folds(Q); if (M.some(x => gap(x.N) < V.one) || M.some(x => folds(x.N).some(y => gap(y.N) < V.two)) || need(Q, f) !== f || !waysClear(Q, f, V.way)) continue; S = Q; break; }
+      const easy = !S, spots = S || spare, par = need(spots, f), x = spots.map(p => Math.abs(p[0])), y = spots.map(p => Math.abs(p[1])), X = { idx, lv, spots, w: Math.max(0.5, 2 * Math.max(...x) + 2 * EDGE), h: Math.max(0.5, 2 * Math.max(...y) + 2 * EDGE), par, way: [], easy, tried };
+      // (its answer, the smaller side going over each time)
+      let T = start(X); for (let d = par; d; d--){ const K = stacks(T), m = folds(K.map(k => T.at[k])).find(m => can(m.N, d - 1)), a = K[m.i], b = K[m.j], part = parted(T, lineOf(T.at[a], T.at[b])), size = L => L.reduce((s, q) => s + areaOf(q.P), 0), w = size(part.go) > size(part.stay) + 1e-9 ? { a: b, b: a } : { a, b }; X.way.push(w); T = crease(T, w); } return X;
+    }
+    return { LV, WIDE, EDGE, near, lineOf, over, fold, folds, can, need, gap, hand, start, areaOf, parted, crease, stacks, done, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, GRAB = 0.072, REACH = 0.085, STAY = 0.022, LEAST = 0.45, BARE = 0.74, SPOT = 0.024, TURN = 0.62, SHADES = 12, FALL = 0.22;
+
+  /* ─── A SHEET UNDER WAY ─── the same for the one you play and the ones that play themselves: `S` the sheet as it lies (CORE's `start`, `crease`); `held` the fold a hand is on, or null: { a, b }, spot `a` brought to `b`, as in a board's `way`; `b` is -1
+     while it is on the way, and `to` where it has got to; `next` the sheet as that would leave it. `t0` when the last fold began, while the paper is still going over, and `turn` what goes over what: the sheet before, the line, and if it is a fold taken `back`. `view`
+     is where the sheet is shown and how large: a place `p` of it at `p * s + o` ([ox, oy, s]); a folded one is smaller, and is brought nearer. `aim` is where that is going, `base` where it was when a hand took hold. `pin` how far the pin is in, once it is done. */
+  const boxOf = S => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const q of S.L) for (let i = 0; i < q.P.length; i += 2){ x0 = Math.min(x0, q.P[i]); x1 = Math.max(x1, q.P[i]); y0 = Math.min(y0, q.P[i + 1]); y1 = Math.max(y1, q.P[i + 1]); } return [x0, x1, y0, y1]; };
+  const viewOf = S => { const [x0, x1, y0, y1] = boxOf(S), s = clamp(0.80 / Math.max(x1 - x0, y1 - y0), 1, 1.8); return [0.5 - (x0 + x1) / 2 * s, 0.5 - (y0 + y1) / 2 * s, s]; };
+  const clock = () => performance.now() / 1000, worldOf = (X, was) => { const S = C.start(X); return { X, S, made: 0, held: null, next: null, grip: null, took: null, base: null, t0: null, turn: null, view: was ? was.view : viewOf(S), aim: viewOf(S), pin: 0, met: null, moved: true, at: was ? was.at : 0, live: false }; };
+  const rest = w => { if (w.t0 != null){ w.t0 = w.turn = null; w.moved = true; } };
+  function run(w, now, live){ if (w.live !== live){ w.live = live; w.moved = true; } if (w.t0 == null) return; w.moved = true; if (now - w.t0 >= TURN) w.t0 = w.turn = null; }
+  function foldIt(w, m, now){ const N = m.b >= 0 && C.crease(w.S, m); if (!N) return false; w.turn = { S: w.S, line: N.line, back: false, ...C.parted(w.S, N.line) }; w.S = N; w.made++; w.t0 = now; w.met = { of: N.met, at: now + TURN }; w.aim = viewOf(N); w.held = w.next = null; w.moved = true; return true; }
+  const keep = w => ({ S: w.S }), back = (w, was) => { const N = w.S; w.S = was.S; w.turn = { S: was.S, line: N.line, back: true, ...C.parted(was.S, N.line) }; w.t0 = clock(); w.met = null; w.aim = viewOf(w.S); }, left = w => C.stacks(w.S).length;
+  // the sheet brought to where it is to be shown; the pin let fall when all is one stack
+  function chase(w, now){
+    const dt = clamp(now - w.at, 0, 0.2), k = 1 - Math.exp(-dt / 0.2), v = w.view, a = w.aim, in1 = w.t0 == null && w.made && C.done(w.S) ? 1 : 0; let go = false; w.at = now; if (in1 !== w.pin){ w.pin = in1 ? Math.min(1, w.pin + dt / FALL) : 0; go = true; } if (w.met && now < w.met.at + 0.5) go = true; else w.met = null;
+    if (v !== a){ const n = v.map((x, i) => x + (a[i] - x) * k); w.view = Math.abs(n[0] - a[0]) + Math.abs(n[1] - a[1]) < 0.0008 && Math.abs(n[2] - a[2]) < 0.002 ? a : n; go = true; } return go;
+  }
+  // paper going over, and pressed flat; a bell for every two stacks that have become one, all of them once it is the last
+  function heard(w){ K.puff(0.4, 0.10, 2400); const n = w.S.met.length; setTimeout(() => K.puff(0.09, 0.2, 5200), TURN * 1000); for (let i = 0; i < n; i++){ const f = 880 * [1, 1.25, 1.5, 2][i % 4]; K.tone(f, f, 0.45, 'triangle', 0.06, TURN + i * 0.09); } if (C.done(w.S)) K.tone(190, 90, 0.09, 'square', 0.06, TURN + FALL); }
+
+  /* ─── THE FOLD UNDER A FINGER ─── the first press takes the stack it is on, or by, and none anywhere else; then the stack the finger has come to, if it is nearer to that than to the one it took; else the fold is on its way only, and letting go there
+     folds nothing. It is on another only when the finger itself has moved, for the picture may draw back under it (`fitted`). */
+  const seen = (w, p) => [p[0] * w.view[2] + w.view[0], p[1] * w.view[2] + w.view[1]], under = (w, q) => [(q[0] - w.view[0]) / w.view[2], (q[1] - w.view[1]) / w.view[2]];
+  function find(w, q, first){
+    const far = k => { const p = seen(w, w.S.at[k]); return Math.hypot(p[0] - q[0], p[1] - q[1]); }, K = C.stacks(w.S);
+    if (first){ if (C.done(w.S)) return null; let a = -1, m = GRAB; for (const k of K){ const d = far(k); if (d < m){ m = d; a = k; } } if (a < 0) return null; w.grip = q; return { a, b: -1 }; }
+    const h = w.held; if (!h) return null; const { a } = h; if (h.b >= 0 && w.took && Math.hypot(q[0] - w.took[0], q[1] - w.took[1]) < STAY) return h; if (Math.hypot(q[0] - w.grip[0], q[1] - w.grip[1]) < STAY) return { a, b: -1 }; let b = -1, m = Math.min(REACH, far(a)); for (const k of K) if (k !== a){ const d = far(k); if (d < m){ m = d; b = k; } }
+    if (b !== h.b) w.took = q; return b >= 0 ? { a, b } : { a, b: -1, to: far(a) > STAY ? under(w, q) : null };
+  }
+  const begun = m => m.b < 0;
+  // the view in which every spot of the sheet as it would be is on the board, and as much of the paper as can be, the place `p` under the finger staying where it is seen: smaller, if it must be, but not under `LEAST` of what it was, nor `BARE` for bare paper
+  function fitted(w, N, p){
+    const at = seen(w, p), s0 = w.base[2], room = (L, e) => { let k = 1; for (const q of L) for (const i of [0, 1]){ const d = (q[i] - p[i]) * s0; if (d > 1e-9) k = Math.min(k, (1 - e - at[i]) / d); else if (d < -1e-9) k = Math.min(k, (e - at[i]) / d); } return k; }, [x0, x1, y0, y1] = boxOf(N);
+    const k = Math.min(Math.max(LEAST, room(N.at, 0.04)), Math.max(BARE, room([[x0, y0], [x1, y1]], 0.01))), s = s0 * k; return k < 1 || w.view !== w.base ? [at[0] - p[0] * s, at[1] - p[1] * s, s] : w.base;
+  }
+  function hold(w, m, blind){ const h = w.held; if (h === m || h && m && h.a === m.a && h.b === m.b && !h.to === !m.to && (!m.to || h.to[0] === m.to[0] && h.to[1] === m.to[1])) return false; if (!h) w.base = w.view; w.held = m; w.next = m && !blind && (m.b >= 0 || m.to) ? C.crease(w.S, m) : null; w.aim = !m ? viewOf(w.S) : w.next && m.b >= 0 ? fitted(w, w.next, w.S.at[m.b]) : w.base; if (!m) w.took = null; return true; }
+
+  /* ─── THE SHEET AS A PICTURE ─── */
+  const FACES = ['#c9473d', '#3f63b3', '#8a4d9e', '#dd6f8b', '#4b93c4', '#d2703a'], BACK = '#f7f0e0', faceOf = X => FACES[(Math.imul(X.idx, 2654435761) >>> 8) % FACES.length];
+  const signed = P => { let a = 0; for (let i = 0, n = P.length, j = n - 2; i < n; j = i, i += 2) a += P[j] * P[i + 1] - P[i] * P[j + 1]; return a; };
+  function ground(ctx, n){ ctx.fillStyle = '#23564d'; ctx.fillRect(0, 0, n, n); for (let i = 1; i < 20; i++){ ctx.fillStyle = i % 5 ? 'rgba(210,240,225,.07)' : 'rgba(210,240,225,.17)'; const w = Math.max(1, n * (i % 5 ? 0.0018 : 0.003)); ctx.fillRect(n * i / 20 - w / 2, 0, w, n); ctx.fillRect(0, n * i / 20 - w / 2, n, w); } }
+  const flat = w => { const [x, y, s] = w.view; return p => [p[0] * s + x, p[1] * s + y]; };
+  function trace(ctx, P, n, f, alike){ const z = P.length, turn = alike && signed(P) < 0; for (let k = 0; k < z; k += 2){ const i = turn ? z - 2 - k : k, p = f([P[i], P[i + 1]]); if (k) ctx.lineTo(p[0] * n, p[1] * n); else ctx.moveTo(p[0] * n, p[1] * n); } ctx.closePath(); }
+  const all = (ctx, L, n, f) => { ctx.beginPath(); for (const q of L) trace(ctx, q.P, n, f, true); };   // (every layer as one shape)
+  // layers from the lowest up: thin paper, so that the edge of one below shows through the ones above. (A sheet folded one spot at a time is some sixty layers thick at the end: only the topmost `SHADES` have a shadow, which costs the most of it)
+  function layers(ctx, L, n, f, face, few, shade = 0){
+    if (!L.length) return; ctx.lineJoin = 'round'; let i = L.length; for (const q of L){ ctx.beginPath(); trace(ctx, q.P, n, f); ctx.save(); if (!few && --i < SHADES){ ctx.shadowColor = 'rgba(20,16,10,.42)'; ctx.shadowBlur = n * 0.009; ctx.shadowOffsetY = n * 0.0035; } ctx.fillStyle = q.up ? face : BACK; ctx.fill(); ctx.restore(); ctx.strokeStyle = q.up ? 'rgba(255,255,255,.35)' : 'rgba(120,100,70,.45)'; ctx.lineWidth = Math.max(0.6, n * 0.0022); ctx.stroke(); }
+    if (!few && L.length > 1){ ctx.strokeStyle = 'rgba(40,24,16,.13)'; ctx.lineWidth = n * 0.003; ctx.beginPath(); for (const q of L) trace(ctx, q.P, n, f); ctx.stroke(); } if (shade > 0.01){ all(ctx, L, n, f); ctx.fillStyle = `rgba(20,14,8,${(shade * 0.3).toFixed(3)})`; ctx.fill(); }
+  }
+  // a stack: a gold spot, and about it as many short arcs as there are spots in it, if there are more than one. Two that lie closer than they are wide are drawn small enough to be seen for two
+  function stackAt(ctx, n, p, count, r, few, dim){
+    const x = p[0] * n, y = p[1] * n, R = r * n; ctx.save(); if (dim) ctx.globalAlpha = dim; ctx.beginPath(); ctx.arc(x, y, R * (few ? 1.25 : 1.16), 0, 6.2832); ctx.fillStyle = 'rgba(84,48,6,.92)'; ctx.fill(); ctx.beginPath(); ctx.arc(x, y, R, 0, 6.2832); if (few) ctx.fillStyle = '#ffc632'; else { const g = ctx.createRadialGradient(x - R * 0.35, y - R * 0.4, R * 0.1, x, y, R); g.addColorStop(0, '#fff3b8'); g.addColorStop(0.45, '#ffcf3f'); g.addColorStop(1, '#e09a12'); ctx.fillStyle = g; } ctx.fill();
+    if (!few && count > 1){ const gap = 0.34, q = 6.2832 / count; for (const [c, w] of [['rgba(84,48,6,.92)', 0.62], ['#ffcf3f', 0.32]]){ ctx.strokeStyle = c; ctx.lineWidth = R * w; for (let i = 0; i < count; i++){ ctx.beginPath(); ctx.arc(x, y, R * 1.66, i * q - 1.5708 + gap / 2, (i + 1) * q - 1.5708 - gap / 2); ctx.stroke(); } } } ctx.restore();
+  }
+  function stacksOf(S){ const M = new Map(); S.st.forEach((k, i) => { const o = M.get(k); if (o) o.n++; else M.set(k, { k, n: 1, p: S.at[i], r: SPOT }); }); const L = [...M.values()]; for (let i = 1; i < L.length; i++) for (let j = 0; j < i; j++){ const d = Math.hypot(L[i].p[0] - L[j].p[0], L[i].p[1] - L[j].p[1]), r = Math.max(0.007, d * 0.42); if (r < L[i].r) L[i].r = r; if (r < L[j].r) L[j].r = r; } return L; }
+  // a place on the part that goes over, `turn` of the way round: nearer the eye as it stands up, so larger, and higher on the board
+  const lifted = (f, l, c, s) => p => { const d = l[0] * p[0] + l[1] * p[1] - l[2], h = -d * s, q = f([p[0] - l[0] * d * (1 - c), p[1] - l[1] * d * (1 - c)]); return [0.5 + (q[0] - 0.5) * (1 + 0.34 * h), 0.5 + (q[1] - 0.5) * (1 + 0.34 * h) - 0.3 * h]; };
+  function paint(ctx, n, few, w, now){
+    const { X } = w, f = flat(w), face = faceOf(X), s = w.view[2], put = (o, g, dim) => stackAt(ctx, n, g(o.p), o.n, (few ? 0.034 : o.r) * s, few, dim); ctx.lineCap = ctx.lineJoin = 'round';
+    if (w.turn){   // the paper going over, or back
+      const T = w.turn, k = clamp((now - w.t0) / TURN, 0, 1), e = k * k * (3 - 2 * k), a = Math.PI * (T.back ? 1 - e : e), c = Math.cos(a), z = Math.sin(a), l = T.line, g = lifted(f, l, c, z), on = c > 0, L = on ? T.go : [...T.go].reverse().map(q => ({ P: q.P, up: !q.up })), S = stacksOf(T.S), away = o => l[0] * o.p[0] + l[1] * o.p[1] - l[2] < -1e-9;
+      layers(ctx, T.stay, n, f, face, few); for (const o of S) if (!away(o)) put(o, f); ctx.save(); ctx.shadowColor = 'rgba(8,12,10,.5)'; ctx.shadowBlur = n * (0.01 + 0.05 * z); ctx.shadowOffsetY = n * (0.004 + 0.05 * z); all(ctx, L, n, g); ctx.fillStyle = L.length && L[0].up ? face : BACK; ctx.fill(); ctx.restore(); layers(ctx, L, n, g, face, few, z * (on ? 0.9 : 0.5)); for (const o of S) if (away(o)) put(o, g); return;
+    }
+    layers(ctx, w.S.L, n, f, face, few); const S = stacksOf(w.S), h = w.held, N = w.next, sure = h && h.b >= 0;
+    if (!h){ for (const o of S) put(o, f); if (w.met && now >= w.met.at){ const k = (now - w.met.at) / 0.5; for (const o of S) if (w.met.of.includes(o.k)){ const p = f(o.p); ctx.strokeStyle = `rgba(255,236,150,${(1 - k).toFixed(2)})`; ctx.lineWidth = n * 0.012 * (1 - k) + 0.5; ctx.beginPath(); ctx.arc(p[0] * n, p[1] * n, n * (0.04 + 0.05 * k) * s, 0, 6.2832); ctx.stroke(); } } if (few && w.pin){ const p = f(S[0].p); ctx.fillStyle = '#d8352a'; ctx.beginPath(); ctx.arc(p[0] * n, p[1] * n, n * 0.03 * s, 0, 6.2832); ctx.fill(); } return; }
+    if (few){ for (const o of S) put(o, f); const a = f(w.S.at[h.a]), b = sure ? f(w.S.at[h.b]) : a; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a[0] * n, a[1] * n); ctx.lineTo(b[0] * n, b[1] * n); ctx.stroke(); return; }
+    // what would come of it: the part that goes, darkened; where it would lie; the line; and every spot in its new place, those that meet another in a ring of light
+    if (N){
+      const l = N.line, { go } = C.parted(w.S, l), o = sure ? 1 : 0.45, over = N.L.slice(N.L.length - go.length); all(ctx, go, n, f); ctx.fillStyle = `rgba(16,34,30,${0.42 * o})`; ctx.fill(); ctx.save(); ctx.shadowColor = `rgba(10,14,12,${0.5 * o})`; ctx.shadowBlur = n * 0.02; ctx.shadowOffsetY = n * 0.01; all(ctx, over, n, f); ctx.fillStyle = `rgba(255,252,240,${0.62 * o})`; ctx.fill(); ctx.restore(); ctx.strokeStyle = `rgba(70,50,30,${0.5 * o})`; ctx.lineWidth = n * 0.003; ctx.stroke();
+      let t0 = 9, t1 = -9; for (const q of w.S.L) for (let i = 0, P = q.P, z = P.length; i < z; i += 2){ const a = l[0] * P[i] + l[1] * P[i + 1] - l[2], b = l[0] * P[(i + 2) % z] + l[1] * P[(i + 3) % z] - l[2]; if (a * b > 0 || a === b) continue; const k = a / (a - b), x = P[i] + (P[(i + 2) % z] - P[i]) * k, y = P[i + 1] + (P[(i + 3) % z] - P[i + 1]) * k, t = -l[1] * x + l[0] * y; t0 = Math.min(t0, t); t1 = Math.max(t1, t); }
+      if (t1 > t0){ const end = t => { const p = f([l[0] * l[2] - l[1] * t, l[1] * l[2] + l[0] * t]); return [p[0] * n, p[1] * n]; }; ctx.beginPath(); ctx.moveTo(...end(t0 - 0.03)); ctx.lineTo(...end(t1 + 0.03)); ctx.strokeStyle = `rgba(255,255,255,${0.9 * o})`; ctx.lineWidth = n * 0.012; ctx.stroke(); ctx.strokeStyle = `rgba(178,40,24,${o})`; ctx.lineWidth = n * 0.0056; ctx.setLineDash([n * 0.02, n * 0.014]); ctx.stroke(); ctx.setLineDash([]); }
+      const gone = q => l[0] * q.p[0] + l[1] * q.p[1] - l[2] < -1e-9; for (const q of S) put(q, f, gone(q) ? 0.42 : 1); for (const q of stacksOf(N)){ const met = sure && N.met.includes(q.k), moved = S.every(z => !C.near(z.p, q.p)); if (met){ const p = f(q.p); ctx.save(); ctx.shadowColor = 'rgba(255,240,160,1)'; ctx.shadowBlur = n * 0.03; ctx.strokeStyle = '#fff'; ctx.lineWidth = n * 0.009; ctx.beginPath(); ctx.arc(p[0] * n, p[1] * n, n * 0.052 * s, 0, 6.2832); ctx.stroke(); ctx.restore(); } if (met || moved) put(q, f, sure ? 1 : 0.6); }
+    } else for (const o of S) put(o, f);
+    const a = f(w.S.at[h.a]); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = n * 0.006; ctx.beginPath(); ctx.arc(a[0] * n, a[1] * n, n * 0.036 * s, 0, 6.2832); ctx.stroke();
+  }
+  // (a sheet like any other, folded once, for the boards too small to be made out)
+  let ANY = null; const still = (ctx, n) => { if (!ANY){ const X = C.board(5, 2), S = C.crease(C.start(X), X.way[0]); ANY = { X, S, view: viewOf(S), held: null, next: null, turn: null, met: null, pin: 0 }; } paint(ctx, n, true, ANY, 0); };
+
+  /* ─── THE PIECES ─── the pin, once every spot is in one stack; all else is in the picture. */
+  const specks = (X, w, small) => { if (small || !w || !w.pin) return []; const p = seen(w, w.S.at[0]); return [{ kind: 'crPin', u: p[0], v: p[1], scale: 0.085, yaw: 0.5, color: 0xffffff, lift: 0.3 * (1 - w.pin) * (1 - w.pin) }]; };
+  const { at, joined } = PEEK_KIT, K = PEEK_KIT({
+    id: 'crease', name: 'Crease', pre: 'cr', CORE, C, MOVE_T: 2.1, count: ['fold', 'folds'], far: { light: 0x2b6358, dark: 0x1f4e45 },
+    levels: 'Every board is its own sheet, harder the farther it is from the corner: more spots to bring together, and fewer that lie alike. Easy, Normal and Hard move every board a level up.', sounds: 'Paper going over, spots meeting, the pin.',
+    worldOf, rest, run, chase, find, begun, hold, make: foldIt, keep, back, heard, over: w => C.done(w.S) ? 'done' : '', ground, paint, still, specks,
+    geos: { crPin: T => joined(T, [[at(new T.CylinderGeometry(0.035, 0.02, 0.5, 8), 0, 0.25, 0), 0xc9d2da], [at(new T.CylinderGeometry(0.2, 0.26, 0.1, 18), 0, 0.42, 0), 0xb3271d], [at(new T.CylinderGeometry(0.15, 0.13, 0.26, 18), 0, 0.6, 0), 0xd8352a], [at(new T.CylinderGeometry(0.24, 0.2, 0.09, 18), 0, 0.76, 0), 0xe8483b]]) },
+    ask: 'drag one gold spot onto another to see how the sheet would fold, let go to fold it', spoilt: '', say: X => X.spots.length + ' gold spots to bring together in one stack', tell: w => { const n = left(w); return n + (n === 1 ? ' stack' : ' stacks left'); },
+    icon(ctx, sz){
+      ctx.fillStyle = '#23564d'; ctx.fillRect(0, 0, sz, sz); const P = L => { ctx.beginPath(); L.forEach(([x, y], i) => i ? ctx.lineTo(x * sz, y * sz) : ctx.moveTo(x * sz, y * sz)); ctx.closePath(); }; P([[0.14, 0.14], [0.52, 0.14], [0.86, 0.48], [0.86, 0.86], [0.14, 0.86]]); ctx.fillStyle = '#c9473d'; ctx.fill(); P([[0.52, 0.14], [0.52, 0.48], [0.86, 0.48]]); ctx.fillStyle = BACK; ctx.fill(); ctx.strokeStyle = 'rgba(60,30,20,.45)'; ctx.lineWidth = sz * 0.02; ctx.stroke();
+      for (const [x, y] of [[0.32, 0.34], [0.34, 0.66], [0.66, 0.66]]){ ctx.beginPath(); ctx.arc(x * sz, y * sz, sz * 0.085, 0, 6.2832); ctx.fillStyle = '#6b3d06'; ctx.fill(); ctx.beginPath(); ctx.arc(x * sz, y * sz, sz * 0.066, 0, 6.2832); ctx.fillStyle = '#ffcf3f'; ctx.fill(); }
+    },
+    debug: { LV, rng: BOARD_KIT.rng, left, viewOf, boxOf, seen, under, GRAB, REACH, STAY, TURN },
   });
   return K.app;
 })();
@@ -74301,7 +74448,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -74310,7 +74457,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
