@@ -1,6 +1,6 @@
 # Table and ball games
 
-Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, dark table, Encore, the tilt table, marble run, Bell pond, Rill, Burning glass, the tanks, trick shots, and the three taken out.
+Pinball, Pong, air hockey, squash, bowling, bumper pool, flock pool, Opposites, dark table, Encore, Twang, the tilt table, marble run, Bell pond, Rill, Burning glass, the tanks, trick shots, and the three taken out.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -3285,3 +3285,29 @@ was measured and what to mind.
   is not made and shows its lamp and flat mirror.
 - **Checked** (part 7, "burningglass"): what the check's own comment lists; with the mirror's law a hundredth out, the ice left out of the winning, a finished round lost to a double click, the notches back not shortened, or the
   full page's cover as it was, it fails. By probes with real touches at a phone's size, upright and on its side in full page: whole rounds to three stars. Not played on a phone; its sounds not listened to.
+
+### Twang: a rubber band on the pool table (Dec 25)
+
+"Cool. This rubberband idea would be great with the pool engine", then "Build Twang", put forward as a pool table with pegs and a band round them, no cue and no white: pull a stretch of the band back over a ball and let go,
+move the band by one peg between pulls, five pulls to sink as many balls as you can, a slow pull with the balls' ways shown ahead. `MATCH.twang`, id `twang`, the block before domino chains'. The game's own comment, over it,
+says how it goes; this is what was measured and what to mind.
+- **Is it a game?** was tried before it was built, with a careful hand (`twHand`: 60 pulls looked at before each it plays, each only as far ahead as you see). It sinks 4.4, 4.1, 4.0, 3.5 and 3.5 balls with five pulls at levels 1 to 5,
+  the first pull about 1.4 of them at level 1 and the last 0.6. With the band never moved it sank 0.3 fewer at level 1 and 0.7 at level 3. A good pull 0.1 off (a ninth of a ball's width) still sinks its ball 69 to 91 times in 100, by level.
+  How a person does has not been measured.
+- **The par is the board's own**: what that hand sank on it, 3 to 7. A table is used if the hand reaches 4, 4, 4, 3 or 3 by level (67 to 87 tables in 100 do), else the best of four. Such a game takes a worker 0.3 to 1.1 s
+  by level. The hand's game goes with the board, and a board no one plays shows it (`twIdle`).
+- **The band is a line to the engine**, down its middle, so a ball at rest against it stands a little into the band as drawn. At rest it is five to ten more pieces of cushion; pulled, `simTw` moves two pieces itself, for the engine
+  has no cushion that moves. Its own loop, for `simulate` stops where nothing moves, as nothing does before the band comes home. `CUSH_ALL`, `CUSH_BOX` and `TRAP` are put back after every flight, whatever happens in it.
+- **The band slips over a ball it would crush** (`pinned`, `under`, `free`). As first built, 1 flight in 57 drove a ball clean through another stretch and 1 in 400 left one lying across the band, squeezed where two stretches meet at a
+  peg. Now a peg or a stretch in front of a ball stops the band taking it (none driven through in 8,880 flights aimed at a ball), and one the band lies across as it comes home comes out behind it (in 20,366, four ended with a ball up to
+  0.05 into the line, none deeper). Mind the margin: a ball just flung is a step of its own inside the line as the band comes home, and with that taken for crushed the hand sank up to a fifth more, through the band.
+- **The finger** goes twice as far as the band (`TW_GAIN`). With a real finger at a phone's size, upright and on its side in full page, the hand's games played over again sank as many as it had: 4 of 4 and 6 of 6.
+- **The view**: a game with no white (`rt`) is seen from the table's head, half a turn from the field's own heading. Twang has no end that is yours and keeps the field's (`wholeTable`), or a double click would turn the board back instead of
+  filling the page.
+- **Shared**: a board made ahead on a worker is `aheadOf(name, make)` now, one queue in place of the two that domino chains (`chnSoon`, `chnNext`) and pool golf (`pgSoon`, `pgNext`) each carried word for word; the notes on those
+  tell the queue's reasons. `idle` and `dress` in a `MATCH` entry are Twang's: a view of its own for a board no one plays, and what is drawn on yours beside the balls.
+- **A field fault it showed**: Escape from a board filling the page went on out to the whole field (`docs/field.md`, the last note).
+- **Cost.** 144 boards no one plays, asked for 60 times a second, took 212 ms a second, 3.5 a frame; the one you play under 0.1 a frame, a pull's way ahead 0.7 more when the finger moves (the slowest 11).
+- **Checked** (part 5, "twang"): what the check's own comment lists; with a crushed ball left where it lay, a ball driven through a stretch, the engine's cushions not put back, two pegs moved in a pull, the finger's pace doubled, a pull at nothing counted, a finished board
+  lost to a double click, Escape as it was, or boards no one plays left bare, it fails. Not played on a phone; its sound (`SOUND.twang`) not listened to.
+- Part 5 run whole failed once, on pool golf's minimap: the drag had turned the board 14.6° past 360 and the check read −345.4. It takes the short way round now.

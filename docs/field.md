@@ -1003,3 +1003,8 @@ run by themselves.
 - **`BOARD_KIT.slots(names, many, make, { fine, still })`** (the same day, for Rubber band): the meshes and pictures lent to the boards on the screen, which Bell pond, Rill and Burning glass each carried word for word. All four use
   the one copy. It showed a fault in them: a board 200 px across or more took only a large picture, and with more of those in view than there were (16, or 24 for Bell pond) the rest held still: a dark floor, a calm
   pond, a hill as it began. Now such a board wears a small one, the one being played always has a large one, and there are 28.
+
+### Full page: Escape goes back to the board, not out to the field (Dec 25)
+
+Found while building Twang, in every game. Escape shuts the full page (`focusClose`), and the same press went on to the field's own Escape, which flies out till the whole field is in view: the board you had filled the page with was left a speck.
+The field's now leaves alone an Escape that something else has answered (`defaultPrevented`). The × and the browser's Back never did it. **Checked** in part 5 (Twang): the view as near after Escape as before the page was filled; on the page before this it fails.
