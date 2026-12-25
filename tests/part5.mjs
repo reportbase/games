@@ -2005,6 +2005,56 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     console.log(`${ok ? 'ok  ' : 'FAIL'} dark table: of ${dk && dk.racks} balls at levels 2 to 5 none is drawn at the start, on the table or its minimap; the shot seen ahead goes straight through a ball in the dark and nothing marks it; one by the white is seen, and one it has passed fades away; a real Space lit ${most - 1} at once, the replay as dark; at the end all ${d3.on} are lit`);
   }
 
+  /* A FINGER'S DRAG OF A BALL (Dec 25): the press and its first two moves sent together, the rest one by one. The browser answers a touch as a frame begins and keeps a finger's
+     first few pixels to itself, so with each touch sent on the answer to the last the page heard of no move for two or three frames; at a third of a second a frame that is
+     longer than a hold takes (0.6 s), and the field, rightly, turned the view instead: the white did not move on 1 drag of 8, and on 3 of 4 with the frames slowed further. So: 25 of 25. */
+  const dragOff = async at => { const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await Promise.all([send('touchStart', at(0)), send('touchMove', at(0.2)), send('touchMove', at(0.4))]); for (const f of [0.6, 0.8, 1]) await send('touchMove', at(f)); await send('touchEnd', []); };
+  // ENCORE (Dec 25: "build Encore": "After each one, the balls go back to where they started. When you shoot again, all your earlier shots fire at the same moment as
+  // the new one … and only that last run counts … moving the white before each shot gives each one its own starting place."). An earlier shot flies as it did when it
+  // was played, until something new touches it; the shot seen ahead is the run itself, cut short by the level; the cue pressed untouched five times makes par on few
+  // boards; a board no one plays has its five shots picked on a worker. Then a game with the real Space and a real finger: after each run every ball is back to the bit,
+  // the white just struck stands where it was struck from, one more fires each time, a press while the balls go back shoots nothing, and only the fifth run is scored.
+  {
+    current = 'encore';
+    await page.evaluate(() => window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'encore')));
+    await drawn(page, 1500); await page.evaluate(() => window.__settle && window.__settle());
+    const en = await page.evaluate(async () => {
+      const A = window.getFieldApp(), D = A._debug, out = { app: A.name === 'Encore' }, by = (lv, n) => { const o = []; for (let i = 0; o.length < n; i++) if (D.levelAt(i) === lv) o.push(i); return o; }, L = D.LIVE, hit = (B, a, p, x = 0, y = 0) => { const s = D.strikeOf(a, x, y, p, 0.6, 0); return [s.u, s.speed, s.w, s.vy]; };
+      out.racks = [2, 3, 4, 5].every(lv => by(lv, 30).every(i => { const B = D.rackEnc(i); return B.length === 16 && JSON.stringify(B) === JSON.stringify(D.rackEnc(i)) && B.every((a, k) => Math.abs(a.z) < 5 - a.r && (a.cue ? a.x <= -D.LX / 4 : a.x > -2.1 && a.x < 10 - a.r) && B.every((b, j) => j >= k || Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r)); }));
+      // (one shot, struck off its middle, then the same again as an earlier one with the new white all but still in a corner, well out of its way)
+      let far = 0, same = 0; for (let i = 0; i < 12; i++){ const B = D.rackEnc(i), s1 = D.simEnc(B, ...hit(B, (i - 6) * 0.07, 24 + 2 * i, (i % 3 - 1) * 0.3, (i % 4 - 1.5) * 0.2)), C = [D.ballOf(0, -9.4, 4.4), ...B.slice(1), D.encOf(B[0], s1.struck, 1)], s2 = D.simEnc(C, Math.PI, 0.001, [0, 0, 0], 0);
+        if (s2.contacts.some(c => c.a === 0 || c.b === 0)) continue; same++; const K = Math.min(s1.frames.length, s2.frames.length); for (let k = 0; k < K; k += 5) for (let j = 0; j < 16; j++) for (const e of [0, 1]){ const a = s1.frames[k][2 * j + e], b = s2.frames[k][2 * (j || 16) + e]; far = Math.max(far, isNaN(a) !== isNaN(b) ? 9 : isNaN(a) ? 0 : Math.abs(a - b)); } }
+      out.again = same >= 8 && far < 1e-4 || [same, far];
+      out.ahead = [2, 3, 4, 5].every(lv => { const B = D.rackEnc(by(lv, 1)[0]), h = hit(B, D.encAim(B), 40), s = D.simEnc(B, ...h), p = D.encPrev(B, ...h), K = Math.round(D.ENC_AHEAD[lv - 1] * 60); return s.frames.length > K + 1 && p.part && p.frames.length === K + 1 && p.frames.every((f, k) => f.every((x, j) => Object.is(x, s.frames[k][j]))) && p.sunk.every(q => q.t <= D.ENC_AHEAD[lv - 1]); });
+      { let made = 0, n = 0; for (const lv of [2, 3, 4, 5]) for (const i of by(lv, 6)){ const g = { auto: true, idx: i, lv, balls: D.rackEnc(i), potted: 0, nine: { kind: 'enc', sank: 0 } }; while (!g.nine.over) D.encFinish(g, D.simEnc(g.balls, ...hit(g.balls, D.encAim(g.balls), 31))); n++; if (g.nine.sank >= D.crPar(g)) made++; } out.space = made <= n / 6 || made + ' of ' + n; }
+      const m = D.MATCH.enc, wake = () => {}, i4 = by(4, 9)[8]; let t = performance.now(), W = D.crowdView(i4, m, t, wake); out.stands = W.B.length === 16;
+      for (let k = 0; k < 800 && !W.trail; k++){ await new Promise(q => setTimeout(q, 25)); t += 30; W = D.crowdView(i4, m, t, wake); }
+      const G = D.CR_VIEW.get(m.pre + i4 + '@4'), F = G && G.s && G.s.frames; out.idle = !!F && G.B.filter(b => b.enc).length === 4 && G.B.filter(b => b.enc || b.cue).every(b => { const i = G.B.indexOf(b); return Math.hypot(F[3][2 * i] - b.x, F[3][2 * i + 1] - b.z) > 0.3; }) && D.encDown(G.s) > 0;
+      D.LIVE = L; A.onReset(L.c, L.r); const g = D.gameAt(L.c, L.r); D.setPower(g, D.POWER_0); out.title = /^Encore — level 2 · shot 1 of 5, only the fifth counts · par 5 · your break: drag the white/.test(D.titleOf(g)) || D.titleOf(g); return out;
+    });
+    const gE = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = D.gameAt(L.c, L.r), V = D.viewOf(L.c, L.r, 900), N = g.nine, W = window.FIELD_WORLD, T = W.target, Q = window.LAB || {}, bW = W.boardW(), w = g.balls[0];
+      const px = (x, z) => { const v = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(x)) * bW * (Q.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(z)) * bW * (Q.cellH || 1)).project(W.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+      return { shots: g.shots, anim: !!g.anim, back: !!N.back, sank: N.sank, over: N.over, stars: N.stars, ang: g.ang, w: [w.x, w.z], from: px(w.x, w.z), to: px(w.x - 1.2, w.z), balls: g.balls.filter(b => b.n > 0 && b.n < 100).map(b => [b.x, b.z, b.sunk]).join('|'), enc: g.balls.filter(b => b.enc).map(b => [b.n, b.x, b.z, ...b.enc].join()),
+        shown: V.pos.filter(Boolean).length, aims: !!V.cue, best: D.BEST[D.crKey(g)], par: D.crPar(g), title: D.titleOf(g), down: g.log && g.log.length ? D.encDown(D.simEnc(g.log[g.log.length - 1].balls, ...g.log[g.log.length - 1].shot)) : 0 }; });
+    const until = async f => { let q = await gE(); for (let k = 0; k < 120 && !f(q); k++){ await drawn(page, 150); q = await gE(); } return q; };
+    const E0 = await gE(), runs = [], bad = []; let q = E0, early = null, moved = 0;
+    for (let k = 1; k <= 5; k++){
+      if (k === 3){   // (the third white, moved by a real finger, the view come to rest behind it first)
+        await page.evaluate(() => window.__settle && window.__settle()); q = await gE();
+        const at = f => [{ x: q.from[0] + (q.to[0] - q.from[0]) * f, y: q.from[1] + (q.to[1] - q.from[1]) * f, id: 1 }];
+        await dragOff(at); await drawn(page, 300); const a = await gE(); moved = Math.hypot(a.w[0] - q.w[0], a.w[1] - q.w[1]); if (a.shots !== 2 || a.enc.join() !== q.enc.join() || a.balls !== q.balls) bad.push(['drag', a]); q = a; }
+      const was = q; await page.keyboard.press('Space'); q = await until(x => x.shots === k && !x.anim); const hold = q;
+      if (k === 1){ await page.evaluate(() => { const N = (D => D.gameAt(D.LIVE.c, D.LIVE.r))(window.getFieldApp()._debug).nine; if (N.back) N.back.t0 = performance.now() + 60000; }); early = await gE(); await page.keyboard.press('Space'); await drawn(page, 200); }   // (the balls going back held there, a press then shoots nothing and sets the table)
+      if (k < 5) q = await until(x => !x.back); runs.push([k, hold.down, q.sank]);
+      if (k < 5 && !(q.shots === k && !q.anim && q.balls === E0.balls && q.enc.length === k && q.enc.slice(0, -1).join() === was.enc.join() && q.enc[k - 1].startsWith([100 + k, ...was.w].join()) && q.w.join() !== was.w.join() && q.shown === 16 + k && q.aims && !q.over && q.sank === hold.down && q.best === E0.best)) bad.push([k, was, q]);
+    }
+    const ok = en && ['app', 'racks', 'again', 'ahead', 'space', 'stands', 'idle', 'title'].every(k => en[k] === true) && !bad.length && moved > 0.8 && early && early.back && early.shown === 16 && !early.aims
+      && q.over === 1 && !q.aims && q.sank === runs[4][1] && q.stars === (q.sank >= q.par ? 3 : q.sank * 4 >= q.par * 3 ? 2 : 1) && q.best >= q.stars && /on the fifth, tap to rack again/.test(q.title);
+    if (!ok) failures.push('[encore] ' + JSON.stringify({ en, bad, moved, early, runs, q }));
+    console.log(`${ok ? 'ok  ' : 'FAIL'} encore: an earlier shot flies again as it did; five real presses of Space sank ${runs.map(r => r[1]).join(', ')}, the balls back in their places after each of the first four and one more white firing each time (the third moved ${moved.toFixed(1)} by a real finger); the score is the fifth run's ${q.sank}; the shot seen ahead is the run's own start; the cue left alone makes par on few boards; a board no one plays fires five at once`);
+  }
+
   // THE POWER IS THE PLAYER'S (Dec 22: "The power bar resets when I move to a new board.  Only the player should be able to change it.   The default power
   // bar setting should be 50%."): half the bar the first time; a real press on the bar sets it for the board, the next board, another game and the next
   // visit; the computer strikes at its own power and the player's is back for the player's shot; a solution asked for lends its power for one shot.
@@ -2783,7 +2833,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     //  held at it if dragged past; after the first shot it no longer moves)
     current = 'break placement';
     // (Dec 24: "also on break all pool games should let the player move the cue ball.   some games already do this.": every game that has a break, by the app's own
-    //  hooks, and flock pool by a real finger; bumper pool, pool golf and domino chains have none, and bowling's slides along the string only)
+    //  hooks, and flock pool by a real finger; bumper pool, pool golf and domino chains have none, and bowling's slides along the string only; Encore's moves before every shot, and has its own check)
     const r = {};
     for (const id of ['nineball', 'eightball', 'onepocket', 'bankpool', 'straightpool', 'threecushion', 'crowdpool', 'stackpool', 'weakspot', 'burstpool', 'flockpool', 'opposites', 'darktable']){
       await page.evaluate(id => window.setFieldApp(window.FIELD_APPS.find(a => a.id === id)), id); await drawn(page, id === 'nineball' ? 2500 : 800);
@@ -2802,9 +2852,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       const px = (x, z) => { const v = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(x)) * bW * (L.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(z)) * bW * (L.cellH || 1)).project(W.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
       return { z: w.z, ang: g.ang, shots: g.shots, from: px(w.x, w.z), to: px(w.x, w.z + (w.z > 0 ? -2 : 2)) }; });
     const w0 = await wh(), pt = (a, k) => [{ x: a.from.x + (a.to.x - a.from.x) * k, y: a.from.y + (a.to.y - a.from.y) * k, id: 1 }];
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(w0, 0) });
-    for (let k = 1; k <= 5; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(w0, k / 5) });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await drawn(page, 400);
+    await dragOff(k => pt(w0, k)); await drawn(page, 400);
     const w1 = await wh(), finger = Math.abs(w1.z - w0.z) > 1 && w1.ang === w0.ang && w1.shots === 0;
     // (and each game's stars under a name of its own: burst pool's were under bumper pool's until this day, Dec 24)
     const names = await page.evaluate(() => { const L = Object.values(window.getFieldApp()._debug.MATCH).map(m => m.best); return L.length > 15 && new Set(L).size === L.length; });
