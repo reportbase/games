@@ -70670,6 +70670,349 @@ const BAND_APP = (() => {
   function dropped(H){ const w = H.g.W; w.grip = w.show = null; w.no = false; w.moved = true; look(w, clock()); }
   return app;
 })();
+/* ═══ SUDS (Dec 25: "suggest another new game we could create", and to the one put forward, "Build Suds") ══════════════════════════════════════════════
+   A dish packed with bubbles a board, a few with a speck of gold in them and some with soot. Pop a wall and its two bubbles become one; then the whole foam slides and settles, so bubbles that did not touch now touch and others part.
+   Get all the gold into one bubble, with no soot let in, in as few pops as you can.
+   - THE FOAM IS A REAL ONE (`CORE`): walls that pull alike, three to a corner, bent by the pressures of the air on their two sides, settling till nothing pulls; not a picture of one with rules of its own.
+   - PRESS A WALL AND SEE where it would all come to rest, faintly over what is there; let go and it pops; slide to another wall to see that one, or off the walls and let go, and nothing is done. No clock and no fine aiming: the nearest wall is
+     taken. ↶ in the tool bar takes a pop back, and its pop is not counted.
+   - THE PAR IS FOUND, NOT PROVED: the fewest pops a search came on, trying them on the settled foam itself (`best`). Past level 1 a board is one where a careful hand that plans by the walls it sees, and plans again after each pop, does not make
+     it (`hand`): what is to be learnt is how a foam settles.
+   - GOLD AND SOOT IN ONE BUBBLE spoils the round: take it back, or tap the board to begin again. Two bubbles without gold may be popped into one whatever is in them. */
+const SUDS_APP = (() => {
+  /* ─── THE FOAM AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    /* THE DISH: a square with round corners (`HALF` its half side, `ROUND` its corners'), in board widths from its middle. A place on its rim is how far round it is. `rimAt` gives that place, the way the rim goes there, and what the rim has swept
+       since the start of its quarter, so that `rimArea`, the area swept from one place to another, is a subtraction. */
+    const HALF = 0.43, ROUND = 0.19, SIDE = 2 * (HALF - ROUND), BEND = ROUND * Math.PI / 2, QUART = SIDE + BEND, RIM = 4 * QUART;
+    const TURN = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    function rimAt(s, o){ s = ((s % RIM) + RIM) % RIM; const q = Math.min(3, Math.floor(s / QUART)), l = s - q * QUART, [c, d] = TURN[q]; let x, y, tx, ty, k; const h = HALF - ROUND;
+      if (l < SIDE){ x = HALF; y = -h + l; tx = 0; ty = 1; k = HALF * l / 2; } else { const a = (l - SIDE) / ROUND, C = Math.cos(a), D = Math.sin(a); x = h + ROUND * C; y = h + ROUND * D; tx = -D; ty = C; k = HALF * SIDE / 2 + (ROUND * ROUND * a + ROUND * h * (D - C + 1)) / 2; }
+      o[0] = c * x - d * y; o[1] = d * x + c * y; o[2] = c * tx - d * ty; o[3] = d * tx + c * ty; o[4] = k; o[5] = q; return o; }
+    const o1 = [0, 0, 0, 0, 0, 0], o2 = [0, 0, 0, 0, 0, 0], QA = (rimAt(SIDE - 1e-12, o1), HALF * SIDE / 2 + (ROUND * ROUND * Math.PI / 2 + ROUND * (HALF - ROUND) * 2) / 2), DISH = 4 * QA;
+    function rimArea(s, r){ rimAt(s, o1); rimAt(r, o2); let q = o2[5] - o1[5], a = o2[4] - o1[4]; const f = (((r - s) % RIM) + RIM) % RIM; if (q < 0 || (q === 0 && a < 0 && f > 1e-9)) q += 4; return a + q * QA; }
+    function rimNear(x, y){ let b = 0, m = 1e9; for (let i = 0; i < 64; i++){ const s = i / 64 * RIM; rimAt(s, o1); const d = (o1[0] - x) ** 2 + (o1[1] - y) ** 2; if (d < m){ m = d; b = s; } } for (let k = 0; k < 4; k++){ rimAt(b, o1); b += (x - o1[0]) * o1[2] + (y - o1[1]) * o1[3]; } return ((b % RIM) + RIM) % RIM; }
+    /* THE FOAM is a map of half-walls, two a wall: h and h ^ 1, one for each of its sides. `org` is the corner a half starts from (-1 once it is gone), `nxt` the next half round the bubble on its left, `cell` that bubble, 0 being the world
+       outside the dish. Three walls meet at every corner; `x`, `y` are where, `on` how far round the rim, -1 for a corner that is not on it, -2 for one that is gone. A bubble has its air (`area`), its pressure `p`, its `gold` and `soot`.
+       A wall is an arc, bent by as much as the pressures on its two sides differ. */
+    const copy = S => ({ org: S.org.slice(), nxt: S.nxt.slice(), cell: S.cell.slice(), x: S.x.slice(), y: S.y.slice(), on: S.on.slice(), area: S.area.slice(), p: S.p.slice(), gold: S.gold.slice(), soot: S.soot.slice(), rest: S.rest.slice(), it: S.it, still: S.still });
+    const prev = (S, h) => { let g = h, n = 0; while (S.nxt[g] !== h){ g = S.nxt[g]; if (++n > 400) throw new Error('loop'); } return g; };
+    const EPS = 0.024, LONG = EPS * 1.35, REST = 6, FLIPS = 2;   // how short is nothing, the new wall's length, the steps it is left alone, and how often one wall may do so in a settling (two shapes near even would take turns for ever)
+    // A WALL PULLED SHORT: the two bubbles beside it part and the two at its ends meet, a new wall between them. It is what makes bubbles that were not touching touch
+    function flip(S, h){
+      const { org, nxt, cell } = S, t = h ^ 1, a = org[h], b = org[t], na = nxt[h], nb = nxt[t]; if (nxt[na] === h || nxt[nb] === t) return false; const pa = prev(S, h), pb = prev(S, t), C = cell[pa ^ 1], D = cell[pb ^ 1]; if (C === D) return false;
+      const A = cell[h], B = cell[t], mx = (S.x[a] + S.x[b]) / 2, my = (S.y[a] + S.y[b]) / 2; let dx = S.x[b] - S.x[a], dy = S.y[b] - S.y[a]; const l = Math.hypot(dx, dy) || 1e-9; dx /= l; dy /= l;
+      nxt[pa] = na; nxt[pb] = nb; nxt[nb ^ 1] = h; nxt[h] = pa ^ 1; nxt[na ^ 1] = t; nxt[t] = pb ^ 1; cell[h] = C; cell[t] = D; org[h] = b; org[t] = a; org[na] = a; org[nb] = b;
+      S.x[a] = mx - dy * LONG / 2; S.y[a] = my + dx * LONG / 2; S.x[b] = mx + dy * LONG / 2; S.y[b] = my - dx * LONG / 2;
+      const ra = !A || !C || !D, rb = !B || !C || !D; if (ra && rb){ const s = rimNear(mx, my), u = rimAt(s, o1), k = ((S.x[a] - mx) * u[2] + (S.y[a] - my) * u[3]) > 0 ? 1 : -1; S.on[a] = (s + k * LONG / 2 + RIM) % RIM; S.on[b] = (s - k * LONG / 2 + RIM) % RIM; } else { S.on[a] = ra ? rimNear(mx, my) : -1; S.on[b] = rb ? rimNear(mx, my) : -1; if (ra || rb){ const r = ra ? a : b, i = ra ? b : a; rimAt(S.on[r], o1); S.x[i] = o1[0] - o1[3] * LONG; S.y[i] = o1[1] + o1[2] * LONG; } }
+      for (const v of [a, b]) if (S.on[v] >= 0){ rimAt(S.on[v], o1); S.x[v] = o1[0]; S.y[v] = o1[1]; } S.rest[h >> 1] += 100 + REST; return true;
+    }
+    /* A STEP OF SETTLING: every wall pulls its two corners along itself, all as hard as each other, so three walls come to meet at even angles; a corner on the rim goes only along it; and a bubble squeezed under its air pushes back, by `AIR`.
+       No corner has any speed of its own: with some it settled sooner and could be shaken to pieces. The same foam always settles the same way, on a worker or here, which the par and the preview both rest on. */
+    const fx = new Float64Array(400), fy = new Float64Array(400), near = new Float64Array(400), ar = new Float64Array(200), gv = new Float64Array(200), len = new Float64Array(600);
+    const MU = 0.012, LIM = 0.2, TOP = 0.02, AIR = 120, EASE = 0.6, ITS = 800, DONE = 1e-4;   // how far a pull takes a corner, at most this part of its shortest wall, at most this at all; the most steps, and how slow is still
+    function step(S){
+      const { org, cell, x, y, on, p, area, rest } = S, H = org.length, V = x.length, N = area.length; fx.fill(0, 0, V); fy.fill(0, 0, V); near.fill(1, 0, V); ar.fill(0, 0, N); gv.fill(0, 0, N);
+      for (let h = 0; h < H; h += 2){ const a = org[h]; if (a < 0) continue; const b = org[h + 1], A = cell[h], B = cell[h + 1];
+        if (!A || !B){ const s = A ? on[a] : on[b], r = A ? on[b] : on[a]; ar[A || B] += rimArea(s, r); let d = r - s; if (d < 0) d += RIM; len[h >> 1] = d; continue; }
+        const xa = x[a], ya = y[a], xb = x[b], yb = y[b], dx = xb - xa, dy = yb - ya, cc = dx * dx + dy * dy, c = Math.sqrt(cc) || 1e-9; let s = (p[A] - p[B]) * c / 2; if (s > 0.96) s = 0.96; else if (s < -0.96) s = -0.96;
+        const q = Math.sqrt(1 - s * s), ux = dx / c, uy = dy / c, z = (xa * yb - xb * ya) / 2 + (s > -0.04 && s < 0.04 ? cc * s / 6 : cc / 4 * (Math.asin(s) - s * q) / (s * s)), g = cc * c / 12; len[h >> 1] = c;
+        ar[A] += z; ar[B] -= z; gv[A] += g; gv[B] += g; fx[a] += ux * q + uy * s; fy[a] += uy * q - ux * s; fx[b] -= ux * q - uy * s; fy[b] -= uy * q + ux * s; if (c < near[a]) near[a] = c; if (c < near[b]) near[b] = c; }
+      let far = 0; for (let v = 0; v < V; v++){ const r = on[v]; if (r === -2) continue; const m = Math.min(MU, LIM * near[v]); let d;
+        if (r >= 0){ rimAt(r, o1); d = Math.max(-TOP, Math.min(TOP, m * (fx[v] * o1[2] + fy[v] * o1[3]))); let n = r + d; if (n < 0) n += RIM; else if (n >= RIM) n -= RIM; on[v] = n; rimAt(n, o1); x[v] = o1[0]; y[v] = o1[1]; if (d < 0) d = -d; }
+        else { let a = m * fx[v], b = m * fy[v]; d = Math.sqrt(a * a + b * b); if (d > TOP){ a *= TOP / d; b *= TOP / d; } x[v] += a; y[v] += b; } if (d > far) far = d; }
+      for (let c = 1; c < N; c++) if (area[c] > 0) p[c] += EASE * (AIR * (area[c] - ar[c]) / area[c] - p[c]) / (1 + AIR * gv[c] / area[c]);
+      for (let e = 0; e < rest.length; e++){ const h = e << 1; if (org[h] < 0) continue; const r = rest[e]; if (r % 100 > 0){ rest[e]--; continue; } if (len[e] < EPS && r < FLIPS * 100 && flip(S, h)) far = 1; }
+      S.it++; S.still = far; return far;
+    }
+    const settled = S => S.it >= ITS || S.still < DONE;
+    const settle = S => { while (!settled(S)) step(S); return S; };
+    // the half-walls round a bubble, in order, from one of them; and from the bubble's number
+    const loop = (S, h0) => { const L = []; let h = h0; do { L.push(h); h = S.nxt[h]; } while (h !== h0 && L.length < 800); return L; }, round = (S, c) => { const h = S.cell.indexOf(c); return h < 0 ? [] : loop(S, h); };
+    /* A WALL POPPED: its two bubbles are one, of the size the larger was; the air of the smaller gets out and the rest of the foam swells to fill the dish, which is what makes it slide (with all the air kept, few bubbles ever met or parted, and a
+       hand that planned by the walls it saw was hardly ever wrong). The wall's two corners are corners no more, and the two walls left at each are one. Where the two shared another wall it stays, the same bubble on both sides of it, and pulls
+       itself short; it is no wall to pop. Null where it cannot be done: the last film in the dish. */
+    const canPop = (S, h) => S.org[h] >= 0 && !!S.cell[h] && !!S.cell[h ^ 1] && S.cell[h] !== S.cell[h ^ 1];
+    function pop(S0, h){
+      if (!canPop(S0, h)) return null; const S = copy(S0), { org, nxt, cell } = S, t = h ^ 1, A = cell[h], B = cell[t], ph = prev(S, h), pt = prev(S, t), nh = nxt[h], nt = nxt[t], a = org[h], b = org[t]; if ((ph ^ 1) === nt || (pt ^ 1) === nh) return null;
+      nxt[ph] = nt; nxt[pt] = nh; for (let g = 0; g < cell.length; g++) if (cell[g] === B) cell[g] = A; org[h] = org[t] = -1; cell[h] = cell[t] = -1;
+      const s = S.area[A] + S.area[B], k = DISH / (DISH - Math.min(S.area[A], S.area[B])); S.p[A] = (S.p[A] * S.area[A] + S.p[B] * S.area[B]) / s; S.area[A] = Math.max(S.area[A], S.area[B]); S.area[B] = 0; for (let c = 1; c < S.area.length; c++) S.area[c] *= k;
+      S.gold[A] += S.gold[B]; S.soot[A] += S.soot[B]; S.gold[B] = S.soot[B] = 0; for (const v of [a, b]) if (!join(S, v)) return null; S.rest.fill(0); S.it = 0; S.still = 1; return S;
+    }
+    // a corner left with two walls: the two made one
+    function join(S, v){ const { org, nxt, cell } = S; const u = org.indexOf(v); if (u < 0) return false; const w = prev(S, u); if ((w ^ 1) === u || w === u) return false; const wt = w ^ 1, ut = u ^ 1, end = org[ut]; if (nxt[w] !== u || nxt[ut] !== wt) return false; if (end === v || org[w] === v) return false;
+      const nu = nxt[u], pu = prev(S, ut); nxt[w] = nu === ut ? wt : nu; if (pu !== u) nxt[pu] = wt; org[wt] = end; org[u] = org[ut] = -1; cell[u] = cell[ut] = -1; S.on[v] = -2; return true; }
+    // a bubble split by a new wall, from the middle of one of its walls to that of another, and a foam grown so: the largest split again and again, settling as it goes, then each given its own size
+    function split(S, c, i, j, share){ const L = round(S, c); if (L.length < 2) return false; const g = L[i % L.length], k = L[j % L.length]; if (g === k) return false; const { org, nxt, cell } = S;
+      const cut = h => { const t = h ^ 1, a = org[h], b = org[t], v = S.x.length, e = org.length, rim = !cell[h] || !cell[t]; if (rim){ const f = cell[h] ? h : t, s = S.on[org[f]], r = S.on[org[f ^ 1]], d = (((r - s) % RIM) + RIM) % RIM || RIM; const m = (s + d / 2) % RIM; rimAt(m, o1); S.on.push(m); S.x.push(o1[0]); S.y.push(o1[1]); } else { S.on.push(-1); S.x.push((S.x[a] + S.x[b]) / 2); S.y.push((S.y[a] + S.y[b]) / 2); }
+        // (h goes from a to the new corner v, the new wall e from v to b)
+        const pt = prev(S, t); org.push(v, b); nxt.push(nxt[h], t); cell.push(cell[h], cell[t]); nxt[h] = e; if (pt !== h) nxt[pt] = e + 1; org[t] = v; S.rest.push(REST); return [h, e]; };
+      const [g1, g2] = cut(g), [k1, k2] = cut(k), n = S.area.length, e = org.length;
+      const u = org[g2], w = org[k2]; org.push(u, w); cell.push(c, n); nxt.push(k2, g2); nxt[g1] = e; nxt[k1] = e + 1; S.rest.push(REST); S.area.push(S.area[c] * share); S.area[c] *= 1 - share; S.p.push(S.p[c]); S.gold.push(0); S.soot.push(0); for (const h of loop(S, e + 1)) cell[h] = n; S.it = 0; S.still = 1; return true; }
+    function seed(G){ const r = G() * RIM, s = (r + RIM * (0.45 + 0.1 * G())) % RIM; const S = { org: [0, 1, 0, 1, 1, 0], nxt: [], cell: [], x: [0, 0], y: [0, 0], on: [r, s], area: [0, DISH / 2, DISH / 2], p: [0, 0, 0], gold: [0, 0, 0], soot: [0, 0, 0], rest: [0, 0, 0], it: 0, still: 1 };
+      // (wall 0 is the film across, 1 and 2 the rim's two halves; going forward round the rim the dish is on the left)
+      S.cell = [2, 1, 1, 0, 2, 0]; S.nxt = [4, 2, 1, 5, 0, 3]; for (const v of [0, 1]){ rimAt(S.on[v], o1); S.x[v] = o1[0]; S.y[v] = o1[1]; } return S; }
+    function grow(G, n, wild){ const S = seed(G); for (let c = 3; c <= n; c++){ let b = 1; for (let i = 1; i < S.area.length; i++) if (S.area[i] * (1 + 0.3 * G()) > S.area[b]) b = i; const k = round(S, b).length, i = Math.floor(G() * k), j = i + Math.max(1, Math.min(k - 1, Math.round(k / 2 + (G() - 0.5)))); split(S, b, i, j, 0.5 + (G() - 0.5) * 0.2); S.rest.fill(0); for (let t = 0; t < 60; t++) step(S); }
+      const w = S.area.map((a, i) => i ? 1 + wild * (2 * G() - 1) : 0), W = w.reduce((a, b) => a + b, 0); for (let i = 1; i < w.length; i++) S.area[i] = w[i] / W * DISH; S.it = 0; for (let t = 0; t < 500; t++) step(S); return S; }
+    /* WHAT IS SEEN OF A FOAM BY ITS WALLS: which bubbles touch, and `look`, the fewest pops that would join all the gold if nothing slid, no soot let in (Dreyfus and Wagner's way: D[m][v] the fewest that join the golds in m and v). */
+    const golds = S => { const L = []; for (let c = 1; c < S.area.length; c++) if (S.area[c] > 0 && S.gold[c]) L.push(c); return L; }, joined = S => golds(S).length === 1;
+    const touching = S => { const A = S.area.map(() => []); for (let h = 0; h < S.org.length; h++){ if (S.org[h] < 0) continue; const a = S.cell[h], b = S.cell[h ^ 1]; if (a && b && a !== b && !A[a].includes(b)) A[a].push(b); } return A; };
+    function cost(S, A, T){
+      const n = S.area.length, F = 1 << T.length, D = []; if (T.length < 2) return 0; for (let m = 0; m < F; m++) D.push(new Uint8Array(n).fill(99)); T.forEach((t, i) => { D[1 << i][t] = 0; });
+      for (let m = 1; m < F; m++){ const d = D[m]; for (let q = (m - 1) & m; q > 0; q = (q - 1) & m){ const a = D[q], b = D[m ^ q]; for (let v = 1; v < n; v++) if (a[v] + b[v] < d[v]) d[v] = a[v] + b[v]; }
+        for (let w = 0, more = true; more; w++){ more = false; for (let v = 1; v < n; v++) if (d[v] === w){ more = true; for (const u of A[v]) if (!S.soot[u] && w + 1 < d[u]) d[u] = w + 1; } else if (d[v] > w && d[v] < 99) more = true; } }
+      return Math.min(...D[F - 1]);
+    }
+    const look = S => cost(S, touching(S), golds(S));
+    // …and what it would be with the wall h gone and nothing slid
+    function seen(S, A, T, h){ const [g, o] = S.gold[S.cell[h]] ? [S.cell[h], S.cell[h ^ 1]] : [S.cell[h ^ 1], S.cell[h]], B = A.map(L => L.includes(o) ? L.map(x => x === o ? g : x) : L); B[g] = [...B[g], ...B[o]].filter(x => x !== g); B[o] = []; return cost(S, B, T.filter(t => t !== o)); }
+    // the walls worth a pop on the way: between a bubble with gold and one without soot, the longest where two share more than one
+    function walls(S){ const M = new Map(), long = h => (S.x[S.org[h]] - S.x[S.org[h ^ 1]]) ** 2 + (S.y[S.org[h]] - S.y[S.org[h ^ 1]]) ** 2; for (let h = 0; h < S.org.length; h += 2){ if (!canPop(S, h)) continue; const a = S.cell[h], b = S.cell[h ^ 1]; if (S.soot[a] || S.soot[b] || !(S.gold[a] || S.gold[b])) continue; const k = a < b ? a * 999 + b : b * 999 + a; if (!M.has(k) || long(M.get(k)) < long(h)) M.set(k, h); } return [...M.values()]; }
+    const popped = (S, h) => { const q = pop(S, h); return q && settle(q); };
+    /* THE WAY FOUND: pops tried ahead on the settled foam itself, for one number of pops after another from what `look` says; at each depth the `wide` most hopeful are kept, and a pop that even with nothing sliding would not come home in that
+       number is not tried. The fewest FOUND, then, not proved the fewest: a search six times wider that tries every pop comes on a shorter way now and then. */
+    function best(S, wide, most){ for (let m = Math.max(1, look(S)); m <= most; m++){ const o = inPops(S, wide, m); if (o) return o; } return null; }
+    function inPops(S, wide, most){
+      let B = [{ S, way: [] }]; for (let k = 1; k <= most; k++){ const L = [], had = new Set(); for (const s of B){ const T0 = touching(s.S), g0 = golds(s.S); for (const h of walls(s.S)){ if (k + seen(s.S, T0, g0, h) > most) continue; const q = popped(s.S, h); if (!q) continue; const o = { S: q, way: [...s.way, h], v: 0 }; if (joined(q)) return o; const A = touching(q), key = q.area.map((a, i) => a > 0 ? A[i].length + ',' + q.gold[i] : '').join(); if (had.has(key)) continue; had.add(key); o.v = cost(q, A, golds(q)); if (k + o.v <= most) L.push(o); } }
+        B = L.sort((a, b) => a.v - b.v).slice(0, wide); if (!B.length) return null; } return null;
+    }
+    /* A TRIAL HAND, careful but with no eye for the settling: it begins the shortest way there is by the walls as they stand, looks at what came of it, and plans again. The pops it takes, or 99 where it is cut off. */
+    function hand(S, G, most = 14){
+      for (let k = 0; k <= most; k++){ if (joined(S)) return k; const A = touching(S), T = golds(S), c = cost(S, A, T); if (c > 90) return 99; const L = walls(S).filter(h => seen(S, A, T, h) === c - 1); S = L.length && popped(S, L[Math.floor(G() * L.length)]); if (!S) return 99; } return 99;
+    }
+    /* A BOARD: a foam grown from the board's number (one in some hundreds is still on the move when its growing is done, and is not used), gold and soot strewn in it (no two gold bubbles touching), kept if the fewest pops found are right for its level and fewer than every one of `hands` trial hands takes; failing that in
+       `SALTS` tries, one that was only too easy. */
+    const LV = [{ n: 15, gold: 2, soot: 2, lo: 3, hi: 4, hands: 0 }, { n: 18, gold: 3, soot: 3, lo: 3, hi: 5, hands: 1 }, { n: 21, gold: 3, soot: 5, lo: 4, hi: 6, hands: 2 }, { n: 25, gold: 4, soot: 6, lo: 5, hi: 7, hands: 3 }, { n: 28, gold: 4, soot: 8, lo: 5, hi: 8, hands: 4 }], WIDE = 10, SALTS = 400;
+    function board(idx, lv){
+      const L = LV[lv - 1]; let S = null, spare = null, tried = 0; for (let salt = 0; salt < SALTS; salt++){ const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ (salt * 7919) ^ 0x50d5); if (salt % 4 === 0) S = grow(G, L.n, 0.35); if (S.still > 1e-3) continue; const q = copy(S), id = S.area.map((_, i) => i).slice(1), any = () => id.splice(Math.floor(G() * id.length), 1)[0], A = touching(S), T = [];
+        for (let t = 0; t < 60 && T.length < L.gold; t++){ const c = any(); if (T.some(g => A[g].includes(c))){ id.push(c); continue; } T.push(c); q.gold[c] = 1; } for (let i = 0; i < L.soot; i++) q.soot[any()] = 1; q.still = 0; const c = look(q); if (T.length < L.gold || c < L.lo || c > L.hi) continue; tried++;
+        let m = 99; for (let i = 0; i < L.hands && m > L.lo; i++) m = Math.min(m, hand(q, G)); const easy = !!L.hands && m <= L.lo, o = easy && spare ? null : best(q, WIDE, Math.min(L.hi, easy || !L.hands ? L.hi : m - 1)); if (!o || o.way.length < L.lo) continue; const X = { idx, lv, S: q, par: o.way.length, way: o.way, easy, salt, tried }; if (!easy) return X; spare = spare || X; }
+      return spare;
+    }
+    return { HALF, ROUND, RIM, DISH, LV, ITS, rimAt, rimArea, rimNear, copy, step, settled, settle, canPop, pop, popped, round, grow, golds, joined, touching, look, walls, best, hand, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { LV } = C;
+  const FINE_PX = 200, STILL_PX = 56, ASK_PX = 40, GRACE = 0.8, GRAB = 0.042, HANG = 0.05, LOOK_T = 0.55, MOVE_T = 2.1, BURST = 0.38;
+  const DL = ARCADE.difficulty('suds.level', 'Every board is its own dish, harder the farther it is from the corner: more bubbles, more gold to bring together and more soot in the way. Easy, Normal and Hard move every board a level up.', true);
+  const SND = ARCADE.sounds('suds.sound', 'A wall popping, the gold meeting, the soot getting in.');
+  const { gkey, boardIdx, clamp } = BOARD_KIT, levelAt = idx => BOARD_KIT.levelAt(idx, DL), clock = () => performance.now() / 1000;
+  const { BOARDS, JOBS, WK, pkey, boardOf } = BOARD_KIT.maker(CORE, C, { still: STILL_PX, ask: ASK_PX });   // (a board waiting for its foam, or too small for one to be made out, is a dish of suds like any other)
+
+  /* ─── A FOAM UNDER WAY ─── the same for the one you play and the ones that play themselves: `S` the foam; `specks` the gold and the soot, each in a bubble; `t0` when the last wall went, while the foam still settles (else null); `wall` the
+     wall a hand is on, or -1, and `next` the foam as it would settle if that went. `X`, `Y` are where the corners are drawn: they run after the foam's own, so that a wall that turns about is seen to turn. */
+  const worldOf = X => { const w = { X, S: X.S, specks: [], pops: 0, t0: null, wall: -1, next: null, DX: null, DY: null, at: 0, burst: null, slips: 0, moved: true }; for (const k of ['gold', 'soot']) X.S[k].forEach((n, c) => { if (n) w.specks.push({ gold: k === 'gold', c, x: null, y: 0 }); }); return w; };
+  const slipsOf = S => S.rest.reduce((a, r) => a + Math.floor(r / 100), 0), rest = w => { if (w.t0 != null){ C.settle(w.S); w.t0 = null; w.moved = true; } };
+  // the settling by the clock: slowly at first, for most of the way is gone in the first steps
+  function run(w, now){ if (w.t0 == null) return; const t = Math.max(0, now - w.t0), n = 4 + 90 * t + 300 * t * t; while (w.S.it < n && !C.settled(w.S)) C.step(w.S); if (C.settled(w.S)) w.t0 = null; w.moved = true; }
+  // a wall popped: false where it cannot be. `burst` is what flies off it
+  function burstWall(w, h, now){
+    const q = C.pop(w.S, h); if (!q) return false; const A = w.S.cell[h], B = w.S.cell[h ^ 1], L = arcOf(w.S, w.S.x, w.S.y, h, 7); w.burst = { L, t0: now }; for (const s of w.specks) if (s.c === B) s.c = A; w.S = q; w.pops++; w.t0 = now; w.wall = -1; w.next = null; w.slips = 0; w.moved = true; return true;
+  }
+  const wonBy = w => C.joined(w.S) && !w.S.soot[C.golds(w.S)[0]], spoiltIn = w => w.S.gold.some((n, c) => n && w.S.soot[c]);
+
+  /* ─── PLAYING ─── g.state 'play', 'done' or 'spoilt'. `hist` holds the foams before each pop, for ↶. */
+  const GAMES = new Map(); let LIVE = null, HOLD = null, LAST = null, PRESS = 0;
+  const { BEST, saveBest } = BOARD_KIT.best('suds.best');
+  const fresh = (c, r) => { const idx = boardIdx(c, r), lv = levelAt(idx); return { c, r, idx, lv, state: 'play', W: null, hist: [], doneAt: 0 }; };
+  const gameAt = BOARD_KIT.gameAt(GAMES, fresh), liveGame = BOARD_KIT.liveGame(() => app, () => LIVE, gameAt), bestKey = g => g.idx + '@' + g.lv, touched = () => { try { fieldItemsChanged(); bbRefreshNow(); } catch {} };
+  const starsOf = (n, par) => n <= par ? 3 : n === par + 1 ? 2 : 1;
+  const tone = (...a) => { if (SND.on) try { if (ARCADE.audio()) ARCADE.tone(...a); } catch {} }, puff = (...a) => { if (SND.on) try { ARCADE.hiss(...a); } catch {} };
+  function popWall(g, h){
+    const w = g.W, now = clock(); rest(w); const before = { S: w.S, specks: w.specks.map(s => ({ ...s })), press: PRESS }, had = C.golds(w.S).length, size = Math.min(w.S.area[w.S.cell[h]], w.S.area[w.S.cell[h ^ 1]]); if (!burstWall(w, h, now)){ tone(210, 190, 0.05, 'square', 0.03); return false; }
+    g.hist.push(before); const f = 420 * Math.sqrt(0.03 / size); tone(f * 1.9, f * 0.7, 0.07, 'sine', 0.13); puff(0.05, 0.1, 5200);   // (a small bubble pops higher)
+    if (spoiltIn(w)){ g.state = 'spoilt'; g.doneAt = now; tone(170, 80, 0.4, 'sawtooth', 0.045, 0.08); puff(0.3, 0.08, 500); }
+    else if (wonBy(w)){ const n = w.pops, k = bestKey(g), was = BEST.get(k); g.state = 'done'; g.doneAt = now; if (was == null || n < was){ BEST.delete(k); BEST.set(k, n); saveBest(); } [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.07, 0.15 + i * 0.1)); }
+    else if (C.golds(w.S).length < had) [659, 988].forEach((f, i) => tone(f, f, 0.35, 'triangle', 0.06, 0.1 + i * 0.09));
+    touched(); return true;
+  }
+  function undo(g, quiet){ const w = g && g.W, b = w && g.hist.pop(); if (!b) return false; w.S = b.S; w.specks.forEach((s, i) => { s.c = b.specks[i].c; }); w.pops--; w.t0 = w.burst = null; w.wall = -1; w.next = null; w.moved = true; g.state = 'play'; if (!quiet) tone(300, 520, 0.09, 'sine', 0.05); touched(); return true; }
+
+  /* ─── THE WALL UNDER A FINGER ─── the nearest that can be popped, within `GRAB` to begin with and `HANG` once one is held; the middle of a wall counts for a little, or a short one between two long would never be the nearest. The place is read from
+     the field's own record of the press, for `onPan` is given that of the step before (Rill's lesson). */
+  const fromScreen = (x, y) => { try { const hit = raycastGround(x, y), W = window.FIELD_WORLD, bW = W.boardW(); return hit && [0.5 - (hit.x - W.target.boardX) / bW, 0.5 - (hit.z - W.target.boardZ) / bW]; } catch { return null; } };
+  function wallAt(S, q, reach){
+    const x = q[0] - 0.5, y = q[1] - 0.5; let b = -1, m = 9; for (let h = 0; h < S.org.length; h += 2){
+      if (!C.canPop(S, h)) continue; const L = arcOf(S, S.x, S.y, h, 6); let d = 9; for (let i = 0; i + 3 < L.length; i += 2){ const ax = L[i], ay = L[i + 1], ex = L[i + 2] - ax, ey = L[i + 3] - ay, k = clamp(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1), 0, 1); d = Math.min(d, Math.hypot(ax + ex * k - x, ay + ey * k - y)); }
+      if (d > reach) continue; const j = L.length >> 2 << 1; d += 0.12 * Math.hypot(L[j] - x, L[j + 1] - y); if (d < m){ m = d; b = h; } } return b;
+  }
+  function follow(){
+    const q = HOLD && fromScreen(turn.currentX, turn.currentY); if (q) onto(HOLD.g.W, wallAt(HOLD.g.W.S, q, HANG), true);
+  }
+  function onto(w, h, heard, blind){ if (h === w.wall) return; w.wall = h; w.next = h < 0 || blind ? null : C.popped(w.S, h); w.moved = true; if (heard && h >= 0) tone(1500, 1300, 0.02, 'sine', 0.025); }
+  function letGo(){ const H = HOLD; HOLD = null; if (H && H.g.W) onto(H.g.W, -1); }
+
+  /* ─── A BOARD NO ONE PLAYS ─── the way that was found, over and over: a hand on each wall for a moment, with what will come of it, then the pop and the settling; a rest with the gold together; the foam whole again. */
+  const IDLE = new Map(), START = BOARD_KIT.budget(4, 60);
+  function idleOf(X, k){
+    let o = IDLE.get(k); if (o && o.X === X){ IDLE.delete(k); IDLE.set(k, o); return o; }
+    START.take(() => { o = { X, w: worldOf(X), T: 1 + X.way.length * MOVE_T + 3.5 }; IDLE.set(k, o); if (IDLE.size > 400) IDLE.delete(IDLE.keys().next().value); }); return o && o.X === X ? o : null;
+  }
+  function stepIdle(o, now, small){
+    const t = BOARD_KIT.loopT(BOARD_KIT.phase(o.X.idx), o.T, now) - 1, W = o.X.way, k = t < 0 ? -1 : Math.min(W.length, Math.floor(t / MOVE_T)), f = t - k * MOVE_T, n = k < 0 ? 0 : k + (k < W.length && f >= LOOK_T ? 1 : 0); let w = o.w;
+    if (n < w.pops){ const was = w; w = o.w = worldOf(o.X); w.specks.forEach((s, i) => { s.x = was.specks[i].x; s.y = was.specks[i].y; }); }
+    // (a board that comes in the middle of its round is brought up to it, a millisecond a pop, in the boards' share of time)
+    while (w.pops + 1 < n) if (!START.take(() => { rest(w); return burstWall(w, W[w.pops], now - 9); })) return; if (w.pops < n){ rest(w); burstWall(w, W[w.pops], now - Math.max(0, f - LOOK_T)); }
+    run(w, now); if (k >= 0 && k < W.length && f < LOOK_T){ rest(w); onto(w, W[k], false, small); } else if (w.wall >= 0) onto(w, -1);   // (on a small board only the wall is shown: what would come of it could not be made out)
+  }
+
+  /* ─── THE FOAM AS A PICTURE ─── each wall a line of points, from the corner its half h starts at (x, y after x, y, from the dish's middle), bent toward the bubble with less pressure; each piece of rim the rim itself. */
+  const RP = [0, 0, 0, 0, 0, 0];
+  function arcOf(S, X, Y, h, m){
+    const a = S.org[h], b = S.org[h ^ 1], xa = X[a], ya = Y[a], dx = X[b] - xa, dy = Y[b] - ya, c = Math.sqrt(dx * dx + dy * dy) || 1e-9, s = clamp((S.p[S.cell[h]] - S.p[S.cell[h ^ 1]]) * c / 2, -0.96, 0.96), L = [xa, ya];
+    if (Math.abs(s) > 0.02){ const k = 2 * s / c, th = Math.asin(s), q = Math.cos(th), ux = dx / c, uy = dy / c; for (let i = 1; i < m; i++){ const f = th * (2 * i / m - 1), l = c / 2 + Math.sin(f) / k, o = (Math.cos(f) - q) / k; L.push(xa + ux * l + uy * o, ya + uy * l - ux * o); } } L.push(X[b], Y[b]); return L;
+  }
+  function rimOf(S, h, m){ const f = S.cell[h] ? h : h ^ 1, s = S.on[S.org[f]], d = (((S.on[S.org[f ^ 1]] - s) % C.RIM) + C.RIM) % C.RIM, L = []; for (let i = 0; i <= m; i++){ C.rimAt(s + d * i / m, RP); if (f === h) L.push(RP[0], RP[1]); else L.unshift(RP[0], RP[1]); } return L; }
+  const linesOf = (S, X, Y, few) => { const L = []; for (let h = 0; h < S.org.length; h += 2) L.push(S.org[h] < 0 ? null : S.cell[h] && S.cell[h + 1] ? arcOf(S, X, Y, h, few ? 3 : 8) : rimOf(S, h, few ? 5 : 14)); return L; };
+  // a bubble's middle, by the corners round it (and the rim's own middle where it has some, or a bubble in a corner of the dish would have its middle at the edge of the rest)
+  function midOf(S, c){ let a = 0, x = 0, y = 0, px = 0, py = 0, fx = 0, fy = 0, n = 0; const on = (qx, qy) => { if (n++){ const z = px * qy - qx * py; a += z; x += (px + qx) * z; y += (py + qy) * z; } else { fx = qx; fy = qy; } px = qx; py = qy; };
+    for (const h of C.round(S, c)){ on(S.x[S.org[h]], S.y[S.org[h]]); if (!S.cell[h ^ 1]){ const L = rimOf(S, h, 6); for (let i = 2; i < 12; i += 2) on(L[i], L[i + 1]); } } on(fx, fy); return Math.abs(a) > 1e-9 ? [x / (3 * a), y / (3 * a)] : [fx, fy]; }
+  // where the specks of a bubble lie: about its middle, close together
+  function placesOf(S, specks){ const M = new Map(), out = []; for (const s of specks) M.set(s.c, (M.get(s.c) || 0) + 1); const at = new Map(); for (const s of specks){ const n = M.get(s.c), i = at.get(s.c) || 0; at.set(s.c, i + 1); const m = out['m' + s.c] ||= midOf(S, s.c), r = n === 1 ? 0 : n < 6 ? 0.027 / Math.sin(Math.PI / n) : 0.034 * Math.sqrt(i + 0.6), a = n < 6 ? i * 6.2832 / n + 0.6 : i * 2.39996; out.push([m[0] + r * Math.cos(a), m[1] + r * Math.sin(a)]); } return out; }
+  // what is drawn runs after what is: the corners off the rim and the specks. True while any of it moves
+  function chase(w, now){
+    const S = w.S, dt = clamp(now - w.at, 0, 0.2), n = S.x.length; w.at = now; let far = 0; if (!w.DX || w.DX.length !== n){ w.DX = S.x.slice(); w.DY = S.y.slice(); }
+    const k = 1 - Math.exp(-dt / 0.045), j = 1 - Math.exp(-dt / 0.11); for (let v = 0; v < n; v++){ if (S.on[v] === -2) continue; const x = S.x[v] - w.DX[v], y = S.y[v] - w.DY[v], f = S.on[v] >= 0 ? 1 : k; w.DX[v] += x * f; w.DY[v] += y * f; far = Math.max(far, Math.abs(x), Math.abs(y)); }
+    if (!w.to || w.toS !== S || w.t0 != null || w.toN){ w.to = placesOf(S, w.specks); w.toS = S; w.toN = w.t0 != null; } w.specks.forEach((s, i) => { const [x, y] = w.to[i]; if (s.x == null){ s.x = x; s.y = y; } const a = x - s.x, b = y - s.y; s.x += a * j; s.y += b * j; far = Math.max(far, Math.abs(a), Math.abs(b)); }); return far > 6e-4;
+  }
+
+  const PX = { f: 448, c: 96 }, sheet = n => { const cv = document.createElement('canvas'); cv.width = cv.height = n; return cv; };
+  const poly = (ctx, L, n, back) => { const m = L.length; if (back) for (let i = m - 4; i >= 0; i -= 2) ctx.lineTo((L[i] + 0.5) * n, (L[i + 1] + 0.5) * n); else for (let i = 2; i < m; i += 2) ctx.lineTo((L[i] + 0.5) * n, (L[i + 1] + 0.5) * n); };
+  function trace(ctx, S, c, L, n){ const R = C.round(S, c); ctx.beginPath(); R.forEach((h, i) => { const l = L[h >> 1]; if (!i){ const e = h & 1 ? l.length - 2 : 0; ctx.moveTo((l[e] + 0.5) * n, (l[e + 1] + 0.5) * n); } poly(ctx, l, n, h & 1); }); ctx.closePath(); }
+  function rim(ctx, n, out){ const m = n / 2, r = (C.ROUND + out) * n, k = (C.HALF - C.ROUND) * n, q = Math.PI / 2; ctx.beginPath(); [[k, k], [-k, k], [-k, -k], [k, -k]].forEach(([x, y], i) => ctx.arc(m + x, m + y, r, i * q, i * q + q)); ctx.closePath(); }
+  // the table and the dish by themselves, once a size
+  const GROUND = new Map(); function groundOf(n){
+    let G = GROUND.get(n); if (G) return G; const cv = sheet(n), ctx = cv.getContext('2d'); let g = ctx.createLinearGradient(0, 0, n, n); g.addColorStop(0, '#dfe7ee'); g.addColorStop(1, '#c9d5e0'); ctx.fillStyle = g; ctx.fillRect(0, 0, n, n);
+    ctx.save(); if (n > 200){ ctx.shadowColor = 'rgba(30,50,80,.45)'; ctx.shadowBlur = n * 0.03; ctx.shadowOffsetY = n * 0.012; } g = ctx.createLinearGradient(0, 0, n, n); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#e9eef4'); g.addColorStop(1, '#aebccb'); ctx.fillStyle = g; rim(ctx, n, 0.026); ctx.fill(); ctx.restore();
+    g = ctx.createRadialGradient(n * 0.42, n * 0.38, n * 0.05, n / 2, n / 2, n * 0.62); g.addColorStop(0, '#2f7f95'); g.addColorStop(0.6, '#1c5a72'); g.addColorStop(1, '#0f3a52'); ctx.fillStyle = g; rim(ctx, n, 0.002); ctx.fill(); GROUND.set(n, cv); return cv;
+  }
+  const FILL = { plain: '#4f93a8', gold: '#c99c3e', soot: '#4b565f', both: '#4a2c26' };
+  const kindOf = (S, c) => S.gold[c] ? S.soot[c] ? 'both' : 'gold' : S.soot[c] ? 'soot' : 'plain';
+  const TINT = { plain: ['rgba(255,255,255,.10)', 'rgba(178,232,244,.20)', 'rgba(214,242,250,.42)', 'rgba(244,252,255,.72)'], gold: ['rgba(255,226,130,.42)', 'rgba(255,205,80,.50)', 'rgba(255,196,64,.70)', 'rgba(255,232,160,.92)'], soot: ['rgba(150,136,140,.62)', 'rgba(116,103,108,.72)', 'rgba(78,67,73,.86)', 'rgba(58,48,55,.94)'], both: ['rgba(80,34,24,.62)', 'rgba(66,28,22,.74)', 'rgba(52,24,22,.86)', 'rgba(150,84,62,.9)'] };
+  /* A foam painted: each bubble a film clearer in the middle than at its edge, with the colours soap has turning round it and a window's light on it; the walls white over it all. Under `few`, flat colours and thin walls. */
+  function paintFoam(ctx, S, X, Y, n, few){
+    const L = linesOf(S, X, Y, few), B = []; for (let c = 1; c < S.area.length; c++) if (S.area[c] > 0) B.push(c);
+    if (few){ for (const c of B){ trace(ctx, S, c, L, n); ctx.fillStyle = FILL[kindOf(S, c)]; ctx.fill(); } ctx.strokeStyle = '#f4fbff'; ctx.lineWidth = Math.max(1, n * 0.013); ctx.beginPath(); for (const l of L) if (l){ ctx.moveTo((l[0] + 0.5) * n, (l[1] + 0.5) * n); poly(ctx, l, n); } ctx.stroke(); return L; }
+    for (const c of B){
+      const k = kindOf(S, c), T = TINT[k], [mx, my] = midOf(S, c), x = (mx + 0.5) * n, y = (my + 0.5) * n, r = Math.sqrt(S.area[c] / Math.PI) * n; trace(ctx, S, c, L, n);
+      let g = ctx.createRadialGradient(x - r * 0.22, y - r * 0.26, r * 0.1, x, y, r * 1.28); g.addColorStop(0, T[0]); g.addColorStop(0.5, T[1]); g.addColorStop(0.8, T[2]); g.addColorStop(1, T[3]); ctx.fillStyle = g; ctx.fill();
+      ctx.save(); ctx.clip(); const a = c * 1.7, dx = Math.cos(a) * r, dy = Math.sin(a) * r; g = ctx.createLinearGradient(x - dx, y - dy, x + dx, y + dy);
+      if (k === 'plain'){ g.addColorStop(0, 'rgba(255,120,200,.42)'); g.addColorStop(0.3, 'rgba(255,226,120,.30)'); g.addColorStop(0.55, 'rgba(110,255,220,.34)'); g.addColorStop(0.8, 'rgba(120,170,255,.42)'); g.addColorStop(1, 'rgba(214,130,255,.42)'); } else { const o = k === 'gold' ? '255,150,20' : '0,0,0'; g.addColorStop(0, `rgba(${o},.34)`); g.addColorStop(1, `rgba(${o},.16)`); }
+      ctx.strokeStyle = g; ctx.lineWidth = r * 0.34; ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-0.7); ctx.fillStyle = k === 'plain' || k === 'gold' ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.30)'; ctx.beginPath(); ctx.ellipse(0, -r * 0.62, r * 0.22, r * 0.085, 0, 0, 6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(r * 0.33, -r * 0.55, r * 0.045, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = r * 0.06; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, r * 0.66, 1.15, 2.0); ctx.stroke(); ctx.restore();
+    }
+    const all = () => { ctx.beginPath(); L.forEach((l, e) => { if (l && S.cell[e * 2] && S.cell[e * 2 + 1]){ ctx.moveTo((l[0] + 0.5) * n, (l[1] + 0.5) * n); poly(ctx, l, n); } }); ctx.stroke(); }; ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(12,52,74,.34)'; ctx.lineWidth = n * 0.0135; all(); ctx.strokeStyle = 'rgba(240,251,255,.96)'; ctx.lineWidth = n * 0.0072; all();
+    ctx.fillStyle = 'rgba(240,251,255,.96)'; ctx.beginPath(); for (let v = 0; v < X.length; v++) if (S.on[v] !== -2){ const x = (X[v] + 0.5) * n, y = (Y[v] + 0.5) * n; ctx.moveTo(x + n * 0.0062, y); ctx.arc(x, y, n * 0.0062, 0, 6.2832); } ctx.fill(); return L;
+  }
+  function paint(S, w, now){
+    const { ctx, n } = S, few = S.t === 'c'; ctx.drawImage(groundOf(n), 0, 0); if (!w) return; const F = w.S, L = paintFoam(ctx, F, w.DX, w.DY, n, few);
+    const l = w.wall >= 0 && L[w.wall >> 1]; if (w.next && l){   // what would come of it, faintly: the bubble that would be, and the walls that would move, where they would be
+      const N = w.next, A = F.cell[w.wall], M = linesOf(N, N.x, N.y), k = kindOf(N, A); ctx.fillStyle = 'rgba(14,52,72,.30)'; rim(ctx, n, 0); ctx.fill(); trace(ctx, N, A, M, n); ctx.fillStyle = k === 'both' ? 'rgba(150,30,20,.55)' : k === 'gold' ? 'rgba(255,214,96,.50)' : 'rgba(255,255,255,.26)'; ctx.fill();
+      ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,240,150,.92)'; ctx.lineWidth = n * 0.0052; ctx.setLineDash([n * 0.012, n * 0.012]); const moved = (l, o) => !o || [0, 1].some(k => { const i = k * (l.length - 2), j = k * (o.length - 2), m = l.length >> 2 << 1, q = o.length >> 2 << 1; return Math.hypot(l[i] - o[j], l[i + 1] - o[j + 1]) > 0.007 || l.length === o.length && Math.hypot(l[m] - o[q], l[m + 1] - o[q + 1]) > 0.007; });
+      ctx.beginPath(); M.forEach((l, e) => { if (l && N.cell[e * 2] && N.cell[e * 2 + 1] && moved(l, L[e])){ ctx.moveTo((l[0] + 0.5) * n, (l[1] + 0.5) * n); poly(ctx, l, n); } }); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (l){ const on = () => { ctx.beginPath(); ctx.moveTo((l[0] + 0.5) * n, (l[1] + 0.5) * n); poly(ctx, l, n); ctx.stroke(); }; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(120,10,50,.55)'; ctx.lineWidth = few ? 3 : n * 0.024; on(); ctx.strokeStyle = '#ff5f93'; ctx.lineWidth = few ? 2 : n * 0.0145; on(); }
+    const b = w.burst, t = b ? (now - b.t0) / BURST : 9; if (t < 1 && !few){ ctx.fillStyle = `rgba(255,255,255,${(0.95 * (1 - t)).toFixed(3)})`; for (let i = 0; i + 1 < b.L.length; i += 2) for (const s of [-1, 1]){ const a = i * 2.1 + s * 1.3, d = 0.012 + 0.055 * (1 - (1 - t) * (1 - t)) * (0.6 + 0.4 * Math.sin(i * 5 + s)), x = (b.L[i] + 0.5 + Math.cos(a) * d) * n, y = (b.L[i + 1] + 0.5 + Math.sin(a) * d) * n; ctx.beginPath(); ctx.arc(x, y, n * 0.0062 * (1.2 - t), 0, 6.2832); ctx.fill(); } }
+  }
+
+  /* ─── A PICTURE A BOARD ─── a board on the screen holds one of the `SLOTS`, a flat square wearing the painted dish. The one being played is painted as fine as the screen shows it. A board under STILL_PX, or one more than there are slots, wears a
+     dish of suds painted once (`sdS`). A change of a picture is no change the field can see, so the piece's colour goes between two whites a shade apart (`flip`, Bell pond's). */
+  function slotNew(kind, t){ const cv = sheet(PX[t]); return { kind, t, n: PX[t], cv, ctx: cv.getContext('2d'), tex: null, key: null, at: -1e9, w: null, flip: false, last: 0 }; }
+  const { SLOTS, slotFor, kinds } = BOARD_KIT.slots({ f: 'sdF', c: 'sdC' }, { f: 28, c: 220 }, slotNew, { fine: FINE_PX, still: STILL_PX });
+  function dishGeo(T, S){
+    if (S.kind === 'sdS'){ const F = C.grow(BOARD_KIT.rng(5), 24, 0.35); S.ctx.drawImage(groundOf(S.n), 0, 0); paintFoam(S.ctx, F, F.x, F.y, S.n, true); } else if (!S.w) paint(S, null, 0);
+    S.tex = new T.CanvasTexture(S.cv); S.tex.flipY = false; S.tex.minFilter = S.tex.magFilter = T.LinearFilter; S.tex.generateMipmaps = false;
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0.5, 0.001, 0.5, -0.5, 0.001, 0.5, 0.5, 0.001, -0.5, -0.5, 0.001, -0.5], 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 2, 1, 1, 2, 3]); g.userData.unlit = true; g.userData.map = S.tex; return g;
+  }
+  function render(S, w, now, bp){
+    if (S.t === 'f'){ const n = bp ? clamp(Math.ceil(bp * Math.min(window.devicePixelRatio || 1, 2) / 128) * 128, PX.f, 1024) : PX.f; if (n !== S.n){ S.n = S.cv.width = S.cv.height = n; if (S.tex) S.tex.dispose(); } }
+    paint(S, w, now); if (S.tex) S.tex.needsUpdate = true; S.w = w; S.last = now; S.flip = !S.flip; w.moved = false;
+  }
+
+  /* ─── THE PIECES ─── */
+  function piecesOf(X, w, g, now, dish){
+    const out = [dish]; if (!X) return out; const L = w ? w.specks : (X.at ||= placesOf(X.S, worldOf(X).specks).map((p, i) => ({ x: p[0], y: p[1], i }))), G = w ? null : worldOf(X).specks;
+    L.forEach((s, i) => { const gold = w ? s.gold : G[i].gold, dull = w && gold && w.S.soot[s.c]; if (s.x != null) out.push({ kind: gold ? 'sdGold' : 'sdSoot', u: s.x + 0.5, v: s.y + 0.5, scale: gold ? 0.05 : 0.046, yaw: 0.4 + i, color: dull ? 0x8a6a48 : 0xffffff }); });
+    // the pops as beads along the far edge: as many as the par gold, those past it red, and a dark one for each still to be had
+    const used = w ? w.pops : 0, n = Math.max(X.par, used); for (let k = 0; k < n; k++) out.push({ kind: 'sdBead', u: 0.5 + (k - (n - 1) / 2) * 0.036, v: 0.021, scale: 0.022, color: k >= X.par ? 0xd8402a : k < used ? 0xf2b632 : 0x6f8296 });
+    if (g && g.state !== 'play' && now > g.doneAt + 0.7) BOARD_KIT.type.put(out, BOARD_KIT.stars(g.state === 'done' ? starsOf(w.pops, X.par) : 0), { u: 0.5, v: 0.979, h: 0.05, color: g.state === 'done' ? 0xd07a00 : 0x6b5a5a, lift: 0.02 });
+    return out;
+  }
+  function joined(T, parts){
+    const pos = [], nrm = [], col = []; for (const [g0, c] of parts){ const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); for (let k = 0; k < g.attributes.position.count; k++) col.push((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.userData.vertexColors = true; return g;
+  }
+  const at = (g, x, y, z) => { g.translate(x, y, z); return g; };
+  const GEOS = {
+    sdS: T => dishGeo(T, slotNew('sdS', 'c')),
+    sdGold: T => joined(T, [[at(new T.IcosahedronGeometry(0.46, 1), 0, 0.42, 0), 0xffbe1e], [at(new T.SphereGeometry(0.1, 8, 6), 0.16, 0.78, 0.16), 0xfff6cf]]),
+    sdSoot: T => joined(T, [[0, 0, 0.34, 0x1d191d], [0.27, 0.1, 0.24, 0x2b252a], [-0.24, 0.17, 0.26, 0x171418], [-0.06, -0.28, 0.25, 0x262126]].map(([x, z, r, c]) => [at(new T.IcosahedronGeometry(r, 0), x, r * 0.9, z), c])),
+    sdBead: T => at(new T.SphereGeometry(0.5, 14, 8), 0, 0.4, 0),
+    ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')),
+  };
+  Object.assign(GEOS, kinds(dishGeo));
+
+  const PAINT = BOARD_KIT.budget(4, 40);
+  const app = {
+    name: 'Suds',
+    menu: [{ head: 'Suds', items: [
+      { label: 'Undo', title: 'Take back the last pop (Z).', on(){ undo(liveGame()); } },
+      { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); IDLE.clear(); JOBS.clear(); HOLD = LAST = null; try { fieldItemsChanged(); } catch {} } },
+      SND.item,
+    ]}],
+    cellFar: { light: 0xd3dde6, dark: 0xbccad6 },
+    itemMinPx: 12,
+    get keepsPress(){ return !!HOLD; },   // (a finger held on a wall is looking at what would come of it: a move being weighed, not the field's long press, which is anywhere else on the board)
+    itemCaps: k => /^sd[FC]\d/.test(k) ? 32 : 0,   // (a dish is one board's)
+    itemGeometries: GEOS,
+    cellGrid(){ return { n: 1, colors: [0xd3dde6] }; },
+    cellItems(c, r, bp){
+      const key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), X = boardOf(idx, lv, bp, live), now = clock(), still = { kind: 'sdS', scale: 1, color: 0xffffff };
+      if (!X) return piecesOf(null, null, null, now, still); const mine = g && (live || g.hist.length > 0), S = slotFor(key, bp, live); let w = null, o = null;
+      if (mine){ if (!g.W) g.W = worldOf(X); w = g.W; if (live && HOLD){ if (turn.active && !turn.multi) follow(); else letGo(); }   // (a press the system took away, or a second finger down, pops nothing)
+        run(w, now); if (live && w.t0 != null){ const n = slipsOf(w.S); if (n > w.slips) tone(1900, 2300, 0.03, 'sine', 0.018); w.slips = n; } } else if (S && (o = idleOf(X, pkey(idx, lv)))){ if (S.t === 'c' && o.out && o.S === S && S.w === o.w && now - o.at < 0.066) return o.out; o.at = now; o.S = S; stepIdle(o, now, S.t === 'c'); w = o.w; }   // (a small one is worked out as often as it is painted)
+      if (!S || !w) return piecesOf(X, w, mine ? g : null, now, still);
+      // drawn again only when it has changed: the one you play at once, another as often as the boards' share of time allows, fifteen times a second at most
+      const going = chase(w, now) || w.burst && now - w.burst.t0 < BURST + 0.1, due = S.w !== w || w.moved || going; if (S.w !== w || live && due) render(S, w, now, live ? bp : 0); else if (due && now - S.last > 0.066) PAINT.take(() => render(S, w, now, 0)); if (due) w.moved = w.moved || going;
+      const out = piecesOf(X, w, mine ? g : null, now, { kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe }); if (o) o.out = out; return out;
+    },
+    cellTitle(c, r){
+      const idx = boardIdx(c, r), lv = levelAt(idx), X = BOARDS.get(pkey(idx, lv)), g = GAMES.get(gkey(c, r)), best = BEST.get(idx + '@' + lv), head = 'Suds — level ' + lv; if (!X) return head; const sum = L => L.reduce((a, b) => a + b, 0), pops = n => n + (n === 1 ? ' pop' : ' pops');
+      const say = head + ' · ' + sum(X.S.gold) + ' specks of gold to bring into one bubble, ' + sum(X.S.soot) + ' of soot to keep out · par ' + pops(X.par) + (best != null ? ' · best ' + best : ''); if (!g || !g.W || !g.hist.length) return say + ' · press a wall to see how the foam would settle, let go to pop it';
+      const w = g.W; return say + ' · ' + (g.state === 'spoilt' ? 'soot got in with the gold: undo, or tap to begin again' : g.state === 'done' ? BOARD_KIT.stars(starsOf(w.pops, X.par)) + ' in ' + pops(w.pops) : pops(w.pops) + ', the gold in ' + C.golds(w.S).length + ' bubbles');
+    },
+    onReset(c, r){ LIVE = { c, r }; HOLD = null; GAMES.set(gkey(c, r), fresh(c, r)); return true; },
+    onSelect(){ return true; },
+    onFramed(c, r){ const GS = BOARD_KIT.gs(), w = v => ((v % GS) + GS) % GS; letGo(); LIVE = c == null ? null : { c: w(c), r: w(r) }; },
+    // a press on a wall is that wall's, from the press itself, so that a finger held still sees what would come of it; any other moves the view as everywhere
+    claimsPan(u, v, pt){
+      letGo(); PRESS++; const g = liveGame(); if (!g || !g.W || g.state !== 'play' || u == null) return false; const w = g.W; rest(w); const h = wallAt(w.S, pt && fromScreen(pt[0], pt[1]) || [u, v], GRAB); if (h < 0) return false; HOLD = { g }; onto(w, h, true); try { fieldItemsChanged(); } catch {} return true;
+    },
+    onPan(){ return !!HOLD; },
+    onPanEnd(){ const H = HOLD; if (!H) return; if (turn.multi){ letGo(); return; } follow(); const h = H.g.W.wall; letGo(); if (h >= 0) popWall(H.g, h); },   // (the field says the press is over before it says so here)
+    onCellTap(c, r, u){
+      const was = LIVE && LIVE.c === c && LIVE.r === r; LIVE = { c, r }; const g = gameAt(c, r); if (!was || u == null) return true;   // (the tap that picks a board out only picks it)
+      if (g.state !== 'play' && clock() - g.doneAt > GRACE){ app.onReset(c, r); LAST = { g, at: clock() }; touched(); } return true;
+    },
+    // (a double click on a wall is no two moves: what its two clicks popped is put back, or the finished board the first of them began again)
+    onDoubleTap(c, r){ const L = LAST, g = GAMES.get(gkey(c, r)); LAST = null; if (L && L.g.c === c && L.g.r === r && clock() - L.at < 1) GAMES.set(gkey(c, r), L.g); else while (g && g.hist.length && g.hist[g.hist.length - 1].press >= PRESS - 1) undo(g, true); return false; },
+    // ↶ and a fresh start in the tool bar at the foot of the screen
+    toolTiles(c, r){ const g = GAMES.get(gkey(c, r)); if (!g || !g.W || !LIVE || LIVE.c !== c || LIVE.r !== r) return null; return [{ glyph: '↶', title: 'Undo the last pop (Z)', dim: !g.hist.length }, { glyph: '↻', title: 'Start this board again', dim: !g.hist.length }]; },
+    onToolTap(c, r, i){ const g = liveGame(); if (!g) return false; if (i === 0) undo(g); else if (g.hist.length){ app.onReset(g.c, g.r); touched(); } return true; },
+    drawIcon(ctx, sz){
+      ctx.fillStyle = '#1c5a72'; ctx.fillRect(0, 0, sz, sz); const B = [[0.5, 0.46, 0.25, '#f7c64e'], [0.15, 0.2, 0.22, '#a5d8e6'], [0.84, 0.2, 0.2, '#a5d8e6'], [0.12, 0.74, 0.22, '#4a4148'], [0.52, 0.93, 0.2, '#a5d8e6'], [0.9, 0.72, 0.22, '#a5d8e6']];
+      for (const [x, y, r, c] of B){ ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, 6.2832); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = '#f2fbff'; ctx.lineWidth = sz * 0.035; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse((x - r * 0.4) * sz, (y - r * 0.5) * sz, r * 0.22 * sz, r * 0.1 * sz, -0.7, 0, 6.2832); ctx.fill(); }
+      ctx.fillStyle = '#c98508'; ctx.beginPath(); ctx.arc(sz * 0.5, sz * 0.49, sz * 0.085, 0, 6.2832); ctx.fill(); ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.arc(sz * 0.475, sz * 0.46, sz * 0.03, 0, 6.2832); ctx.fill();
+    },
+    _debug: { C, CORE, slotFor, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, LV, boardOf, worldOf, run, rest, burstWall, popWall, undo, wallAt, onto, wonBy, spoiltIn, arcOf, midOf, piecesOf, render, paint, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey, fromScreen,
+              consts: { GRAB, HANG, LOOK_T, MOVE_T, GRACE }, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get HOLD(){ return HOLD; }, fly: (c, r) => gotoCell(c, r) },
+  };
+  addEventListener('keydown', e => {
+    if (!(e.key === 'z' || e.key === 'Z') || e.altKey || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+    let a = null; try { a = window.getFieldApp && window.getFieldApp(); } catch {} if (a === app && undo(liveGame())) e.preventDefault();
+  });
+  return app;
+})();
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -73615,7 +73958,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -73624,7 +73967,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
