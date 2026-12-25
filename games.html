@@ -42152,6 +42152,14 @@ const tvf = (function() {
                 const blockStroke = blockMeta.stroke || null;
                 const blockName = blockMeta.name || null;
                 const blockNote = blockMeta.note || null;
+                // THE ENDS OF A ROW (papers/tvf.md §2.11, 25 Dec 2026): what lies past them. An open curve is held
+                // with its mirror image, which is the row followed by itself backwards, read as any closed row is:
+                // out along the curve and back over it. `chord` also gathers the leaves towards the ends; x and y
+                // are gathered alike, so the curve they trace is read the same way.
+                const ends = blockMeta.ends || 'wrap';
+                if (ends !== 'wrap' && ends !== 'mirror' && ends !== 'chord') {
+                    throw new Error(`block ${blockCount + 1}: unknown ends "${ends}" (wrap, mirror or chord)`);
+                }
 
                 // Read H rows × C channels = H*C data lines.
                 for (let row = 0; row < H; row++) {
@@ -42171,7 +42179,8 @@ const tvf = (function() {
                         const vals = new Float64Array(W);
                         for (let k = 0; k < W; k++)
                             vals[k] = +parts[k + 1];
-                        channels.push(vals);
+                        channels.push(ends === 'wrap' ? vals
+                        : Float64Array.from({length: 2 * W}, (_, k) => vals[k < W ? k : 2 * W - 1 - k]));
                     }
                     subpaths.push({
                         leafX: channels[0],
