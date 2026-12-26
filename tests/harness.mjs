@@ -73,6 +73,8 @@ export const timeLimit = pg => pg.route(u => !/^https?:\/\/(127\.0\.0\.1|localho
 export const drawn = (page, ms = 0, n = 2) => page.evaluate(([ms, n]) => new Promise(ok => { const t0 = performance.now(); let k = 0; setTimeout(ok, 60000 * n);
   const f = () => { if (++k >= n) setTimeout(ok, Math.max(0, ms - (performance.now() - t0))); else requestAnimationFrame(f); }; requestAnimationFrame(f); }), [ms, n]).catch(() => page.waitForTimeout(ms));   // (a page that went elsewhere meanwhile: the plain wait)
 export const frame = (page, ms = 200) => drawn(page, ms, 1);
+// the buttons at the foot are away till they are asked for (Dec 26: "turn off the bottom toolbar by default"): asked for, as the menu's Bottom toolbar does
+export const barUp = async page => { if (await page.evaluate(() => { const off = document.body.classList.contains('bar-off'); if (off) document.getElementById('bBar').click(); return off; })) await drawn(page, 400); };
 export const held = (page, ms = 1400) => page.evaluate(ms => new Promise(ok => { const t0 = performance.now(); setTimeout(ok, 60000);
   setTimeout(() => requestAnimationFrame(() => setTimeout(ok, Math.max(0, ms - (performance.now() - t0)))), 700); }), ms);
 export const tapTouch = async (cdp, p, id = 1) => {

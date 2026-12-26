@@ -11,7 +11,7 @@
 import { writeFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { begin, ROOT, frame, tapTouch, drawn } from './harness.mjs';
+import { begin, ROOT, frame, tapTouch, drawn, barUp } from './harness.mjs';
 
 let current = 'page load';
 const T = await begin(4, () => current);
@@ -767,6 +767,7 @@ try {
       if (s7.cur[2] === s6b.cur[2] || s7.cubes !== s6b.cubes){ s6b = s7; await drag(-12); s7 = await rd(); }
       real.dragged = s7.cur[2] !== s6b.cur[2] && s7.cubes === s6b.cubes;
       // the ring's Tip chip (the third), clicked (Nov 28: the game's buttons are chips in the games toolbar's ring, `toolTiles`)
+      await barUp(page);
       const tile = await page.evaluate(() => { const t = document.querySelectorAll('#gameBar .tchip')[2]; if (!t) return null; const b = t.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
       if (tile){ await page.mouse.click(tile[0], tile[1]); await drawn(page, 300); }
       const s8 = await rd(); real.tile = !!tile && s8.turns > s7.turns;
@@ -854,6 +855,7 @@ try {
       await page.keyboard.press('v'); await drawn(page, 200);
       const g1 = await page.evaluate(() => window.getFieldApp()._debug.SET.glass);
       await drawn(page, 400);   // (the See chip in the ring, Nov 28)
+      await barUp(page);
       const tile = await page.evaluate(() => { const t = document.querySelectorAll('#gameBar .tchip')[7]; if (!t) return null; const b = t.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
       if (tile){ await page.mouse.click(tile[0], tile[1]); await drawn(page, 300); }
       const g2 = await page.evaluate(() => window.getFieldApp()._debug.SET.glass);
