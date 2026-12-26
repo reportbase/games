@@ -19335,8 +19335,8 @@ const BOARD_KIT = (() => {
   /* BOARDS MADE ON WORKERS (Dec 25, for Burning glass; Bell pond and Rill each carried these lines, word for word): for a game whose boards take too long to make on the page's thread. `CORE` is a function of the seeded generator
      alone, for its text is what the workers run, that has `board(idx, lv)`; `C` is the page's own copy. `boardOf(idx, lv, px, live)` gives a board if it is made and otherwise asks for it, the one being played first and then the
      largest, and the field is told when the answers come. An ask not made again for three seconds is dropped (boards under `still` px are not asked for again till told, so theirs stand), and a board under `ask` px is not asked
-     for at all. Where a worker cannot be made the page makes the boards, the one being played at once and another only in `HERE`'s share of time. */
-  function maker(CORE, C, { still = 56, ask = 0 } = {}){
+     for at all. Where a worker cannot be made the page makes the boards, the one being played at once and another only in `HERE`'s share of time. `part` (Dec 26): a function of nothing that CORE is given the result of as its second argument, for what several games make boards with (PEG_CORE). */
+  function maker(CORE, C, { still = 56, ask = 0, part = null } = {}){
     const BOARDS = new Map(), JOBS = new Map(), WK = { list: null }, HERE = budget(6, 60), pkey = (idx, lv) => idx * 8 + lv;
     function keep(k, X){ BOARDS.set(k, X); if (BOARDS.size > 2000) BOARDS.delete(BOARDS.keys().next().value); JOBS.delete(k); }
     let told = 0; const tell = () => { if (told) return; told = setTimeout(() => { told = 0; try { fieldItemsChanged(); } catch {} }, 120); };   // (the answers come in dozens)
@@ -19344,7 +19344,7 @@ const BOARD_KIT = (() => {
       if (WK.list) return WK.list;
       WK.list = [];
       try {
-        const url = URL.createObjectURL(new Blob(['const C = (' + CORE.toString() + ')(' + rng.toString() + ');\nonmessage = e => { const { idx, lv } = e.data; let X = null; try { X = C.board(idx, lv); } catch (err) {} postMessage({ idx, lv, X }); };'], { type: 'text/javascript' }));
+        const url = URL.createObjectURL(new Blob(['const C = (' + CORE.toString() + ')(' + rng.toString() + (part ? ', (' + part.toString() + ')()' : '') + ');\nonmessage = e => { const { idx, lv } = e.data; let X = null; try { X = C.board(idx, lv); } catch (err) {} postMessage({ idx, lv, X }); };'], { type: 'text/javascript' }));
         for (let i = 0, n = clamp(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 3) - 1, 1, 4); i < n; i++){
           const V = { w: new Worker(url), busy: null };
           V.w.onmessage = e => { const { idx, lv, X } = e.data; V.busy = null; if (X) keep(pkey(idx, lv), X); else JOBS.delete(pkey(idx, lv)); tell(); next(); };
@@ -70900,7 +70900,7 @@ const BAND_APP = (() => {
    Suds: a hold is the game's and not the field's long press; a second finger, or a press the system takes away, makes no move; a double click fills the page and makes none; a tap on a finished board begins it again.
    `G`, what the game brings (a `w` is a board under way: `X` its board, `made` the moves made, `held` the one a hand is on or null, `moved` when it must be drawn again; the rest of it is the game's own):
    - `id`, `name`, `pre` (what its pieces' names begin with), `levels`, `sounds` (the two settings' words), `count` (['pop', 'pops']), `ask` (what to do, for the board's title), `far` (its colours from far off), `MOVE_T` (how long a move takes on a board no one plays)
-   - `CORE`, `C`: the boards' maker (BOARD_KIT.maker); a board has `idx`, `lv`, `par` and its `way`, the moves of an answer
+   - `CORE`, `C`, and `part` if CORE takes one: the boards' maker (BOARD_KIT.maker); a board has `idx`, `lv`, `par` and its `way`, the moves of an answer
    - `worldOf(X, was)`; `rest(w)`: what is still under way, finished; `run(w, now, live)`: gone on with, by the clock; `chase(w, now)`: what is drawn, brought after what is, true while any of it moves
    - `find(w, [u, v], first)`: the move a finger there means, or null; `hold(w, m, blind)`: a hand on it, and what would come of it unless `blind`; true if that is another than before, and is to be heard; `begun(m)` (if the game has it): a move only begun, which letting go does not make; `make(w, m, now)`: made; false if it cannot be
    - `keep(w)`, `back(w, was)`: the board as it is, and that put back; `over(w)`: '', 'done' or 'spoilt'; `heard(w, was, m)`: the sound of the move `m`
@@ -70917,7 +70917,7 @@ const PEEK_KIT = G => {
   const { id, pre, C } = G, FAR_PX = 75, REST_PX = 140, STILL_PX = 56, STILL_LV = 3, GRACE = 0.8, LOOK_T = 0.55, { MOVE_T } = G;
   const DL = ARCADE.difficulty(id + '.level', G.levels, true), SND = ARCADE.sounds(id + '.sound', G.sounds);
   const { gkey, boardIdx, clamp } = BOARD_KIT, begun = m => !!(G.begun && G.begun(m)), levelAt = idx => BOARD_KIT.levelAt(idx, DL), clock = () => performance.now() / 1000;
-  const { BOARDS, JOBS, WK, pkey, boardOf } = BOARD_KIT.maker(G.CORE, C);
+  const { BOARDS, JOBS, WK, pkey, boardOf } = BOARD_KIT.maker(G.CORE, C, { part: G.part });
 
   /* ─── PLAYING ─── g.state 'play', 'done' or 'spoilt'. `hist` holds what each move changed, for ↶. */
   const GAMES = new Map(); let LIVE = null, HOLD = null, LAST = null, PRESS = 0;
@@ -71060,6 +71060,68 @@ PEEK_KIT.at = (g, x, y, z) => { g.translate(x, y, z); return g; };
 PEEK_KIT.joined = (T, parts) => {
   const pos = [], nrm = [], col = []; for (const [g0, c] of parts){ const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); for (let k = 0; k < g.attributes.position.count; k++) col.push((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.userData.vertexColors = true; return g;
+};
+
+/* ═══ PEG_KIT: PIECES THAT STAND IN HOLES (Dec 26, for Meadow's pots; Catnap's posts had these lines to themselves for a day, and "I want to reuse resources and code between games as much as possible") ═══
+   For a game on PEEK_KIT whose board has five by five holes and a few pieces in them, any of which can be taken to any free hole; and things lying about that show what they make of it, each in one of two ways: a cat awake or asleep, a butterfly's wings open or shut.
+   `PEG_CORE` is what the boards are made with. It uses nothing from outside, for its text goes to the workers beside the game's own (`part` of PEEK_KIT): the game's CORE is given what it returns. `S` is the hole each piece is in, `T` the one it is wanted in, `K` its kind, a small number: pieces of a kind can take each other's places. */
+const PEG_CORE = () => {
+  const N = 5, EDGE = 0.13, STEP = (1 - 2 * EDGE) / (N - 1), HOLES = Array.from({ length: N * N }, (_, h) => [EDGE + (h % N) * STEP, EDGE + Math.floor(h / N) * STEP]);
+  const put = (S, i, h) => { const Q = S.slice(); Q[i] = h; return Q; }, bits = m => { let c = 0; for (; m; m &= m - 1) c++; return c; };
+  /* THE FEWEST MOVES from `S` to `T`: one for every hole that is wanted and has none of its kind in it; and one more for every lot of kinds that only want holes the others of that lot are in, for there one must first go out of the way. Kinds are of one lot (`up`, nought for a hole with nothing in it) when one wants a hole that the other is in. */
+  function cost(K, S, T){
+    const up = [0, 1, 2, 3, 4, 5, 6, 7, 8], top = k => { while (up[k] !== k) k = up[k]; return k; }; let n = 0, want = 0;
+    for (let i = 0; i < T.length; i++){ const j = S.indexOf(T[i]); if (j >= 0 && K[j] === K[i]) continue; n++; want |= 2 << K[i]; const a = top(K[i] + 1), b = j < 0 ? 0 : top(K[j] + 1); up[Math.max(a, b)] = Math.min(a, b); }
+    for (let k = 1; k < 9; k++) if (want >> k & 1 && up[k] === k) n++; return n;
+  }
+  // the moves [piece, hole] of one such way, each to a hole that is free
+  function wayTo(K, S, T, G){ const o = []; for (let c = cost(K, S, T); c; c--){ const L = []; for (let i = 0; i < S.length; i++) for (let h = 0; h < HOLES.length; h++) if (!S.includes(h) && cost(K, put(S, i, h), T) === c - 1) L.push([i, h]); const m = L[Math.floor(G() * L.length)]; o.push(m); S = put(S, ...m); } return o; }
+  // a board's first standing: one of the ways `W` it can be right, with `par` of its pieces stood elsewhere, if from there it is `par` moves to the nearest of them: [that, the one it is nearest to], or null
+  function start(W, K, par, any){
+    const S = W[any(W.length)].slice(), I = K.map((_, i) => i); while (I.length > par) I.splice(any(I.length), 1); const free = HOLES.map((_, h) => h).filter(h => !S.includes(h)); for (const i of I) S[i] = free.splice(any(free.length), 1)[0];
+    let b = 99, near = []; for (const T of W){ const c = cost(K, S, T); if (c < b){ b = c; near = []; if (b < par) return null; } if (c === b) near.push(T); } return b === par ? [S, near[any(near.length)]] : null;
+  }
+  // A TRIAL HAND that always makes the move that leaves the fewest things wrong (`wrong(S)`, a bit for each), any one of those that do so alike: whether it is done in `par`
+  function hand(S, par, wrong, G){ for (let d = 0; d < par; d++){ let b = 99, L = []; for (let i = 0; i < S.length; i++) for (let h = 0; h < HOLES.length; h++) if (!S.includes(h)){ const Q = put(S, i, h), v = bits(wrong(Q)); if (v < b){ b = v; L = []; } if (v === b) L.push(Q); } S = L[Math.floor(G() * L.length)]; } return !wrong(S); }
+  return { N, EDGE, STEP, HOLES, put, bits, cost, wayTo, start, hand };
+};
+/* A BOARD OF THEM UNDER WAY, the same for the one you play and the ones that play themselves. The game brings `rad(X, i)`, how big a piece is; `more(X, was)`, what a board under way has besides; `marks(w, S)`, which of its things show the second of their two ways, a bit for each; and `wrong(w, S)`, which are not as they would be. A `w` has
+   `S`, the hole each piece is in; `held`, what a hand is on, or null: a move, [piece, hole] as in a board's `way`, or { i }, a piece taken and not yet over another hole, which moves nothing; `next`, the holes that move would leave; `shown`, what is seen, `next` or `S`; `fly`, pieces on their way to the hole they are shown in;
+   `mood`, how far each thing has gone over to its second way, nought to one; and `on` while anything moves. */
+const PEG_KIT = ({ HOLES, put }, { rad, more, marks, wrong }) => {
+  const KEEP = 0.02, REACH = 0.135, SLACK = 0.04, FLY = 0.2, TURN = 0.28, TAU = 2 * Math.PI, { clamp } = BOARD_KIT, clock = () => performance.now() / 1000;
+  function worldOf(X, u){
+    const w = { X, S: X.S, ...more(X, u), made: 0, held: null, next: null, grip: null, shown: X.S, marks: 0, mood: null, fly: new Map(), on: false, at: 0, moved: true }; w.marks = marks(w, X.S); w.mood = X.Q.map((_, i) => w.marks >> i & 1);
+    if (u){ w.shown = u.shown; w.marks = u.marks; w.mood = u.mood.slice(); aim(w, X.S, clock()); } return w;   // (one that begins its round again: from where it is, all its pieces at once)
+  }
+  function seen(w, now){ return w.shown.map((h, i) => { const p = HOLES[h], f = w.fly.get(i); if (!f) return p; const k = clamp((now - f.t0) / FLY, 0, 1), s = k * k * (3 - 2 * k); return [f.from[0] + (p[0] - f.from[0]) * s, f.from[1] + (p[1] - f.from[1]) * s]; }); }
+  function aim(w, S, now){
+    if (w.on) run(w, now); if (S !== w.shown){ const P = seen(w, now), old = w.shown; S.forEach((h, i) => { if (h !== old[i]) w.fly.set(i, { from: P[i], t0: now }); }); } w.shown = S; w.marks = marks(w, S); w.at = now; w.on = w.moved = true;
+  }
+  function run(w, now){
+    if (!w.on) return; const step = clamp(now - w.at, 0, 0.25) / TURN; w.at = now; w.moved = true; let busy = false; w.mood.forEach((m, i) => { const to = w.marks >> i & 1; w.mood[i] = m < to ? Math.min(to, m + step) : Math.max(to, m - step); if (w.mood[i] !== to) busy = true; });
+    for (const [i, f] of w.fly) if (now - f.t0 >= FLY) w.fly.delete(i); if (!busy && !w.fly.size) w.on = false;
+  }
+  const settle = w => { w.mood = w.mood.map((_, i) => w.marks >> i & 1); w.fly.clear(); w.on = false; w.moved = true; };
+  const chase = w => w.on, begun = m => !Array.isArray(m), over = w => wrong(w, w.S) ? '' : 'done';
+  function make(w, m, now){ if (begun(m) || w.S.includes(m[1])) return false; w.S = w.next && w.held && !begun(w.held) && w.held[0] === m[0] && w.held[1] === m[1] ? w.next : put(w.S, ...m); w.made++; w.held = w.next = null; aim(w, w.S, now); return true; }
+  const keep = w => ({ S: w.S }), back = (w, was) => { w.S = was.S; w.next = null; aim(w, w.S, clock()); };
+
+  /* A PIECE UNDER A FINGER: it goes to the free hole nearest to the finger, and stays there till another is plainly nearer; over a hole that is taken, or off the holes, it is back in its own. */
+  function find(w, p, first){
+    const { X, S } = w, d = h => Math.hypot(p[0] - HOLES[h][0], p[1] - HOLES[h][1]); if (first){ w.grip = null; if (!wrong(w, S)) return null; let b = SLACK, i = -1; S.forEach((h, j) => { const q = d(h) - rad(X, j); if (q < b){ b = q; i = j; } }); if (i < 0) return null; w.grip = { i, h: S[i] }; return { i }; }
+    const g = w.grip; if (!g) return null; const home = S[g.i]; let b = REACH, to = home; for (let h = 0; h < HOLES.length; h++) if (h === home || !S.includes(h)){ const q = d(h); if (q < b){ b = q; to = h; } } if (to !== g.h && b < d(g.h) - KEEP) g.h = to; return g.h === home ? { i: g.i } : [g.i, g.h];
+  }
+  function hold(w, m, blind){
+    const h = w.held; if (h === m || h && m && begun(h) === begun(m) && (begun(h) ? h.i === m.i : h[0] === m[0] && h[1] === m[1])) return false; w.held = m; w.next = m && !begun(m) && !blind ? put(w.S, ...m) : null; w.moved = true; const S = w.next || w.S; if (S !== w.shown) aim(w, S, clock()); return true;
+  }
+  // which piece is in hand, or -1; the holes, those it can go to lit; and where it came from, a broken ring
+  const taken = w => w.held ? begun(w.held) ? w.held.i : w.held[0] : -1;
+  function holes(ctx, n, w, pit, lit){
+    const t = taken(w), disc = (x, y, r) => { ctx.beginPath(); ctx.arc(x * n, y * n, r * n, 0, TAU); }; for (let i = 0; i < HOLES.length; i++) if (!w.shown.includes(i)){ const [x, y] = HOLES[i]; if (t >= 0 && !w.S.includes(i)){ disc(x, y, 0.0165); ctx.fillStyle = lit; ctx.fill(); } disc(x, y, 0.0105); ctx.fillStyle = pit; ctx.fill(); }
+    if (t >= 0 && !begun(w.held)){ const [x, y] = HOLES[w.S[t]]; disc(x, y, rad(w.X, t)); ctx.setLineDash([0.013 * n, 0.013 * n]); ctx.lineWidth = 0.009 * n; ctx.strokeStyle = 'rgba(30,36,50,.6)'; ctx.stroke(); ctx.lineWidth = 0.0045 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.setLineDash([]); }
+  }
+  return { clock, worldOf, seen, aim, run, settle, chase, begun, over, make, keep, back, find, hold, taken, holes, PEG: { KEEP, REACH, SLACK, FLY, TURN } };
 };
 
 /* ═══ SUDS (Dec 25: "suggest another new game we could create", and to the one put forward, "Build Suds") ══════════════════════════════════════════════
@@ -72459,17 +72521,17 @@ const MOBILE_APP = (() => {
 })();
 
 /* ═══ CATNAP (Dec 26: "suggest another new game we could create", and to the one put forward, Catnap, "yes") ═════════════════════════════════════════════
-   A terrace at night with one lamp on it or two, posts that stand in holes and throw shadows, and cats and flowers. Take a post to any free hole and the shadows sweep round with it; go on till every cat sleeps in the dark and every flower is open in the light, in as few moves as you can. Played as Suds, Crackle, Crease, Marbling, Panes, Plait and Mobile are (PEEK_KIT, above).
+   A terrace at night with one lamp on it or two, posts that stand in holes and throw shadows, and cats and flowers. Take a post to any free hole and the shadows sweep round with it; go on till every cat sleeps in the dark and every flower is open in the light, in as few moves as you can. Played as Suds, Crackle, Crease, Marbling, Panes, Plait and Mobile are (PEEK_KIT, above); the holes and the posts in them are PEG_KIT's.
    - THE CATS AND FLOWERS TELL IT THEMSELVES: a cat that a lamp shines on sits with its eyes open, in the dark it sleeps; a flower is open in the light and a bud in the dark. There is nothing to read.
    - THE SHADOWS ARE TRUE (`CORE`), lines of sight from the lamp past the post: the nearer to the lamp a post is, the wider its shadow. With two lamps it is half dark where one is hidden and dark only where both are, so it mostly takes two posts to put a cat to sleep.
    - NOTHING IS EVER ON THE EDGE OF A SHADOW (`clearOf`): every cat's face and flower's heart lies well to one side of every edge there can be on its board, whatever post is in whatever hole. This was the part to doubt.
    - THE PAR IS THE FEWEST THERE IS (`ways`, `cost`): every way to stand the posts is looked at. All of them are needed to have the cats asleep; the flowers grow where they are in the way of the most of the other ways; and past level 1 a board is one that neither a hand makes that always does what puts the most right (`hand`), nor one that puts one cat after another to sleep (`careful`). */
 const CATNAP_APP = (() => {
-  /* ─── THE SHADOWS AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
-  const CORE = rngOf => {
+  /* ─── THE SHADOWS AND THE BOARDS ─── one function with nothing from outside but the seeded generator and what PEG_CORE returns, for its text is also what the workers run. */
+  const CORE = (rngOf, { N, EDGE, STEP, HOLES, put, bits, cost, wayTo, start, hand }) => {
     /* A BOARD: lamps `L`, [x, y] in board widths; cats and flowers `Q`, the first `c` of them cats; posts, each stout or thin (`K`: 1 or 0), and `S`, the hole each stands in. The holes are five by five, and lamps, cats and flowers are in the squares between them, anywhere about the middle of one.
        A post keeps the light of a lamp from all that is behind it, as seen from there: so the nearer the lamp the wider its shadow. IT IS DARK WHERE NO LAMP IS SEEN. A cat wants it dark, a flower light, be it of one lamp only. */
-    const N = 5, EDGE = 0.13, STEP = (1 - 2 * EDGE) / (N - 1), RAD = [0.034, 0.05], CLEAR = 0.022, HOLES = Array.from({ length: N * N }, (_, h) => [EDGE + (h % N) * STEP, EDGE + Math.floor(h / N) * STEP]), CELLS = Array.from({ length: (N - 1) ** 2 }, (_, c) => [EDGE + (c % (N - 1) + 0.5) * STEP, EDGE + (Math.floor(c / (N - 1)) + 0.5) * STEP]);
+    const RAD = [0.034, 0.05], CLEAR = 0.022, CELLS = Array.from({ length: (N - 1) ** 2 }, (_, c) => [EDGE + (c % (N - 1) + 0.5) * STEP, EDGE + (Math.floor(c / (N - 1)) + 0.5) * STEP]);
     // (`Math.hypot` here took more than half of the time a board takes)
     // how far inside the shadow that a post of radius `r` at `p` throws from the lamp `l` the spot `q` is; below nothing: how far outside
     function within(l, p, r, q){ const dx = p[0] - l[0], dy = p[1] - l[1], d = Math.sqrt(dx * dx + dy * dy), u = q[0] - l[0], v = q[1] - l[1], D = Math.sqrt(u * u + v * v); return D < d ? -9 : (Math.asin(Math.min(1, r / d)) - Math.abs(Math.atan2(dx * v - dy * u, dx * u + dy * v))) * D; }
@@ -72480,27 +72542,15 @@ const CATNAP_APP = (() => {
     const masks = (L, Q) => RAD.map(r => HOLES.map(p => L.map(l => Q.reduce((m, q, i) => within(l, p, r, q) > 0 ? m | 1 << i : m, 0))));
     function darkOf(M, K, S, lamps){ let all = -1; for (let l = 0; l < lamps; l++){ let m = 0; for (let i = 0; i < S.length; i++) m |= M[K[i]][S[i]][l]; all &= m; } return all; }
     // which of its cats and flowers are in the dark, a bit for each; and which are not as they would be
-    const dark = (X, S) => darkOf(masks(X.L, X.Q), X.K, S, X.L.length), wrong = (X, S) => dark(X, S) ^ ((1 << X.c) - 1), put = (S, i, h) => { const Q = S.slice(); Q[i] = h; return Q; }, bits = m => { let c = 0; for (; m; m &= m - 1) c++; return c; };
+    const dark = (X, S) => darkOf(masks(X.L, X.Q), X.K, S, X.L.length), wrong = (X, S) => dark(X, S) ^ ((1 << X.c) - 1);
 
-    /* THE FEWEST THERE IS. `ways`: every way to stand the posts so that all the cats sleep, with what else is dark then. `cost`: the moves from one way to stand them to another. Posts as stout as each other can take each other's places, so it is one for every post on a hole where none like it is wanted; and one more where there is no hole
-       to begin with: every hole that is wanted taken by one of the other kind, that wants one of theirs. The par is the least of those costs. */
+    // THE FEWEST THERE IS: every way to stand the posts so that all the cats sleep, with what else is dark then. Posts as stout as each other can take each other's places; the par is the moves to the nearest of these ways (`cost`, PEG_CORE).
     function ways(M, K, lamps, cats){
       const n = K.length, out = [], S = new Array(n), free = HOLES.map(() => true), keeps = M.map(H => H.map(m => m[0] & cats | (lamps > 1 ? (m[1] & cats) << 16 : 0))), full = cats | (lamps > 1 ? cats << 16 : 0), most = Math.max(...K.map(k => Math.max(...keeps[k].map(bits))));
       const rec = (i, got) => { if (bits(full & ~got) > (n - i) * most) return; if (i === n){ out.push([S.slice(), darkOf(M, K, S, lamps)]); return; } for (let h = i && K[i] === K[i - 1] ? S[i - 1] + 1 : 0; h < HOLES.length; h++) if (free[h]){ free[h] = false; S[i] = h; rec(i + 1, got | keeps[K[i]][h]); free[h] = true; } };   // (none where those still to stand could not hide what is left, however they stood)
       rec(0, 0); return out;
     }
-    function cost(K, S, T){ let a = 0, b = 0, open = false; for (let i = 0; i < S.length; i++){ let in1 = false, held = false; for (let j = 0; j < S.length; j++){ if (S[j] === T[i]){ held = true; if (K[j] === K[i]) in1 = true; } } if (!in1){ if (K[i]) b++; else a++; if (!held) open = true; } } return a + b + (a + b && !open ? 1 : 0); }
-    // the moves [post, hole] from `S` to `T`, each to a hole that is free
-    function wayTo(K, S, T, G){
-      const o = [], pick = L => L[Math.floor(G() * L.length)], ids = K.map((_, i) => i); for (;;){
-        const want = ids.filter(j => !ids.some(i => S[i] === T[j] && K[i] === K[j])), off = ids.filter(i => !ids.some(j => T[j] === S[i] && K[i] === K[j])); if (!want.length) return o;
-        const open = want.filter(j => !S.includes(T[j])); let i, h; if (open.length){ const j = pick(open), L = off.filter(i => K[i] === K[j]), D = L.filter(i => want.some(q => T[q] === S[i])); i = pick(D.length ? D : L); h = T[j]; } else { i = pick(off); h = pick(HOLES.map((_, h) => h).filter(h => !S.includes(h) && !T.includes(h))); } o.push([i, h]); S = put(S, i, h);
-      }
-    }
-    // A TRIAL HAND that always makes the move that leaves the most cats and flowers as they would be, any one of those that do so alike: whether it is done in `par`
-    function hand(M, K, lamps, want, S, par, G){ for (let d = 0; d < par; d++){ let b = 99, L = []; for (let i = 0; i < S.length; i++) for (let h = 0; h < HOLES.length; h++) if (!S.includes(h)){ const Q = put(S, i, h), v = bits(darkOf(M, K, Q, lamps) ^ want); if (v < b){ b = v; L = []; } if (v === b) L.push(Q); } S = L[Math.floor(G() * L.length)]; } return darkOf(M, K, S, lamps) === want; }
-
-    // A SECOND ONE, that puts one cat after another to sleep, those before kept asleep, each in the fewest moves there are, and sees to the flowers last (`asleep`, the ways to have some of them asleep; `W`, those that do all)
+    // A SECOND TRIAL HAND, besides PEG_CORE's, that puts one cat after another to sleep, those before kept asleep, each in the fewest moves there are, and sees to the flowers last (`asleep`, the ways to have some of them asleep; `W`, those that do all)
     function careful(asleep, K, cats, W, S, par, G){
       const left = Array.from({ length: cats }, (_, i) => i); let m = 0, k = 0; while (left.length || W){ let L = W; if (left.length){ m |= 1 << left.splice(Math.floor(G() * left.length), 1)[0]; L = asleep(m); } else W = null; let b = 99, near = []; for (const [T] of L){ const c = cost(K, S, T); if (c < b){ b = c; near = []; } if (c === b) near.push(T); } k += b; if (k > par) return false; if (b) S = near[Math.floor(G() * near.length)]; } return true;
     }
@@ -72524,48 +72574,23 @@ const CATNAP_APP = (() => {
         const left = Q.map((_, i) => i).filter(i => !C.includes(i)); let W = ways(M, K, lamps, bit(C));
         const shy = Q.map((_, q) => L.reduce((s, _, l) => s * M.flat().reduce((c, m) => c + (m[l] >> q & 1), 0), 1)), F = []; for (let i = 0; i < flowers; i++){ let b = 1e9, L = []; for (const q of left) if (!F.includes(q)){ let n = 0; for (const w of W) if (!(w[1] >> q & 1)) n++; if (n && n < b){ b = n; L = []; } if (n && n === b) L.push(q); } if (!L.length) break; L.sort((a, b) => shy[b] - shy[a]); const q = L[any(Math.min(2, L.length))]; F.push(q); W = W.filter(w => !(w[1] >> q & 1)); } if (F.length < flowers || W.length > V.most) continue;
         const q = [...C, ...F].map(i => Q[i]), m = masks(L, q), want = (1 << cats) - 1, KNOWN = new Map(), asleep = c => KNOWN.get(c) || KNOWN.set(c, ways(m, K, lamps, c)).get(c); for (let z = 0; z < 8 && !P; z++){
-          const S = W[any(W.length)][0].slice(), I = K.map((_, i) => i); while (I.length > par) I.splice(any(I.length), 1); const free = HOLES.map((_, h) => h).filter(h => !S.includes(h)); for (const i of I) S[i] = free.splice(any(free.length), 1)[0]; let b = 99, near = []; for (const [T] of W){ const c = cost(K, S, T); if (c < b){ b = c; near = []; } if (c === b) near.push(T); } if (b !== par) continue;
-          const B = { L, Q: q, S, T: near[any(near.length)], n: W.length }; spare = spare || B; let easy = false; for (let i = 0; i < hands && !easy; i++) easy = hand(m, K, lamps, want, S, par, G); for (let i = 0; i < V.care && !easy; i++) easy = careful(asleep, K, cats, W, S, par, G); if (!easy) P = B;
+          const st = start(W.map(w => w[0]), K, par, any); if (!st) continue; const [S, T] = st;
+          const B = { L, Q: q, S, T, n: W.length }; spare = spare || B; let easy = false; for (let i = 0; i < hands && !easy; i++) easy = hand(S, par, Z => darkOf(m, K, Z, lamps) ^ want, G); for (let i = 0; i < V.care && !easy; i++) easy = careful(asleep, K, cats, W, S, par, G); if (!easy) P = B;
         }
       }
       const { L, Q, S, T, n } = P || spare; return { idx, lv, L, Q, c: cats, K, S, par, way: wayTo(K, S, T, G), easy: !P, tried, n };
     }
     return { N, STEP, RAD, CLEAR, HOLES, CELLS, LV, within, clearOf, masks, darkOf, dark, wrong, put, bits, ways, cost, wayTo, hand, careful, board };
   };
-  const C = CORE(BOARD_KIT.rng), { LV, HOLES, RAD } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, KEEP = 0.02, REACH = 0.135, SLACK = 0.04, FLY = 0.2, DOZE = 0.28;
+  const C = CORE(BOARD_KIT.rng, PEG_CORE()), { LV, HOLES, RAD } = C, TAU = 2 * Math.PI;
 
-  /* ─── A BOARD UNDER WAY ─── the same for the one you play and the ones that play themselves: `S` the hole each post is in; `held` what a hand is on, or null: a move, [post, hole] as in a board's `way`, or { i }, a post taken and not yet over another hole, which moves nothing; `next` the holes that move would leave. `shown` is what is seen, `next` or `S`;
-     `fly`, posts on their way to the hole they are shown in, their shadows with them; `mood`, for each cat and flower how far it has gone over to what the dark makes of it, nought in the light and one in the dark; `on` while anything moves. */
-  const clock = () => performance.now() / 1000, darkIn = (w, S) => C.darkOf(w.M, w.X.K, S, w.X.L.length), wrongIn = (w, S) => darkIn(w, S) ^ ((1 << w.X.c) - 1);
-  function worldOf(X, u){
-    const w = { X, S: X.S, M: u ? u.M : C.masks(X.L, X.Q), made: 0, held: null, next: null, grip: null, shown: X.S, dark: 0, mood: null, fly: new Map(), on: false, at: 0, moved: true }; w.dark = darkIn(w, X.S); w.mood = X.Q.map((_, i) => w.dark >> i & 1);
-    if (u){ w.shown = u.shown; w.dark = u.dark; w.mood = u.mood.slice(); aim(w, X.S, clock()); } return w;   // (one that begins its round again: from where it is, all its posts at once)
-  }
-  function seen(w, now){ return w.shown.map((h, i) => { const p = HOLES[h], f = w.fly.get(i); if (!f) return p; const k = clamp((now - f.t0) / FLY, 0, 1), s = k * k * (3 - 2 * k); return [f.from[0] + (p[0] - f.from[0]) * s, f.from[1] + (p[1] - f.from[1]) * s]; }); }
-  function aim(w, S, now){
-    if (w.on) run(w, now); if (S !== w.shown){ const P = seen(w, now), old = w.shown; S.forEach((h, i) => { if (h !== old[i]) w.fly.set(i, { from: P[i], t0: now }); }); } w.shown = S; w.dark = darkIn(w, S); w.at = now; w.on = w.moved = true;
-  }
-  function run(w, now){
-    if (!w.on) return; const step = clamp(now - w.at, 0, 0.25) / DOZE; w.at = now; w.moved = true; let busy = false; w.mood.forEach((m, i) => { const to = w.dark >> i & 1; w.mood[i] = m < to ? Math.min(to, m + step) : Math.max(to, m - step); if (w.mood[i] !== to) busy = true; });
-    for (const [i, f] of w.fly) if (now - f.t0 >= FLY) w.fly.delete(i); if (!busy && !w.fly.size) w.on = false;
-  }
-  const settle = w => { w.mood = w.mood.map((_, i) => w.dark >> i & 1); w.fly.clear(); w.on = false; w.moved = true; };
-  const chase = w => w.on, begun = m => !Array.isArray(m), over = w => wrongIn(w, w.S) ? '' : 'done';
-  function make(w, m, now){ if (begun(m) || w.S.includes(m[1])) return false; w.S = w.next && w.held && !begun(w.held) && w.held[0] === m[0] && w.held[1] === m[1] ? w.next : C.put(w.S, ...m); w.made++; w.held = w.next = null; aim(w, w.S, now); return true; }
-  const keep = w => ({ S: w.S }), back = (w, was) => { w.S = was.S; w.next = null; aim(w, w.S, clock()); };
+  /* ─── A BOARD UNDER WAY ─── PEG_KIT's: `marks` are what is in the dark, and `mood` how far a cat or flower has gone over to what the dark makes of it, nought in the light and one in the dark. */
+  const darkIn = (w, S) => C.darkOf(w.M, w.X.K, S, w.X.L.length), wrongIn = (w, S) => darkIn(w, S) ^ ((1 << w.X.c) - 1);
+  const P = PEG_KIT(C, { rad: (X, i) => RAD[X.K[i]], more: (X, u) => ({ M: u ? u.M : C.masks(X.L, X.Q) }), marks: darkIn, wrong: wrongIn }), { worldOf, seen, run, chase, begun, make, keep, back, over, find, hold } = P;
   // a post set down, the stout ones lower; a purr for every cat that this has put to sleep, a small bell for every flower it has opened
   function heard(w, was, m){
     const f = w.X.K[m[0]] ? 120 : 165, d0 = darkIn(w, was.S); K.puff(0.06, 0.07, 900); K.tone(f, f * 0.6, 0.14, 'sine', 0.13, 0); let n = 0;
-    w.X.Q.forEach((_, i) => { const d = w.dark >> i & 1; if (d === (d0 >> i & 1) || d !== +(i < w.X.c)) return; const t = 0.16 + 0.09 * n++; if (d) for (let k = 0; k < 5; k++) K.tone(78, 66, 0.06, 'triangle', 0.05, t + k * 0.075); else K.tone(1046, 1318, 0.3, 'sine', 0.04, t); });
-  }
-
-  /* ─── A POST UNDER A FINGER ─── it goes to the free hole nearest to the finger, and stays there till another is plainly nearer; over a hole that is taken, or off the holes, it is back in its own. */
-  function find(w, p, first){
-    const { X, S } = w, d = h => Math.hypot(p[0] - HOLES[h][0], p[1] - HOLES[h][1]); if (first){ w.grip = null; if (!wrongIn(w, S)) return null; let b = SLACK, i = -1; S.forEach((h, j) => { const q = d(h) - RAD[X.K[j]]; if (q < b){ b = q; i = j; } }); if (i < 0) return null; w.grip = { i, h: S[i] }; return { i }; }
-    const g = w.grip; if (!g) return null; const home = S[g.i]; let b = REACH, to = home; for (let h = 0; h < HOLES.length; h++) if (h === home || !S.includes(h)){ const q = d(h); if (q < b){ b = q; to = h; } } if (to !== g.h && b < d(g.h) - KEEP) g.h = to; return g.h === home ? { i: g.i } : [g.i, g.h];
-  }
-  function hold(w, m, blind){
-    const h = w.held; if (h === m || h && m && begun(h) === begun(m) && (begun(h) ? h.i === m.i : h[0] === m[0] && h[1] === m[1])) return false; w.held = m; w.next = m && !begun(m) && !blind ? C.put(w.S, ...m) : null; w.moved = true; const S = w.next || w.S; if (S !== w.shown) aim(w, S, clock()); return true;
+    w.X.Q.forEach((_, i) => { const d = w.marks >> i & 1; if (d === (d0 >> i & 1) || d !== +(i < w.X.c)) return; const t = 0.16 + 0.09 * n++; if (d) for (let k = 0; k < 5; k++) K.tone(78, 66, 0.06, 'triangle', 0.05, t + k * 0.075); else K.tone(1046, 1318, 0.3, 'sine', 0.04, t); });
   }
 
   /* ─── THE TERRACE AS A PICTURE ─── */
@@ -72593,22 +72618,19 @@ const CATNAP_APP = (() => {
     const s = 1 - 0.9 * k; c.scale(s, s); c.fillStyle = mix(...PETAL, k); c.strokeStyle = mix(...RIM, k); c.lineWidth = 0.003; for (let i = 0; i < 8; i++){ c.beginPath(); c.ellipse(0, -0.031, 0.0135, 0.0215, 0, 0, TAU); c.fill(); c.stroke(); c.rotate(TAU / 8); } c.beginPath(); c.arc(0, 0, 0.0165, 0, TAU); c.fillStyle = '#ffce3a'; c.fill(); c.strokeStyle = '#99690a'; c.stroke();
   }
   function paint(ctx, n, few, w, now){
-    const { X } = w, { L, Q, K: kinds } = X, P = seen(w, now), h = w.held, taken = h ? begun(h) ? h.i : h[0] : -1, disc = (x, y, r) => { ctx.beginPath(); ctx.arc(x * n, y * n, r * n, 0, TAU); }; ctx.lineCap = ctx.lineJoin = 'round';
+    const { X } = w, { L, Q, K: kinds } = X, at = seen(w, now), taken = P.taken(w), disc = (x, y, r) => { ctx.beginPath(); ctx.arc(x * n, y * n, r * n, 0, TAU); }; ctx.lineCap = ctx.lineJoin = 'round';
     // each lamp's own light on the floor, and over that the shadows: half dark where one lamp of two is hidden, dark where all are
     for (const [x, y] of L){ const g = ctx.createRadialGradient(x * n, y * n, 0, x * n, y * n, 0.24 * n); g.addColorStop(0, 'rgba(255,214,92,.85)'); g.addColorStop(0.4, 'rgba(255,226,130,.4)'); g.addColorStop(1, 'rgba(255,232,150,0)'); ctx.fillStyle = g; ctx.fillRect((x - 0.24) * n, (y - 0.24) * n, 0.48 * n, 0.48 * n); }
-    const [a, b] = L.map(l => shadows(X, l, P, n)); if (!b){ ctx.fillStyle = 'rgba(24,33,54,.86)'; ctx.fill(a); } else { ctx.fillStyle = 'rgba(38,46,66,.42)'; ctx.fill(a); ctx.fill(b); ctx.save(); ctx.clip(a); ctx.fillStyle = 'rgba(18,27,50,.68)'; ctx.fill(b); ctx.restore(); }
-    // the holes: with a post in hand, those it can go to are lit
-    if (!few) for (let i = 0; i < HOLES.length; i++) if (!w.shown.includes(i)){ const [x, y] = HOLES[i], free = taken >= 0 && !w.S.includes(i); if (free){ disc(x, y, 0.0165); ctx.fillStyle = '#ffc93a'; ctx.fill(); } disc(x, y, 0.0105); ctx.fillStyle = '#3c3a3c'; ctx.fill(); }
-    // where a held post came from
-    if (taken >= 0 && !begun(h) && !few){ const [x, y] = HOLES[w.S[taken]]; disc(x, y, RAD[kinds[taken]]); ctx.setLineDash([0.013 * n, 0.013 * n]); ctx.lineWidth = 0.009 * n; ctx.strokeStyle = 'rgba(30,36,50,.6)'; ctx.stroke(); ctx.lineWidth = 0.0045 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.setLineDash([]); }
+    const [a, b] = L.map(l => shadows(X, l, at, n)); if (!b){ ctx.fillStyle = 'rgba(24,33,54,.86)'; ctx.fill(a); } else { ctx.fillStyle = 'rgba(38,46,66,.42)'; ctx.fill(a); ctx.fill(b); ctx.save(); ctx.clip(a); ctx.fillStyle = 'rgba(18,27,50,.68)'; ctx.fill(b); ctx.restore(); }
+    if (!few) P.holes(ctx, n, w, '#3c3a3c', '#ffc93a');
     Q.forEach(([x, y], i) => { const k = w.mood[i], c = i < X.c; if (few){ disc(x, y, c ? 0.05 : 0.047 - 0.018 * k); ctx.fillStyle = mix(...(c ? FUR : PETAL), k); ctx.fill(); if (!c && k < 0.5){ disc(x, y, 0.019); ctx.fillStyle = '#ffce3a'; ctx.fill(); } return; } ctx.save(); ctx.translate(x * n, y * n); ctx.scale(n, n); (c ? cat : flower)(ctx, k); ctx.restore(); });
     // the posts, the one in hand last
-    for (const i of P.map((_, i) => i).sort((a, b) => (a === taken) - (b === taken))){ const [x, y] = P[i], r = RAD[kinds[i]]; disc(x, y, r); ctx.fillStyle = '#4d86a3'; ctx.fill(); if (few){ if (i === taken){ ctx.lineWidth = 0.014 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); } continue; } ctx.lineWidth = 0.005 * n; ctx.strokeStyle = '#132a38'; ctx.stroke(); disc(x, y, r * 0.72); ctx.fillStyle = '#6ba6c2'; ctx.fill(); disc(x - r * 0.2, y - r * 0.24, r * 0.3); ctx.fillStyle = 'rgba(255,255,255,.38)'; ctx.fill(); if (i === taken){ disc(x, y, r + 0.0055); ctx.lineWidth = 0.009 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); } }
+    for (const i of at.map((_, i) => i).sort((a, b) => (a === taken) - (b === taken))){ const [x, y] = at[i], r = RAD[kinds[i]]; disc(x, y, r); ctx.fillStyle = '#4d86a3'; ctx.fill(); if (few){ if (i === taken){ ctx.lineWidth = 0.014 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); } continue; } ctx.lineWidth = 0.005 * n; ctx.strokeStyle = '#132a38'; ctx.stroke(); disc(x, y, r * 0.72); ctx.fillStyle = '#6ba6c2'; ctx.fill(); disc(x - r * 0.2, y - r * 0.24, r * 0.3); ctx.fillStyle = 'rgba(255,255,255,.38)'; ctx.fill(); if (i === taken){ disc(x, y, r + 0.0055); ctx.lineWidth = 0.009 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); } }
     for (const [x, y] of L){ disc(x, y, few ? 0.026 : 0.0205); ctx.fillStyle = '#fffdf0'; ctx.fill(); ctx.lineWidth = (few ? 0.01 : 0.006) * n; ctx.strokeStyle = '#c07c08'; ctx.stroke(); }
   }
 
   const K = PEEK_KIT({
-    id: 'catnap', name: 'Catnap', pre: 'cn', CORE, C, MOVE_T: 2.4, atFirst: true, count: ['move', 'moves'], far: { light: 0xf8ebc0, dark: 0x8f8a7c },
+    id: 'catnap', name: 'Catnap', pre: 'cn', CORE, C, part: PEG_CORE, MOVE_T: 2.4, atFirst: true, count: ['move', 'moves'], far: { light: 0xf8ebc0, dark: 0x8f8a7c },
     levels: 'Every board is its own terrace, harder the farther it is from the corner: a second lamp, more posts, and more of them to move. Easy, Normal and Hard move every board a level up.', sounds: 'A post set down, a purr for every cat that falls asleep, a small bell for every flower that opens.',
     worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
     ask: 'drag a post to any free hole: cats sleep in the dark, flowers open in the light', spoilt: '', say: X => (X.L.length === 1 ? 'a lamp, ' : 'two lamps, ') + X.K.length + ' posts', tell: w => { const d = wrongIn(w, w.S), X = w.X, k = X.Q.map((_, i) => d >> i & 1), a = k.slice(0, X.c).filter(Boolean).length, b = k.slice(X.c).filter(Boolean).length; return [a && a + (a === 1 ? ' cat' : ' cats') + ' awake', b && b + (b === 1 ? ' flower' : ' flowers') + ' shut'].filter(Boolean).join(', '); },
@@ -72616,11 +72638,132 @@ const CATNAP_APP = (() => {
       ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = '#f8e3a0'; ctx.fillRect(0, 0, sz, sz); ctx.fillStyle = '#28324a'; ctx.beginPath(); ctx.moveTo(0.31 * sz, 0.43 * sz); ctx.lineTo(0.5 * sz, 1 * sz); ctx.lineTo(sz, sz); ctx.lineTo(sz, 0.5 * sz); ctx.lineTo(0.45 * sz, 0.29 * sz); ctx.closePath(); ctx.fill();
       const disc = (x, y, r, f, s, k) => { ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, TAU); ctx.fillStyle = f; ctx.fill(); ctx.lineWidth = k * sz; ctx.strokeStyle = s; ctx.stroke(); }; disc(0.17, 0.17, 0.085, '#fffdf0', '#c07c08', 0.03); disc(0.38, 0.36, 0.1, '#5b98b5', '#132a38', 0.022); ctx.save(); ctx.translate(0.66 * sz, 0.68 * sz); ctx.scale(4.1 * sz, 4.1 * sz); cat(ctx, 1); ctx.restore();
     },
-    debug: { LV, rng: BOARD_KIT.rng, KEEP, REACH, SLACK, FLY, DOZE, seen, aim, settle, darkIn, wrongIn, shadows, hold, keep, back },
+    debug: { ...P, LV, rng: BOARD_KIT.rng, darkIn, wrongIn, shadows },
   });
   return K.app;
 })();
 
+/* ═══ MEADOW (Dec 26: "suggest another new game we could create", and to the one put forward, Meadow, "yes") ═════════════════════════════════════════════
+   A field full of little flowers with three to five flowerpots in it, and every flower takes the colour of the pot nearest to it. Take a pot to any free hole and the colours sweep over the field with it; go on till every butterfly sits on a flower of its own colour, in as few moves as you can. Played as Suds, Crackle, Crease, Marbling, Panes, Plait, Mobile and Catnap
+   are (PEEK_KIT, above); the holes and the pots in them are PEG_KIT's, as Catnap's posts are.
+   - THE BUTTERFLIES TELL IT THEMSELVES: on a flower of its own colour one spreads its wings, on any other it holds them shut. There is nothing to read.
+   - EVERY MOVE GIVES AND TAKES: where a pot goes from, its neighbours have the ground.
+   - NOTHING IS EVER HALF AND HALF: a flower is wholly of one colour. The one under a butterfly is drawn larger, so that its petals are seen all round: it is the one that counts. This was the part to doubt.
+   - A COLOUR IS NOT ALL THERE IS TO TELL BY: each has a flower of its own shape, and a butterfly has the marks of its flower's heart.
+   - THE PAR IS THE FEWEST THERE IS (`ways`, and `cost` in PEG_CORE): every way to stand the pots is looked at. The butterflies sit where they put the most of the ways out; and past level 1 a board is one that a hand which always does what opens the most does not make (`hand`). */
+const MEADOW_APP = (() => {
+  /* ─── THE FIELD AND THE BOARDS ─── one function with nothing from outside but the seeded generator and what PEG_CORE returns, for its text is also what the workers run. */
+  const CORE = (rngOf, { HOLES, put, bits, cost, wayTo, start, hand }) => {
+    /* A BOARD: pots, each of a colour (`K`, nought to three) and `S`, the hole each stands in; and butterflies `Q`, each [the flower it sits on, its colour]. The flowers `FL` are the same on every board, in rows a little out of line and none where a hole is.
+       A FLOWER TAKES THE COLOUR OF THE POT NEAREST TO IT. So it is of one colour or another, never both, and no two pots are as near to it as each other. */
+    const FL = []; { const G = rngOf(5); for (let r = 0; r < 14; r++) for (let c = 0; c < 15; c++){ const x = 0.04 + (c + (r % 2) / 2) * 0.0645 + (G() - 0.5) * 0.012, y = 0.0815 + r * 0.0645 + (G() - 0.5) * 0.012; if (x < 0.972 && HOLES.every(h => Math.hypot(h[0] - x, h[1] - y) > 0.031)) FL.push([x, y]); } }
+    // for every flower the holes from the nearest to the farthest as numbers (`rank[f][h]`), and, a bit for each, those nearer to it than the hole `h` (`less[f][h]`)
+    const rank = FL.map(f => { const d = HOLES.map(h => (h[0] - f[0]) ** 2 + (h[1] - f[1]) ** 2), o = d.map((_, i) => i).sort((a, b) => d[a] - d[b]), r = []; o.forEach((h, i) => { r[h] = i; }); return r; }), less = rank.map(r => r.map(k => r.reduce((m, q, h) => q < k ? m | 1 << h : m, 0)));
+    // the pot that the flower `f` takes its colour from
+    const nearest = (S, f) => { const r = rank[f]; let b = 99, w = 0; for (let i = 0; i < S.length; i++) if (r[S[i]] < b){ b = r[S[i]]; w = i; } return w; };
+    // which of the butterflies `Q` are not on a flower of their own colour, a bit for each
+    const wrong = (Q, K, S) => { let m = 0; for (let i = 0; i < Q.length; i++) if (K[nearest(S, Q[i][0])] !== Q[i][1]) m |= 1 << i; return m; };
+    // where a butterfly may sit: with a flower's room all round, off the edges and clear of a pot in any hole
+    const SEATS = FL.map((_, f) => f).filter(f => FL[f].every(v => v > 0.075 && v < 0.925) && FL[f][1] > 0.095 && FL[f][1] < 0.905 && HOLES.every(h => Math.hypot(h[0] - FL[f][0], h[1] - FL[f][1]) > 0.085)), apart = (a, b) => Math.hypot(FL[a][0] - FL[b][0], FL[a][1] - FL[b][1]) > 0.125;
+
+    /* EVERY WAY TO STAND THE POTS so that each butterfly has a flower of its own colour. A colour's pots are set down one after another (those of a colour that has two come first in `K`), and once two colours stand it is settled which of them is the nearer to each butterfly of either: so what is left to the next pot is a few holes, reckoned with bits.
+       `most`: it leaves off when there are more than that. */
+    function ways(Q, K, most = 1e9){
+      const n = K.length, out = [], S = new Array(n), all = (1 << HOLES.length) - 1;
+      const rec = i => {
+        if (out.length > most) return; if (i === n){ out.push(S.slice()); return; } const k = K[i], twin = i && K[i - 1] === k; let can = all; for (let j = 0; j < i; j++) can &= ~(1 << S[j]); if (twin) can &= ~((2 << S[i - 1]) - 1);
+        for (const [f, c] of Q){ if (!can) return; const r = rank[f]; if (c === k){ if (twin) continue; let b = 99, h = -1; for (let j = 0; j < i; j++) if (r[S[j]] < b){ b = r[S[j]]; h = S[j]; } if (h >= 0) can &= less[f][h]; } else { let b = 99, h = -1; for (let j = 0; j < i; j++) if (K[j] === c && r[S[j]] < b){ b = r[S[j]]; h = S[j]; } if (h >= 0) can &= ~less[f][h]; } }
+        for (let h = 0; can; h++, can >>>= 1) if (can & 1){ S[i] = h; rec(i + 1); }
+      }; rec(0); return out;
+    }
+
+    /* A BOARD: pots stood anyhow; a butterfly for each colour, and then one after another, each on the flower that puts the most of the ways out that are left (`ways`), out of a few looked at; and then the pots of one of the ways it can still be, `par` moves off from any.
+       `of`: how many pots, how many of those the second of a colour (nought or one), butterflies, par, and how many trial hands (`hand`, PEG_CORE) must fail; `most`: how many ways there may be. */
+    const LV = [{ most: 60, of: [[3, 0, 5, 2, 0]] }, { most: 60, of: [[3, 0, 6, 2, 1]] }, { most: 60, of: [[4, 0, 7, 2, 2]] }, { most: 60, of: [[4, 0, 8, 3, 2], [4, 0, 9, 3, 3]] }, { most: 60, of: [[4, 0, 10, 3, 4], [5, 1, 9, 4, 3]] }], TRIES = 400;
+    function board(idx, lv){
+      const V = LV[lv - 1], G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x3ead), any = n => Math.floor(G() * n), [pots, twins, flies, par, hands] = V.of[any(V.of.length)]; let P = null, spare = null, tried = 0;
+      while (!P && (++tried <= TRIES || !spare)){
+        const hue = [0, 1, 2, 3]; for (let i = 3; i > 0; i--){ const j = any(i + 1); [hue[i], hue[j]] = [hue[j], hue[i]]; } const K = hue.slice(0, pots - twins); if (twins) K.unshift(K[0]);
+        const free = HOLES.map((_, h) => h), T = K.map(() => free.splice(any(free.length), 1)[0]), Q = []; let W = null, none = false;
+        while (Q.length < flies && !none){
+          const first = Q.length < pots - twins, L = []; for (let z = 0; z < 60 && L.length < 14; z++){ const f = SEATS[any(SEATS.length)], c = K[nearest(T, f)]; if (first && c !== K[twins + Q.length] || L.some(o => o[0] === f) || Q.some(q => !apart(q[0], f))) continue; L.push([f, c]); }
+          if (!L.length){ none = true; break; } if (first){ Q.push(L[any(L.length)]); continue; }
+          if (!W) W = ways(Q, K, 60000); let b = 1e9, at = null; for (const o of L){ let n = 0; for (let i = 0, s = Math.max(1, Math.floor(W.length / 1500)); i < W.length; i += s) if (K[nearest(W[i], o[0])] === o[1]) n++; if (n < b){ b = n; at = o; } } Q.push(at); W = W.filter(S => K[nearest(S, at[0])] === at[1]);
+        }
+        if (none || W.length > V.most) continue; Q.sort((a, b) => a[0] - b[0]);
+        for (let z = 0; z < 8 && !P; z++){
+          const st = start(W, K, par, any); if (!st) continue; const [S, T] = st, B = { K, Q, S, T, n: W.length }; spare = spare || B; let easy = false;
+          for (let i = 0; i < hands && !easy; i++) easy = hand(S, par, Z => wrong(Q, K, Z), G); if (!easy) P = B;
+        }
+      }
+      const { K, Q, S, T, n } = P || spare; return { idx, lv, K, Q, S, par, way: wayTo(K, S, T, G), easy: !P, tried, n };
+    }
+    return { HOLES, FL, SEATS, LV, rank, nearest, wrong, ways, put, bits, cost, hand, board };
+  };
+  const C = CORE(BOARD_KIT.rng, PEG_CORE()), { LV, HOLES, FL } = C, TAU = 2 * Math.PI, RAD = 0.045, PATH = 0.046;
+  /* ─── A BOARD UNDER WAY ─── PEG_KIT's: `marks` are the butterflies whose wings are shut, and `mood` how far shut they are. */
+  const shutIn = (w, S) => C.wrong(w.X.Q, w.X.K, S), P = PEG_KIT(C, { rad: () => RAD, more: () => ({}), marks: shutIn, wrong: shutIn }), { worldOf, seen, run, chase, begun, make, keep, back, over, find, hold } = P;
+  // a pot set down, and two quick beats of its wings for every butterfly that this has opened, each a little higher than the last
+  function heard(w, was){ const d0 = shutIn(w, was.S); K.puff(0.05, 0.06, 700); K.tone(210, 120, 0.13, 'triangle', 0.1, 0); let n = 0; w.X.Q.forEach((_, i) => { if (!(d0 >> i & 1) || w.marks >> i & 1) return; const t = 0.14 + 0.08 * n, f = 784 * 2 ** (n++ * 2 / 12); K.tone(f, f * 1.12, 0.07, 'sine', 0.045, t); K.tone(f * 1.12, f * 1.33, 0.12, 'sine', 0.045, t + 0.07); }); }
+
+  /* ─── THE FIELD AS A PICTURE ─── red, yellow, blue and white: how many petals, how long and how wide, the petals' colour, the heart's, and a butterfly's edge */
+  const GREEN = '#3f7a3c', KIND = [[5, 0.52, 0.36, '#e2353b', '#3a0a10'], [6, 0.54, 0.27, '#ffd02e', '#9a4a10'], [4, 0.5, 0.42, '#4f74f7', '#ffe98a'], [9, 0.56, 0.17, '#fdfdff', '#f09a1a']], INK = '#1c1f33',
+    // the grass among the flowers of a kind has a tint of it; and what is under the flowers in a small picture, where they are but dots, is such that a field of a kind is as light on the whole as in a large one: a board that goes from the one to the other does not blink
+    TINT = ['#84533a', '#8f9835', '#46758a', '#8bab87'], UNDER = ['#894737', '#979030', '#5a7d94', '#95a47a'];
+  // a flower of the kind `k` with its heart at the middle, `r` from there to a petal's tip
+  function flower(c, k, r){ const [n, long, wide, col, heart] = KIND[k]; c.fillStyle = col; c.beginPath(); for (let i = 0; i < n; i++){ const a = i * TAU / n, x = Math.cos(a) * r * (1 - long), y = Math.sin(a) * r * (1 - long); c.moveTo(x + long * r * Math.cos(a), y + long * r * Math.sin(a)); c.ellipse(x, y, long * r, wide * r, a, 0, TAU); } c.fill(); c.beginPath(); c.arc(0, 0, 0.25 * r, 0, TAU); c.fillStyle = heart; c.fill(); }
+  // the flowers ready painted for a picture `n` across, each kind turned three ways and once more large: some two hundred are laid down every time
+  const LAID = new Map(), TURNS = 3, SMALL = 0.0335, DOT = 0.023, LARGE = 0.061;
+  function laid(n){
+    let L = LAID.get(n); if (L) return L; const s = Math.ceil(SMALL * n) + 1, b = Math.ceil(LARGE * n) + 1, one = (h, f) => { const cv = document.createElement('canvas'); cv.width = cv.height = 2 * h; const c = cv.getContext('2d'); c.translate(h, h); f(c); return cv; };
+    L = { s, b, small: KIND.map((_, k) => Array.from({ length: TURNS }, (_, t) => one(s, c => { c.rotate(0.35 + t * 2.2); flower(c, k, SMALL * n); }))), large: KIND.map((_, k) => one(b, c => { c.fillStyle = TINT[k]; c.beginPath(); c.arc(0, 0, 0.88 * LARGE * n, 0, TAU); c.fill(); c.rotate(0.3); flower(c, k, LARGE * n); })) };
+    if (LAID.size > 5) LAID.delete(LAID.keys().next().value); LAID.set(n, L); return L;
+  }
+  // the grass, a path along the near side and the far one, where the stars and the beads are (over flowers they could not be made out)
+  function ground(ctx, n){ ctx.fillStyle = '#ead9ac'; ctx.fillRect(0, 0, n, n); ctx.fillStyle = GREEN; ctx.fillRect(0, PATH * n, n, (1 - 2 * PATH) * n); }
+  // the bed of each of the pots at `at`: all of the field that is nearer to it than to any other, the field cut by the line half-way to each of those
+  function beds(at){
+    return at.map((p, i) => { let B = [[0, PATH], [1, PATH], [1, 1 - PATH], [0, 1 - PATH]]; at.forEach((q, j) => { const a = q[0] - p[0], b = q[1] - p[1]; if (j === i || Math.hypot(a, b) < 1e-6) return; const c = (q[0] ** 2 + q[1] ** 2 - p[0] ** 2 - p[1] ** 2) / 2, O = []; B.forEach((u, k) => { const v = B[(k + 1) % B.length], s = a * u[0] + b * u[1] - c, t = a * v[0] + b * v[1] - c; if (s <= 0) O.push(u); if (s < 0 && t > 0 || s > 0 && t < 0){ const f = s / (s - t); O.push([u[0] + f * (v[0] - u[0]), u[1] + f * (v[1] - u[1])]); } }); B = O; }); return B; });
+  }
+  // a butterfly of the kind `k`, its body's middle at the middle: `m` nought with its wings spread, one with them shut
+  function fly(c, k, m){
+    const [, , , col, heart] = KIND[k], o = 1 - m; c.lineJoin = 'round'; const wing = f => { c.strokeStyle = '#fff'; c.lineWidth = 0.0155; f(); c.stroke(); c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 0.0048; f(); c.fill(); c.stroke(); };
+    if (o < 0.22){
+      wing(() => { c.beginPath(); c.moveTo(0, 0.028); c.bezierCurveTo(-0.017, 0.006, -0.017, -0.036, -0.001, -0.041); c.bezierCurveTo(0.017, -0.036, 0.017, 0.006, 0, 0.028); }); c.fillStyle = heart; c.beginPath(); c.ellipse(0, -0.02, 0.0045, 0.0085, 0, 0, TAU); c.fill(); c.strokeStyle = INK; c.lineWidth = 0.0066; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 0.014); c.lineTo(0, 0.033); c.stroke(); return;
+    }
+    const both = f => { for (const s of [-1, 1]){ c.save(); c.scale(s * o, 1); f(); c.restore(); } }; c.strokeStyle = '#fff'; c.lineWidth = 0.0155;
+    const low = () => { c.beginPath(); c.ellipse(0.0195, 0.0185, 0.0145, 0.019, -0.5, 0, TAU); }, high = () => { c.beginPath(); c.ellipse(0.0235, -0.0125, 0.0175, 0.0235, 0.8, 0, TAU); }; both(() => { low(); c.stroke(); high(); c.stroke(); });
+    both(() => { c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 0.0048; low(); c.fill(); c.stroke(); high(); c.fill(); c.stroke(); c.fillStyle = heart; c.beginPath(); c.arc(0.0275, -0.0155, 0.0068, 0, TAU); c.fill(); c.beginPath(); c.arc(0.021, 0.0225, 0.0043, 0, TAU); c.fill(); });
+    c.fillStyle = INK; c.beginPath(); c.ellipse(0, 0.002, 0.0048, 0.0245, 0, 0, TAU); c.fill(); c.strokeStyle = INK; c.lineWidth = 0.0026; c.beginPath(); c.moveTo(0, -0.02); c.quadraticCurveTo(-0.003, -0.032, -0.0115, -0.037); c.moveTo(0, -0.02); c.quadraticCurveTo(0.003, -0.032, 0.0115, -0.037); c.stroke();
+  }
+  function paint(ctx, n, few, w, now){
+    const { X } = w, { Q, K: kinds } = X, at = seen(w, now), taken = P.taken(w), disc = (x, y, r) => { ctx.beginPath(); ctx.arc(x * n, y * n, r * n, 0, TAU); }, still = !w.fly.size;
+    // the pot that a flower has its colour from, or a hole: the nearest of them as they are seen, on their way too
+    const near = p => { let b = 9, k = 0; for (let i = 0; i < at.length; i++){ const d = (at[i][0] - p[0]) ** 2 + (at[i][1] - p[1]) ** 2; if (d < b){ b = d; k = i; } } return kinds[k]; }, own = f => still ? kinds[C.nearest(w.shown, f)] : near(FL[f]);
+    // each pot's bed, and the flowers on them
+    beds(at).forEach((B, i) => { if (B.length < 3) return; ctx.beginPath(); B.forEach(([x, y], j) => j ? ctx.lineTo(x * n, y * n) : ctx.moveTo(x * n, y * n)); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle = (few ? UNDER : TINT)[kinds[i]]; ctx.fill(); ctx.lineWidth = 1; ctx.stroke(); });   // (the line shuts the seam between two)
+    if (few){ const L = KIND.map(() => []); FL.forEach((p, f) => L[own(f)].push(p)); for (const h of HOLES) L[near(h)].push(h); L.forEach((l, k) => { ctx.fillStyle = KIND[k][3]; ctx.beginPath(); for (const [x, y] of l){ ctx.moveTo((x + DOT) * n, y * n); ctx.arc(x * n, y * n, DOT * n, 0, TAU); } ctx.fill(); }); } else { const L = laid(n), sit = new Set(Q.map(q => q[0])); for (const [x, y] of HOLES){ disc(x, y, 0.022); ctx.fillStyle = '#7d5636'; ctx.fill(); } FL.forEach(([x, y], f) => { if (!sit.has(f)) ctx.drawImage(L.small[own(f)][f % TURNS], Math.round(x * n) - L.s, Math.round(y * n) - L.s); }); P.holes(ctx, n, w, '#2e1a0e', '#fff'); for (const [f] of Q) ctx.drawImage(L.large[own(f)], Math.round(FL[f][0] * n) - L.b, Math.round(FL[f][1] * n) - L.b); }
+    // the pots, the one in hand last, and the butterflies over all but that
+    const pot = i => { const [x, y] = at[i], k = kinds[i], hand = i === taken; if (few){ disc(x, y, 0.056); ctx.fillStyle = hand ? '#fff' : '#a44d26'; ctx.fill(); disc(x, y, 0.036); ctx.fillStyle = KIND[k][3]; ctx.fill(); return; }
+      disc(x + 0.004, y + 0.007, RAD + 0.002); ctx.fillStyle = 'rgba(16,34,16,.4)'; ctx.fill(); if (hand){ disc(x, y, RAD + 0.01); ctx.fillStyle = '#fff'; ctx.fill(); } disc(x, y, RAD); ctx.fillStyle = '#c0602f'; ctx.fill(); ctx.lineWidth = 0.0045 * n; ctx.strokeStyle = '#5a240e'; ctx.stroke(); disc(x, y, RAD * 0.8); ctx.fillStyle = '#40220f'; ctx.fill(); ctx.save(); ctx.translate(x * n, y * n); ctx.rotate(0.3); flower(ctx, k, RAD * 0.93 * n); ctx.restore(); };
+    at.forEach((_, i) => { if (i !== taken) pot(i); });
+    Q.forEach(([f, k], i) => { const [x, y] = FL[f], m = w.mood[i]; if (few){ const o = 1 - m, s = 0.017 + 0.021 * o; for (const [g, col] of [[0.011, '#fff'], [0, KIND[k][3]]]){ ctx.beginPath(); ctx.ellipse(x * n, y * n, (s + g) * n, (0.036 + g) * n, 0, 0, TAU); ctx.fillStyle = col; ctx.fill(); if (!g){ ctx.lineWidth = 0.009 * n; ctx.strokeStyle = INK; ctx.stroke(); } } return; } ctx.save(); ctx.translate(x * n, y * n); ctx.scale(n, n); fly(ctx, k, m); ctx.restore(); });
+    if (taken >= 0) pot(taken);
+  }
+
+  const K = PEEK_KIT({
+    id: 'meadow', name: 'Meadow', pre: 'md', CORE, C, part: PEG_CORE, MOVE_T: 2.4, atFirst: true, count: ['move', 'moves'], far: { light: 0xa6907a, dark: 0x8f7d6a },
+    levels: 'Every board is its own meadow, harder the farther it is from the corner: more pots, more butterflies, and more of the pots to move. Easy, Normal and Hard move every board a level up.', sounds: 'A pot set down, a flutter for every butterfly that opens its wings.',
+    worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
+    ask: 'drag a pot to any free hole: flowers take the colour of the nearest pot, and each butterfly wants one of its own colour', spoilt: '', say: X => X.K.length + ' pots, ' + X.Q.length + ' butterflies', tell: w => { const n = C.bits(shutIn(w, w.S)); return n + (n === 1 ? ' butterfly' : ' butterflies') + ' shut'; },
+    icon(ctx, sz){
+      ctx.fillStyle = GREEN; ctx.fillRect(0, 0, sz, sz); for (let r = 0; r < 5; r++) for (let q = 0; q < 5; q++){ const x = 0.08 + (q + (r % 2) / 2) * 0.21, y = 0.1 + r * 0.2; ctx.save(); ctx.translate(x * sz, y * sz); ctx.rotate(q + r); flower(ctx, y < 0.62 - 0.35 * x ? 1 : y > 0.35 + 0.42 * x ? 2 : 0, 0.115 * sz); ctx.restore(); }
+      ctx.save(); ctx.translate(0.52 * sz, 0.52 * sz); ctx.scale(9 * sz, 9 * sz); fly(ctx, 3, 0); ctx.restore();
+    },
+    debug: { ...P, LV, KIND, rng: BOARD_KIT.rng, wrongIn: shutIn, beds },
+  });
+  return K.app;
+})();
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -75566,7 +75709,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -75575,7 +75718,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
