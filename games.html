@@ -72299,6 +72299,165 @@ const PLAIT_APP = (() => {
   return K.app;
 })();
 
+/* ═══ MOBILE (Dec 26: "suggest another new game we could create", and to the one put forward, Mobile, "yes") ═════════════════════════════════════════════
+   A mobile a board, hung from the ceiling and all askew: coloured discs on strings under a beam, and under that one or two smaller beams with discs of their own. Take a disc to any free ring and the whole thing swings to where it then comes to rest; go on till every beam is
+   level, in as few moves as you can. Played as Suds, Crackle, Crease, Marbling, Panes and Plait are (PEEK_KIT, above).
+   - WHAT A DISC WEIGHS IS SEEN: it has as many holes as it weighs, set as on dice, and is as large (its face, not its width) as that is much; and each weight has its colour. There is nothing to read.
+   - THE BALANCE IS TRUE (`CORE`): a disc pulls as much more as it hangs farther out, a beam pulls on the one above with all that is on it, and level is told in whole numbers. Only how far a beam leans is for the eye: a real one all but level could not be told from level.
+   - THE PAR IS THE FEWEST THERE IS (`goals`, `cost`): every way to hang the discs level is found, and how many moves each is off. Past level 1 a board is one where a hand that always makes the beams lean least does not make it.
+   - A HELD DISC GOES TO THE RING NEAREST THE FINGER, as the mobile hangs just then, and stays on it till another is plainly nearer (`find`): for the rings move when it swings, and what is nearest would change under a finger that is still. */
+const MOBILE_APP = (() => {
+  /* ─── THE BALANCE AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    /* A MOBILE: beams `B`, each [the beam it hangs from, at which ring of that, its lowest ring, its highest]; its rings are counted from its string, those on the left below nothing, and one stands as far from the next as any other. The first hangs from the ceiling, and a beam comes after the one it hangs from.
+       `R`, the rings a disc may hang from: [beam, ring], all but those that hold a beam. `W`, what each disc weighs, in whole ones; `S`, the ring of `R` each hangs from. Beams and strings weigh nothing. */
+    const ringsOf = B => { const o = []; B.forEach(([, , lo, hi], b) => { for (let p = lo; p <= hi; p++) if (p && !B.some(([q, at], c) => c && q === b && at === p)) o.push([b, p]); }); return o; };
+    const put = (S, i, r) => { const Q = S.slice(); Q[i] = r; return Q; };
+    // what hangs from each beam, and how hard that turns it about its string: a disc pulls as much more as it hangs farther out, and a beam pulls on the one above with all that is on it. Level is where nothing is over on either side, in whole numbers and so exactly;
+    // and a beam with nothing on it tips right over (were that level too, half the answers were to clear the small beams off)
+    function weigh(X, S){ const load = X.B.map(() => 0), pull = X.B.map(() => 0); S.forEach((r, i) => { const [b, p] = X.R[r]; load[b] += X.W[i]; pull[b] += X.W[i] * p; }); for (let b = X.B.length - 1; b; b--){ const [q, at] = X.B[b]; load[q] += load[b]; pull[q] += load[b] * at; } return { load, pull }; }
+    const level = (X, S) => { const { load, pull } = weigh(X, S); return pull.every((v, b) => !v && load[b]); };
+    // how far a beam leans: the more the farther off balance it is, and never so little that it could not be seen
+    const LEAN = 0.29, leaning = (B, pull, load) => !load ? B[3] < -B[2] ? -LEAN : LEAN : pull ? Math.sign(pull) * LEAN * (Math.abs(pull) / load / Math.max(-B[2], B[3])) ** 0.4 : 0, leans = (X, S) => { const { load, pull } = weigh(X, S); return X.B.map((B, b) => leaning(B, pull[b], load[b])); };
+
+    /* THE FEWEST THERE IS. `goals`: every way there is to hang all the discs so that all is level, beam by beam from the last. `cost`: the moves from one hanging to another: one for every disc that is elsewhere, and one more for every ring of discs each of which wants the place of the next,
+       for one of them must first go out of the way. The par is the least of those costs, over all the goals. */
+    function goals(X){
+      const { B, W, R } = X, n = W.length, out = [], S = new Array(n).fill(-1), load = B.map(() => 0), own = B.map((_, b) => R.map((r, k) => [k, r]).filter(q => q[1][0] === b).map(q => [q[0], q[1][1]]));
+      const beam = b => { if (b < 0){ out.push(S.slice()); return; } let pull = 0, sum = 0; B.forEach(([q, at], c) => { if (c && q === b){ pull += load[c] * at; sum += load[c]; } }); const L = own[b];
+        const ring = (k, pull, sum) => { if (k === L.length){ if (!pull && sum && (b || S.every(r => r >= 0))){ load[b] = sum; beam(b - 1); } return; } ring(k + 1, pull, sum); for (let i = 0; i < n; i++) if (S[i] < 0){ S[i] = L[k][0]; ring(k + 1, pull + W[i] * L[k][1], sum + W[i]); S[i] = -1; } }; ring(0, pull, sum); };
+      beam(B.length - 1); return out;
+    }
+    function cost(S, T, at){ let c = 0; for (let i = 0; i < S.length; i++) if (S[i] !== T[i]){ c++; let j = i, low = i; do { j = at[T[j]]; if (j < low) low = j; } while (j >= 0 && j !== i); if (j === i && low === i) c++; } return c; }
+    const holders = (X, S) => { const at = X.R.map(() => -1); S.forEach((r, i) => { at[r] = i; }); return at; };
+    // the par of `S`, and the goals that are so near
+    function near(X, S, G){ const at = holders(X, S); let b = 99, L = []; for (const T of G){ const c = cost(S, T, at); if (c < b){ b = c; L = []; } if (c === b) L.push(T); } return [b, L]; }
+    // the moves [disc, ring] from `S` to `T`, in an order in which each goes to a ring that is free
+    function wayTo(X, S, T, G){ const o = [], pick = L => L[Math.floor(G() * L.length)]; for (;;){ const at = holders(X, S), M = S.map((_, i) => i).filter(i => S[i] !== T[i]); if (!M.length) return o; const go = M.filter(i => at[T[i]] < 0), i = pick(go.length ? go : M), r = go.length ? T[i] : pick(at.map((_, r) => r).filter(r => at[r] < 0)); o.push([i, r]); S = put(S, i, r); } }
+    const moves = (X, S) => { const o = []; for (let i = 0; i < S.length; i++) for (let r = 0; r < X.R.length; r++) if (!S.includes(r)) o.push([i, r]); return o; };
+    // A TRIAL HAND that always makes the move that leaves the beams leaning least, all told, any one of those that do so alike: whether it is done in `par`
+    function hand(X, S, par, G){ for (let d = 0; d < par; d++){ let b = 1e9, L = []; for (const m of moves(X, S)){ const Q = put(S, ...m), v = leans(X, Q).reduce((s, a) => s + Math.abs(a), 0); if (v < b - 1e-9){ b = v; L = []; } if (v < b + 1e-9) L.push(Q); } S = L[Math.floor(G() * L.length)]; if (level(X, S)) return true; } return false; }
+
+    /* A BOARD: a mobile of a kind its level has (or that kind the other way round), discs of 1 to 6 hung anywhere on it, kept if every beam leans, if it takes just so many moves, and if a trial hand misses that each of the `hands` times it tries. `of`: [how many beams, discs, par, hands].
+       The kinds are those on which nothing is in the way of anything else however the discs are hung: measured, see docs/puzzles.md. */
+    const KINDS = [, [[[-1, 0, -4, 4]], [[-1, 0, -3, 5]]],
+      [[[-1, 0, -3, 3], [0, 2, -2, 2]], [[-1, 0, -3, 3], [0, 3, -2, 2]], [[-1, 0, -2, 4], [0, -2, -2, 2]], [[-1, 0, -2, 4], [0, -1, -2, 2]], [[-1, 0, -2, 3], [0, -2, -3, 2]]],
+      [[[-1, 0, -3, 3], [0, -2, -2, 2], [0, 2, -2, 2]], [[-1, 0, -3, 3], [0, -2, -2, 2], [0, 3, -2, 2]], [[-1, 0, -2, 4], [0, -2, -2, 2], [0, 3, -2, 2]], [[-1, 0, -3, 3], [0, -2, -2, 3], [0, 3, -2, 1]], [[-1, 0, -2, 4], [0, -1, -2, 2], [0, 4, -2, 1]]]];
+    const LV = [{ of: [[1, 4, 2, 0]] }, { of: [[2, 4, 2, 1], [2, 4, 3, 1]] }, { of: [[2, 5, 3, 3], [3, 5, 3, 3]] }, { of: [[2, 5, 4, 4], [3, 5, 4, 4]] }, { of: [[3, 6, 4, 6], [3, 6, 5, 6]] }], TRIES = 600;
+    const turned = B => B.map(([q, at, lo, hi]) => [q, -at || 0, -hi, -lo]);
+    function board(idx, lv){
+      const V = LV[lv - 1], G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x3b0b), [beams, n, par, hands] = V.of[Math.floor(G() * V.of.length)]; let P = null, spare = null, tried = 0;
+      while (!P && ++tried <= TRIES){
+        const K = KINDS[beams], B0 = K[Math.floor(G() * K.length)], B = G() < 0.5 ? B0 : turned(B0), W = Array.from({ length: n }, () => 1 + Math.floor(G() * 6)).sort((a, b) => a - b), X = { B, R: ringsOf(B), W }; if (new Set(W).size < n - 1) continue; const T = goals(X); if (!T.length) continue;
+        for (let z = 0; z < 6 && !P; z++){ const free = X.R.map((_, r) => r), S = W.map(() => free.splice(Math.floor(G() * free.length), 1)[0]), { load, pull } = weigh(X, S); if (pull.some((v, b) => !v && load[b])) continue; const [p, L] = near(X, S, T); if (p !== par) continue; const Q = { ...X, S, T: L[Math.floor(G() * L.length)] }; spare = spare || Q; let easy = false; for (let i = 0; i < hands && !easy; i++) easy = hand(X, S, par, G); if (!easy) P = Q; }
+      }
+      const { B, R, W, S, T } = P || spare; return { idx, lv, B, R, W, S, par, way: wayTo({ R }, S, T, G), easy: !P, tried };
+    }
+    return { LV, KINDS, turned, ringsOf, put, weigh, level, LEAN, leaning, leans, goals, cost, near, moves, hand, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, CEIL = 0.075, SIZE = 0.0235, size = w => SIZE * Math.sqrt(w), KEEP = 0.012, STIR = 0.01, REACH = 0.12, SLACK = 0.035, FLY = 0.24;
+
+  /* ─── WHERE EVERYTHING HANGS ─── in board widths. Measured over thousands of hangings of every kind of mobile there is: nothing leaves the board, and no disc lies over another, a string or a ring by more than a hair. */
+  const FRAMES = new Map();
+  // the measures of a kind of mobile: for each beam how far apart its rings are (`u`), and how long the string is that it hangs by (`drop`); where across the first one hangs, for the whole to stand in the middle (`x`)
+  function frame(B){
+    const k = B.join('|'); let F = FRAMES.get(k); if (F) return F; const one = B.length === 1, u = B.map((_, b) => one || !b ? 0.106 : 0.076), drop = B.map((_, b) => !b ? one ? 0.17 : 0.095 : B.length === 2 ? 0.39 : b === 1 ? 0.41 : 0.32), ends = () => { let lo = 0, hi = 0; B.forEach(([, at, p, q], b) => { const x = b && at * u[0]; lo = Math.min(lo, x + p * u[b]); hi = Math.max(hi, x + q * u[b]); }); return [lo, hi]; };
+    let [lo, hi] = ends(); const k1 = clamp(0.82 / (hi - lo), 0.92, 1.2); u.forEach((v, b) => { u[b] = v * k1; }); [lo, hi] = ends(); FRAMES.set(k, F = { u, drop, x: 0.5 - (lo + hi) / 2, tall: one ? 1.5 : 1 }); return F;
+  }
+  // the string of a disc: short on the outmost ring, long on the next, and so by turns, for the discs to clear one another
+  const cord = (B, F, [b, p]) => ((Math.max(-B[b][2], B[b][3]) - Math.abs(p)) % 2 ? 0.15 : 0.036) * F.tall;
+  // with the beams leaning by `a`: `at` where each beam's string holds it, `tip(b, p)` a place on it, `rings` those of `R`. (A beam is a little bowed, and lies through its string's end)
+  function hang({ B, R }, a){
+    const F = frame(B), at = [[F.x, CEIL + F.drop[0]]], tip = (b, p) => { const d = p * F.u[b], h = 0.016 * (p / Math.max(-B[b][2], B[b][3])) ** 2, c = Math.cos(a[b]), s = Math.sin(a[b]); return [at[b][0] + d * c - h * s, at[b][1] + d * s + h * c]; };
+    for (let b = 1; b < B.length; b++){ const [x, y] = tip(B[b][0], B[b][1]); at.push([x, y + F.drop[b]]); } return { F, at, tip, rings: R.map(([b, p]) => tip(b, p)) };
+  }
+  // the middle of disc `i` when it hangs from ring `r`
+  const under = (X, H, i, r) => { const [x, y] = H.rings[r]; return [x, y + cord(X.B, H.F, X.R[r]) + size(X.W[i])]; };
+
+  /* ─── A MOBILE UNDER WAY ─── the same for the one you play and the ones that play themselves: `S` the ring each disc is on; `held` what a hand is on, or null: a move, [disc, ring] as in a board's `way`, or { i }, a disc taken and not yet over another ring, which moves nothing; `next` the rings that
+     move would leave. `shown` is what is seen, `next` or `S`; `to` how the beams lean when that has come to rest, `a` how they lean now and `v` how fast that changes; `fly`, discs on their way through the air to the ring they are shown on; `on` while anything moves. */
+  const clock = () => performance.now() / 1000;
+  function worldOf(X, u){
+    const a = C.leans(X, X.S), w = { X, S: X.S, made: 0, held: null, next: null, grip: null, shown: X.S, to: a, a: a.slice(), v: a.map(() => 0), fly: new Map(), on: false, at: 0, moved: true };
+    if (u){ w.shown = u.shown; w.a = u.a.slice(); w.v = u.v.slice(); aim(w, X.S, clock()); } return w;   // (one that begins its round again: from where it is, all its discs through the air at once)
+  }
+  function seen(w, now, H = hang(w.X, w.a)){ return w.shown.map((r, i) => { const p = under(w.X, H, i, r), f = w.fly.get(i); if (!f) return p; const k = clamp((now - f.t0) / FLY, 0, 1), s = k * k * (3 - 2 * k); return [f.from[0] + (p[0] - f.from[0]) * s, f.from[1] + (p[1] - f.from[1]) * s, 1 - k]; }); }
+  function aim(w, S, now){
+    if (w.on) run(w, now); if (S !== w.shown){ const P = seen(w, now), old = w.shown; S.forEach((r, i) => { if (r !== old[i]) w.fly.set(i, { from: P[i], t0: now }); }); } w.shown = S; w.to = C.leans(w.X, S); w.at = now; w.on = w.moved = true;
+  }
+  // each beam a pendulum that comes to rest where its load has it, the large one more slowly
+  function run(w, now){
+    if (!w.on) return; let t = clamp(now - w.at, 0, 0.25), far = 0; w.at = now; w.moved = true; for (; t > 1e-6; t -= 1 / 120){ const h = Math.min(t, 1 / 120); for (let b = 0; b < w.a.length; b++){ const f = b ? 9.5 : 7.5; w.v[b] += (f * f * (w.to[b] - w.a[b]) - f * w.v[b]) * h; w.a[b] += w.v[b] * h; } }
+    for (const [i, f] of w.fly) if (now - f.t0 >= FLY) w.fly.delete(i); w.a.forEach((a, b) => { far = Math.max(far, Math.abs(w.to[b] - a), Math.abs(w.v[b]) / 9); }); if (far < 5e-4 && !w.fly.size) settle(w);
+  }
+  const settle = w => { w.a = w.to.slice(); w.v.fill(0); w.fly.clear(); w.on = false; w.moved = true; };
+  const chase = w => w.on, begun = m => !Array.isArray(m), over = w => C.level(w.X, w.S) ? 'done' : '';
+  function make(w, m, now){ if (begun(m) || w.S.includes(m[1])) return false; w.S = w.next && w.held && !begun(w.held) && w.held[0] === m[0] && w.held[1] === m[1] ? w.next : C.put(w.S, ...m); w.made++; w.held = w.next = null; aim(w, w.S, now); return true; }
+  const keep = w => ({ S: w.S }), back = (w, was) => { w.S = was.S; w.next = null; aim(w, w.S, clock()); };
+  // a disc of tin set down, the lower the heavier; and a bell for every beam that this has made level
+  function heard(w, was, m){ const f = 1250 / Math.sqrt(w.X.W[m[0]]); K.puff(0.05, 0.05, 2600); K.tone(f, f * 0.97, 0.3, 'triangle', 0.06, 0.05); K.tone(f * 2.76, f * 2.7, 0.16, 'sine', 0.025, 0.05); const A = C.leans(w.X, was.S); w.to.forEach((v, b) => { const g = [523, 659, 784][b]; if (!v && A[b]) K.tone(g, g, 0.9, 'sine', 0.07, 0.35 + b * 0.12); }); }
+
+  /* ─── A DISC UNDER A FINGER ─── */
+  // how far a finger is from ring `r`, or from disc `i` as it would hang there, or from the string between
+  function off(w, H, i, r, [u, v]){ const [x, y] = H.rings[r], end = under(w.X, H, i, r)[1]; return Math.hypot(u - x, v - clamp(v, y, end)); }
+  function find(w, p, first){
+    const { X, S } = w; if (first){
+      w.grip = null; if (C.level(X, S)) return null; let b = SLACK, i = -1; seen(w, clock()).forEach(([x, y], j) => { const d = Math.hypot(p[0] - x, p[1] - y) - size(X.W[j]); if (d < b){ b = d; i = j; } }); if (i < 0) return null; w.grip = { i, r: S[i], was: null, p: null }; return { i };
+    }
+    const g = w.grip; if (!g) return null; const { i } = g, H = hang(X, C.leans(X, w.shown)), home = S[i], room = Math.min(off(w, H, i, g.r, p), g.was ? off(w, g.was, i, g.r, p) : 9);
+    // (another ring must be nearer by `KEEP` than this one is, or than it was as the mobile hung when it was chosen; and a finger that has not moved since has not changed its mind)
+    if (!g.p || Math.hypot(p[0] - g.p[0], p[1] - g.p[1]) > STIR){ let b = REACH, r = home; for (let q = 0; q < X.R.length; q++) if (q === home || !S.includes(q)){ const d = off(w, H, i, q, p); if (d < b){ b = d; r = q; } } if (r !== g.r && b < room - KEEP){ g.r = r; g.was = H; g.p = p; } }
+    return g.r === home ? { i } : [i, g.r];
+  }
+  function hold(w, m, blind){
+    const h = w.held; if (h === m || h && m && begun(h) === begun(m) && (begun(h) ? h.i === m.i : h[0] === m[0] && h[1] === m[1])) return false; w.held = m; w.next = m && !begun(m) && !blind ? C.put(w.S, ...m) : null; w.moved = true; const S = w.next || w.S; if (S !== w.shown) aim(w, S, clock()); return true;
+  }
+
+  /* ─── THE MOBILE AS A PICTURE ─── */
+  // by what a disc weighs: its colour, its edge
+  const COLORS = [, ['#f2b72d', '#94661a'], ['#e0503f', '#83261c'], ['#3a7cc4', '#1c4474'], ['#46a57c', '#1f5c42'], ['#30343c', '#12151a'], ['#9a62b4', '#532f66']], IRON = '#3a4048', GOLD = '#e0a21c';
+  const PIPS = [, [[0, 0]], [[-1, -1], [1, 1]], [[-1.15, -1.15], [0, 0], [1.15, 1.15]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], [[-1.1, -1.1], [1.1, -1.1], [0, 0], [-1.1, 1.1], [1.1, 1.1]], [[-0.85, -1.3], [0.85, -1.3], [-0.85, 0], [0.85, 0], [-0.85, 1.3], [0.85, 1.3]]];
+  function ground(ctx, n){
+    const g = ctx.createLinearGradient(0, 0, 0, n); g.addColorStop(0, '#edf2f3'); g.addColorStop(1, '#cdd8dc'); ctx.fillStyle = g; ctx.fillRect(0, 0, n, n);
+    // the ceiling's edge, and the shadow under it
+    ctx.fillStyle = 'rgba(40,60,70,.14)'; ctx.fillRect(0.05 * n, CEIL * n, 0.9 * n, 0.014 * n); const b = ctx.createLinearGradient(0, 0.045 * n, 0, CEIL * n); b.addColorStop(0, '#8b9aa1'); b.addColorStop(1, '#5d6c74'); ctx.fillStyle = b; ctx.fillRect(0.05 * n, 0.045 * n, 0.9 * n, (CEIL - 0.045) * n);
+  }
+  function paint(ctx, n, few, w, now){
+    const { X } = w, { B, R, W } = X, H = hang(X, w.a), P = seen(w, now, H), { load, pull } = C.weigh(X, w.shown), h = w.held, taken = h ? begun(h) ? h.i : h[0] : -1, aimed = few && h && !begun(h) ? h[1] : -1;
+    ctx.lineCap = ctx.lineJoin = 'round'; const line = (a, b, wide) => { ctx.beginPath(); ctx.moveTo(a[0] * n, a[1] * n); ctx.lineTo(b[0] * n, b[1] * n); ctx.lineWidth = wide * n; ctx.stroke(); }, disc = (x, y, r) => { ctx.beginPath(); ctx.arc(x * n, y * n, r * n, 0, TAU); };
+    const bow = (b, wide) => { ctx.beginPath(); const [, , lo, hi] = B[b]; for (let k = 0; k <= 12; k++){ const [x, y] = H.tip(b, lo + (hi - lo) * k / 12); ctx[k ? 'lineTo' : 'moveTo'](x * n, y * n); } ctx.lineWidth = wide * n; ctx.stroke(); };
+    const big = i => size(W[i]) * (i === taken ? 1.12 : P[i][2] ? 1 + 0.12 * P[i][2] : 1), strings = wide => { line([H.at[0][0], CEIL], H.at[0], wide * 1.3); for (let b = 1; b < B.length; b++) line(H.tip(B[b][0], B[b][1]), H.at[b], wide * 1.2); w.shown.forEach((r, i) => { if (!P[i][2]) line(H.rings[r], P[i], wide); }); };
+    // the shadow on the wall: one colour a little darker than the wall is there, so that where two shadows meet nothing shows
+    if (!few){ ctx.save(); ctx.translate(0.017 * n, 0.026 * n); const g = ctx.createLinearGradient(0, 0, 0, n); g.addColorStop(0, '#d3dcdf'); g.addColorStop(1, '#b4c1c7'); ctx.strokeStyle = ctx.fillStyle = g; strings(0.004); B.forEach((_, b) => bow(b, b ? 0.011 : 0.015)); P.forEach(([x, y], i) => { disc(x, y, big(i)); ctx.fill(); }); ctx.restore(); }
+    // where a held disc came from
+    if (taken >= 0 && !begun(h) && !few){ const [x, y] = under(X, H, taken, w.S[taken]); ctx.setLineDash([0.012 * n, 0.012 * n]); ctx.strokeStyle = 'rgba(58,64,72,.55)'; line(H.rings[w.S[taken]], [x, y - size(W[taken])], 0.003); disc(x, y, size(W[taken])); ctx.lineWidth = 0.004 * n; ctx.stroke(); ctx.setLineDash([]); }
+    ctx.strokeStyle = few ? '#5b6670' : '#525b64'; strings(few ? 0.007 : 0.0042);
+    B.forEach((_, b) => { const even = !pull[b] && load[b] && Math.abs(w.a[b]) < 0.03; ctx.strokeStyle = even ? '#7c560c' : '#1d2126'; if (!few) bow(b, b ? 0.0145 : 0.019); ctx.strokeStyle = even ? GOLD : IRON; bow(b, few ? b ? 0.018 : 0.023 : b ? 0.0095 : 0.0135); });
+    // the rings: with a disc in hand, those it can go to are lit
+    if (!few) for (let r = 0; r < R.length; r++){ const [x, y] = H.rings[r], free = taken >= 0 && !w.S.includes(r); if (free){ disc(x, y, 0.019); ctx.fillStyle = '#ffcf4d'; ctx.fill(); } disc(x, y, free ? 0.0105 : 0.0088); ctx.fillStyle = '#f4f7f8'; ctx.fill(); ctx.lineWidth = 0.004 * n; ctx.strokeStyle = '#1d2126'; ctx.stroke(); }
+    else if (aimed >= 0){ const [x, y] = H.rings[aimed]; disc(x, y, 0.026); ctx.fillStyle = '#ffd666'; ctx.fill(); }
+    // the discs, the one in hand last
+    const order = W.map((_, i) => i).sort((a, b) => (a === taken) - (b === taken) || !!P[a][2] - !!P[b][2]); for (const i of order){
+      const [x, y] = P[i], r = big(i), [light, dark] = COLORS[W[i]]; disc(x, y, r); ctx.fillStyle = light; ctx.fill(); if (few){ if (i === taken){ ctx.lineWidth = 0.014 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); } continue; }
+      const g = ctx.createRadialGradient((x - r * 0.4) * n, (y - r * 0.5) * n, 0, (x - r * 0.4) * n, (y - r * 0.5) * n, r * 1.5 * n); g.addColorStop(0, 'rgba(255,255,255,.34)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 0.0045 * n; ctx.strokeStyle = dark; ctx.stroke(); if (i === taken){ disc(x, y, r + 0.005); ctx.lineWidth = 0.009 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+      const e = r * (W[i] < 4 ? 0.36 : 0.42); for (const [p, q] of PIPS[W[i]]){ disc(x + p * e, y + q * e, 0.0082); ctx.fillStyle = '#e6edef'; ctx.fill(); ctx.lineWidth = 0.0026 * n; ctx.strokeStyle = dark; ctx.stroke(); }
+    }
+  }
+
+  const K = PEEK_KIT({
+    id: 'mobile', name: 'Mobile', pre: 'mb', CORE, C, MOVE_T: 2.6, atFirst: true, count: ['move', 'moves'], far: { light: 0xedf2f3, dark: 0xcdd8dc },
+    levels: 'Every board is its own mobile, harder the farther it is from the corner: more beams, more discs, and more of them to move. Easy, Normal and Hard move every board a level up.', sounds: 'A disc of tin set down, a bell for every beam that comes level.',
+    worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
+    ask: 'drag a disc to any free ring and see how the mobile comes to hang; let go to leave it there', spoilt: '', say: X => (X.B.length === 1 ? 'a beam, ' : X.B.length + ' beams, ') + X.W.length + ' discs', tell: w => { const { load, pull } = C.weigh(w.X, w.S), k = pull.filter((v, b) => v || !load[b]).length; return k + (k === 1 ? ' beam' : ' beams') + ' not level'; },
+    icon(ctx, sz){
+      ctx.fillStyle = '#e2eaec'; ctx.fillRect(0, 0, sz, sz); ctx.lineCap = 'round'; ctx.strokeStyle = IRON; const line = (a, b, c, d, k) => { ctx.beginPath(); ctx.moveTo(a * sz, b * sz); ctx.lineTo(c * sz, d * sz); ctx.lineWidth = k * sz; ctx.stroke(); }, disc = (x, y, r, c) => { ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, TAU); ctx.fillStyle = COLORS[c][0]; ctx.fill(); ctx.lineWidth = 0.02 * sz; ctx.strokeStyle = COLORS[c][1]; ctx.stroke(); };
+      line(0.5, 0.05, 0.5, 0.24, 0.025); line(0.2, 0.24, 0.2, 0.5, 0.025); line(0.72, 0.24, 0.72, 0.52, 0.025); line(0.55, 0.55, 0.55, 0.7, 0.025); line(0.89, 0.55, 0.89, 0.7, 0.025); line(0.16, 0.24, 0.8, 0.24, 0.05); line(0.52, 0.53, 0.92, 0.53, 0.045); disc(0.2, 0.56, 0.15, 2); disc(0.55, 0.76, 0.095, 1); disc(0.88, 0.76, 0.095, 3);
+    },
+    debug: { LV, rng: BOARD_KIT.rng, CEIL, KEEP, STIR, REACH, SLACK, FLY, size, frame, cord, hang, under, seen, aim, settle, off, hold, keep, back, COLORS },
+  });
+  return K.app;
+})();
+
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -75244,7 +75403,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -75253,7 +75412,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
