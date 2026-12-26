@@ -101,7 +101,7 @@ a new game or a change keeps to them.
   goes on the play pad (`playActs`). An editor's row is opened by its ✎ or menu item.
   Small tools always at hand (a palette, undo) go on the tool bar (`toolTiles`, `onToolTap`, Nov 26): icons only, chips in the
   games toolbar's fisheye ring (`#gameBar`) at the foot of the screen, where Air raid's weapons are. It is away till the player asks for it,
-  game by game (Dec 26: "turn off the bottom toolbar by default"), so a new game does not rest on it alone: a gesture, a key or a menu item too.
+  game by game (Dec 26: "turn off the bottom toolbar by default"), but for a game that is played by it and says `barOn: true` (the block builder, 3D Tetris, Air raid); a new game does not rest on it alone: a gesture, a key or a menu item too.
 - **A click selects a board, a click on the selected board brings it in** (Nov 21, `docs/field.md`): no double tap goes to another board, and there is
   no Home page: the page reopens the game last in.
 - **No notices from games.** `BOARD_KIT.say` does nothing; a board's title and the board
