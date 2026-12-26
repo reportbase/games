@@ -1048,10 +1048,12 @@ The field's now leaves alone an Escape that something else has answered (`defaul
 
 "also turn off the bottom toolbar by default". The ring of small buttons at the foot (`#gameBar`: ↶ ↻ in Suds, Crackle, Crease and Marbling, the block builder's colours, 3D Tetris's turns, Air raid's weapons) had been up in every game that has one, and the dots in
 the upper left put it away till the page was next loaded. Now the page begins with `body.bar-off`, and the bar shows only in a game whose player has turned it on, by the dots or by the menu's new item, Bottom toolbar (`syncBar`, `turnBar`).
-- **Kept, and game by game** (`field.bar`, a list of ids): one who wants the block builder's colours up has not asked for them everywhere.
+- **Kept, and game by game** (`field.bar`, { id: whether it is up }; for its first hour a list of ids, which is still read): one who wants the ↶ up in Suds has not asked for it everywhere.
+- **Up at first in three games** (the same day; the owner, asked whether the block builder, 3D Tetris and Air raid should start with it on: "yes. those are ok"): the block builder's colours are nowhere else, and on a phone, with no keys, neither are 3D Tetris's turns
+  and Air raid's weapons. Such a game says `barOn: true`; it can be put away there as in the others.
 - **Why the menu has it too**: in 3D Tetris the dots are the × while a piece falls, and there are no dots before the first game, for there are no chips. The item is hidden where a game has no bar of its own.
 - **An app with a row of boards is left as it was.** The bar there holds only the row's own buttons (an editor's Done, Cancel, Undo; `quickActs`), up while the row is open, and its dots open the row; put away, they could not have been got at.
 - **The dots say what they do.** Going from a game with the bar to one with a row, they had gone on being called "Show the bottom toolbar".
 - In full page the dots and the menu are away, so the bar is as it was when the page was filled.
-- **What only the bar can do**: a colour in the block builder, and on a phone, with no keys, the turning of a piece in 3D Tetris and Air raid's weapons: there the dots want pressing once, and it stays. In the other four nothing: ↶ is Z and the menu's Undo, ↻ the menu's Reset.
-- **Checked**: part 7's block builder (away at first, the dots, kept, the menu), its Marbling (still away after three other games' were asked for), and the checks that press a chip ask for the bar first (`barUp`, tests/harness.mjs).
+- **What only the bar can do** in the other four: nothing. ↶ is Z and the menu's Undo, ↻ the menu's Reset.
+- **Checked**: part 7's block builder (up at first, the dots, kept, the menu), its Marbling (away, though other games' are up), and the checks that press a chip ask for the bar first (`barUp`, tests/harness.mjs).

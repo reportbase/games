@@ -1317,7 +1317,7 @@
        unless this turns them off; kept between visits (localStorage `field.rings`). -->
   <button id="bRings" title="Show or hide the rings: the heading and tilt rings at the top and the ring of buttons at the foot. Shown unless you turn them off here.">Rings: on</button>
   <!-- THE BOTTOM TOOLBAR (Dec 26: "turn off the bottom toolbar by default"): there for a game that has one, kept game by game (localStorage `field.bar`); the dots in the upper left do the same -->
-  <button id="bBar" hidden title="Show or hide this game's small buttons at the foot of the screen. The three dots in the upper left do the same. Hidden unless you turn them on.">Bottom toolbar: off</button>
+  <button id="bBar" hidden title="Show or hide this game's small buttons at the foot of the screen. The three dots in the upper left do the same. Each game remembers it.">Bottom toolbar: off</button>
   </div>
   <div id="appMenu"></div>
   <div class="m-sec" data-debug>
@@ -3999,6 +3999,8 @@ window.FIELD_WORLD = {
   },
   // the board whose pieces are being asked for, its middle on the ground (x, z), while cellItems runs (Levels, Oct 13)
   get itemAt(){ return _itemAt; },
+  // …and how wide that board is on the screen, in px. `cellItems`' own third number is no such thing: it goes by how far off the board is set against the nearest, so with the view drawn right back a board 95 px wide is given 894, and one 81 px wide 238 (Marbling, Dec 26)
+  itemWide(){ const m = camera.matrixWorldInverse.elements, d = -(m[2] * _itemAt.x + m[10] * _itemAt.z + m[14]); return d > 1e-3 ? this.boardW() * camera.projectionMatrix.elements[5] / d * innerHeight / 2 : 1e9; },
   back: () => camGeom().back,
   zoomFor: h => Math.max(0, Math.min(1000, (h - 0.75) / (CAM_H_MAX - 0.75) * 1000)),
   cellAt(x, z){
@@ -13519,19 +13521,21 @@ function bbHasRow(){
 }
 function barHasChips(){ const g = document.getElementById('gameBar'); return !!g && [...g.children].some(c => c.classList.contains('chip') && !c.hidden); }
 /* THE BOTTOM TOOLBAR IS AWAY TILL IT IS ASKED FOR (Dec 26: "also turn off the bottom toolbar by default"): the page begins with `body.bar-off`, and a game's chips show only once its player has turned them on, by the dots or the menu's
-   Bottom toolbar; that is kept game by game (`field.bar`, a list of the games' ids), so what is wanted in one is not up in all. Only where the bar is the game's own: an app with a row of boards has nothing in it but the row's own buttons
+   Bottom toolbar; that is kept game by game (`field.bar`, { id: whether it is up }), so what is wanted in one is not up in all. A game that is played by its buttons says `barOn: true` and has them up till they are put away: the block builder's colours,
+   3D Tetris's turns, Air raid's weapons (the owner, asked whether those three should start with it on: "yes. those are ok"). Only where the bar is the game's own: an app with a row of boards has nothing in it but the row's own buttons
    (an editor's Done and Cancel), there while the row is open, and its dots are the row's, so for it the bar is never put away. The menu has it too because in 3D Tetris the dots are the × while a piece falls. */
 let _barOn = null;
-const barSet = () => { if (!_barOn){ let L = []; try { L = JSON.parse(localStorage.getItem('field.bar') || '[]'); } catch {} _barOn = new Set(Array.isArray(L) ? L : []); } return _barOn; };
+const barKept = () => { if (!_barOn){ let L = null; try { L = JSON.parse(localStorage.getItem('field.bar')); } catch {} _barOn = Array.isArray(L) ? Object.fromEntries(L.map(id => [id, true])) : L && typeof L === 'object' ? L : {}; } return _barOn; };   // (for its first hour it was a list of those turned on)
+const barWanted = a => { const k = barKept()[a.id]; return k == null ? !!a.barOn : !!k; };
 function barApp(){ const a = window.getFieldApp && window.getFieldApp(); return a && !bbHasRow() && (a.toolTiles || barHasChips()) ? a : null; }
 function syncBar(){
-  const a = window.getFieldApp && window.getFieldApp(), own = barApp(), off = !!a && !bbHasRow() && !barSet().has(a.id), C = document.body.classList, h = document.getElementById('bbHandle'), b = document.getElementById('bBar');
+  const a = window.getFieldApp && window.getFieldApp(), own = barApp(), off = !!a && !bbHasRow() && !barWanted(a), C = document.body.classList, h = document.getElementById('bbHandle'), b = document.getElementById('bBar');
   if (C.contains('bar-off') !== off){ C.toggle('bar-off', off); if (!off) try { window.__gameRing && window.__gameRing.layout(); } catch {} }
   if (h && !C.contains('game-running') && (h.classList.contains('bar') || /toolbar$/.test(h.title))){ const t = h.classList.contains('bar') ? (off ? 'Show' : 'Hide') + ' the bottom toolbar' : (C.contains('bb-collapsed') ? 'Show' : 'Hide') + ' the row of boards'; if (h.title !== t) h.title = t; }
   if (b){ if (b.hidden !== !own) b.hidden = !own; const t = 'Bottom toolbar: ' + (off ? 'off' : 'on'); if (b.textContent !== t) b.textContent = t; }
 }
 function turnBar(){
-  const a = barApp(); if (!a) return; const S = barSet(); if (!S.delete(a.id)) S.add(a.id); try { localStorage.setItem('field.bar', JSON.stringify([...S])); } catch {}
+  const a = barApp(); if (!a) return; barKept()[a.id] = !barWanted(a); try { localStorage.setItem('field.bar', JSON.stringify(barKept())); } catch {}
   syncBar(); try { window.fieldWake && window.fieldWake(); } catch {}
 }
 function syncBrowserDots(){
@@ -30591,6 +30595,7 @@ const BLOCKOUT_APP = (() => {
   const app = {
     name: '3d tetris',
     realtime: true,
+    barOn: true,   // (the piece is turned by its buttons: they are up till they are put away, Dec 26)
     // (framed from farther back, so the pit's rim and a piece coming in over it are on the screen: frameBoard's `frameFit`)
     /* (Nov 28: "3d tetris should fill the board": the pit is the whole board now, a cube 0.98/P of it (`SQ(P)`), so six layers stand
        H·0.98/P tall, 1.18 boards at 5 × 5 and nearly 2 at 3 × 3, where they were 0.72 at every size. The framing follows the pit's
@@ -39377,6 +39382,7 @@ const AIR_APP = (() => {
   const app = {
     name: 'air raid',
     realtime: true,
+    barOn: true,   // (its weapons are there: up till they are put away, Dec 26)
     /* TWO FINGERS ON A PAD FLY THE BOMBER (Sep 29), as the arrow keys do: across turns it (fingers
        right, turn right), up and down climbs and dives (fingers up, climb) — and the camera stays
        behind it, so it keeps the middle of the screen. Two fingers on glass still pan the view. */
@@ -54433,6 +54439,7 @@ const BLOCKS_APP = (() => {
 
   const app = {
     name: 'Block builder',
+    barOn: true,   // (its colours are there: up till they are put away, Dec 26)
     menu: [{ head: 'Block builder', items: [
       { label: DL.item.label, title: DL.item.title, on(){ DL.item.on(); GAMES.clear(); MODELS.clear(); try { fieldItemsChanged(); } catch {} } },
       SND.item,
@@ -70885,12 +70892,14 @@ const BAND_APP = (() => {
    - `find(w, [u, v], first)`: the move a finger there means, or null; `hold(w, m, blind)`: a hand on it, and what would come of it unless `blind`; true if that is another than before, and is to be heard; `begun(m)` (if the game has it): a move only begun, which letting go does not make; `make(w, m, now)`: made; false if it cannot be
    - `keep(w)`, `back(w, was)`: the board as it is, and that put back; `over(w)`: '', 'done' or 'spoilt'; `heard(w, was, m)`: the sound of the move `m`
    - if the game has them (Dec 26: "speed up the boards if you can, but you can keep it much simpler in the far horizon"): `blankPx`: a board less than so many px across is neither made nor played, and wears a still picture; `stills`, how many of those there are, and
-     `stillOf(idx)`, which of them a board wears, so that a far field is not one board over and over; `blank(idx)`: a board as it is before there is a puzzle on it, by its number alone, worn by one that is still being made
+     `stillOf(idx)`, which of them a board wears, so that a far field is not one board over and over; `blank(idx)`: a board as it is before there is a puzzle on it, by its number alone, worn by the one you play while it is being made
+   - if the game has it (Dec 26: "the far field in marbling is flashing.  turnoff motion in the far field"): `restPx`: a board less than so many px across that no one plays holds still, as its answer leaves it; nearer than that it goes on from there,
+     and one that goes off stops where it is. Such a game's boards are measured as they are on the screen (`FIELD_WORLD.itemWide`), and its small pictures are painted finer, with smaller copies for far off, so that they do not shimmer as the view goes over them
    - `ground(ctx, n)`, `paint(ctx, n, few, w, now)`, `still(ctx, n, k)`: the empty board, the board as it is over that, and one for all the boards too small to be made out (the `k`th, if there are more); `few` where little can be seen
    - `specks(X, w, small)`: what lies on it, as the field's pieces; `geos`; `say(X)`, `tell(w)`, `spoilt`: its title's words; `icon(ctx, size)`; `debug`
    It gives back `app`, and `tone`, `puff`, `onto` for the game's own use. */
 const PEEK_KIT = G => {
-  const { id, pre, C } = G, FINE_PX = 200, STILL_PX = 56, ASK_PX = 40, GRACE = 0.8, LOOK_T = 0.55, { MOVE_T } = G;
+  const { id, pre, C } = G, FINE_PX = G.restPx || 200, STILL_PX = 56, ASK_PX = 40, GRACE = 0.8, LOOK_T = 0.55, { MOVE_T } = G;
   const DL = ARCADE.difficulty(id + '.level', G.levels, true), SND = ARCADE.sounds(id + '.sound', G.sounds);
   const { gkey, boardIdx, clamp } = BOARD_KIT, begun = m => !!(G.begun && G.begun(m)), levelAt = idx => BOARD_KIT.levelAt(idx, DL), clock = () => performance.now() / 1000;
   const { BOARDS, JOBS, WK, pkey, boardOf } = BOARD_KIT.maker(G.CORE, C, { still: STILL_PX, ask: ASK_PX });   // (a board waiting to be made, or too small for one to be made out, wears the still picture)
@@ -70921,26 +70930,30 @@ const PEEK_KIT = G => {
   const IDLE = new Map(), START = BOARD_KIT.budget(4, 60);
   function idleOf(X, k){
     let o = IDLE.get(k); if (o && o.X === X){ IDLE.delete(k); IDLE.set(k, o); return o; }
-    START.take(() => { o = { X, w: G.worldOf(X), T: 1 + X.way.length * MOVE_T + 3.5 }; IDLE.set(k, o); if (IDLE.size > 400) IDLE.delete(IDLE.keys().next().value); }); return o && o.X === X ? o : null;
+    START.take(() => { o = { X, w: G.worldOf(X), T: 1 + X.way.length * MOVE_T + 3.5 }; if (G.restPx){ for (const m of X.way){ G.rest(o.w); G.make(o.w, m, -9); } G.rest(o.w); o.t = -o.T * BOARD_KIT.phase(X.idx); } IDLE.set(k, o); if (IDLE.size > 400) IDLE.delete(IDLE.keys().next().value); }); return o && o.X === X ? o : null;
   }
+  // (with `restPx` its round is by a clock of its own, `o.t`, that goes only while the board is near: what a board shows as it comes near is what it showed far off. Below nothing it has yet to begin, and lies as the answer leaves it)
   function stepIdle(o, now, small){
-    const t = BOARD_KIT.loopT(BOARD_KIT.phase(o.X.idx), o.T, now) - 1, W = o.X.way, k = t < 0 ? -1 : Math.min(W.length, Math.floor(t / MOVE_T)), f = t - k * MOVE_T, n = k < 0 ? 0 : k + (k < W.length && f >= LOOK_T ? 1 : 0); let w = o.w;
+    if (o.t != null){ o.t += clamp(now - (o.on || now), 0, 0.25); o.on = now; } const t = o.t == null ? BOARD_KIT.loopT(BOARD_KIT.phase(o.X.idx), o.T, now) - 1 : o.t < 0 ? o.T : o.t % o.T - 1, W = o.X.way, k = t < 0 ? -1 : Math.min(W.length, Math.floor(t / MOVE_T)), f = t - k * MOVE_T, n = k < 0 ? 0 : k + (k < W.length && f >= LOOK_T ? 1 : 0); let w = o.w;
     if (n < w.made) w = o.w = G.worldOf(o.X, w);
     // (a board that comes in the middle of its round is brought up to it in the boards' share of time)
     while (w.made + 1 < n) if (!START.take(() => { G.rest(w); return G.make(w, W[w.made], now - 9); })) return; if (w.made < n){ G.rest(w); G.make(w, W[w.made], now - Math.max(0, f - LOOK_T)); }
     G.run(w, now, false); if (k >= 0 && k < W.length && f < LOOK_T){ G.rest(w); onto(w, W[k], false, small); } else if (w.held != null) onto(w, null);   // (on a small board only the move is shown: what would come of it could not be made out)
   }
 
+  // far off: what is under way comes to its end, and nothing more is begun
+  function stopIdle(o, now){ o.on = 0; G.run(o.w, now, false); if (o.w.held != null) onto(o.w, null); }
+
   /* ─── A PICTURE A BOARD ─── a board on the screen holds one of the `SLOTS`, a flat square wearing its painted picture. The one being played is painted as fine as the screen shows it. A board under STILL_PX, or one more than there are slots, wears
      the still picture, painted once. A change of a picture is no change the field can see, so the piece's colour goes between two whites a shade apart (`flip`, Bell pond's). */
-  const PX = { f: 448, c: 96 }, sheet = n => { const cv = document.createElement('canvas'); cv.width = cv.height = n; return cv; }, GROUND = new Map();
+  const PX = { f: 448, c: G.restPx ? 192 : 96 }, sheet = n => { const cv = document.createElement('canvas'); cv.width = cv.height = n; return cv; }, GROUND = new Map();
   function groundOf(n){ let cv = GROUND.get(n); if (!cv){ cv = sheet(n); G.ground(cv.getContext('2d'), n); GROUND.set(n, cv); } return cv; }
   const paint = (S, w, now) => { S.ctx.drawImage(groundOf(S.n), 0, 0); if (w) G.paint(S.ctx, S.n, S.t === 'c', w, now); };
   function slotNew(kind, t){ const cv = sheet(PX[t]); return { kind, t, n: PX[t], cv, ctx: cv.getContext('2d'), tex: null, key: null, at: -1e9, w: null, flip: false, last: 0 }; }
   const { SLOTS, slotFor, kinds } = BOARD_KIT.slots({ f: pre + 'F', c: pre + 'C' }, { f: 28, c: 220 }, slotNew, { fine: FINE_PX, still: STILL_PX });
   function squareGeo(T, S){
     if (S.still != null){ paint(S, null, 0); G.still(S.ctx, S.n, S.still); } else if (!S.w) paint(S, null, 0);
-    S.tex = new T.CanvasTexture(S.cv); S.tex.flipY = false; S.tex.minFilter = S.tex.magFilter = T.LinearFilter; S.tex.generateMipmaps = false;
+    S.tex = new T.CanvasTexture(S.cv); S.tex.flipY = false; S.tex.magFilter = T.LinearFilter; S.tex.generateMipmaps = !!G.restPx && S.t === 'c'; S.tex.minFilter = S.tex.generateMipmaps ? T.LinearMipmapLinearFilter : T.LinearFilter; if (S.tex.generateMipmaps) S.tex.anisotropy = 4;   // (smaller copies for far off: without them a field that holds still shimmers as the view goes over it)
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0.5, 0.001, 0.5, -0.5, 0.001, 0.5, 0.5, 0.001, -0.5, -0.5, 0.001, -0.5], 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 2, 1, 1, 2, 3]); g.userData.unlit = true; g.userData.map = S.tex; return g;
   }
   function render(S, w, now, bp){
@@ -70948,11 +70961,8 @@ const PEEK_KIT = G => {
     paint(S, w, now); if (S.tex) S.tex.needsUpdate = true; S.w = w; S.last = now; S.flip = !S.flip; w.moved = false;
   }
 
-  // A BOARD WITH NOTHING ON IT YET: what one still being made wears, for a game that has a `blank`
-  function blankOn(key, idx, bp, live, now){
-    const S = slotFor(key, bp, live); if (!S) return null; const put = () => { const w = G.worldOf(G.blank(idx)); w.blank = true; render(S, w, now, live ? bp : 0); return true; };
-    if (!S.w || !S.w.blank){ if (live) put(); else if (!PAINT.take(put)) return null; } return { kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe };
-  }
+  // THE BOARD YOU PLAY WITH NOTHING ON IT YET: what it wears while it is being made, for a game that has a `blank`. (Any other waits in its still picture, and changes once: for a day those near by wore this too, and went from the one to the other to the board)
+  function blankOn(key, idx, bp, now){ const S = slotFor(key, bp, true); if (!S.w || !S.w.blank){ const w = G.worldOf(G.blank(idx)); w.blank = true; render(S, w, now, bp); } return { kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe }; }
 
   /* ─── THE PIECES ─── */
   function piecesOf(X, w, g, now, square, small){
@@ -70980,13 +70990,13 @@ const PEEK_KIT = G => {
     itemGeometries: GEOS,
     cellGrid(){ return { n: 1, colors }; },
     cellItems(c, r, bp){
-      const key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), mine = g && (live || g.hist.length > 0), X = mine || !(bp < G.blankPx) ? boardOf(idx, lv, bp, live) : null, now = clock(), still = { kind: stillOf(idx), scale: 1, color: 0xffffff };
-      if (!X) return piecesOf(null, null, null, now, G.blank && !(bp < G.blankPx) && blankOn(key, idx, bp, live, now) || still); const S = slotFor(key, bp, live), small = !S || S.t === 'c'; let w = null, o = null;
+      const px = G.restPx ? window.FIELD_WORLD.itemWide() : bp, key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), mine = g && (live || g.hist.length > 0), X = mine || !(px < G.blankPx) ? boardOf(idx, lv, px, live) : null, now = clock(), rests = !mine && px < G.restPx;
+      const still = { kind: stillOf(idx), scale: 1, color: 0xffffff }; if (!X) return piecesOf(null, null, null, now, live && G.blank && !(px < STILL_PX) ? blankOn(key, idx, px, now) : still); const S = slotFor(key, px, live), small = !S || S.t === 'c'; let w = null, o = null;
       if (mine){ if (!g.W) g.W = G.worldOf(X); w = g.W; if (live && HOLD){ if (turn.active && !turn.multi) follow(); else letGo(); }   // (a press the system took away, or a second finger down, makes no move)
-        G.run(w, now, live); } else if (S && (o = idleOf(X, pkey(idx, lv)))){ if (small && o.out && o.S === S && S.w === o.w && now - o.at < 0.066) return o.out; o.at = now; o.S = S; stepIdle(o, now, small); w = o.w; }   // (a small one is worked out as often as it is painted)
+        G.run(w, now, live); } else if (S && (o = idleOf(X, pkey(idx, lv)))){ if (o.out && o.S === S && S.w === o.w && (rests ? o.calm : small && now - o.at < 0.066)) return o.out; o.at = now; o.S = S; if (rests) stopIdle(o, now); else stepIdle(o, now, small); w = o.w; }   // (a small one is worked out as often as it is painted)
       if (!S || !w) return piecesOf(X, w, mine ? g : null, now, still, small);
       // drawn again only when it has changed: the one you play at once, another as often as the boards' share of time allows, fifteen times a second at most
-      const going = G.chase(w, now), due = S.w !== w || w.moved || going; if (S.w !== w || live && due) render(S, w, now, live ? bp : 0); else if (due && now - S.last > 0.066) PAINT.take(() => render(S, w, now, 0)); if (due) w.moved = w.moved || going;
+      const going = G.chase(w, now), due = S.w !== w || w.moved || going; if (S.w !== w || live && due) render(S, w, now, live ? bp : 0); else if (due && now - S.last > 0.066) PAINT.take(() => render(S, w, now, 0)); if (due) w.moved = w.moved || going; if (o) o.calm = rests && !due;
       const out = piecesOf(X, w, mine ? g : null, now, { kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe }, small); if (o) o.out = out; return out;
     },
     cellTitle(c, r){
@@ -71774,7 +71784,7 @@ const MARBLING_APP = (() => {
   const NAMES = ['gold', 'blue', 'red'], K = PEEK_KIT({
     id: 'marbling', name: 'Marbling', pre: 'mb', CORE, C, MOVE_T: 2.2, count: ['move', 'moves'], far: { light: 0xd9cfb8, dark: 0xb9ab92 },
     levels: 'Every board is its own water, harder the farther it is from the corner: more flecks and more drops, flecks of two and three colours, and a comb to draw through the ink. Easy, Normal and Hard move every board a level up.', sounds: 'Ink falling, the comb, a bell for every ring filled.',
-    worldOf, blank, blankPx: 110, stills: PAPERS, stillOf, rest, run, chase, find, hold, begun, make, keep, back, over: w => C.done(w.X, w.S) ? 'done' : '', heard, ground, paint, still, specks: () => [], geos: {},
+    worldOf, blank, blankPx: 75, restPx: 140, stills: PAPERS, stillOf, rest, run, chase, find, hold, begun, make, keep, back, over: w => C.done(w.X, w.S) ? 'done' : '', heard, ground, paint, still, specks: () => [], geos: {},
     ask: 'hold a finger on the water to see where a drop would push the flecks, let go to drop it', spoilt: '',
     say: X => { const n = [0, 1, 2].map(k => X.kind.filter(q => q === k).length); return (n[1] ? n.flatMap((v, k) => v ? [v + ' ' + NAMES[k]] : []).join(', ') + ' flecks, each to a ring of its colour' : n[0] + ' gold flecks, each to a ring') + (X.comb ? ', and a comb to draw in from the rim once' : ''); },
     tell: w => C.lit(w.X, w.S) + ' of ' + w.X.rings.length + ' rings filled',
