@@ -72106,6 +72106,198 @@ const PANES_APP = (() => {
   });
   return K.app;
 })();
+/* ═══ PLAIT (Dec 26: "suggest another new game we could create", and to the one put forward, Plait, "yes") ═══════════════════════════════════════════════
+   A few coloured ropes a board, hung from a beam and plaited together, a bead on the end of each. Take a bead past its neighbours, in front of them or behind, and the ropes pull tight; go on till every rope hangs straight under its own hook, in as few moves as you can. Played as
+   Suds, Crackle, Crease, Marbling and Panes are (PEEK_KIT, above).
+   - LOW IS IN FRONT, HIGH IS BEHIND: a finger that goes along the beads, or below them, takes its own past the front of the others; one that goes along above the beads, where the ropes hang over a dark gap in the board, takes it through behind them. The way it goes is drawn, over
+     the ropes or under them, and where the bead would come to lie, and all the ropes with it, is shown before it is let go.
+   - THE ROPES ARE TRUE (`CORE`): which plaits are one and the same is told exactly, by whole numbers (`mark`), and what is seen when they pull tight is a way real ropes could go, none passing through another: two crossings that undo each other slip off, and a rope slides over or
+     under a place where two others cross (`tight`).
+   - THE PAR IS THE FEWEST THERE IS: every move is tried, and every one after it (`can`). Past level 1 a plait is one where a trial hand that always takes away the most crossings does not make it (`hand`), and from the higher levels ever fewer such hands do. */
+const PLAIT_APP = (() => {
+  /* ─── THE PLAIT AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    /* A PLAIT of n ropes is a list of crossings from the hooks down: k is the rope then in place k (from 1) going over the one to its right and changing places with it, -k its going under. Which ropes can be drawn into the same lie is told exactly by `mark`: 2n whole
+       numbers that say how a line round the ends would be dragged about by it (Dynnikov's coordinates): two lists are the same plait if and only if their marks are. */
+    const up = x => x > 0 ? x : 0, dn = x => x < 0 ? x : 0, zero = n => Array.from({ length: 2 * n }, (_, i) => i & 1);
+    function crossed(S, g){
+      const N = S.slice(), i = 2 * (Math.abs(g) - 1), a = S[i], b = S[i + 1], c = S[i + 2], d = S[i + 3];
+      if (g > 0){ const z = a - dn(b) - c + up(d); N[i] = a + up(b) + up(up(d) - z); N[i + 1] = d - up(z); N[i + 2] = c + dn(d) + dn(dn(b) + z); N[i + 3] = b + up(z); }
+      else { const z = a + dn(b) - c - up(d); N[i] = a - up(b) - up(up(d) + z); N[i + 1] = d + dn(z); N[i + 2] = c - dn(d) - dn(dn(b) - z); N[i + 3] = b - dn(z); } return N;
+    }
+    const mark = (n, W, S = zero(n)) => W.reduce(crossed, S);
+    // A MOVE [i, j, f]: the end in place i taken to place j, past all between, in front of them (f 1) or behind (0); and the crossings that adds at the foot
+    const adds = ([i, j, f]) => { const o = []; if (j > i) for (let k = i; k < j; k++) o.push(f ? k + 1 : -k - 1); else for (let k = i - 1; k >= j; k--) o.push(f ? -k - 1 : k + 1); return o; };
+    // (every different move: to change places with a neighbour, the one goes in front or the other does, which is all there is)
+    const MOVES = {}, moves = n => { if (MOVES[n]) return MOVES[n]; const o = []; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (const f of [1, 0]) if (i !== j && (f || Math.abs(i - j) > 1)){ const m = [i, j, f]; m.adds = adds(m); o.push(m); } return MOVES[n] = o; };
+
+    /* PULLED TIGHT: what a list of crossings comes to when its ropes are drawn straight. Only what ropes can do is done, a step at a time: two crossings that undo each other slip off (`slip`), and where three ropes cross one another, one of them slides over or under the place where the other two do (`slide`).
+       Every lie that slides lead to is looked at till one has a slip in it, and so on till none has. It gives the steps on the way, for the picture goes through them. */
+    const layers = W => { const at = []; return W.map(g => { const k = Math.abs(g), y = Math.max(at[k - 1] || 0, at[k] || 0, at[k + 1] || 0) + 1; at[k] = y; return y; }); };
+    // (row by row, and in a row from the left: crossings that have nothing to do with one another have no order. A row holds one crossing at most for each place, so each has a slot of its own and nothing need be compared)
+    const sorted = W => { const at = [0, 0, 0, 0, 0, 0, 0], slot = [], o = []; for (const g of W){ const k = g < 0 ? -g : g, a = at[k - 1], b = at[k], c = at[k + 1], y = (a > b ? a > c ? a : c : b > c ? b : c) + 1; at[k] = y; slot[y * 6 + k] = g; } for (let i = 7; i < slot.length; i++) if (slot[i]) o.push(slot[i]); return o; }, tall = W => W.length ? Math.max(...layers(W)) : 0, key = W => { let s = ''; for (const g of W) s += String.fromCharCode(g + 40); return s; };
+    // (`at`, if given, is told which crossings it was: the two, or the three)
+    function slip(W, at){ for (let p = 0; p < W.length; p++){ const k = Math.abs(W[p]); for (let r = p + 1; r < W.length; r++){ const l = Math.abs(W[r]); if (l === k){ if (W[r] === -W[p]){ if (at) at.push([p, r]); return W.filter((_, i) => i !== p && i !== r); } break; } if (Math.abs(l - k) === 1) break; } } return null; }
+    function slides(W, at){
+      const o = []; for (let p = 0; p < W.length; p++){ const k = Math.abs(W[p]); let q = -1; for (let r = p + 1; r < W.length; r++){ const l = Math.abs(W[r]); if (l === k){ if (q < 0) break; const e = Math.sign(W[p]), f = Math.sign(W[q]), h = Math.sign(W[r]), j = Math.abs(W[q]); if (e !== h || e === f) { const N = []; for (let i = 0; i < W.length; i++) if (i === q) N.push(h * j, f * k, e * j); else if (i !== p && i !== r) N.push(W[i]); o.push(N); if (at) at.push([p, q, r]); } break; } if (Math.abs(l - k) === 1){ if (q >= 0) break; q = r; } } } return o;
+    }
+    const FULL = 1500;
+    function tight(W0, bare){
+      let W = sorted(W0); const film = bare ? null : [W];
+      for (;;){ const s = slip(W); if (s){ W = sorted(s); if (film) film.push(W); continue; }
+        // (the nearest lie with a slip in it; and with none anywhere, the one that takes the fewest rows, and of those the nearest)
+        const seen = new Set([key(W)]), L = [{ W, from: null }]; let hit = null, best = L[0], low = tall(W); for (let i = 0; i < L.length && !hit && L.length < FULL; i++) for (const q of slides(L[i].W)){ const Q = sorted(q), k = key(Q); if (seen.has(k)) continue; seen.add(k); const o = { W: Q, from: L[i] }; L.push(o); if (slip(Q)){ hit = o; break; } if (!bare){ const t = tall(Q); if (t < low){ low = t; best = o; } } }
+        const end = hit || best, way = []; for (let o = end; o.from; o = o.from) way.push(o.W); if (film) film.push(...way.reverse()); W = end.W; if (!hit) return film || W; }
+    }
+
+    // THE FEWEST THERE IS: every plait that so many moves can make of straight ropes, found once and kept; and past those, every move, and every one after it
+    const NEAR = {}, DEEP = 3; function near(n){ let D = NEAR[n]; if (D) return D; D = NEAR[n] = new Map(); let L = [zero(n)]; D.set(L[0].join(), 0); for (let d = 1; d <= DEEP; d++){ const N = []; for (const S of L) for (const m of moves(n)){ const Q = mark(n, m.adds, S), k = Q.join(); if (!D.has(k)){ D.set(k, d); N.push(Q); } } L = N; } return D; }
+    const can = (n, S, d) => { const k = near(n).get(S.join()); return k != null ? k <= d : d > DEEP && moves(n).some(m => can(n, mark(n, m.adds, S), d - 1)); };
+    // A TRIAL HAND that always makes the move that leaves the fewest crossings, any one of those that do so alike: whether it is done in `par`
+    const LONGEST = {};   // (a move of so many crossings takes away so many at the most: the rest need not be tried)
+    function hand(n, W, par, G, KNOWN){ for (let d = 0; d < par; d++){ let b = 99, B = []; for (const m of LONGEST[n] || (LONGEST[n] = moves(n).slice().sort((a, b) => b.adds.length - a.adds.length))){ if (W.length - m.adds.length > b) break; const Q = [...W, ...m.adds], k = mark(n, Q).join(); let T = KNOWN.get(k); if (!T) KNOWN.set(k, T = tight(Q, true)); if (T.length < b){ b = T.length; B = []; } if (T.length === b) B.push(T); } W = B[Math.floor(G() * B.length)]; if (!W.length) return true; } return false; }
+    /* A BOARD: `par` moves made at random on straight ropes, and pulled tight; kept if it cannot be done in fewer, if no rope of it hangs free, and if a trial hand misses the par each of the `hands` times it tries: `of` is [ropes, par, hands]. */
+    const LV = [{ of: [[3, 2, 0], [3, 3, 0]] }, { of: [[3, 4, 0], [4, 3, 1]] }, { of: [[4, 4, 2], [5, 3, 1]] }, { of: [[4, 5, 3], [5, 4, 3]] }, { of: [[5, 4, 6], [5, 5, 4]] }], TRIES = 4000, ROWS = 9;
+    function board(idx, lv){
+      const V = LV[lv - 1], G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x6c1a), [n, par, hands] = V.of[Math.floor(G() * V.of.length)], M = moves(n), KNOWN = new Map(); let P = null, spare = null, tried = 0;
+      while (++tried <= TRIES && !P){
+        let Q = []; for (let i = 0; i < par; i++) Q.push(...M[Math.floor(G() * M.length)].adds); const S = mark(n, Q); if (can(n, S, par - 1)) continue;
+        const W = tight(Q).pop(); if (tall(W) > ROWS || free(n, W).length) continue; spare = spare || W; let easy = false; for (let i = 0; i < hands && !easy; i++) easy = hand(n, W, par, G, KNOWN); if (!easy) P = W;
+      }
+      const easy = !P, W = P || spare, X = { idx, lv, n, W, par, way: [], easy, tried }; let S = mark(n, W); for (let d = par; d; d--){ const L = M.filter(m => can(n, mark(n, m.adds, S), d - 1)), m = L[Math.floor(G() * L.length)]; X.way.push(m.slice()); S = mark(n, m.adds, S); } return X;
+    }
+    // the ropes, by their hooks, that cross no other
+    function free(n, W){ const at = Array.from({ length: n }, (_, i) => i), had = new Set(); for (const g of W){ const k = Math.abs(g) - 1; had.add(at[k]); had.add(at[k + 1]); [at[k], at[k + 1]] = [at[k + 1], at[k]]; } return at.filter(r => !had.has(r)); }
+    return { LV, ROWS, mark, zero, crossed, adds, moves, layers, sorted, tall, slip, slides, tight, can, hand, free, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, TOP = 0.118, ROW = 0.80, LEAD = 0.03, DEEP = 0.55, HIGH = 0.085, THICK = 0.047, GAP = [0.655, 0.735], STEP = [0.862, 0.942], M = 108, PEEK = 0.3, HOME = 0.13, PULL = 0.75, HUM = 0.55;
+  const place = (i, n) => 0.5 + (i - (n - 1) / 2) * [0.24, 0.2, 0.168][n - 3], same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+  /* ─── HOW A PLAIT LIES ─── each rope, by its hook, as `M` steps from hook to bead: how far across it is at each (`X`). A row of crossings is as high as leaves room for all of them, and no higher than looks well. `over`: for every two ropes, which of them is in front where they cross
+     the first time, the second, and so on down; that is all there is to know of front and back. */
+  const LAYS = new Map(), pair = (a, b) => a < b ? a * 8 + b : b * 8 + a, tallness = L => L ? Math.min(HIGH, DEEP / L) : HIGH, FALL = (ROW - TOP) / M;
+  // the crossings `W`, each at a height `Y` of its own, in rows that are `high`
+  function ropes(n, W, Y, high){
+    const at = Array.from({ length: n }, (_, i) => i), turns = at.map(() => []), over = {}, X = [], wide = Math.max(1, Math.round(high * 0.42 / FALL)); W.forEach((g, i) => { const s = Math.abs(g) - 1, a = at[s], b = at[s + 1], k = pair(a, b); turns[a].push(Y[i], s, s + 1); turns[b].push(Y[i], s + 1, s); (over[k] = over[k] || []).push(g > 0 ? a : b); at[s] = b; at[s + 1] = a; });
+    for (let r = 0; r < n; r++){ const L = turns[r]; let A = new Float32Array(M + 1), c = r, j = 0; for (let i = 0; i <= M; i++){ const y = (i * FALL - LEAD) / high + 0.5; while (j < L.length && y >= L[j] + 0.5){ c = L[j + 2]; j += 3; } A[i] = place(j < L.length && y > L[j] - 0.5 ? L[j + 1] + (L[j + 2] - L[j + 1]) * (y - L[j] + 0.5) : c, n); }
+      for (let z = 0; z < 2; z++){ const B = A; A = new Float32Array(M + 1); let s = 0; for (let i = -wide; i <= wide; i++) s += B[clamp(i, 0, M)]; for (let i = 0; i <= M; i++){ A[i] = s / (2 * wide + 1); s += B[Math.min(M, i + wide + 1)] - B[Math.max(0, i - wide)]; } } X.push(A); }
+    return { n, X, over, thick: Math.min(THICK, high * 0.86), ends: at };
+  }
+  function lay(n, W){ const k = n + ':' + W; let o = LAYS.get(k); if (o) LAYS.delete(k); else { const Y = C.layers(W); o = ropes(n, W, Y, tallness(Math.max(0, ...Y))); } LAYS.set(k, o); if (LAYS.size > 600) LAYS.delete(LAYS.keys().next().value); return o; }
+  /* From one step of `tight` to the next, `f` of the way: every crossing goes from its old row to its new one, and only what the step does (two crossings slipping off each other, a rope sliding past where two others cross, new crossings at the foot) goes straight across from the one lie to the other. (To go
+     straight across with all of it let ropes pass through each other half-way, wherever two crossings had come a few rows nearer the hooks: one picture in sixteen) */
+  function change(A, B){
+    const YA = C.layers(A), at = [], same = q => C.sorted(q).join() === B.join(); if (B.length > A.length){ const adds = B.adds, Q = [...A, ...adds], Y = C.layers(Q); return { P: A, Q, from: [YA, Y], to: [Y.slice(0, A.length), Y] }; }
+    if (B.length < A.length){ let Q = null, h = null; for (const [i, j] of slipsOf(A)){ Q = A.filter((_, k) => k !== i && k !== j); if (same(Q)){ h = [i, j]; break; } } const Y = C.layers(Q), kept = YA.filter((_, k) => !h.includes(k)); return { P: A, Q, from: [YA, kept], to: [YA, Y], slip: true }; }
+    const all = C.slides(A, at), i = all.findIndex(same), Q = all[i], [p, q, r] = at[i], Y = C.layers(Q), ids = []; for (let k = 0; k < A.length; k++) if (k === q) ids.push(p, q, r); else if (k !== p && k !== r) ids.push(k); const T = []; ids.forEach((k, i) => { T[k] = Y[i]; }); return { P: A, Q, from: [YA, ids.map(k => YA[k])], to: [T, Y] };
+  }
+  // (every two crossings of a list that undo each other)
+  const slipsOf = W => { const o = []; for (let p = 0; p < W.length; p++) for (let r = p + 1; r < W.length; r++){ const d = Math.abs(Math.abs(W[r]) - Math.abs(W[p])); if (!d){ if (W[r] === -W[p]) o.push([p, r]); break; } if (d === 1) break; } return o; };
+  function between(n, A, B, f){
+    if (f <= 0) return lay(n, A); if (f >= 1) return lay(n, B); const S = B.step && B.step.P === A ? B.step : (B.step = change(A, B)), e = S.slip ? Math.max(0, 2 * f - 1) : f, mix = (a, b) => a.map((v, i) => v + (b[i] - v) * e), high = tallness(Math.max(0, ...S.from[0])) * (1 - e) + tallness(Math.max(0, ...S.to[1])) * e, U = ropes(n, S.P, mix(S.from[0], S.to[0]), high), V = ropes(n, S.Q, mix(S.from[1], S.to[1]), high), k = S.slip ? Math.min(1, 2 * f) : f;   // (a slip first, and then what is below it closes up: the other way about it had come down on the two)
+    return { n, X: U.X.map((x, r) => x.map((v, i) => v + (V.X[r][i] - v) * k)), over: U.over, other: V.over, thick: U.thick, ends: f < 0.5 ? U.ends : V.ends };
+  }
+  /* where two ropes lie one on the other: [which is in front, which behind, from step, to step, where they cross]. (While two crossings slip off each other, or new ones come, two ropes cross as often as in the one lie or as often as in the other: by how often they do it is known which) */
+  function laps(S, reach){
+    const o = []; for (let a = 0; a < S.n; a++) for (let b = a + 1; b < S.n; b++){
+      const A = S.X[a], B = S.X[b], at = []; for (let i = 0; i < M; i++) if (A[i] < B[i] !== A[i + 1] < B[i + 1]) at.push(i + (A[i] - B[i]) / (A[i] - B[i] - A[i + 1] + B[i + 1])); const k = pair(a, b), U = S.over[k] || [], V = S.other && S.other[k] || U, L = at.length === U.length ? U : at.length === V.length ? V : null;
+      if (at.length) at.forEach((y, j) => { const i = Math.round(y), lo = j ? Math.ceil((at[j - 1] + y) / 2) : 0, hi = j < at.length - 1 ? Math.floor((y + at[j + 1]) / 2) : M; let p = i, q = i; while (p > lo && Math.abs(A[p - 1] - B[p - 1]) < reach) p--; while (q < hi && Math.abs(A[q + 1] - B[q + 1]) < reach) q++; const up = L ? L[j] : (U.length ? U : V)[0]; o.push([up, up === a ? b : a, p, q, y, !!L]); });
+      else if (U.length || V.length){ let c = 0; for (let i = 0; i <= M; i++) if (Math.abs(A[i] - B[i]) < Math.abs(A[c] - B[c])) c = i; if (Math.abs(A[c] - B[c]) < reach){ let p = c, q = c; while (p > 0 && Math.abs(A[p - 1] - B[p - 1]) < reach) p--; while (q < M && Math.abs(A[q + 1] - B[q + 1]) < reach) q++; const up = (U.length ? U : V)[0]; o.push([up, up === a ? b : a, p, q, c, true, true]); } } }
+    // (the hindmost first: one that is itself under another there is drawn before that other)
+    const under = l => o.filter(m => m[1] === l[0] && m[2] <= l[3] && m[3] >= l[2]).length; return o.map(l => [under(l), l]).sort((x, y) => y[0] - x[0]).map(x => x[1]);
+  }
+
+  /* ─── A PLAIT UNDER WAY ─── the same for the one you play and the ones that play themselves: `W` its crossings, pulled tight; `held` what a hand is on, or null: a move, [i, j, f] as in a board's `way`, or { i }, a bead taken and not yet past another, which moves nothing; `next` the crossings
+     that move would leave. `film` is what is seen to happen: the steps from `W` with that move's own crossings at the foot of it to where it is pulled tight, `s` how far along them the picture is, `go` where that is going and since when; and `then` the film that comes after, when a hand has
+     gone from one move to another: the first goes back the way it came. When a move is made its film goes on from where it is. */
+  const clock = () => performance.now() / 1000, worldOf = X => ({ X, W: X.W, made: 0, did: [], held: null, next: null, grip: null, film: null, s: 0, go: null, then: null, films: new Map(), hum: null, moved: true });
+  function filmOf(w, W, m){ const k = W + '/' + m; let F = w.films.get(k); if (!F){ F = { m, from: W, L: [W, ...C.tight([...W, ...C.adds(m)])] }; F.L[1].adds = C.adds(m); F.to = F.L[F.L.length - 1]; w.films.set(k, F); if (w.films.size > 40) w.films.delete(w.films.keys().next().value); } return F; }
+  const last = F => F.L.length - 1, soft = k => k * k * (3 - 2 * k);
+  function gone(w, now){ const g = w.go; if (!g) return; const k = clamp((now - g.t0) / g.T, 0, 1); w.s = g.a + (g.b - g.a) * soft(k); w.moved = true; if (k < 1) return; w.s = g.b; w.go = null; if (!w.s && w.then){ const F = w.then; w.then = null; w.film = F; send(w, last(F), now, PEEK + 0.03 * last(F)); } else if (!w.s || w.film.to === w.W && w.film.from !== w.W) w.film = null; }
+  const send = (w, b, now, T) => { w.go = { a: w.s, b, t0: now, T: Math.max(0.05, T) }; w.moved = true; };
+  // what is seen, sent towards a film's end, or with none back to the plait as it is
+  function show(w, F, now){
+    gone(w, now); const all = w.film && last(w.film); if (F && (w.film === F || !w.film)){ if (!w.film){ w.film = F; w.s = 0; } w.then = null; send(w, last(F), now, (PEEK + 0.03 * last(F)) * (1 - w.s / last(F))); } else if (w.film){ w.then = F; if (!w.go || w.go.b) send(w, 0, now, HOME * w.s / all); }
+  }
+  const laid = w => w.film && w.film.to === w.W && w.film.from !== w.W, rest = w => { if (laid(w)){ w.film = w.go = w.then = null; w.s = 0; w.moved = true; } };   // (only a move that was made is ended: one a hand has just let go of may be made the next moment, from where it has come to)
+  function run(w, now){ if (w.go) gone(w, now); if (w.hum){ w.moved = true; if (now > w.hum.t0 + HUM) w.hum = null; } }
+  function make(w, m, now){
+    if (!Array.isArray(m)) return false; const F = filmOf(w, w.W, m), on = w.film === F, T = on ? (PEEK + 0.03 * last(F)) * (1 - w.s / last(F)) : PULL + 0.04 * last(F), had = w.W; if (!on){ w.film = F; w.s = 0; } w.then = null; w.W = F.to; w.did.push(m); w.made++; w.held = w.next = null; send(w, last(F), now, T);
+    w.hum = had.length > w.W.length ? { t0: now + w.go.T * 0.9, by: Math.min(1, (had.length - w.W.length) / 3) } : null; return true;
+  }
+  const keep = w => ({ W: w.W }), back = (w, was) => { const m = w.did.pop(), F = filmOf(w, was.W, m); w.W = was.W; w.film = F; w.s = last(F); w.then = w.hum = null; send(w, 0, clock(), 0.4); };
+  const chase = w => !!(w.go || w.hum), ends = w => lay(w.X.n, w.W).ends, straight = w => !w.W.length;
+  // a rope drawn along the others, and a string plucked for every crossing that comes free
+  function heard(w, was){ const T = w.go ? w.go.T : 0, n = was.W.length - w.W.length; K.puff(0.16, 0.05, 700); K.tone(120, 95, 0.12, 'triangle', 0.07, T); for (let i = 0; i < Math.min(6, n); i++){ const f = 262 * [1, 1.25, 1.5, 2, 2.5, 3][i]; K.tone(f * 1.01, f, 0.35, 'triangle', 0.06, T * 0.6 + i * 0.055); } }
+
+  /* ─── A BEAD UNDER A FINGER ─── */
+  function find(w, [u, v], first){
+    const { n } = w.X, near = clamp(Math.round((u - 0.5) / (place(1, n) - place(0, n)) + (n - 1) / 2), 0, n - 1); if (first){ w.grip = null; if (straight(w) || Math.abs(u - place(near, n)) > 0.5 * (place(1, n) - place(0, n)) || v < ROW - 0.1 || v > ROW + 0.12) return null; w.grip = { i: near, f: 1 }; return { i: near, f: 1 }; }
+    const g = w.grip; if (!g) return null; g.f = v < ROW - 0.052 ? 0 : v > ROW - 0.025 ? 1 : g.f; if (v < ROW - 0.34 || v > 1.14 || u < -0.12 || u > 1.12 || near === g.i) return { i: g.i, f: g.f }; return [g.i, near, g.f];   // (far off to any side: the bead is at home again)
+  }
+  const begun = m => !Array.isArray(m);
+  function hold(w, m, blind){
+    const h = w.held; if (h === m || h && m && begun(h) === begun(m) && (begun(h) ? h.i === m.i && h.f === m.f : same(h, m))) return false; w.held = m; const F = !m || begun(m) || blind ? null : filmOf(w, w.W, m); w.next = F && F.to; show(w, F, clock()); return true;
+  }
+
+  /* ─── THE ROPES AS A PICTURE ─── */
+  // (rope, its edge, its bright side and its dark one: each a colour of its own, nothing see-through, for a length of rope is painted twice and must look as if it were once)
+  const COLORS = [['#e2574c', '#7d2420', '#ec9089', '#c14b41'], ['#f0bd45', '#86621f', '#f5d384', '#cda13b'], ['#4cae82', '#1f5a42', '#89caac', '#43946e'], ['#5a8bd8', '#26457c', '#92b2e5', '#4f77b7'], ['#a877c9', '#593a70', '#c6a5db', '#9066aa'], ['#4b5263', '#20242e', '#888d98', '#424754']], CREAM = '#f3ead8', GOLD = '#ffd257';
+  // the colours of a board's ropes, and the sign cut in hook and bead that tells them apart without
+  const inks = X => { const G = BOARD_KIT.rng(X.idx * 7919 + 5), L = COLORS.map((_, i) => i); for (let i = L.length - 1; i > 0; i--){ const j = Math.floor(G() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L.slice(0, X.n); };
+  function sign(ctx, k, x, y, r){ ctx.beginPath(); if (k === 0) ctx.arc(x, y, r * 0.8, 0, TAU); else if (k === 5){ ctx.arc(x, y, r * 0.9, 0, TAU); ctx.moveTo(x + r * 0.42, y); ctx.arc(x, y, r * 0.42, 0, TAU, true); } else if (k === 4){ const a = r * 0.34, b = r; [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]].forEach(([p, q], i) => ctx[i ? 'lineTo' : 'moveTo'](x + p, y + q)); ctx.closePath(); } else { const N = [0, 4, 3, 4][k], t = k === 3 ? Math.PI / 4 : 0; for (let i = 0; i < N; i++) ctx[i ? 'lineTo' : 'moveTo'](x + Math.sin(TAU * i / N + t) * r * 1.05, y - Math.cos(TAU * i / N + t) * r * 1.05 + (k === 2 ? r * 0.15 : 0)); ctx.closePath(); } ctx.fill(); }
+  const bar = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+  function ground(ctx, n){
+    const g = ctx.createLinearGradient(0, 0, 0, n); g.addColorStop(0, '#f4ecdc'); g.addColorStop(1, '#dfd1b7'); ctx.fillStyle = g; ctx.fillRect(0, 0, n, n);
+    // the gap in the board that a rope is taken through behind the others; and the step in front of them
+    bar(ctx, 0.05 * n, GAP[0] * n, 0.9 * n, (GAP[1] - GAP[0]) * n, 0.03 * n); const d = ctx.createLinearGradient(0, GAP[0] * n, 0, GAP[1] * n); d.addColorStop(0, '#2d231b'); d.addColorStop(1, '#5a4736'); ctx.fillStyle = d; ctx.fill();
+    bar(ctx, 0.05 * n, STEP[0] * n, 0.9 * n, (STEP[1] - STEP[0]) * n, 0.03 * n); ctx.fillStyle = '#cdb994'; ctx.fill(); bar(ctx, 0.05 * n, STEP[0] * n, 0.9 * n, (STEP[1] - STEP[0]) * n * 0.82, 0.03 * n); ctx.fillStyle = '#efe3cb'; ctx.fill();
+    // the beam
+    ctx.fillStyle = 'rgba(60,40,20,.22)'; ctx.fillRect(0.06 * n, 0.128 * n, 0.88 * n, 0.012 * n); const b = ctx.createLinearGradient(0, 0.056 * n, 0, 0.128 * n); b.addColorStop(0, '#a47a4e'); b.addColorStop(0.2, '#8a6239'); b.addColorStop(1, '#5d3f24'); ctx.fillStyle = b; bar(ctx, 0.05 * n, 0.056 * n, 0.9 * n, 0.074 * n, 0.012 * n); ctx.fill();
+  }
+  function paint(ctx, n, few, w, now){
+    const { X } = w, N = X.n, ink = w.inks || (w.inks = inks(X)), F = w.film, s = w.s, j = Math.floor(s), S = F && j < last(F) ? between(N, F.L[j], F.L[j + 1], s - j) : lay(N, F ? F.to : w.W), dy = FALL * n, T = S.thick * n, at = ends(w), h = w.held, taken = h ? at[begun(h) ? h.i : h[0]] : -1, f = h ? begun(h) ? h.f : h[2] : 1;
+    const hum = w.hum && now > w.hum.t0 ? 0.006 * w.hum.by * Math.sin((now - w.hum.t0) * 70) * Math.exp(-(now - w.hum.t0) * 7) : 0, xs = S.X.map(x => { const o = new Float32Array(M + 1); for (let i = 0; i <= M; i++) o[i] = (x[i] + (hum ? hum * Math.sin(3 * Math.PI * i / M) : 0)) * n; return o; }), goes = F ? lay(N, F.from).ends[F.m[0]] : -1, turn = F && s < 1 ? Math.sin(Math.PI * s) : 0, front = F ? F.m[2] : 1;
+    // (the rope of a bead that is on its way round others is drawn out with it at the end)
+    const drop = 0.075 * n * turn * (front ? 1 : -1), y = (i, x) => TOP * n + i * dy + (drop && x === xs[goes] && i > M - 18 ? drop * ((i - M + 18) / 18) ** 2 : 0);
+    ctx.lineJoin = 'round'; const way = (x, a, b, ox = 0, oy = 0) => { ctx.beginPath(); ctx.moveTo(x[a] + ox, y(a, x) + oy); for (let i = a + 1; i <= b; i++) ctx.lineTo(x[i] + ox, y(i, x) + oy); }, draw = (style, wide) => { ctx.strokeStyle = style; ctx.lineWidth = wide; ctx.stroke(); };
+    // a length of rope, from step `a` to step `b`
+    const rope = (r, a, b) => {
+      const x = xs[r], [light, dark, shine, shade] = COLORS[ink[r]]; if (r === taken && !few){ way(x, a, b); draw('#fff', T * 1.34); } way(x, a, b); draw(dark, T); draw(light, T * 0.84); if (few) return; way(x, a, b, T * 0.24); draw(shade, T * 0.32); way(x, a, b, -T * 0.2); draw(shine, T * 0.15);
+      ctx.beginPath(); for (let i = Math.ceil(a / 4) * 4; i <= b; i += 4){ const p = Math.max(0, i - 1), q = Math.min(M, i + 1), tx = x[q] - x[p], ty = (q - p) * dy, l = Math.hypot(tx, ty) || 1, u = tx / l * T * 0.42, v = ty / l * T * 0.42; const z = y(i, x); ctx.moveTo(x[i] + v - u * 0.7, z - u - v * 0.7); ctx.quadraticCurveTo(x[i] + u * 0.1, z + v * 0.1, x[i] - v + u * 0.7, z + u + v * 0.7); } draw(dark, T * 0.09);
+    };
+    // the way a held bead goes: over everything in front, or in the gap behind
+    const path = () => { const m = h, lane = f ? (STEP[0] + STEP[1]) / 2 - 0.008 : (GAP[0] + GAP[1]) / 2, a = place(begun(m) ? m.i : m[0], N) * n, b = begun(m) ? a : place(m[1], N) * n, k = Math.sign(b - a), c = 0.05 * n; bar(ctx, 0.05 * n, (f ? STEP : GAP)[0] * n, 0.9 * n, (STEP[1] - STEP[0]) * n * (f ? 0.82 : 1), 0.03 * n); ctx.fillStyle = f ? 'rgba(255,214,102,.55)' : 'rgba(255,196,84,.5)'; ctx.fill(); if (!k) return; ctx.save(); ctx.lineCap = 'round'; ctx.setLineDash([0.014 * n, 0.02 * n]); ctx.beginPath(); ctx.moveTo(a, ROW * n); ctx.quadraticCurveTo(a, lane * n, a + k * c, lane * n); ctx.lineTo(b - k * c, lane * n); ctx.quadraticCurveTo(b, lane * n, b, (ROW + (f ? 0.045 : -0.045)) * n); ctx.lineWidth = 0.013 * n; ctx.strokeStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 0.008 * n; ctx.stroke(); ctx.restore(); };
+    // the beads: each on its rope's end; the one that is on its way past others goes round by the front or the back of them
+    const freed = C.free(N, F && laid(w) ? F.from : w.W).filter(r => w.W.length === 0 || at[r] === r);
+    const bead = r => {
+      const by = r === goes ? turn * (front ? 1 : -1) : 0, big = (r === taken ? 1.16 : 1) * (1 + 0.16 * by), R = 0.041 * n * big, x = xs[r][M], z = y(M, xs[r]) + 0.012 * n, [light, dark] = COLORS[ink[r]]; if (!few){ ctx.beginPath(); ctx.arc(x + 0.006 * n, z + 0.012 * n, R, 0, TAU); ctx.fillStyle = 'rgba(50,32,14,.3)'; ctx.fill(); }
+      ctx.beginPath(); ctx.arc(x, z, R, 0, TAU); if (few) ctx.fillStyle = light; else { const g = ctx.createRadialGradient(x - R * 0.35, z - R * 0.42, R * 0.08, x, z, R); g.addColorStop(0, '#fff'); g.addColorStop(0.28, light); g.addColorStop(1, dark); ctx.fillStyle = g; } ctx.fill(); ctx.lineWidth = n * (r === taken || freed.includes(r) ? 0.009 : 0.004); ctx.strokeStyle = r === taken ? '#fff' : freed.includes(r) ? GOLD : dark; ctx.stroke(); if (!few){ ctx.fillStyle = CREAM; sign(ctx, ink[r], x, z, R * 0.42); }
+    };
+    if (h && !f) path(); if (goes >= 0 && turn && !front) bead(goes);
+    if (!few) for (let r = 0; r < N; r++){ way(xs[r], 0, M, 0.007 * n, 0.009 * n); draw('rgba(50,32,14,.2)', T); } for (let r = 0; r < N; r++) if (r !== taken) rope(r, 0, M); if (taken >= 0) rope(taken, 0, M);
+    // where two ropes lie one on the other, that length of the front one again, the hindmost such first (cut out of a longer piece, or its shine and its twist would break off where it ends)
+    for (const [r, u, a, b] of laps(S, S.thick * 1.5)){ if (!few){ let p = a, q = b; const off = i => Math.abs(xs[r][i] - xs[u][i]) > T * 0.75; while (p < q - 2 && off(p)) p++; while (q > p + 2 && off(q)) q--; way(xs[r], p, q, 0.003 * n, 0.005 * n); draw('rgba(20,12,4,.26)', T * 1.22); } const p = Math.max(0, a - 2), q = Math.min(M, b + 2), t = Math.round(y(p, xs[r])); ctx.save(); ctx.beginPath(); ctx.rect(0, p ? t : 0, n, q < M ? Math.round(y(q, xs[r])) - t : n); ctx.clip(); rope(r, Math.max(0, p - 5), Math.min(M, q + 5)); ctx.restore(); }
+    if (h && f) path(); for (let r = 0; r < N; r++) if (r !== taken && !(r === goes && turn)) bead(r); if (goes >= 0 && goes !== taken && turn && front) bead(goes); if (taken >= 0 && !(taken === goes && turn && !front)) bead(taken);
+    // the hooks
+    for (let r = 0; r < N; r++){ const x = place(r, N) * n, z = 0.092 * n, R = 0.027 * n, [light, dark] = COLORS[ink[r]]; ctx.beginPath(); ctx.arc(x, z, R, 0, TAU); ctx.fillStyle = light; ctx.fill(); ctx.lineWidth = 0.006 * n; ctx.strokeStyle = dark; ctx.stroke(); if (!few){ ctx.fillStyle = CREAM; sign(ctx, ink[r], x, z, R * 0.5); } }
+  }
+
+  const K = PEEK_KIT({
+    id: 'plait', name: 'Plait', pre: 'pl', CORE, C, MOVE_T: 2.4, count: ['move', 'moves'], far: { light: 0xf4ecdc, dark: 0xdfd1b7 },
+    levels: 'Every board is its own plait, harder the farther it is from the corner: more ropes, more moves, and ropes that must be crossed once more before they come free. Easy, Normal and Hard move every board a level up.', sounds: 'Rope drawn over rope, a string plucked for every crossing that comes free.',
+    worldOf, rest, run, chase, find, begun, hold, make, keep, back, heard, over: w => straight(w) ? 'done' : '', ground, paint, specks: () => [], geos: {},
+    ask: 'drag a bead past its neighbours: along the beads or below them it goes in front, above them behind; see the ropes pull tight, and let go to leave it so', spoilt: '', say: X => X.n + ' ropes, ' + X.W.length + ' crossings', tell: w => w.W.length + (w.W.length === 1 ? ' crossing' : ' crossings') + ' left',
+    icon(ctx, sz){
+      ctx.fillStyle = '#efe5d0'; ctx.fillRect(0, 0, sz, sz); ctx.fillStyle = '#7b5733'; ctx.fillRect(sz * 0.08, sz * 0.07, sz * 0.84, sz * 0.11); const S = ropes(3, [1, -2, 1], [1.35, 2.35, 3.35], 0.165), T = sz * 0.13, y = i => sz * (0.18 + 0.66 * i / M), X = S.X.map(x => x.map(v => sz * (0.5 + (v - 0.5) * 1.15))), line = (r, a, b) => { ctx.lineJoin = 'round'; for (const [c, k] of [[COLORS[[0, 1, 3][r]][1], 1], [COLORS[[0, 1, 3][r]][0], 0.74]]){ ctx.beginPath(); for (let i = a; i <= b; i++) ctx[i === a ? 'moveTo' : 'lineTo'](X[r][i], y(i)); ctx.strokeStyle = c; ctx.lineWidth = T * k; ctx.stroke(); } };
+      for (let r = 0; r < 3; r++) line(r, 0, M); for (const [r, , a, b] of laps(S, 0.15)){ ctx.save(); ctx.beginPath(); const t = Math.round(y(a)); ctx.rect(0, t, sz, Math.round(y(b)) - t); ctx.clip(); line(r, Math.max(0, a - 9), Math.min(M, b + 9)); ctx.restore(); }
+      for (let r = 0; r < 3; r++){ ctx.beginPath(); ctx.arc(X[r][M], y(M), sz * 0.1, 0, TAU); ctx.fillStyle = COLORS[[0, 1, 3][r]][0]; ctx.fill(); ctx.strokeStyle = COLORS[[0, 1, 3][r]][1]; ctx.lineWidth = sz * 0.02; ctx.stroke(); }
+    },
+    debug: { LV, rng: BOARD_KIT.rng, TOP, ROW, GAP, STEP, M, PEEK, place, lay, between, laps, COLORS, filmOf, laid, hold, keep, back, show, ends, straight, inks },
+  });
+  return K.app;
+})();
+
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -75051,7 +75243,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -75060,7 +75252,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
