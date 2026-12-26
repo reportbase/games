@@ -70862,7 +70862,7 @@ const BAND_APP = (() => {
    - `id`, `name`, `pre` (what its pieces' names begin with), `levels`, `sounds` (the two settings' words), `count` (['pop', 'pops']), `ask` (what to do, for the board's title), `far` (its colours from far off), `MOVE_T` (how long a move takes on a board no one plays)
    - `CORE`, `C`: the boards' maker (BOARD_KIT.maker); a board has `idx`, `lv`, `par` and its `way`, the moves of an answer
    - `worldOf(X, was)`; `rest(w)`: what is still under way, finished; `run(w, now, live)`: gone on with, by the clock; `chase(w, now)`: what is drawn, brought after what is, true while any of it moves
-   - `find(w, [u, v], first)`: the move a finger there means, or null; `hold(w, m, blind)`: a hand on it, and what would come of it unless `blind`; true if that is another than before; `begun(m)` (if the game has it): a move only begun, which letting go does not make; `make(w, m, now)`: made; false if it cannot be
+   - `find(w, [u, v], first)`: the move a finger there means, or null; `hold(w, m, blind)`: a hand on it, and what would come of it unless `blind`; true if that is another than before, and is to be heard; `begun(m)` (if the game has it): a move only begun, which letting go does not make; `make(w, m, now)`: made; false if it cannot be
    - `keep(w)`, `back(w, was)`: the board as it is, and that put back; `over(w)`: '', 'done' or 'spoilt'; `heard(w, was, m)`: the sound of the move `m`
    - `ground(ctx, n)`, `paint(ctx, n, few, w, now)`, `still(ctx, n)`: the empty board, the board as it is over that, and one for all the boards too small to be made out; `few` where little can be seen
    - `specks(X, w, small)`: what lies on it, as the field's pieces; `geos`; `say(X)`, `tell(w)`, `spoilt`: its title's words; `icon(ctx, size)`; `debug`
@@ -71543,6 +71543,188 @@ const CREASE_APP = (() => {
       for (const [x, y] of [[0.32, 0.34], [0.34, 0.66], [0.66, 0.66]]){ ctx.beginPath(); ctx.arc(x * sz, y * sz, sz * 0.085, 0, 6.2832); ctx.fillStyle = '#6b3d06'; ctx.fill(); ctx.beginPath(); ctx.arc(x * sz, y * sz, sz * 0.066, 0, 6.2832); ctx.fillStyle = '#ffcf3f'; ctx.fill(); }
     },
     debug: { LV, rng: BOARD_KIT.rng, left, viewOf, boxOf, seen, under, GRAB, REACH, STAY, TURN },
+  });
+  return K.app;
+})();
+/* ═══ MARBLING (Dec 26: "suggest another new game we could create", and to the one put forward, "Build Marbling") ══════════════════════════════════════════════
+   Water with ink on it a board, flecks of gold afloat on it and a ring for each. Let a drop of ink fall: it spreads, and everything about it makes way, what is near a good deal and what is far a little, the flecks and the ink that was there alike.
+   Float every fleck into a ring, in as few moves as you can. Played as Suds, Crackle and Crease are (PEEK_KIT, above).
+   - THE WATER IS EXACT (`CORE.go`): a drop takes up its own area and nothing is squeezed or torn, so what was at d is after it at sqrt(d² + R²) (paper marbling's own mathematics, Jaffer's and Lu's). Every outline drawn is a circle taken through all that came after it.
+   - HOLD A FINGER ON THE WATER and all of it makes way as it would, with a line from where each fleck lies to where it would come; go with the finger to see another place, off the water for none; let go and it is so. ↶ takes a drop up again, uncounted.
+   - WHAT THERE IS TO FIND: one drop between several flecks sends them all outward, so where their ways to their rings all lead from one place is the place for a drop; with two or three drops the ways are the sum of them.
+   - FROM LEVEL 3 flecks of two and three colours, some with a ring of another colour nearer than their own. FROM LEVEL 4 a comb, lying on the rim, to be drawn once across the water from wherever the finger brings it in: it pulls what lies on its line along.
+   - THERE IS ALWAYS AN ANSWER, for a board is made from it: flecks thrown on the water, the moves made, and a ring put where each came to lie. The par is that many, and no fewer were found by thousands of tries (`way`); FOUND, NOT PROVED. No move need be exact:
+     any one of an answer's, made a little to any side, still does it (`fair`). */
+const MARBLING_APP = (() => {
+  /* ─── THE WATER AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    /* THE WATER is a square, `HALF` its half side; places are in board widths from its middle. A MOVE is [0, x, y], a drop of ink let fall there, or [1, a, s], the comb drawn right across along the line at angle `a` that passes `s` from the middle.
+       - A DROP of radius `R` takes up its own area, and the water about it can only make way: what was at a distance d from its middle is after it at sqrt(d² + R²), on the same line out from there. Areas stay as they were, nothing meets or tears.
+       - THE COMB (`Z` how far it pulls, `H` half its width, `W` how fast that falls off to the sides) pulls all that lies on its line along with it, and what lies beside it less: only slid past itself, so areas stay here too.
+       `go` is where the move `m` takes a place, or a part `f` of the way there: a drop let grow, a comb still pulling. */
+    const HALF = 0.43, R = 0.12, Z = 0.14, H = 0.02, W = 0.06, ROOM = 0.028, FLECK = 0.014, EDGE = HALF - FLECK;
+    function go(p, m, f = 1){
+      if (!m[0]){ const x = p[0] - m[1], y = p[1] - m[2], k = Math.sqrt(1 + f * R * R / Math.max(1e-12, x * x + y * y)); return [m[1] + x * k, m[2] + y * k]; }
+      const c = Math.cos(m[1]), s = Math.sin(m[1]), g = f * Z * Math.exp(-Math.max(0, Math.abs(c * p[1] - s * p[0] - m[2]) - H) / W); return [p[0] + c * g, p[1] + s * g];
+    }
+    const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), out = p => Math.abs(p[0]) > EDGE || Math.abs(p[1]) > EDGE, all = (S, m) => { const N = S.map(p => go(p, m)); return N.some(out) ? null : N; };   // (null: a fleck would go over the edge, and that is no move)
+    // THE RINGS: each asks for a fleck of its own colour lying wholly in it, its middle within `ROOM` of the ring's. The fleck in each, or -1
+    const inRing = (X, S) => X.rings.map((q, j) => S.findIndex((p, i) => X.kind[i] === X.kind[j] && far(p, q) <= ROOM)), lit = (X, S) => inRing(X, S).filter(i => i >= 0).length, done = (X, S) => lit(X, S) === X.rings.length;
+    // which ring each fleck is for, as things lie: the nearest pairs of a colour first; and how far off all are by that, in squares
+    function pairs(X, S){ const L = []; S.forEach((p, i) => X.rings.forEach((q, j) => { if (X.kind[i] === X.kind[j]) L.push([far(p, q), i, j]); })); L.sort((a, b) => a[0] - b[0]); const to = Array(S.length).fill(-1), had = new Set(); for (const [, i, j] of L) if (to[i] < 0 && !had.has(j)){ to[i] = j; had.add(j); } return to; }
+    const off = (X, S) => pairs(X, S).reduce((e, j, i) => e + far(S[i], X.rings[j]) ** 2, 0);
+    // one fleck through one move: its place, how that hangs on its place before (`J`), and on the move's two numbers (`M`)
+    function slope(p, m){
+      if (!m[0]){ const x = p[0] - m[1], y = p[1] - m[2], d = Math.max(1e-7, x * x + y * y), k = Math.sqrt(1 + R * R / d), q = R * R / (k * d * d), a = k - q * x * x, b = -q * x * y, c = k - q * y * y; return { p: [m[1] + x * k, m[2] + y * k], J: [a, b, b, c], M: [1 - a, -b, -b, 1 - c] }; }
+      const c = Math.cos(m[1]), s = Math.sin(m[1]), e = c * p[1] - s * p[0] - m[2], g = Z * Math.exp(-Math.max(0, Math.abs(e) - H) / W), h = Math.abs(e) > H ? -Math.sign(e) * g / W : 0, t = -(c * p[0] + s * p[1]); return { p: [p[0] + c * g, p[1] + s * g], J: [1 - c * h * s, c * h * c, -s * h * s, 1 + s * h * c], M: [c * h * t - s * g, -c * h, s * h * t + c * g, -s * h] };
+    }
+    function solved(A, b){ const n = b.length; for (let i = 0; i < n; i++){ let q = i; for (let j = i + 1; j < n; j++) if (Math.abs(A[j][i]) > Math.abs(A[q][i])) q = j; [A[i], A[q]] = [A[q], A[i]]; [b[i], b[q]] = [b[q], b[i]]; if (Math.abs(A[i][i]) < 1e-14) return null; for (let j = i + 1; j < n; j++){ const f = A[j][i] / A[i][i]; for (let k = i; k < n; k++) A[j][k] -= f * A[i][k]; b[j] -= f * b[i]; } } for (let i = n - 1; i >= 0; i--){ for (let k = i + 1; k < n; k++) b[i] -= A[i][k] * b[k]; b[i] /= A[i][i]; } return b; }
+    /* THE MOVES `q` MADE BETTER, a little at a time, till every fleck is in a ring or they come no nearer (a damped Gauss-Newton, the flecks farthest off weighing more and more; given up when six steps have not brought all near): the moves, and how far off the worst fleck is after them. */
+    const wet = m => m[0] ? Math.abs(m[2]) < HALF * 0.95 : Math.max(Math.abs(m[1]), Math.abs(m[2])) < HALF - 0.01, after = (S, q) => { for (const m of q) if (!(S = all(S, m))) return null; return S; };
+    function bettered(X, S, q, its = 40){
+      const n = 2 * q.length, w = S.map(() => 1); let E = after(S, q), damp = 1e-3, best = null; if (!E) return null; const cost = (E, to) => E.reduce((e, p, i) => e + w[i] * far(p, X.rings[to[i]]) ** 2, 0);
+      for (let it = 0; it < its; it++){
+        const to = pairs(X, E), D = E.map((p, i) => far(p, X.rings[to[i]])), worst = Math.max(...D); if (!best || worst < best.worst) best = { q, worst }; if (worst <= ROOM * 0.85 || it === 6 && worst > 0.12) break; if (it % 6 === 5) D.forEach((d, i) => { w[i] *= 0.4 + 1.6 * d / worst; });
+        const A = Array.from({ length: n }, () => Array(n).fill(0)), b = Array(n).fill(0); S.forEach((p, i) => { let G = []; for (const m of q){ const { p: r, J, M } = slope(p, m); G = G.map(([x, y]) => [J[0] * x + J[1] * y, J[2] * x + J[3] * y]); G.push([M[0], M[2]], [M[1], M[3]]); p = r; } const t = X.rings[to[i]], x = t[0] - p[0], y = t[1] - p[1]; for (let j = 0; j < n; j++){ b[j] += w[i] * (G[j][0] * x + G[j][1] * y); for (let k = 0; k < n; k++) A[j][k] += w[i] * (G[j][0] * G[k][0] + G[j][1] * G[k][1]); } });
+        const c0 = cost(E, to); let on = false; for (let z = 0; z < 6 && !on; z++){ const d = solved(A.map((r, i) => r.map((v, j) => i === j ? v * (1 + damp) + 1e-7 : v)), [...b]); damp *= 6; if (!d) continue; const l = Math.max(...d.map(Math.abs)), f = l > 0.12 ? 0.12 / l : 1, Q = q.map((m, k) => [m[0], m[1] + d[2 * k] * f, m[2] + d[2 * k + 1] * f]); if (!Q.every(wet)) continue; const N = after(S, Q); if (N && cost(N, pairs(X, N)) < c0){ q = Q; E = N; damp = Math.max(1e-6, damp / 30); on = true; } } if (!on) break;
+      } return best;
+    }
+    // MOVES THAT DO IT, `n` of them, looked for from `starts` beginnings by chance: a comb there is may be one of them, at any turn, or none
+    const anyMove = (G, comb) => comb ? [1, G() * 2 * Math.PI, (G() - 0.5) * 1.3 * HALF] : [0, (G() * 2 - 1) * HALF * 0.97, (G() * 2 - 1) * HALF * 0.97];
+    function way(X, S, n, comb, G, starts){ if (!n) return done(X, S) ? [] : null; for (let i = 0; i < starts; i++){ const c = comb ? Math.floor(G() * (n + 1)) : n, r = bettered(X, S, Array.from({ length: n }, (_, k) => anyMove(G, k === c))); if (r && r.worst <= ROOM) return r.q; } return null; }
+    /* A TRIAL HAND: of a drop on every spot of a close grid, and a stroke along every line of another, the one that fills the most rings, or among those leaves the rest least far off (`by` 1: only that counts), made as good as it can be; and so on, `most` times: how many it took. */
+    const SPOTS = [], LINES = []; for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) SPOTS.push([0, i * 0.03, j * 0.03]); for (let a = 0; a < 24; a++) for (let s = -10; s <= 10; s++) LINES.push([1, a * Math.PI / 12, s * 0.04]);
+    function hand(X, most, by){ let S = X.flecks, comb = X.comb, n = 0; for (; n < most && !done(X, S); n++){
+        let b = null, v = -1e9; const look = m => { if (!wet(m)) return; const N = all(S, m), e = N ? (by ? 0 : lit(X, N)) - 6 * off(X, N) : -1e9; if (e > v){ v = e; b = m; } }; SPOTS.forEach(look); if (comb) LINES.forEach(look); if (!b) return 99; for (const h of [0.015, 0.015, 0.0075, 0.0075, 0.004, 0.002]) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) look([b[0], b[1] + i * h * (b[0] ? 3 : 1), b[2] + j * h]);
+        if (b[0]) comb = false; S = all(S, b); } return done(X, S) ? n : 99; }
+    /* A BOARD: made forwards. Its moves are chosen by its number, flecks thrown on the water, and a ring put where each comes to lie, so that there is always an answer (`way`). `of`: [moves, flecks]; `colours`; `cross`, how many flecks at the least
+       have a ring of another colour nearer than their own; `comb`, whether one of the moves is a stroke. It is kept if every move takes two flecks a fair way, if any one of them made a little off, on any side, does it still (`fair`), if no fewer
+       were found to do it, and from level 3 up only if both trial hands need more. */
+    const LV = [{ of: [[1, 3], [2, 4]], colours: 1 }, { of: [[2, 5], [3, 5]], colours: 1 }, { of: [[3, 6]], colours: 2, cross: 1, hard: true }, { of: [[3, 5], [3, 6]], colours: 2, cross: 1, comb: true, hard: true }, { of: [[4, 7]], colours: 3, cross: 2, comb: true, hard: true }], MOST = 40000, LOOK = [0, 0, 300, 3000, 5000], JOG = 0.012;
+    const fair = X => X.way.every((m, k) => [0, 1, 2, 3, 4, 5].every(a => { const c = Math.cos(a * Math.PI / 3), s = Math.sin(a * Math.PI / 3), S = after(X.flecks, X.way.map((o, i) => i === k ? [m[0], m[1] + c * (m[0] ? 0.05 : JOG), m[2] + s * JOG] : o)); return S && done(X, S); }));
+    function thrown(G, V, n, f){
+      const r4 = v => Math.round(v * 1e4) / 1e4, c = V.comb ? Math.floor(G() * n) : -1, way = Array.from({ length: n }, (_, k) => k === c ? [1, r4(G() * 2 * Math.PI), r4((G() - 0.5) * 0.5)] : [0, r4((G() * 2 - 1) * 0.34), r4((G() * 2 - 1) * 0.34)]), D = way.filter(m => !m[0]); if (D.some((a, i) => D.some((b, j) => j < i && Math.hypot(a[1] - b[1], a[2] - b[2]) < 0.17))) return null;
+      const flecks = [], rings = [], took = way.map(() => 0); for (let z = 0; z < 300 && flecks.length < f; z++){
+        const p = [r4((G() * 2 - 1) * 0.36), r4((G() * 2 - 1) * 0.36)], by = []; let q = p; for (const m of way){ if (!m[0] && far(q, [m[1], m[2]]) < 0.03) { q = null; break; } const o = go(q, m); by.push(far(q, o)); q = o; if (Math.max(Math.abs(q[0]), Math.abs(q[1])) > HALF - 0.05){ q = null; break; } }
+        if (!q || far(p, q) < 0.045 || flecks.some(a => far(a, p) < 0.075 || far(a, q) < 0.05) || rings.some(a => far(a, q) < 0.105 || far(a, p) < 0.05)) continue; flecks.push(p); rings.push(q.map(r4)); by.forEach((d, k) => { if (d > 0.035) took[k]++; }); }
+      return flecks.length === f && took.every(t => t > 1) ? { flecks, rings, way } : null;
+    }
+    function board(idx, lv){
+      const V = LV[lv - 1], G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x3a7b), [n, f] = V.of[Math.floor(G() * V.of.length)]; let X = null, spare = null, tried = 0;
+      while (!X && (++tried <= MOST || !spare)){
+        const B = thrown(G, V, n, f); if (!B) continue; const Q = { idx, lv, ...B, kind: B.flecks.map((_, i) => i % V.colours), comb: !!V.comb, par: n, easy: false, tried }; if (V.cross && Q.flecks.filter((p, i) => { const near = Q.rings.reduce((b, q, j) => far(p, q) < far(p, Q.rings[b]) ? j : b, 0); return Q.kind[near] !== Q.kind[i]; }).length < V.cross) continue;
+        if (!done(Q, after(Q.flecks, Q.way) || Q.flecks) || !fair(Q)) continue; if (n > 1 && way(Q, Q.flecks, n - 1, Q.comb, G, 24)) continue; spare = spare || Q; if (V.hard && (hand(Q, n, 0) <= n || hand(Q, n, 1) <= n)) continue; if (n > 1 && way(Q, Q.flecks, n - 1, Q.comb, G, LOOK[n])) continue; X = Q;
+      } return X || { ...spare, easy: true, tried };
+    }
+    return { LV, HALF, R, Z, H, W, ROOM, FLECK, go, far, out, all, after, inRing, lit, done, pairs, off, slope, bettered, way, hand, fair, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { LV, HALF, R } = C, { clamp } = BOARD_KIT, SPREAD = 0.8, SHORT = 0.05;
+
+  /* ─── THE INK ─── every drop on the water, from the first: { m, f, c }, `m` the move that made it, `f` how much of a whole drop it is (its radius goes by the root of that), `c` its colour; a stroke of the comb has none. The first of them lie there
+     when the board begins, pale, by its number; those a hand lets fall are in strong ones. A drop's outline is a circle taken through every move after it, so what is drawn is where the ink would be, not a likeness; the later ones lie over the
+     earlier, whose outlines may cut across them. Points are put in where the line is pulled long (`gap`). */
+  const INKS = [
+    { bath: '#ece5d3', pale: ['#b4ccd6', '#d8c5a6', '#9ab7c4', '#f6f1e4'], strong: ['#1f4e79', '#b5452c', '#2f7d74', '#6b3a6e'] },
+    { bath: '#f1e4db', pale: ['#e2b3a3', '#cbbdc8', '#eaccb4', '#fbf4ec'], strong: ['#8e2f4a', '#31597a', '#c0692b', '#46614a'] },
+    { bath: '#e7e7d3', pale: ['#b3c59f', '#d8cea2', '#9db59b', '#f5f3e4'], strong: ['#2f5d43', '#8a4b2a', '#2d5378', '#8c2f3b'] },
+    { bath: '#e4e1ec', pale: ['#b6b0d2', '#d8c4d2', '#a2b3d0', '#f5f2f8'], strong: ['#3f3a78', '#a23b5c', '#23707b', '#a86a22'] },
+    { bath: '#f0e7cd', pale: ['#dbbc82', '#cbab8e', '#e8d5a6', '#fcf6e5'], strong: ['#7c3b1e', '#1f5a66', '#5b6b2d', '#7a2f55'] }];
+  const inksOf = idx => INKS[(Math.imul(idx + 1, 2654435761) >>> 8) % INKS.length];
+  function lain(idx){   // (rings of drops let fall one in another, at a few places by turns; on every other board a comb drawn up and down through them after)
+    const G = BOARD_KIT.rng((idx * 40503) ^ 0x1a5b), at = [], ops = [], n = 5 + Math.floor(G() * 3); for (let z = 0; at.length < n && z < 200; z++){ const p = [(G() * 2 - 1) * 0.38, (G() * 2 - 1) * 0.38]; if (at.every(q => C.far(p, q) > 0.2)) at.push(p); }
+    const from = Math.floor(G() * 4); for (let k = 0; k < 4; k++) at.forEach((p, i) => { if (k < 3 || G() < 0.5) ops.push({ m: [0, p[0], p[1]], f: 0.2 + G() * 0.28, c: (k + i + from) % 4 }); });
+    if (G() < 0.5){ const a = G() * Math.PI, l = 5 + Math.floor(G() * 3); for (let k = 0; k < l; k++) ops.push({ m: [1, k % 2 ? a + Math.PI : a, (k % 2 ? -1 : 1) * (k - (l - 1) / 2) * 0.88 / l], f: 0.35 + G() * 0.5 }); } return ops;
+  }
+  function outline(ops, i, few, b = 1){
+    const o = ops[i], r = R * b * Math.sqrt(o.f), gap = few ? 0.05 : 0.014, n = few ? 18 : 48, L = [], at = t => { let p = [o.m[1] + r * Math.cos(t), o.m[2] + r * Math.sin(t)]; for (let j = i + 1; j < ops.length; j++) p = C.go(p, ops[j].m, ops[j].f); return p; };
+    const between = (t, p, u, q, deep) => { if (deep && C.far(p, q) > gap){ const m = (t + u) / 2, c = at(m); between(t, p, m, c, deep - 1); between(m, c, u, q, deep - 1); } else L.push(q[0], q[1]); }; const p0 = at(0); let p = p0; for (let k = 1; k <= n; k++){ const q = k < n ? at(k / n * 2 * Math.PI) : p0; between((k - 1) / n * 2 * Math.PI, p, k / n * 2 * Math.PI, q, few ? 1 : 5); p = q; } return L;
+  }
+  // (a drop let fall by a hand has a pale ring in it, `BANDS`: ink let fall into ink, which the moves after it draw out as they do the drop)
+  const BANDS = [[1, 0], [0.78, 1], [0.6, 0]], band = (c, k) => k ? (c + 3) % 4 : c;
+  const inked = (ops, few) => ops.flatMap((o, i) => o.m[0] ? [] : o.own ? BANDS.map(([b, k]) => ({ P: outline(ops, i, few, b), c: band(o.c, k) })) : [{ P: outline(ops, i, few), c: o.c }]);
+
+  /* ─── THE WATER UNDER WAY ─── the same for the one you play and the ones that play themselves: `S` where the flecks lie, `ops` all the ink that is on it, `comb` whether there is one yet to be drawn; `held` the move a hand is on, `next` where it would leave
+     the flecks, and `over` whether one of them over the edge. `ghost` is the held move as it is drawn, for the ink makes way under a finger as it would if it were let go: { m, f, up }, `f` of the way there and going on, or back. `act` is the last move while it
+     spreads, or, `back`, is taken in again, from `t0` and `f0` of the way, the flecks having lain at `S`. `grip` what the hand has taken, ink or the comb, `from` where that came in from the rim, `tip` where the finger is. */
+  const clock = () => performance.now() / 1000, worldOf = X => ({ X, S: X.flecks, ops: lain(X.idx), comb: X.comb, made: 0, held: null, next: null, over: false, ghost: null, act: null, ink: null, met: null, key: '', grip: null, from: null, tip: null, moved: true, at: 0, live: false });
+  const rest = w => { if (w.act){ w.act = null; w.moved = true; } }, part = (a, now) => { const t = clamp((now - a.t0) / SPREAD, 0, 1), e = 1 - (1 - t) ** 3; return a.back ? 1 - e : a.f0 + (1 - a.f0) * e; };
+  function run(w, now, live){ if (w.live !== live){ w.live = live; w.moved = true; } if (!w.act) return; w.moved = true; if (now - w.act.t0 >= SPREAD) w.act = null; }
+  function chase(w, now){
+    const dt = clamp(now - w.at, 0, 0.1), g = w.ghost; w.at = now; let go = false; if (w.met){ go = true; if (now > w.met.at + 0.6) w.met = null; }
+    if (g && g.f !== g.up){ g.f += (g.up - g.f) * (1 - Math.exp(-dt / (g.up ? 0.09 : 0.06))); if (Math.abs(g.f - g.up) < 0.012) g.f = g.up; go = true; if (!g.f && !g.up) w.ghost = null; } return go;
+  }
+  // (the ink as it lies before the move that is still spreading, worked out once)
+  function inkOf(w, few){ const ops = w.act && !w.act.back ? w.ops.slice(0, -1) : w.ops, last = ops[ops.length - 1], k = w.ink; if (!k || k.last !== last || k.few !== few) w.ink = { last, few, L: inked(ops, few) }; return w.ink.L; }
+  const drops = w => w.ops.reduce((n, o) => n + (o.own && !o.m[0] ? 1 : 0), 0);
+  function make(w, m, now){
+    const N = Array.isArray(m) && (!m[0] || w.comb) && C.all(w.S, m); if (!N) return false; const had = C.inRing(w.X, w.S); w.act = { m, S: w.S, t0: now, f0: w.ghost && w.ghost.m === m ? w.ghost.f : 0, back: false }; w.ops = [...w.ops, { m, f: 1, c: 4 + drops(w) % 4, own: true }]; w.S = N; if (m[0]) w.comb = false; w.made++;
+    const has = C.inRing(w.X, N).flatMap((i, j) => i >= 0 && had[j] < 0 ? [j] : []); w.met = has.length ? { of: has, at: now + SPREAD * 0.6 } : null; w.held = w.next = w.ghost = null; w.over = false; w.moved = true; return true;   // (a drop that has spread under the finger goes on from there)
+  }
+  const keep = w => ({ S: w.S, ops: w.ops, comb: w.comb }), back = (w, was) => { const { m } = w.ops[w.ops.length - 1]; Object.assign(w, was); w.act = { m, S: was.S, t0: clock(), back: true }; w.ghost = w.met = null; };
+  // ink let fall, or the comb drawn through it; a bell for every ring that has come to hold its fleck
+  function heard(w, was, m){ if (m[0]) K.puff(0.8, 0.09, 1500); else { K.tone(620, 170, 0.17, 'sine', 0.1); K.tone(900, 1500, 0.06, 'sine', 0.035, 0.07); } if (w.met) w.met.of.forEach((_, i) => { const f = 784 * [1, 1.25, 1.5, 2][i % 4]; K.tone(f, f, 0.5, 'triangle', 0.06, SPREAD * 0.5 + i * 0.1); }); }
+
+  /* ─── THE MOVE UNDER A FINGER ─── a press on the water is a drop there, and goes with the finger; off the water it is none. While there is a comb, a press on the rim takes it: it goes in where the finger leaves the rim for the water, and is drawn right
+     across the way the finger has gone from there; back on the rim it is out again, to go in elsewhere. */
+  const wet = p => Math.max(Math.abs(p[0]), Math.abs(p[1])) < HALF, begun = m => !Array.isArray(m);
+  const rimAt = (a, b) => { let k = 0; for (const i of [0, 1]) for (const e of [-HALF, HALF]) if ((a[i] - e) * (b[i] - e) < 0 && Math.abs(a[i]) >= HALF) k = Math.max(k, (e - a[i]) / (b[i] - a[i])); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };   // (where the way from `a`, on the rim, to `b`, on the water, goes in)
+  function find(w, [u, v], first){
+    const p = [u - 0.5, v - 0.5]; if (first){ w.grip = wet(p) ? 'ink' : w.comb && Math.max(Math.abs(p[0]), Math.abs(p[1])) < 0.5 ? 'comb' : null; w.from = null; w.tip = p; } const was = w.tip; w.tip = p;
+    if (w.grip !== 'comb') return w.grip && wet(p) ? [0, ...p] : null; if (!wet(p)){ w.from = null; return { rim: p }; } if (!w.from) w.from = rimAt(was, p); const x = p[0] - w.from[0], y = p[1] - w.from[1]; if (Math.hypot(x, y) < SHORT) return { rim: p }; const a = Math.atan2(y, x); return [1, a, Math.cos(a) * w.from[1] - Math.sin(a) * w.from[0]];
+  }
+  function hold(w, m, blind){
+    const h = w.held; if (h === m || Array.isArray(h) && Array.isArray(m) && h.every((v, i) => v === m[i])) return false; const sure = Array.isArray(m); w.held = m; w.moved = true; w.next = sure && !blind ? w.S.map(p => C.go(p, m)) : null; w.over = !!w.next && w.next.some(C.out);
+    if (sure && !blind){ if (w.ghost){ w.ghost.m = m; w.ghost.up = 1; } else w.ghost = { m, f: 0, up: 1 }; } else if (w.ghost){ w.ghost.up = 0; if (!w.ghost.f) w.ghost = null; }
+    const key = w.over ? 'over' : C.inRing(w.X, w.next || w.S).join(), other = key !== w.key || !h || !m; w.key = key; return other;   // (said to be another, and heard, only when a ring has gained or lost its fleck: a drop goes with the finger, and would tick at every pixel)
+  }
+
+  /* ─── THE WATER AS A PICTURE ─── */
+  const KINDS = [{ c: '#ffc62e', dark: '#7a4a00', lit: '#fff3bf' }, { c: '#39a7ff', dark: '#0b3c69', lit: '#d9efff' }, { c: '#ff5a4d', dark: '#6d130c', lit: '#ffdcd6' }], PIP = C.FLECK, HOOP = C.ROOM + C.FLECK;
+  const px = (v, n) => (v + 0.5) * n;
+  function ground(ctx, n){
+    const a = (0.5 - HALF) * n; ctx.fillStyle = '#4a3226'; ctx.fillRect(0, 0, n, n); ctx.strokeStyle = 'rgba(20,10,6,.28)'; ctx.lineWidth = Math.max(0.5, n * 0.002); for (const k of [0.2, 0.45, 0.72]) ctx.strokeRect(a * k, a * k, n - 2 * a * k, n - 2 * a * k); ctx.strokeStyle = 'rgba(255,220,180,.2)'; ctx.lineWidth = n * 0.004; ctx.strokeRect(n * 0.004, n * 0.004, n * 0.992, n * 0.992); ctx.fillStyle = '#ece5d3'; ctx.fillRect(a, a, n - 2 * a, n - 2 * a);
+  }
+  function shape(ctx, P, n, by){ const z = P.length, at = by ? i => by([P[i], P[i + 1]]) : i => [P[i], P[i + 1]]; let a = at(z - 2), b = at(0); ctx.beginPath(); ctx.moveTo(px((a[0] + b[0]) / 2, n), px((a[1] + b[1]) / 2, n)); for (let i = 2; i <= z; i += 2){ const c = at(i % z); ctx.quadraticCurveTo(px(b[0], n), px(b[1], n), px((b[0] + c[0]) / 2, n), px((b[1] + c[1]) / 2, n)); b = c; } ctx.closePath(); }
+  // a fleck's own mark, by its colour: round, square on its corner, or three-cornered, so that no one need tell them by the colour alone
+  function mark(ctx, x, y, r, k){ ctx.beginPath(); if (!k) ctx.arc(x, y, r, 0, 6.2832); else { const m = k === 1 ? 4 : 3, q = r * (m === 4 ? 1.18 : 1.3); for (let i = 0; i < m; i++){ const a = -1.5708 + i * 6.2832 / m; ctx[i ? 'lineTo' : 'moveTo'](x + q * Math.cos(a), y + q * Math.sin(a) + (m === 3 ? r * 0.16 : 0)); } ctx.closePath(); } }
+  function fleckAt(ctx, n, p, k, few, dim){ const x = px(p[0], n), y = px(p[1], n), r = (few ? 0.026 : PIP) * n, K = KINDS[k]; ctx.save(); if (dim) ctx.globalAlpha = dim; ctx.lineJoin = 'round'; mark(ctx, x, y, r * 0.86, k); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = few ? r * 0.9 : r * 1.0; ctx.stroke(); ctx.strokeStyle = K.dark; ctx.lineWidth = r * 0.5; ctx.stroke(); ctx.fillStyle = K.c; ctx.fill(); if (!few){ ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(x - r * 0.25, y - r * 0.28, r * 0.2, 0, 6.2832); ctx.fill(); } ctx.restore(); }
+  function hoopAt(ctx, n, q, k, few, lit){
+    const x = px(q[0], n), y = px(q[1], n), r = (few ? 0.05 : HOOP + 0.004) * n, K = KINDS[k], b = (few ? 0.018 : 0.008) * n; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); if (lit){ ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fill(); } else if (!few){ ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fill(); }
+    ctx.strokeStyle = lit && !few ? 'rgba(255,255,255,.95)' : K.dark; ctx.lineWidth = b * 2; ctx.stroke(); ctx.strokeStyle = K.c; ctx.lineWidth = b; ctx.stroke(); if (!lit && !few){ mark(ctx, x, y, n * PIP * 0.5, k); ctx.fillStyle = K.dark; ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1; }
+  }
+  // the comb: a brass bar with five teeth, across the way it is drawn; `a` that way
+  function combAt(ctx, n, p, a, k = 1){ ctx.save(); ctx.translate(px(p[0], n), px(p[1], n)); ctx.rotate(a); ctx.scale(k * n, k * n); ctx.lineCap = 'round'; for (const [c, w] of [['#4b2e08', 0.016], ['#e9b44a', 0.009]]){ ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(-0.012, -0.06); ctx.lineTo(-0.012, 0.06); for (let i = -2; i <= 2; i++){ ctx.moveTo(-0.012, i * 0.026); ctx.lineTo(0.018, i * 0.026); } ctx.stroke(); } ctx.restore(); }
+  // the ends of a stroke's line on the water: it runs from the first to the second
+  function ends([, a, s]){ const c = Math.cos(a), d = Math.sin(a), o = [-d * s, c * s]; let t0 = -9, t1 = 9; for (const [e, k] of [[o[0], c], [o[1], d]]){ if (Math.abs(k) < 1e-9) continue; const x = (-HALF - e) / k, y = (HALF - e) / k; t0 = Math.max(t0, Math.min(x, y)); t1 = Math.min(t1, Math.max(x, y)); } return [t0, t1].map(t => [o[0] + c * t, o[1] + d * t]); }
+  function paint(ctx, n, few, w, now){
+    const { X } = w, I = inksOf(X.idx), color = c => c > 3 ? I.strong[c - 4] : I.pale[c], a = (0.5 - HALF) * n, side = 2 * HALF * n, act = w.act, g = act ? null : w.ghost, m = act ? act.m : g && g.m, f = act ? part(act, now) : g ? g.f : 0, by = m && f ? p => C.go(p, m, f) : null, h = w.held, sure = Array.isArray(h);
+    ctx.lineCap = ctx.lineJoin = 'round'; ctx.save(); ctx.beginPath(); ctx.rect(a, a, side, side); ctx.clip(); ctx.fillStyle = I.bath; ctx.fillRect(a, a, side, side);
+    ctx.strokeStyle = 'rgba(60,40,30,.16)'; ctx.lineWidth = n * 0.0016; for (const b of inkOf(w, few)){ shape(ctx, b.P, n, by); ctx.fillStyle = color(b.c); ctx.fill(); if (!few) ctx.stroke(); }
+    if (by && !m[0]){ const c = 4 + (act && !act.back ? drops(w) - 1 : drops(w)) % 4; for (const [b, k] of BANDS){ ctx.beginPath(); ctx.arc(px(m[1], n), px(m[2], n), R * b * Math.sqrt(f) * n, 0, 6.2832); ctx.fillStyle = color(band(c, k)); ctx.fill(); if (!few) ctx.stroke(); } }
+    if (!few){ ctx.strokeStyle = 'rgba(30,16,10,.32)'; ctx.lineWidth = n * 0.012; ctx.strokeRect(a, a, side, side); ctx.strokeStyle = 'rgba(30,16,10,.14)'; ctx.lineWidth = n * 0.03; ctx.strokeRect(a, a, side, side); } ctx.restore();
+    // the rings, those that hold their fleck filled with light (with a hand on a move, those that would)
+    const S = w.next || w.S, lit = C.inRing(X, S), show = act ? act.S.map(p => C.go(p, m, f)) : by ? w.S.map(by) : w.S, met = w.met && now >= w.met.at ? (now - w.met.at) / 0.6 : -1; X.rings.forEach((q, j) => { const on = lit[j] >= 0 && !(act && !act.back && f < 0.8 && w.met && w.met.of.includes(j)); hoopAt(ctx, n, q, X.kind[j], few, on); if (met >= 0 && w.met.of.includes(j)){ ctx.strokeStyle = `rgba(255,250,215,${(1 - met).toFixed(2)})`; ctx.lineWidth = n * 0.014 * (1 - met) + 0.5; ctx.beginPath(); ctx.arc(px(q[0], n), px(q[1], n), n * (0.05 + 0.05 * met), 0, 6.2832); ctx.stroke(); } });
+    // a hand on a move: how large the drop would be, or the line of the stroke; and the way each fleck would go from where it lies
+    if (sure){ const line = (c, b, dash) => { ctx.strokeStyle = c; ctx.lineWidth = b; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]); }, d = few ? [] : [n * 0.016, n * 0.012], c = w.over ? '#ff3b30' : '#fff'; ctx.beginPath(); if (h[0]){ const [p, q] = ends(h); ctx.moveTo(px(p[0], n), px(p[1], n)); ctx.lineTo(px(q[0], n), px(q[1], n)); } else ctx.arc(px(h[1], n), px(h[2], n), R * n, 0, 6.2832); line('rgba(30,16,10,.6)', n * (few ? 0.036 : 0.0085), []); line(c, n * (few ? 0.02 : 0.0045), d); }
+    if (w.next) w.S.forEach((p, i) => { const q = w.next[i], K = KINDS[X.kind[i]], bad = C.out(q); ctx.beginPath(); ctx.moveTo(px(p[0], n), px(p[1], n)); ctx.lineTo(px(q[0], n), px(q[1], n)); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = n * 0.0105; ctx.stroke(); ctx.strokeStyle = bad ? '#e0261b' : K.dark; ctx.lineWidth = n * 0.005; ctx.stroke(); ctx.beginPath(); ctx.arc(px(p[0], n), px(p[1], n), n * 0.0075, 0, 6.2832); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = n * 0.004; ctx.stroke(); });
+    show.forEach((p, i) => fleckAt(ctx, n, p, X.kind[i], few)); if (w.next && w.over) w.next.forEach(q => { if (!C.out(q)) return; const x = px(clamp(q[0], -HALF, HALF), n), y = px(clamp(q[1], -HALF, HALF), n), r = n * 0.02; for (const [c, b] of [['#fff', 0.014], ['#e0261b', 0.008]]){ ctx.strokeStyle = c; ctx.lineWidth = n * b; ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke(); } });
+    // the comb: on the rim till it is wanted, in the hand, or on its way across
+    const draw = act && !act.back && act.m[0] ? act.m : sure && h[0] ? h : null; if (draw){ const [p, q] = ends(draw), k = act ? clamp((now - act.t0) / SPREAD, 0, 1) : w.tip && w.live ? null : 0.5; combAt(ctx, n, k === null ? w.tip : [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], draw[1], few ? 2 : 1); } else if (w.comb) combAt(ctx, n, h && h.rim || [0.465, 0], h && h.rim ? 0 : Math.PI, few ? 1.6 : 1);
+  }
+  let ANY = null; const still = (ctx, n) => { if (!ANY){ ANY = worldOf(C.board(6, 1)); make(ANY, ANY.X.way[0], 0); rest(ANY); ANY.met = null; } paint(ctx, n, true, ANY, 0); };
+
+  const NAMES = ['gold', 'blue', 'red'], K = PEEK_KIT({
+    id: 'marbling', name: 'Marbling', pre: 'mb', CORE, C, MOVE_T: 2.2, count: ['move', 'moves'], far: { light: 0xd9cfb8, dark: 0xb9ab92 },
+    levels: 'Every board is its own water, harder the farther it is from the corner: more flecks and more drops, flecks of two and three colours, and a comb to draw through the ink. Easy, Normal and Hard move every board a level up.', sounds: 'Ink falling, the comb, a bell for every ring filled.',
+    worldOf, rest, run, chase, find, hold, begun, make, keep, back, over: w => C.done(w.X, w.S) ? 'done' : '', heard, ground, paint, still, specks: () => [], geos: {},
+    ask: 'hold a finger on the water to see where a drop would push the flecks, let go to drop it', spoilt: '',
+    say: X => { const n = [0, 1, 2].map(k => X.kind.filter(q => q === k).length); return (n[1] ? n.flatMap((v, k) => v ? [v + ' ' + NAMES[k]] : []).join(', ') + ' flecks, each to a ring of its colour' : n[0] + ' gold flecks, each to a ring') + (X.comb ? ', and a comb to draw in from the rim once' : ''); },
+    tell: w => C.lit(w.X, w.S) + ' of ' + w.X.rings.length + ' rings filled',
+    icon(ctx, sz){
+      ctx.fillStyle = '#ece5d3'; ctx.fillRect(0, 0, sz, sz); const ops = [[-0.2, -0.16, 0.5, '#9ab7c4'], [0.22, 0.2, 0.5, '#d8c5a6'], [-0.2, -0.16, 0.6, '#f6f1e4'], [0.22, 0.2, 0.6, '#b4ccd6'], [-0.2, -0.16, 0.7, '#1f4e79'], [0.24, -0.3, 1, '#b5452c'], [-0.12, 0.26, 1.3, '#2f7d74']].map(([x, y, f, c]) => ({ m: [0, x, y], f, c })); ops.push({ m: [1, 0.7, 0], f: 1.1 }); for (const b of inked(ops, false)){ shape(ctx, b.P, sz); ctx.fillStyle = b.c; ctx.fill(); }
+      ctx.lineWidth = sz * 0.11; ctx.strokeStyle = '#7a4a00'; ctx.beginPath(); ctx.arc(sz * 0.62, sz * 0.5, sz * 0.19, 0, 6.2832); ctx.stroke(); ctx.lineWidth = sz * 0.06; ctx.strokeStyle = '#ffc62e'; ctx.stroke(); ctx.beginPath(); ctx.arc(sz * 0.62, sz * 0.5, sz * 0.085, 0, 6.2832); ctx.fillStyle = '#ffc62e'; ctx.fill(); ctx.lineWidth = sz * 0.03; ctx.strokeStyle = '#7a4a00'; ctx.stroke();
+    },
+    debug: { LV, lain, inked, inkOf, part, ends, hold, keep, back, chase, drops, consts2: { SPREAD, SHORT } },
   });
   return K.app;
 })();
@@ -74491,7 +74673,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -74500,7 +74682,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
