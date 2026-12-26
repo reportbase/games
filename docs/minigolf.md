@@ -249,7 +249,8 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
     Copied again the same day (Tom: "copy the lines into 3d and games"): a curve whose header has miscounted its leaves is
     read by its rows where x and y agree, and refused where they do not (§2.1). And again (Tom: "merge 195 and update 3d and
     games"): a shape draw saved by its corners alone, with no rows, gets its leaves from them (`tvfLeavesOf`, §2.9). And on 26 Dec
-    2026: one that was pushed in draw is saved by its corners and the leaves that moved (`#meta push`), and has the push.
+    2026: one that was pushed in draw is saved by its corners and the leaves that moved (`#meta push`), and has the push; and the same day a
+    line pushed in draw, whose leaves run out along it and back, a leaf moved with the one that lies on it.
   - The ball meets the nearest point of its line (`curveNear`), as it meets a fence. It is drawn as half-cell fence pieces in
     the hole's material, stretched along each chord (`sx`).
   - The editor's Curved fence tool (〰️): a drag draws it, a tap lays an arc of five. It stays selected with its leaves
