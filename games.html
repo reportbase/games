@@ -42271,6 +42271,15 @@ const tvf = (function() {
                 x[k] = P[i][0] + (P[i + 1][0] - P[i][0]) * f;
                 y[k] = P[i][1] + (P[i + 1][1] - P[i][1]) * f;
             }
+            // the leaves that were pushed, "k dx dy dx dy …" for each run of them from the k-th on: how far off those places
+            for (const part of (open ? '' : meta.push || '').split(',')) {
+                const w = nums(part),
+                    ok = w.length % 2 && w[0] >= 0 && w[0] % 1 === 0 && w.every(Number.isFinite);
+                for (let i = 1; ok && i < w.length; i += 2) {
+                    x[(w[0] + (i - 1) / 2) % N] += w[i];
+                    y[(w[0] + (i - 1) / 2) % N] += w[i + 1];
+                }
+            }
             return { x, y };
         }
 
