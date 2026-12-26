@@ -72445,7 +72445,7 @@ const MOBILE_APP = (() => {
   }
 
   const K = PEEK_KIT({
-    id: 'mobile', name: 'Mobile', pre: 'mb', CORE, C, MOVE_T: 2.6, atFirst: true, count: ['move', 'moves'], far: { light: 0xedf2f3, dark: 0xcdd8dc },
+    id: 'mobile', name: 'Mobile', pre: 'mo', CORE, C, MOVE_T: 2.6, atFirst: true, count: ['move', 'moves'], far: { light: 0xedf2f3, dark: 0xcdd8dc },
     levels: 'Every board is its own mobile, harder the farther it is from the corner: more beams, more discs, and more of them to move. Easy, Normal and Hard move every board a level up.', sounds: 'A disc of tin set down, a bell for every beam that comes level.',
     worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
     ask: 'drag a disc to any free ring and see how the mobile comes to hang; let go to leave it there', spoilt: '', say: X => (X.B.length === 1 ? 'a beam, ' : X.B.length + ' beams, ') + X.W.length + ' discs', tell: w => { const { load, pull } = C.weigh(w.X, w.S), k = pull.filter((v, b) => v || !load[b]).length; return k + (k === 1 ? ' beam' : ' beams') + ' not level'; },
@@ -72454,6 +72454,169 @@ const MOBILE_APP = (() => {
       line(0.5, 0.05, 0.5, 0.24, 0.025); line(0.2, 0.24, 0.2, 0.5, 0.025); line(0.72, 0.24, 0.72, 0.52, 0.025); line(0.55, 0.55, 0.55, 0.7, 0.025); line(0.89, 0.55, 0.89, 0.7, 0.025); line(0.16, 0.24, 0.8, 0.24, 0.05); line(0.52, 0.53, 0.92, 0.53, 0.045); disc(0.2, 0.56, 0.15, 2); disc(0.55, 0.76, 0.095, 1); disc(0.88, 0.76, 0.095, 3);
     },
     debug: { LV, rng: BOARD_KIT.rng, CEIL, KEEP, STIR, REACH, SLACK, FLY, size, frame, cord, hang, under, seen, aim, settle, off, hold, keep, back, COLORS },
+  });
+  return K.app;
+})();
+
+/* ═══ CATNAP (Dec 26: "suggest another new game we could create", and to the one put forward, Catnap, "yes") ═════════════════════════════════════════════
+   A terrace at night with one lamp on it or two, posts that stand in holes and throw shadows, and cats and flowers. Take a post to any free hole and the shadows sweep round with it; go on till every cat sleeps in the dark and every flower is open in the light, in as few moves as you can. Played as Suds, Crackle, Crease, Marbling, Panes, Plait and Mobile are (PEEK_KIT, above).
+   - THE CATS AND FLOWERS TELL IT THEMSELVES: a cat that a lamp shines on sits with its eyes open, in the dark it sleeps; a flower is open in the light and a bud in the dark. There is nothing to read.
+   - THE SHADOWS ARE TRUE (`CORE`), lines of sight from the lamp past the post: the nearer to the lamp a post is, the wider its shadow. With two lamps it is half dark where one is hidden and dark only where both are, so it mostly takes two posts to put a cat to sleep.
+   - NOTHING IS EVER ON THE EDGE OF A SHADOW (`clearOf`): every cat's face and flower's heart lies well to one side of every edge there can be on its board, whatever post is in whatever hole. This was the part to doubt.
+   - THE PAR IS THE FEWEST THERE IS (`ways`, `cost`): every way to stand the posts is looked at. All of them are needed to have the cats asleep; the flowers grow where they are in the way of the most of the other ways; and past level 1 a board is one that neither a hand makes that always does what puts the most right (`hand`), nor one that puts one cat after another to sleep (`careful`). */
+const CATNAP_APP = (() => {
+  /* ─── THE SHADOWS AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    /* A BOARD: lamps `L`, [x, y] in board widths; cats and flowers `Q`, the first `c` of them cats; posts, each stout or thin (`K`: 1 or 0), and `S`, the hole each stands in. The holes are five by five, and lamps, cats and flowers are in the squares between them, anywhere about the middle of one.
+       A post keeps the light of a lamp from all that is behind it, as seen from there: so the nearer the lamp the wider its shadow. IT IS DARK WHERE NO LAMP IS SEEN. A cat wants it dark, a flower light, be it of one lamp only. */
+    const N = 5, EDGE = 0.13, STEP = (1 - 2 * EDGE) / (N - 1), RAD = [0.034, 0.05], CLEAR = 0.022, HOLES = Array.from({ length: N * N }, (_, h) => [EDGE + (h % N) * STEP, EDGE + Math.floor(h / N) * STEP]), CELLS = Array.from({ length: (N - 1) ** 2 }, (_, c) => [EDGE + (c % (N - 1) + 0.5) * STEP, EDGE + (Math.floor(c / (N - 1)) + 0.5) * STEP]);
+    // (`Math.hypot` here took more than half of the time a board takes)
+    // how far inside the shadow that a post of radius `r` at `p` throws from the lamp `l` the spot `q` is; below nothing: how far outside
+    function within(l, p, r, q){ const dx = p[0] - l[0], dy = p[1] - l[1], d = Math.sqrt(dx * dx + dy * dy), u = q[0] - l[0], v = q[1] - l[1], D = Math.sqrt(u * u + v * v); return D < d ? -9 : (Math.asin(Math.min(1, r / d)) - Math.abs(Math.atan2(dx * v - dy * u, dx * u + dy * v))) * D; }
+    // a spot in square `c` that is clear of the edge of every shadow there can be, whatever post stands in whatever hole; or null
+    const OFF = []; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) OFF.push([i * 0.009, j * 0.009]);
+    const clearOf = (L, c, k) => { for (let i = 0; i < OFF.length; i++){ const [u, v] = OFF[(k + i * 11) % OFF.length], q = [CELLS[c][0] + u, CELLS[c][1] + v]; if (L.every(l => Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.13 && HOLES.every(p => RAD.every(r => Math.abs(within(l, p, r, q)) >= CLEAR)))) return q; } return null; };
+    // `mask[size][hole][lamp]`: which of the spots `Q` such a post there keeps that lamp from, a bit for each
+    const masks = (L, Q) => RAD.map(r => HOLES.map(p => L.map(l => Q.reduce((m, q, i) => within(l, p, r, q) > 0 ? m | 1 << i : m, 0))));
+    function darkOf(M, K, S, lamps){ let all = -1; for (let l = 0; l < lamps; l++){ let m = 0; for (let i = 0; i < S.length; i++) m |= M[K[i]][S[i]][l]; all &= m; } return all; }
+    // which of its cats and flowers are in the dark, a bit for each; and which are not as they would be
+    const dark = (X, S) => darkOf(masks(X.L, X.Q), X.K, S, X.L.length), wrong = (X, S) => dark(X, S) ^ ((1 << X.c) - 1), put = (S, i, h) => { const Q = S.slice(); Q[i] = h; return Q; }, bits = m => { let c = 0; for (; m; m &= m - 1) c++; return c; };
+
+    /* THE FEWEST THERE IS. `ways`: every way to stand the posts so that all the cats sleep, with what else is dark then. `cost`: the moves from one way to stand them to another. Posts as stout as each other can take each other's places, so it is one for every post on a hole where none like it is wanted; and one more where there is no hole
+       to begin with: every hole that is wanted taken by one of the other kind, that wants one of theirs. The par is the least of those costs. */
+    function ways(M, K, lamps, cats){
+      const n = K.length, out = [], S = new Array(n), free = HOLES.map(() => true), keeps = M.map(H => H.map(m => m[0] & cats | (lamps > 1 ? (m[1] & cats) << 16 : 0))), full = cats | (lamps > 1 ? cats << 16 : 0), most = Math.max(...K.map(k => Math.max(...keeps[k].map(bits))));
+      const rec = (i, got) => { if (bits(full & ~got) > (n - i) * most) return; if (i === n){ out.push([S.slice(), darkOf(M, K, S, lamps)]); return; } for (let h = i && K[i] === K[i - 1] ? S[i - 1] + 1 : 0; h < HOLES.length; h++) if (free[h]){ free[h] = false; S[i] = h; rec(i + 1, got | keeps[K[i]][h]); free[h] = true; } };   // (none where those still to stand could not hide what is left, however they stood)
+      rec(0, 0); return out;
+    }
+    function cost(K, S, T){ let a = 0, b = 0, open = false; for (let i = 0; i < S.length; i++){ let in1 = false, held = false; for (let j = 0; j < S.length; j++){ if (S[j] === T[i]){ held = true; if (K[j] === K[i]) in1 = true; } } if (!in1){ if (K[i]) b++; else a++; if (!held) open = true; } } return a + b + (a + b && !open ? 1 : 0); }
+    // the moves [post, hole] from `S` to `T`, each to a hole that is free
+    function wayTo(K, S, T, G){
+      const o = [], pick = L => L[Math.floor(G() * L.length)], ids = K.map((_, i) => i); for (;;){
+        const want = ids.filter(j => !ids.some(i => S[i] === T[j] && K[i] === K[j])), off = ids.filter(i => !ids.some(j => T[j] === S[i] && K[i] === K[j])); if (!want.length) return o;
+        const open = want.filter(j => !S.includes(T[j])); let i, h; if (open.length){ const j = pick(open), L = off.filter(i => K[i] === K[j]), D = L.filter(i => want.some(q => T[q] === S[i])); i = pick(D.length ? D : L); h = T[j]; } else { i = pick(off); h = pick(HOLES.map((_, h) => h).filter(h => !S.includes(h) && !T.includes(h))); } o.push([i, h]); S = put(S, i, h);
+      }
+    }
+    // A TRIAL HAND that always makes the move that leaves the most cats and flowers as they would be, any one of those that do so alike: whether it is done in `par`
+    function hand(M, K, lamps, want, S, par, G){ for (let d = 0; d < par; d++){ let b = 99, L = []; for (let i = 0; i < S.length; i++) for (let h = 0; h < HOLES.length; h++) if (!S.includes(h)){ const Q = put(S, i, h), v = bits(darkOf(M, K, Q, lamps) ^ want); if (v < b){ b = v; L = []; } if (v === b) L.push(Q); } S = L[Math.floor(G() * L.length)]; } return darkOf(M, K, S, lamps) === want; }
+
+    // A SECOND ONE, that puts one cat after another to sleep, those before kept asleep, each in the fewest moves there are, and sees to the flowers last (`asleep`, the ways to have some of them asleep; `W`, those that do all)
+    function careful(asleep, K, cats, W, S, par, G){
+      const left = Array.from({ length: cats }, (_, i) => i); let m = 0, k = 0; while (left.length || W){ let L = W; if (left.length){ m |= 1 << left.splice(Math.floor(G() * left.length), 1)[0]; L = asleep(m); } else W = null; let b = 99, near = []; for (const [T] of L){ const c = cost(K, S, T); if (c < b){ b = c; near = []; } if (c === b) near.push(T); } k += b; if (k > par) return false; if (b) S = near[Math.floor(G() * near.length)]; } return true;
+    }
+    // whether posts stood one after another, each where it keeps some lamp from some cat that it still reaches, put all of `D` to sleep just as they run out, and not one of them for nothing
+    function snug(M, K, lamps, D, G){
+      const stock = K.slice(), T = [], full = (1 << D.length * lamps) - 1, keeps = (k, h) => M[k][h].reduce((m, w, l) => D.reduce((m, q, j) => w >> q & 1 ? m | 1 << (l * D.length + j) : m, m), 0); let left = full;
+      while (left){ if (!stock.length) return false; const P = []; for (let p = left; p; p &= p - 1) P.push(p & -p); const p = P[Math.floor(G() * P.length)], O = []; for (const k of new Set(stock)) for (let h = 0; h < HOLES.length; h++) if (!T.some(t => t[1] === h)){ const m = keeps(k, h); if (m & p) O.push([k, h, m]); } if (!O.length) return false; const most = Math.max(...O.map(o => bits(o[2] & left))), L = G() < 0.6 ? O.filter(o => bits(o[2] & left) === most) : O, t = L[Math.floor(G() * L.length)]; T.push(t); stock.splice(stock.indexOf(t[0]), 1); left &= ~t[2]; }
+      return !stock.length && T.every(t => T.reduce((m, o) => o === t ? m : m | o[2], 0) !== full);
+    }
+
+    /* A BOARD: lamps first; then cats anywhere, and whether the posts can be so stood that all of them sleep and none would were any post away (`snug`); every way there is to put those to sleep; and flowers, one after another, each where it is in the way of the most of those, so long as one is left, and where that is all one, where shadows most often fall (`shy`). Then the posts of one of those ways, `par` of them stood elsewhere, if that is as many moves off from any.
+       `of`: lamps, thin posts, stout ones, cats, flowers, par, and how many trial hands must fail, and `care` how many of the second kind; `most`: how many ways there may be. */
+    const LV = [{ most: 60, care: 0, of: [[1, 1, 1, 2, 2, 2, 0]] }, { most: 60, care: 1, of: [[1, 1, 2, 3, 3, 3, 1]] }, { most: 60, care: 2, of: [[2, 1, 2, 2, 3, 3, 3]] }, { most: 60, care: 2, of: [[2, 2, 2, 2, 4, 3, 4], [2, 2, 2, 3, 3, 3, 4]] }, { most: 60, care: 3, of: [[2, 2, 2, 3, 4, 4, 6]] }], TRIES = 900;
+    function board(idx, lv){
+      const V = LV[lv - 1], G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0xca7), any = n => Math.floor(G() * n), [lamps, thin, stout, cats, flowers, par, hands] = V.of[any(V.of.length)], K = [...Array(thin).fill(0), ...Array(stout).fill(1)]; let P = null, spare = null, tried = 0;
+      while (!P && (++tried <= TRIES || !spare)){
+        const at = [], L = []; for (let l = 0; l < lamps; l++){ const c = any(CELLS.length), [x, y] = CELLS[c]; at.push(c); L.push([x + (G() - 0.5) * 0.08, y + (G() - 0.5) * 0.08]); } if (lamps > 1 && Math.hypot(L[0][0] - L[1][0], L[0][1] - L[1][1]) < 0.3) continue;
+        const Q = CELLS.map((_, c) => at.includes(c) ? null : clearOf(L, c, any(OFF.length))).filter(Boolean); if (Q.length < cats + flowers) continue;
+        const M = masks(L, Q), bit = L => L.reduce((m, i) => m | 1 << i, 0);
+        let C = null; for (let z = 0; z < 24 && !C; z++){ const D = Q.map((_, i) => i); while (D.length > cats) D.splice(any(D.length), 1); if (snug(M, K, lamps, D, G)) C = D; } if (!C) continue;
+        const left = Q.map((_, i) => i).filter(i => !C.includes(i)); let W = ways(M, K, lamps, bit(C));
+        const shy = Q.map((_, q) => L.reduce((s, _, l) => s * M.flat().reduce((c, m) => c + (m[l] >> q & 1), 0), 1)), F = []; for (let i = 0; i < flowers; i++){ let b = 1e9, L = []; for (const q of left) if (!F.includes(q)){ let n = 0; for (const w of W) if (!(w[1] >> q & 1)) n++; if (n && n < b){ b = n; L = []; } if (n && n === b) L.push(q); } if (!L.length) break; L.sort((a, b) => shy[b] - shy[a]); const q = L[any(Math.min(2, L.length))]; F.push(q); W = W.filter(w => !(w[1] >> q & 1)); } if (F.length < flowers || W.length > V.most) continue;
+        const q = [...C, ...F].map(i => Q[i]), m = masks(L, q), want = (1 << cats) - 1, KNOWN = new Map(), asleep = c => KNOWN.get(c) || KNOWN.set(c, ways(m, K, lamps, c)).get(c); for (let z = 0; z < 8 && !P; z++){
+          const S = W[any(W.length)][0].slice(), I = K.map((_, i) => i); while (I.length > par) I.splice(any(I.length), 1); const free = HOLES.map((_, h) => h).filter(h => !S.includes(h)); for (const i of I) S[i] = free.splice(any(free.length), 1)[0]; let b = 99, near = []; for (const [T] of W){ const c = cost(K, S, T); if (c < b){ b = c; near = []; } if (c === b) near.push(T); } if (b !== par) continue;
+          const B = { L, Q: q, S, T: near[any(near.length)], n: W.length }; spare = spare || B; let easy = false; for (let i = 0; i < hands && !easy; i++) easy = hand(m, K, lamps, want, S, par, G); for (let i = 0; i < V.care && !easy; i++) easy = careful(asleep, K, cats, W, S, par, G); if (!easy) P = B;
+        }
+      }
+      const { L, Q, S, T, n } = P || spare; return { idx, lv, L, Q, c: cats, K, S, par, way: wayTo(K, S, T, G), easy: !P, tried, n };
+    }
+    return { N, STEP, RAD, CLEAR, HOLES, CELLS, LV, within, clearOf, masks, darkOf, dark, wrong, put, bits, ways, cost, wayTo, hand, careful, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { LV, HOLES, RAD } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, KEEP = 0.02, REACH = 0.135, SLACK = 0.04, FLY = 0.2, DOZE = 0.28;
+
+  /* ─── A BOARD UNDER WAY ─── the same for the one you play and the ones that play themselves: `S` the hole each post is in; `held` what a hand is on, or null: a move, [post, hole] as in a board's `way`, or { i }, a post taken and not yet over another hole, which moves nothing; `next` the holes that move would leave. `shown` is what is seen, `next` or `S`;
+     `fly`, posts on their way to the hole they are shown in, their shadows with them; `mood`, for each cat and flower how far it has gone over to what the dark makes of it, nought in the light and one in the dark; `on` while anything moves. */
+  const clock = () => performance.now() / 1000, darkIn = (w, S) => C.darkOf(w.M, w.X.K, S, w.X.L.length), wrongIn = (w, S) => darkIn(w, S) ^ ((1 << w.X.c) - 1);
+  function worldOf(X, u){
+    const w = { X, S: X.S, M: u ? u.M : C.masks(X.L, X.Q), made: 0, held: null, next: null, grip: null, shown: X.S, dark: 0, mood: null, fly: new Map(), on: false, at: 0, moved: true }; w.dark = darkIn(w, X.S); w.mood = X.Q.map((_, i) => w.dark >> i & 1);
+    if (u){ w.shown = u.shown; w.dark = u.dark; w.mood = u.mood.slice(); aim(w, X.S, clock()); } return w;   // (one that begins its round again: from where it is, all its posts at once)
+  }
+  function seen(w, now){ return w.shown.map((h, i) => { const p = HOLES[h], f = w.fly.get(i); if (!f) return p; const k = clamp((now - f.t0) / FLY, 0, 1), s = k * k * (3 - 2 * k); return [f.from[0] + (p[0] - f.from[0]) * s, f.from[1] + (p[1] - f.from[1]) * s]; }); }
+  function aim(w, S, now){
+    if (w.on) run(w, now); if (S !== w.shown){ const P = seen(w, now), old = w.shown; S.forEach((h, i) => { if (h !== old[i]) w.fly.set(i, { from: P[i], t0: now }); }); } w.shown = S; w.dark = darkIn(w, S); w.at = now; w.on = w.moved = true;
+  }
+  function run(w, now){
+    if (!w.on) return; const step = clamp(now - w.at, 0, 0.25) / DOZE; w.at = now; w.moved = true; let busy = false; w.mood.forEach((m, i) => { const to = w.dark >> i & 1; w.mood[i] = m < to ? Math.min(to, m + step) : Math.max(to, m - step); if (w.mood[i] !== to) busy = true; });
+    for (const [i, f] of w.fly) if (now - f.t0 >= FLY) w.fly.delete(i); if (!busy && !w.fly.size) w.on = false;
+  }
+  const settle = w => { w.mood = w.mood.map((_, i) => w.dark >> i & 1); w.fly.clear(); w.on = false; w.moved = true; };
+  const chase = w => w.on, begun = m => !Array.isArray(m), over = w => wrongIn(w, w.S) ? '' : 'done';
+  function make(w, m, now){ if (begun(m) || w.S.includes(m[1])) return false; w.S = w.next && w.held && !begun(w.held) && w.held[0] === m[0] && w.held[1] === m[1] ? w.next : C.put(w.S, ...m); w.made++; w.held = w.next = null; aim(w, w.S, now); return true; }
+  const keep = w => ({ S: w.S }), back = (w, was) => { w.S = was.S; w.next = null; aim(w, w.S, clock()); };
+  // a post set down, the stout ones lower; a purr for every cat that this has put to sleep, a small bell for every flower it has opened
+  function heard(w, was, m){
+    const f = w.X.K[m[0]] ? 120 : 165, d0 = darkIn(w, was.S); K.puff(0.06, 0.07, 900); K.tone(f, f * 0.6, 0.14, 'sine', 0.13, 0); let n = 0;
+    w.X.Q.forEach((_, i) => { const d = w.dark >> i & 1; if (d === (d0 >> i & 1) || d !== +(i < w.X.c)) return; const t = 0.16 + 0.09 * n++; if (d) for (let k = 0; k < 5; k++) K.tone(78, 66, 0.06, 'triangle', 0.05, t + k * 0.075); else K.tone(1046, 1318, 0.3, 'sine', 0.04, t); });
+  }
+
+  /* ─── A POST UNDER A FINGER ─── it goes to the free hole nearest to the finger, and stays there till another is plainly nearer; over a hole that is taken, or off the holes, it is back in its own. */
+  function find(w, p, first){
+    const { X, S } = w, d = h => Math.hypot(p[0] - HOLES[h][0], p[1] - HOLES[h][1]); if (first){ w.grip = null; if (!wrongIn(w, S)) return null; let b = SLACK, i = -1; S.forEach((h, j) => { const q = d(h) - RAD[X.K[j]]; if (q < b){ b = q; i = j; } }); if (i < 0) return null; w.grip = { i, h: S[i] }; return { i }; }
+    const g = w.grip; if (!g) return null; const home = S[g.i]; let b = REACH, to = home; for (let h = 0; h < HOLES.length; h++) if (h === home || !S.includes(h)){ const q = d(h); if (q < b){ b = q; to = h; } } if (to !== g.h && b < d(g.h) - KEEP) g.h = to; return g.h === home ? { i: g.i } : [g.i, g.h];
+  }
+  function hold(w, m, blind){
+    const h = w.held; if (h === m || h && m && begun(h) === begun(m) && (begun(h) ? h.i === m.i : h[0] === m[0] && h[1] === m[1])) return false; w.held = m; w.next = m && !begun(m) && !blind ? C.put(w.S, ...m) : null; w.moved = true; const S = w.next || w.S; if (S !== w.shown) aim(w, S, clock()); return true;
+  }
+
+  /* ─── THE TERRACE AS A PICTURE ─── */
+  function ground(ctx, n){
+    ctx.fillStyle = '#f8ebc0'; ctx.fillRect(0, 0, n, n); if (n < 300) return; let sd = 5; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, m = 6, s = n / m;   // paving, each stone a shade of its own (far off that was only noise)
+    for (let i = 0; i < m; i++) for (let j = -1; j < m; j++){ ctx.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '196,160,84'},${(0.05 + 0.13 * R()).toFixed(3)})`; ctx.fillRect((j + (i % 2) / 2) * s, i * s, s, s); }
+    ctx.strokeStyle = 'rgba(140,112,52,.2)'; ctx.lineWidth = 0.003 * n; ctx.beginPath(); for (let i = 0; i < m; i++){ if (i){ ctx.moveTo(0, i * s); ctx.lineTo(n, i * s); } for (let j = 0; j <= m; j++){ const x = (j + (i % 2) / 2) * s; ctx.moveTo(x, i * s); ctx.lineTo(x, (i + 1) * s); } } ctx.stroke();
+  }
+  // the shadows that the posts at `P` throw from the lamp `l`, as one shape (all wound the same way, so that where two lie over each other they are one). A post on its way right past a lamp throws no wider one than next to it
+  function shadows(X, l, P, n){
+    const path = new Path2D(); P.forEach(([x, y], i) => { const dx = x - l[0], dy = y - l[1], d = Math.max(Math.hypot(dx, dy), 1e-4), a = Math.asin(Math.min(0.75, RAD[X.K[i]] / d)), e = Math.atan2(dy, dx), t = d * Math.cos(a), at = (r, b) => [(l[0] + r * Math.cos(b)) * n, (l[1] + r * Math.sin(b)) * n]; path.moveTo(...at(t, e - a)); path.lineTo(...at(3, e - a)); path.lineTo(...at(3, e + a)); path.lineTo(...at(t, e + a)); path.closePath(); }); return path;
+  }
+  const mix = (a, b, k) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join() + ')', FUR = [[232, 140, 58], [176, 100, 44]], EDGE = [[122, 66, 22], [58, 30, 14]], TAIL = [[244, 170, 98], [198, 124, 66]], PETAL = [[226, 84, 146], [170, 74, 128]], RIM = [[134, 30, 78], [70, 22, 52]];
+  // a cat, its face at the middle: `k` nought awake, one asleep
+  function cat(c, k){
+    const fur = mix(...FUR, k), edge = mix(...EDGE, k), face = (dx, dy) => { for (const s of [-1, 1]){ c.beginPath(); c.moveTo(dx + s * 0.03, dy - 0.006); c.lineTo(dx + s * 0.0285, dy - 0.046); c.lineTo(dx + s * 0.007, dy - 0.028); c.closePath(); c.fill(); c.stroke(); } c.beginPath(); c.ellipse(dx, dy, 0.036, 0.031, 0, 0, TAU); c.fill(); c.stroke(); };
+    c.fillStyle = fur; c.strokeStyle = edge; c.lineWidth = 0.0042; c.beginPath(); c.ellipse(0.019, 0.022, 0.05, 0.038, 0.25, 0, TAU); c.fill(); c.stroke();
+    c.beginPath(); c.arc(0.012, 0.018, 0.043, 0.2 * Math.PI, 0.82 * Math.PI); c.lineWidth = 0.0175; c.stroke(); c.lineWidth = 0.0115; c.strokeStyle = mix(...TAIL, k); c.stroke(); c.lineWidth = 0.0042; c.strokeStyle = edge; face(0, 0);
+    for (const s of [-1, 1]){ const x = s * 0.0148, y = -0.002, o = 1 - k; if (o < 0.25){ c.beginPath(); c.arc(x, y - 0.002, 0.0085, 0.1 * Math.PI, 0.9 * Math.PI); c.lineWidth = 0.0045; c.stroke(); } else { c.beginPath(); c.ellipse(x, y, 0.0112, 0.0112 * o, 0, 0, TAU); c.fillStyle = '#f6ffa8'; c.fill(); c.lineWidth = 0.0032; c.stroke(); c.beginPath(); c.ellipse(x, y, 0.0034, 0.009 * o, 0, 0, TAU); c.fillStyle = '#17110a'; c.fill(); } }
+    c.beginPath(); c.arc(0, 0.0125, 0.0036, 0, TAU); c.fillStyle = edge; c.fill();
+  }
+  // a flower, its heart at the middle: `k` nought open, one a bud
+  function flower(c, k){
+    if (k > 0.5){ const s = 0.6 + 0.8 * (k - 0.5); c.strokeStyle = '#4c8047'; c.lineWidth = 0.008; c.beginPath(); c.moveTo(0.007, 0.046); c.quadraticCurveTo(-0.006, 0.03, 0, 0.012); c.stroke(); c.scale(s, s); c.beginPath(); c.moveTo(0, -0.034); c.quadraticCurveTo(0.027, -0.004, 0, 0.02); c.quadraticCurveTo(-0.027, -0.004, 0, -0.034); c.fillStyle = mix(...PETAL, k); c.fill(); c.lineWidth = 0.0036; c.strokeStyle = mix(...RIM, k); c.stroke(); c.beginPath(); c.moveTo(0.0145, 0.004); c.quadraticCurveTo(0, 0.034, -0.0145, 0.004); c.fillStyle = '#4c8047'; c.fill(); return; }
+    const s = 1 - 0.9 * k; c.scale(s, s); c.fillStyle = mix(...PETAL, k); c.strokeStyle = mix(...RIM, k); c.lineWidth = 0.003; for (let i = 0; i < 8; i++){ c.beginPath(); c.ellipse(0, -0.031, 0.0135, 0.0215, 0, 0, TAU); c.fill(); c.stroke(); c.rotate(TAU / 8); } c.beginPath(); c.arc(0, 0, 0.0165, 0, TAU); c.fillStyle = '#ffce3a'; c.fill(); c.strokeStyle = '#99690a'; c.stroke();
+  }
+  function paint(ctx, n, few, w, now){
+    const { X } = w, { L, Q, K: kinds } = X, P = seen(w, now), h = w.held, taken = h ? begun(h) ? h.i : h[0] : -1, disc = (x, y, r) => { ctx.beginPath(); ctx.arc(x * n, y * n, r * n, 0, TAU); }; ctx.lineCap = ctx.lineJoin = 'round';
+    // each lamp's own light on the floor, and over that the shadows: half dark where one lamp of two is hidden, dark where all are
+    for (const [x, y] of L){ const g = ctx.createRadialGradient(x * n, y * n, 0, x * n, y * n, 0.24 * n); g.addColorStop(0, 'rgba(255,214,92,.85)'); g.addColorStop(0.4, 'rgba(255,226,130,.4)'); g.addColorStop(1, 'rgba(255,232,150,0)'); ctx.fillStyle = g; ctx.fillRect((x - 0.24) * n, (y - 0.24) * n, 0.48 * n, 0.48 * n); }
+    const [a, b] = L.map(l => shadows(X, l, P, n)); if (!b){ ctx.fillStyle = 'rgba(24,33,54,.86)'; ctx.fill(a); } else { ctx.fillStyle = 'rgba(38,46,66,.42)'; ctx.fill(a); ctx.fill(b); ctx.save(); ctx.clip(a); ctx.fillStyle = 'rgba(18,27,50,.68)'; ctx.fill(b); ctx.restore(); }
+    // the holes: with a post in hand, those it can go to are lit
+    if (!few) for (let i = 0; i < HOLES.length; i++) if (!w.shown.includes(i)){ const [x, y] = HOLES[i], free = taken >= 0 && !w.S.includes(i); if (free){ disc(x, y, 0.0165); ctx.fillStyle = '#ffc93a'; ctx.fill(); } disc(x, y, 0.0105); ctx.fillStyle = '#3c3a3c'; ctx.fill(); }
+    // where a held post came from
+    if (taken >= 0 && !begun(h) && !few){ const [x, y] = HOLES[w.S[taken]]; disc(x, y, RAD[kinds[taken]]); ctx.setLineDash([0.013 * n, 0.013 * n]); ctx.lineWidth = 0.009 * n; ctx.strokeStyle = 'rgba(30,36,50,.6)'; ctx.stroke(); ctx.lineWidth = 0.0045 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.setLineDash([]); }
+    Q.forEach(([x, y], i) => { const k = w.mood[i], c = i < X.c; if (few){ disc(x, y, c ? 0.05 : 0.047 - 0.018 * k); ctx.fillStyle = mix(...(c ? FUR : PETAL), k); ctx.fill(); if (!c && k < 0.5){ disc(x, y, 0.019); ctx.fillStyle = '#ffce3a'; ctx.fill(); } return; } ctx.save(); ctx.translate(x * n, y * n); ctx.scale(n, n); (c ? cat : flower)(ctx, k); ctx.restore(); });
+    // the posts, the one in hand last
+    for (const i of P.map((_, i) => i).sort((a, b) => (a === taken) - (b === taken))){ const [x, y] = P[i], r = RAD[kinds[i]]; disc(x, y, r); ctx.fillStyle = '#4d86a3'; ctx.fill(); if (few){ if (i === taken){ ctx.lineWidth = 0.014 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); } continue; } ctx.lineWidth = 0.005 * n; ctx.strokeStyle = '#132a38'; ctx.stroke(); disc(x, y, r * 0.72); ctx.fillStyle = '#6ba6c2'; ctx.fill(); disc(x - r * 0.2, y - r * 0.24, r * 0.3); ctx.fillStyle = 'rgba(255,255,255,.38)'; ctx.fill(); if (i === taken){ disc(x, y, r + 0.0055); ctx.lineWidth = 0.009 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); } }
+    for (const [x, y] of L){ disc(x, y, few ? 0.026 : 0.0205); ctx.fillStyle = '#fffdf0'; ctx.fill(); ctx.lineWidth = (few ? 0.01 : 0.006) * n; ctx.strokeStyle = '#c07c08'; ctx.stroke(); }
+  }
+
+  const K = PEEK_KIT({
+    id: 'catnap', name: 'Catnap', pre: 'cn', CORE, C, MOVE_T: 2.4, atFirst: true, count: ['move', 'moves'], far: { light: 0xf8ebc0, dark: 0x8f8a7c },
+    levels: 'Every board is its own terrace, harder the farther it is from the corner: a second lamp, more posts, and more of them to move. Easy, Normal and Hard move every board a level up.', sounds: 'A post set down, a purr for every cat that falls asleep, a small bell for every flower that opens.',
+    worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
+    ask: 'drag a post to any free hole: cats sleep in the dark, flowers open in the light', spoilt: '', say: X => (X.L.length === 1 ? 'a lamp, ' : 'two lamps, ') + X.K.length + ' posts', tell: w => { const d = wrongIn(w, w.S), X = w.X, k = X.Q.map((_, i) => d >> i & 1), a = k.slice(0, X.c).filter(Boolean).length, b = k.slice(X.c).filter(Boolean).length; return [a && a + (a === 1 ? ' cat' : ' cats') + ' awake', b && b + (b === 1 ? ' flower' : ' flowers') + ' shut'].filter(Boolean).join(', '); },
+    icon(ctx, sz){
+      ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = '#f8e3a0'; ctx.fillRect(0, 0, sz, sz); ctx.fillStyle = '#28324a'; ctx.beginPath(); ctx.moveTo(0.31 * sz, 0.43 * sz); ctx.lineTo(0.5 * sz, 1 * sz); ctx.lineTo(sz, sz); ctx.lineTo(sz, 0.5 * sz); ctx.lineTo(0.45 * sz, 0.29 * sz); ctx.closePath(); ctx.fill();
+      const disc = (x, y, r, f, s, k) => { ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, TAU); ctx.fillStyle = f; ctx.fill(); ctx.lineWidth = k * sz; ctx.strokeStyle = s; ctx.stroke(); }; disc(0.17, 0.17, 0.085, '#fffdf0', '#c07c08', 0.03); disc(0.38, 0.36, 0.1, '#5b98b5', '#132a38', 0.022); ctx.save(); ctx.translate(0.66 * sz, 0.68 * sz); ctx.scale(4.1 * sz, 4.1 * sz); cat(ctx, 1); ctx.restore();
+    },
+    debug: { LV, rng: BOARD_KIT.rng, KEEP, REACH, SLACK, FLY, DOZE, seen, aim, settle, darkIn, wrongIn, shadows, hold, keep, back },
   });
   return K.app;
 })();
@@ -75403,7 +75566,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -75412,7 +75575,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
