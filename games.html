@@ -71815,6 +71815,297 @@ const MARBLING_APP = (() => {
   });
   return K.app;
 })();
+/* ═══ PANES (Dec 26: "horizon session just created a great demo for k slots.    could we create a game with this is?", and to the one put forward, "Build Panes") ═══════════════════
+   A ring of painted glass a board, laid flat, one drawing all the way round it: its end meets its beginning. It has been cut into panes and the panes have been mixed, some of them back to front. Take a run of them and it turns over where it lies, as a
+   revolving door does: what was first is last, and every pane shows its other side. Turn runs over till the drawing meets all the way round, in as few turns as you can. Played as Suds, Crackle, Crease and Marbling are (PEEK_KIT, above).
+   - THE STAGE IS THE DEMO'S (`all-round.html` in wander, Horizon's): a drawing with no first place, K flat places round the one who looks, a third of it seen at a time. The window at the top is that third, seen from inside; the ring under it is the whole, and
+     the light in its middle shows which third. A finger on the ring brings the window with it; a finger on the window looks round, as in the demo.
+   - A RUN TURNED OVER LIES WHERE IT LAY: a ring's flat places are alike about the line through a run's middle, so half a turn about that line in the air puts it back in its own bed, and nothing else moves. It may cross the place where the drawing's ends meet: no
+     place of the ring is the first.
+   - WHAT MEETS HOLDS TOGETHER: a finger takes whole pieces, never part of one, since no seam that meets need ever be parted (tried on every ring of up to 7 panes).
+   - THE PAR IS THE FEWEST THERE IS: every turn is tried, and every one after it (`need`). A turn mends two seams at the most; past level 1 a ring is one where a trial hand that always takes the turn that mends the most does not make it (`hand`). */
+/* THE DRAWINGS are the demo's own, its text word for word (wander's all-round.html, from `var HOURS` to its test card, as of Dec 26): each is painted on `g`, `L` long and `high` tall, seen from a height `y0` under its top and from as far off as a ring of that length is, `f`; and each comes round to where it began. */
+const ROUND_DRAWINGS = (() => {
+  const TAU = 2 * Math.PI;
+  var HOURS = {                                                                                                     // night, dawn, day, dusk: a share of each, the four adding to 1
+    top: ['#11152a', '#4b5b87', '#76aab1', '#363060'], mid: ['#1e2646', '#bd8d97', '#b0d2cd', '#a2566c'], low: ['#46507a', '#f4d2b2', '#f0f1e2', '#f0a87f'],
+    far: ['#323c62', '#97879a', '#9bbab6', '#85506d'], near: ['#212a4b', '#6d6683', '#668f8a', '#5b3a59'], bank: ['#141a31', '#454868', '#3c6562', '#382742'],
+    water: ['#27305a', '#d3aaa2', '#add0cb', '#c07a72'], deep: ['#131830', '#7d7391', '#5f938f', '#5a3a5c'], stone: ['#8f96b4', '#e2c4b0', '#e3dac6', '#d59a84'], shade: ['#4d5579', '#a98a8b', '#a39c8c', '#8a5566'],
+    cloud: ['#2b3458', '#f7dfca', '#fbfaf2', '#f6c3a2'], wall: ['#59608a', '#e9cdb8', '#f3ecdc', '#dda18a'], roof: ['#2a3054', '#8a5f69', '#a8604f', '#6b3a4e'], lit: ['#ffe6b0', '#ffe9c4', '#5c7f86', '#ffdca0'],
+    skyT: ['#8797b4', '#93b9d6', '#6fa9cf', '#b58f9c'], skyL: ['#dfe5ec', '#f3dfe0', '#dcecec', '#f6d3ac'], leaf: ['#eef3f7', '#e9a9b8', '#5f9a68', '#cf7c48'], road: ['#eef2f6', '#c9c6c4', '#cdc4b4', '#c8b19d'], roadD: ['#c3ccda', '#9d9ba6', '#a59b92', '#9c8480'], kerb: ['#ffffff', '#e2dfdb', '#e6dfd2', '#dccab8'] };   // the last six a year: winter, spring, summer, autumn
+  function hex(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
+  Object.keys(HOURS).forEach(function (k) { HOURS[k] = HOURS[k].map(hex); });
+  function shares(x) { var c = Math.cos(TAU * x), s = Math.sin(TAU * x); return [c > 0 ? c * c : 0, s > 0 ? s * s : 0, c < 0 ? c * c : 0, s < 0 ? s * s : 0]; }
+  function hour(name, x) { var w = shares(x), o = [0, 0, 0]; HOURS[name].forEach(function (p, i) { for (var j = 0; j < 3; j++) o[j] += w[i] * p[j]; }); return o; }
+  function rgb(o, a) { return 'rgba(' + o.map(Math.round).join(',') + ',' + (a === undefined ? 1 : a) + ')'; }
+  function peak(n, p, x) { return 1 - Math.abs(Math.sin(Math.PI * (n * x + p))); }
+  function chance(n) { var a = n | 0; return function () { a = (a + 0x6d2b79f5) | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  function tools(g, L, y0, f) {                                                                                     // what the drawings share
+    function X(x) { return x * L; }
+    function Y(v) { return y0 - v * f; }
+    function along(name, a) { var G = g.createLinearGradient(0, 0, L, 0); for (var i = 0; i <= 48; i++) G.addColorStop(i / 48, rgb(hour(name, i / 48), a)); return G; }
+    function round(fn) { [-1, 0, 1].forEach(function (k) { g.save(); g.translate(k * L, 0); fn(); g.restore(); }); }              // what stands across the join is drawn at both ends
+    function disc(x, v, rad) { g.beginPath(); g.arc(X(x), Y(v), rad * f, 0, TAU); g.fill(); }
+    function wash(n, m, v0, v1, fn) { var c = document.createElement('canvas'), k = 0; c.width = n; c.height = m; var h = c.getContext('2d'), im = h.createImageData(n, m), dots = chance(3); for (var j = 0; j < m; j++) for (var i = 0; i < n; i++) { var o = fn((i + 0.5) / n, v0 + (v1 - v0) * (j + 0.5) / m), grain = dots() - 0.5; for (var b = 0; b < 3; b++) im.data[k++] = o[b] + grain; im.data[k++] = 255; } h.putImageData(im, 0, 0); g.drawImage(c, 0, 0, n, m, 0, Y(v0), L, (v0 - v1) * f); }
+    return { X: X, Y: Y, along: along, round: round, disc: disc, wash: wash };
+  }
+  function mix(a, b, t) { return [0, 1, 2].map(function (i) { return a[i] + (b[i] - a[i]) * t; }); }
+
+  function viaduct(g, L, high, y0, f) {
+    var T = tools(g, L, y0, f), X = T.X, Y = T.Y, along = T.along, round = T.round, disc = T.disc, i, r = chance(7);
+    // the sky
+    var sky = document.createElement('canvas'), n = 1440, m = 256; sky.width = n; sky.height = m; var sg = sky.getContext('2d'), im = sg.createImageData(n, m), top = y0 / f, k = 0, dots = chance(3), at = []; for (i = 0; i < n; i++) at.push(['low', 'mid', 'top'].map(function (w) { return hour(w, (i + 0.5) / n); }));
+    for (var j = 0; j < m; j++) for (i = 0; i < n; i++) { var v = top * (1 - (j + 0.5) / m), t = Math.min(1, v / 0.62), A = at[i][0], B = at[i][1], C = at[i][2], e = Math.min(1, t / 0.42), d = Math.max(0, (t - 0.42) / 0.58), grain = dots() - 0.5;
+      for (var h = 0; h < 3; h++) im.data[k++] = (A[h] + (B[h] - A[h]) * e) * (1 - d) + C[h] * d + grain; im.data[k++] = 255; }
+    sg.putImageData(im, 0, 0); g.drawImage(sky, 0, 0, n, m, 0, 0, L, y0);
+    // the stars, by how much of night there is
+    for (i = 0; i < 700; i++) { var sx = r(), sv = 0.17 + r() * (top - 0.17), a = shares(sx)[0], big = r(); if (r() > a * 1.15) continue; g.fillStyle = 'rgba(255,250,235,' + (a * (0.35 + 0.65 * big)).toFixed(3) + ')'; disc(sx, sv, 0.0012 + 0.0022 * big * big); }
+    // the moon, cut in two by the join, and the sun, half way round from it
+    round(function () { g.fillStyle = 'rgba(240,236,220,0.10)'; disc(0, 0.33, 0.135); g.fillStyle = '#f1ecda'; disc(0, 0.33, 0.092); g.fillStyle = 'rgba(170,166,160,0.42)'; [[-0.0055, 0.36, 0.024], [0.004, 0.345, 0.016], [0.0022, 0.292, 0.027], [-0.0078, 0.305, 0.013], [0.0088, 0.318, 0.01]].forEach(function (c) { disc(c[0], c[1], c[2]); }); });
+    g.fillStyle = 'rgba(255,253,240,0.28)'; disc(0.5, 0.36, 0.125); g.fillStyle = '#fffdf0'; disc(0.5, 0.36, 0.08);
+    // the clouds
+    function cloud(x, v, s) { g.fillStyle = rgb(hour('cloud', x), 0.92); [[0, 0, 0.30], [0.05, 0.022, 0.17], [-0.045, -0.02, 0.22], [0.02, -0.04, 0.13]].forEach(function (b) { var w = b[2] * s * f, hh = 0.024 * s * f, cx = X(x) + b[0] * s * f, cy = Y(v + b[1] * s); g.beginPath(); g.arc(cx - w / 2, cy, hh / 2, Math.PI / 2, -Math.PI / 2); g.arc(cx + w / 2, cy, hh / 2, -Math.PI / 2, Math.PI / 2); g.fill(); }); }
+    [[0.16, 0.27, 1.1], [0.235, 0.4, 0.8], [0.3, 0.2, 1.2], [0.385, 0.44, 0.9], [0.455, 0.19, 0.8], [0.6, 0.42, 1.2], [0.655, 0.22, 1], [0.745, 0.33, 1.2], [0.83, 0.23, 0.9]].forEach(function (c) { cloud(c[0], c[1], c[2]); });
+    // the hills, in three rows
+    function hills(name, fn) { g.fillStyle = along(name); g.beginPath(); g.moveTo(0, Y(-0.3)); for (var i = 0; i <= 1440; i++) g.lineTo(X(i / 1440), Y(fn(i / 1440))); g.lineTo(L, Y(-0.3)); g.fill(); }
+    hills('far', function (x) { return 0.02 + 0.13 * Math.pow(peak(9, 0.31, x), 1.4) + 0.055 * peak(23, 0.1, x) + 0.03 * Math.sin(TAU * (2 * x + 0.2)); });
+    var near = function (x) { return 0.004 + 0.052 * Math.sin(TAU * (4 * x + 0.1)) + 0.03 * Math.sin(TAU * (11 * x + 0.4)) + 0.018 * peak(37, 0.2, x); };
+    var bank = function (x) { return -0.075 + 0.028 * Math.sin(TAU * (5 * x + 0.62)) + 0.012 * Math.sin(TAU * (13 * x)); };
+    // houses on the hills
+    function house(x, w, h) { var b = near(x) - 0.012, c = X(x); g.fillStyle = rgb(hour('wall', x)); g.fillRect(c - w * f / 2, Y(b + h), w * f, (h + 0.03) * f); g.fillStyle = rgb(hour('roof', x)); g.beginPath(); g.moveTo(c - w * f * 0.62, Y(b + h)); g.lineTo(c, Y(b + h + w * 0.55)); g.lineTo(c + w * f * 0.62, Y(b + h)); g.fill();
+      g.fillStyle = rgb(hour('lit', x)); g.fillRect(c - w * f * 0.26, Y(b + h * 0.75), w * f * 0.18, h * f * 0.32); g.fillRect(c + w * f * 0.08, Y(b + h * 0.75), w * f * 0.18, h * f * 0.32); }
+    for (i = 0; i < 100; i++) { var hx = (i + 0.5) / 100, hr = r(); if (near(hx) > 0.052 && Math.min(hx, 1 - hx) > 0.075 && hr < 0.8) house(hx + (hr - 0.4) * 0.002, 0.036 + 0.008 * (i % 3), 0.032 + 0.012 * (i * 2 % 3)); }
+    hills('near', near);
+    hills('bank', bank);
+    // the water, to the foot of the drawing
+    var wg = along('water'); g.fillStyle = wg; g.fillRect(0, Y(-0.135), L, high); var deep = document.createElement('canvas'); deep.width = 720; deep.height = 64; var dg = deep.getContext('2d'), di = dg.createImageData(720, 64); k = 0;
+    for (j = 0; j < 64; j++) for (i = 0; i < 720; i++) { var c0 = hour('deep', (i + 0.5) / 720); di.data[k++] = c0[0]; di.data[k++] = c0[1]; di.data[k++] = c0[2]; di.data[k++] = 255 * Math.min(1, j / 46); } dg.putImageData(di, 0, 0); g.drawImage(deep, 0, Y(-0.135), L, high - Y(-0.135));
+    for (i = 0; i < 260; i++) { var lx = r(), lv = -0.15 - 0.5 * r() * r() * 1.6, lw = (0.02 + 0.07 * r()) * (0.6 - lv); g.fillStyle = rgb(hour('low', lx), 0.10 + 0.14 * r()); (function (x, v, w) { round(function () { g.fillRect(X(x) - w * f / 2, Y(v), w * f, Math.max(1, 0.0028 * f)); }); })(lx, lv, lw); }
+    // the viaduct, 36 arches alike, all the way round; the join falls in the middle of one
+    var N = 36, a1 = L / N, foot = -0.235, deck = 0.012, rad = 0.066 * f, spring = Y(-0.088);
+    function arches() { g.save(); g.beginPath(); g.rect(-a1, Y(deck), L + 2 * a1, (deck - foot) * f); g.clip(); g.beginPath(); g.rect(-3 * a1, Y(deck), L + 6 * a1, (deck - foot) * f + 9); for (var i = -2; i <= N + 2; i++) { var c = i * a1; g.moveTo(c + rad, spring); g.arc(c, spring, rad, 0, Math.PI, true); g.lineTo(c - rad, Y(foot) + 9); g.lineTo(c + rad, Y(foot) + 9); g.closePath(); } g.fill('evenodd'); g.restore(); }
+    g.save(); g.globalAlpha = 0.22; g.translate(0, 2 * Y(foot)); g.scale(1, -1); g.fillStyle = along('stone'); arches(); g.restore();                                       // in the water
+    g.save(); g.translate(0.011 * f, 0); g.fillStyle = along('shade'); arches(); g.restore(); g.fillStyle = along('stone'); arches();
+    g.fillStyle = along('shade'); g.fillRect(0, Y(deck - 0.012), L, 0.004 * f); g.fillStyle = along('stone'); g.fillRect(0, Y(deck + 0.012), L, 0.014 * f);
+    // the train, standing across the join
+    round(function () { var len = 0.15, gap = 0.014, base = deck + 0.024; for (var i = -2; i <= 2; i++) { var c = i * (len + gap) * f, x0 = c - len * f / 2, eng = i === 2; g.fillStyle = eng ? '#b7584d' : '#e6dfcf'; g.beginPath(); if (g.roundRect) g.roundRect(x0, Y(base + 0.056), len * f, 0.056 * f, eng ? [0.01 * f, 0.03 * f, 0.004 * f, 0.004 * f] : 0.007 * f); else g.rect(x0, Y(base + 0.056), len * f, 0.056 * f); g.fill();
+        g.fillStyle = eng ? '#8c3f3a' : '#b7584d'; g.fillRect(x0, Y(base + 0.018), len * f, 0.009 * f); g.fillStyle = '#ffe3a6'; for (var w = 0; w < (eng ? 1 : 5); w++) g.fillRect(x0 + (eng ? 0.112 : 0.0135 + w * 0.0265) * f, Y(base + 0.046), (eng ? 0.022 : 0.017) * f, 0.019 * f);
+        g.fillStyle = '#20263f'; [-0.05, -0.03, 0.03, 0.05].forEach(function (d) { g.beginPath(); g.arc(c + d * f, Y(base - 0.001), 0.0075 * f, 0, TAU); g.fill(); }); } });
+    // the balloons, which are round
+    function balloon(x, v, s, a, b) { var cx = X(x), cy = Y(v), R = s * f; g.strokeStyle = 'rgba(60,50,60,0.55)'; g.lineWidth = Math.max(1, 0.0022 * f); g.beginPath(); g.moveTo(cx - R * 0.6, cy + R * 0.8); g.lineTo(cx - R * 0.17, cy + R * 1.5); g.moveTo(cx + R * 0.6, cy + R * 0.8); g.lineTo(cx + R * 0.17, cy + R * 1.5); g.stroke();
+      g.fillStyle = '#6d4f49'; g.fillRect(cx - R * 0.2, cy + R * 1.5, R * 0.4, R * 0.28); g.fillStyle = a; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill(); g.fillStyle = b; g.beginPath(); g.ellipse(cx, cy, R * 0.72, R, 0, 0, TAU); g.fill(); g.fillStyle = a; g.beginPath(); g.ellipse(cx, cy, R * 0.32, R, 0, 0, TAU); g.fill(); }
+    [[0.205, 0.33, 0.05, '#7d5a78', '#f3dcc4'], [0.345, 0.32, 0.07, '#c96f58', '#f5e6cf'], [0.42, 0.29, 0.042, '#3f7672', '#e9efe0'], [0.565, 0.27, 0.06, '#d49a6a', '#fbf4e4'], [0.69, 0.35, 0.05, '#4c5f86', '#f3cdb0'], [0.79, 0.3, 0.064, '#a94f55', '#f2c39c']].forEach(function (b) { balloon.apply(null, b); });
+  }
+
+  // A street through the year: winter at the join, summer half way round.
+  function street(g, L, high, y0, f) {
+    var T = tools(g, L, y0, f), X = T.X, Y = T.Y, round = T.round, disc = T.disc, r = chance(11), i, top = y0 / f, ground = -0.15, N = 32;
+    T.wash(720, 200, top, ground, function (x, v) { return mix(hour('skyL', x), hour('skyT', x), Math.min(1, Math.max(0, v / 0.62))); });
+    g.fillStyle = 'rgba(255,253,240,0.30)'; disc(0.5, 0.47, 0.1); g.fillStyle = '#fffdf0'; disc(0.5, 0.47, 0.062);
+    var wide = [], sum = 0, tint = ['#c98f74', '#e6d3b3', '#7fa09a', '#d9b48f', '#a9707a', '#dfe2d8', '#8e9bb8', '#c7a9a4'].map(hex), at = 0;
+    for (i = 0; i < N; i++) { wide.push(0.8 + 0.5 * r()); sum += wide[i]; } wide = wide.map(function (w) { return w / sum; }); at = -wide[0] / 2;
+    wide.forEach(function (w, n) { var x0 = at, x = at + w / 2, y = (x + 1) % 1, tall = 0.27 + 0.13 * r(), kind = Math.floor(r() * 3), c = tint[(n * 3 + Math.floor(r() * 2)) % tint.length], cold = shares(y)[0], cols = w * L / f > 0.2 ? 3 : 2, rows = tall > 0.34 ? 4 : 3, lit = r(); at += w;
+      var W1 = w * L, left = X(x0), roof = Y(ground + tall), rh = 0.075 * f, snow = 'rgba(247,250,252,' + (0.95 * cold).toFixed(3) + ')', dark = rgb(mix(c, [58, 48, 66], 0.62));
+      function gable(d) { g.beginPath(); if (kind === 0) { g.moveTo(left - 0.004 * f, roof + d); g.lineTo(left + W1 / 2, roof - rh * 1.25 + d); g.lineTo(left + W1 + 0.004 * f, roof + d); } else if (kind === 1) { g.moveTo(left, roof + d); g.lineTo(left + 0.03 * f, roof - rh + d); g.lineTo(left + W1 - 0.03 * f, roof - rh + d); g.lineTo(left + W1, roof + d); } else { g.rect(left - 0.004 * f, roof - 0.02 * f + d, W1 + 0.008 * f, 0.02 * f); } g.closePath(); }
+      round(function () { g.fillStyle = dark; g.fillRect(left + W1 * 0.68, roof - rh * 1.35, 0.028 * f, rh * 1.35); gable(0); g.fill(); if (cold > 0.03) { g.save(); gable(0); g.clip(); g.fillStyle = snow; g.fillRect(left - f, roof - rh * 1.4, 3 * f, kind === 2 ? rh * 1.25 : rh * 1.02); g.restore(); }
+        g.fillStyle = rgb(c); g.fillRect(left, roof, W1 + 0.6, tall * f); g.fillStyle = 'rgba(50,40,60,0.10)'; g.fillRect(left, roof, 0.006 * f, tall * f); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(left, roof + 0.004 * f, W1, 0.006 * f);
+        for (var a = 0; a < rows; a++) for (var b = 0; b < cols; b++) { var ww = 0.034 * f, wh = 0.044 * f, cx = left + W1 * (b + 0.5) / cols, cy = roof + 0.03 * f + a * 0.076 * f, door = a === rows - 1 && b === (n % cols); if (cy + wh > Y(ground) - 0.004 * f && !door) continue; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(cx - ww / 2 - 0.004 * f, (door ? Y(ground + 0.085) : cy) - 0.004 * f, ww + 0.008 * f, (door ? 0.085 * f : wh) + 0.008 * f); if (door) { g.fillStyle = dark; g.fillRect(cx - ww / 2, Y(ground + 0.085), ww, 0.085 * f); continue; }
+          g.fillStyle = rgb(mix(hex('#5f7c88'), hex('#ffdf9c'), Math.min(1, cold * 1.2 * (((lit * 97 + a * 5 + b * 3) % 3 | 0) > 0 ? 1 : 0)))); g.fillRect(cx - ww / 2, cy, ww, wh); g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(cx - 0.0015 * f, cy, 0.003 * f, wh); } }); });
+    T.wash(720, 60, ground, y0 / f - high / f, function (x, v) { return mix(hour('road', x), hour('roadD', x), Math.min(1, (ground - v) / 0.35)); });
+    g.fillStyle = T.along('kerb'); g.fillRect(0, Y(ground), L, 0.02 * f); g.fillStyle = 'rgba(60,55,75,0.35)'; g.fillRect(0, Y(ground - 0.02), L, 0.004 * f); g.fillRect(0, Y(-0.232), L, 0.004 * f); g.fillRect(0, Y(-0.262), L, 0.005 * f);
+    for (i = 0; i < 48; i++) { g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(X((i + 0.28) / 48), Y(-0.385), L / 48 * 0.44, 0.012 * f); }
+    // trees and lamps, evenly all round
+    for (i = 0; i < 24; i++) (function (x, n) { round(function () { var c = X(x), b = Y(ground - 0.008); if (n % 2) { g.fillStyle = '#4a4458'; g.fillRect(c - 0.003 * f, b - 0.2 * f, 0.006 * f, 0.2 * f); g.beginPath(); g.arc(c, b - 0.205 * f, 0.013 * f, 0, TAU); g.fillStyle = '#ffe9b8'; g.fill(); } else { g.fillStyle = '#6b5148'; g.fillRect(c - 0.006 * f, b - 0.12 * f, 0.012 * f, 0.12 * f); g.fillStyle = rgb(hour('leaf', x)); [[0, 0.17, 0.052], [-0.034, 0.14, 0.036], [0.036, 0.142, 0.034]].forEach(function (d) { g.beginPath(); g.arc(c + d[0] * f, b - d[1] * f, d[2] * f, 0, TAU); g.fill(); }); g.fillStyle = 'rgba(255,255,255,0.16)'; g.beginPath(); g.arc(c - 0.014 * f, b - 0.184 * f, 0.026 * f, 0, TAU); g.fill(); } }); })((i + 0.5) / 24, i);
+    // the tram, standing across the join
+    round(function () { for (var i = -1; i <= 1; i++) { var len = 0.26, c = i * 0.266 * f, x0 = c - len * f / 2, y = Y(-0.095); g.fillStyle = '#c4685a'; g.beginPath(); if (g.roundRect) g.roundRect(x0, y, len * f, 0.135 * f, [i < 0 ? 0.03 * f : 0.006 * f, i > 0 ? 0.03 * f : 0.006 * f, 0.006 * f, 0.006 * f]); else g.rect(x0, y, len * f, 0.135 * f); g.fill(); g.fillStyle = '#f3ead8'; g.fillRect(x0, y + 0.078 * f, len * f, 0.012 * f); g.fillStyle = '#ffe3a6'; for (var w = 0; w < 6; w++) g.fillRect(x0 + (0.016 + w * 0.0388) * f, y + 0.02 * f, 0.031 * f, 0.045 * f); g.fillStyle = '#2b2a3c'; [-0.085, -0.055, 0.055, 0.085].forEach(function (d) { g.beginPath(); g.arc(c + d * f, Y(-0.234), 0.014 * f, 0, TAU); g.fill(); }); } });
+    // snow, and leaves coming down
+    for (i = 0; i < 1500; i++) { var x = r(), v = -0.4 + r() * (top + 0.4), big = r(), s = shares(x), wet = r(); if (wet < s[0] * 0.9) { g.fillStyle = 'rgba(255,255,255,' + (0.5 + 0.5 * big).toFixed(2) + ')'; disc(x, v, 0.0022 + 0.0035 * big); } else if (wet > 1 - s[3] * 0.10) { g.fillStyle = big < 0.5 ? '#c9774c' : '#d9a05c'; disc(x, v * 0.8, 0.006); } }
+  }
+
+  // Planets over a moon: one with rings at the join.
+  function planets(g, L, high, y0, f) {
+    var T = tools(g, L, y0, f), X = T.X, Y = T.Y, round = T.round, disc = T.disc, r = chance(5), i, top = y0 / f, low = (y0 - high) / f, A = hex('#2f7078'), B = hex('#80507f'), deep = hex('#10122a'), S = Math.sin;
+    T.wash(960, 220, top, low, function (x, v) { var h = 0.24 + 0.12 * S(TAU * (2 * x + 0.3)) + 0.05 * S(TAU * (5 * x)), a = (v - h) / 0.2, b = Math.exp(-a * a) * (0.62 + 0.24 * S(TAU * (3 * x + 0.1)) + 0.14 * S(TAU * (7 * x + 3 * v))); return mix(deep, mix(A, B, 0.5 + 0.5 * Math.cos(TAU * (x + 0.06))), 0.8 * b); });
+    for (i = 0; i < 1300; i++) { var sx = r(), sv = -0.15 + r() * (top + 0.15), big = r(); g.fillStyle = 'rgba(255,250,238,' + (0.3 + 0.7 * big).toFixed(2) + ')'; disc(sx, sv, 0.001 + 0.0026 * big * big * big); }
+    function planet(x, v, R, c, o) { round(function () { var cx = X(x), cy = Y(v), q = R * f; c = c.map ? c : hex(c);
+      function hoop(from) { if (!o.ring) return; [[1.95, 0.10, 0.85], [1.7, 0.16, 0.6], [1.45, 0.07, 0.75]].forEach(function (h) { g.strokeStyle = rgb(hex(o.ring), h[2]); g.lineWidth = h[1] * q; g.beginPath(); g.ellipse(cx, cy, h[0] * q, h[0] * q * 0.24, -0.22, from, from + Math.PI); g.stroke(); }); }
+      hoop(Math.PI); g.save(); g.beginPath(); g.arc(cx, cy, q, 0, TAU); g.fillStyle = rgb(c); g.fill(); g.clip();
+      (o.bands || []).forEach(function (b) { g.fillStyle = b[2]; g.beginPath(); g.ellipse(cx, cy + b[0] * q, q * 1.3, b[1] * q, -0.12, 0, TAU); g.fill(); }); (o.pits || []).forEach(function (b) { g.fillStyle = 'rgba(40,30,60,0.22)'; g.beginPath(); g.arc(cx + b[0] * q, cy + b[1] * q, b[2] * q, 0, TAU); g.fill(); });
+      g.fillStyle = 'rgba(12,12,36,0.42)'; g.beginPath(); g.rect(cx - 2 * q, cy - 2 * q, 4 * q, 4 * q); g.arc(cx - 0.3 * q, cy - 0.22 * q, 1.06 * q, 0, TAU, true); g.fill(); g.restore(); hoop(0); }); }
+    var pits = [[-0.4, -0.3, 0.2], [0.2, -0.5, 0.12], [0.1, 0.15, 0.26], [-0.45, 0.4, 0.13], [0.55, 0.05, 0.1], [0.3, 0.6, 0.15]];
+    planet(0, 0.25, 0.125, '#e3c39a', { ring: '#d9b9a0', bands: [[-0.45, 0.13, 'rgba(190,120,90,0.45)'], [0.08, 0.1, 'rgba(255,245,225,0.5)'], [0.42, 0.15, 'rgba(190,120,90,0.4)']] });
+    planet(0.1, 0.4, 0.034, '#b9c3cf', { pits: pits }); planet(0.215, 0.2, 0.17, '#cf8a6c', { bands: [[-0.62, 0.12, 'rgba(250,225,195,0.55)'], [-0.2, 0.1, 'rgba(140,70,70,0.45)'], [0.1, 0.12, 'rgba(250,225,195,0.5)'], [0.5, 0.17, 'rgba(140,70,70,0.4)']] });
+    planet(0.302, 0.36, 0.046, '#8fc0b4', { bands: [[0.1, 0.2, 'rgba(255,255,255,0.3)']] }); planet(0.4, 0.27, 0.085, '#8a78a8', { pits: pits }); planet(0.5, 0.34, 0.1, '#7fb6ae', { ring: '#bfe0d6', bands: [[-0.2, 0.16, 'rgba(255,255,255,0.35)'], [0.4, 0.13, 'rgba(40,90,110,0.35)']] });
+    planet(0.6, 0.17, 0.05, '#d8a7a0', { pits: pits }); planet(0.71, 0.27, 0.15, '#6f86b4', { bands: [[-0.5, 0.1, 'rgba(255,255,255,0.35)'], [-0.05, 0.16, 'rgba(60,60,110,0.4)'], [0.45, 0.1, 'rgba(255,255,255,0.28)']] }); planet(0.79, 0.4, 0.03, '#e8e0cc', { pits: pits }); planet(0.885, 0.2, 0.06, '#c9727f', { bands: [[0, 0.16, 'rgba(255,235,220,0.4)']] });
+    // the moon that is stood on, with a line of posts run straight round it
+    function land(c, fn) { g.fillStyle = c; g.beginPath(); g.moveTo(0, Y(low) + 9); for (var i = 0; i <= 1440; i++) g.lineTo(X(i / 1440), Y(fn(i / 1440))); g.lineTo(L, Y(low) + 9); g.fill(); }
+    land('#4a4a70', function (x) { return -0.1 + 0.075 * Math.pow(peak(8, 0.3, x), 1.3) + 0.02 * peak(29, 0.2, x); }); land('#6f6d92', function (x) { return -0.14 + 0.022 * S(TAU * (4 * x + 0.2)) + 0.01 * S(TAU * (11 * x)); });
+    for (i = 0; i < 150; i++) (function (x, d, w) { round(function () { var cy = Y(-0.2 - d), a = w * f, b = a * (0.16 + d * 0.5); g.fillStyle = 'rgba(30,28,66,0.30)'; g.beginPath(); g.ellipse(X(x), cy, a, b, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(200,196,224,0.35)'; g.beginPath(); g.ellipse(X(x) + a * 0.06, cy + b * 0.3, a * 0.86, b * 0.78, 0, 0, TAU); g.fill(); }); })(r(), 0.75 * r() * r(), 0.018 + 0.05 * r());
+    [0.045, 0.3, 0.37, 0.56, 0.655, 0.93].forEach(function (x, n) { var R = (0.05 + 0.016 * (n % 3)) * f, c = X(x), b = Y(-0.165); g.fillStyle = '#c9cfe0'; g.beginPath(); g.arc(c, b, R, Math.PI, 0); g.fill(); g.fillStyle = 'rgba(60,60,110,0.30)'; g.beginPath(); g.arc(c, b, R, -Math.PI / 2.6, 0); g.lineTo(c, b); g.fill(); g.fillStyle = '#ffdf9c'; for (var k = -1; k <= 1; k++) g.fillRect(c + k * R * 0.42 - R * 0.11, b - R * 0.42, R * 0.22, R * 0.2); });
+    g.fillStyle = '#d8dced'; g.fillRect(0, Y(-0.235), L, 0.005 * f); g.fillRect(0, Y(-0.262), L, 0.005 * f); for (i = -1; i <= 96; i++) { g.fillRect(X(i / 96) - 0.0035 * f, Y(-0.222), 0.007 * f, 0.075 * f); }
+    round(function () { var c = X(0), y = Y(-0.225); g.fillStyle = '#e9e6dc'; g.beginPath(); g.moveTo(c - 0.17 * f, y); g.lineTo(c - 0.17 * f, y - 0.055 * f); g.lineTo(c + 0.1 * f, y - 0.055 * f); g.quadraticCurveTo(c + 0.17 * f, y - 0.05 * f, c + 0.19 * f, y); g.fill(); g.fillStyle = '#c4685a'; g.fillRect(c - 0.17 * f, y - 0.016 * f, 0.345 * f, 0.008 * f); g.fillStyle = '#3f7672'; for (var k = 0; k < 6; k++) g.fillRect(c + (-0.15 + k * 0.045) * f, y - 0.043 * f, 0.03 * f, 0.019 * f); });
+  }
+  return [viaduct, street, planets];
+})();
+const PANES_APP = (() => {
+  /* ─── THE RING AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    /* A RING is a list `P` of what stands in each of its K places, clockwise: pane 1 to K, less than nothing if it is back to front. */
+    const after = (v, K) => v > 0 ? v % K + 1 : v === -1 ? -K : v + 1, meets = (P, s) => P[(s + 1) % P.length] === after(P[s], P.length);
+    // the seams that do not meet, each called by the place it comes after
+    const broken = P => { const o = []; for (let s = 0; s < P.length; s++) if (!meets(P, s)) o.push(s); return o; };
+    // a run of `n` places from `i` on, turned over where it stands: the other way round, and every pane of it
+    const turned = (P, i, n) => { const K = P.length, Q = P.slice(); for (let j = 0; j < n; j++) Q[(i + j) % K] = -P[(i + n - 1 - j) % K]; return Q; };
+    // every different turn from one broken seam to another. (To turn all but a run is to turn the run and look at the ring from behind: one of the two is enough. No seam that meets need ever be parted: tried on every ring of up to 7 panes)
+    function turns(P){ const S = broken(P), K = P.length, o = []; for (let a = 0; a < S.length; a++) for (let b = a + 1; b < S.length; b++) o.push([S[a] + 1, S[b] - S[a]].map((v, i) => i ? v : v % K)); return o; }
+    // THE FEWEST THERE IS: every turn, and every one after it. (A turn mends two seams at the most)
+    const can = (P, d) => { const n = broken(P).length; return !n || n <= 2 * d && turns(P).some(m => can(turned(P, ...m), d - 1)); }, need = (P, most) => { for (let d = 0; d <= most; d++) if (can(P, d)) return d; return 99; };
+    // A TRIAL HAND that always takes the turn that mends the most, any one of those that do so alike: how many it takes
+    function hand(P, G){ let n = 0; for (; broken(P).length && n < 40; n++){ const M = turns(P).map(m => turned(P, ...m)), c = M.map(q => broken(q).length), m = Math.min(...c), B = M.filter((_, i) => c[i] === m); P = B[Math.floor(G() * B.length)]; } return n; }
+    /* A BOARD: the panes shared out into `parts` pieces that hold together, set round at random, each either way about; kept if no two of them meet, if it takes `par` turns, and past level 1 if it takes a trial hand more, each of the `hands` times it tries: `of` is
+       [panes, parts, par, hands]. */
+    const LV = [{ of: [[6, 3, 2, 0], [6, 4, 2, 0]] }, { of: [[8, 4, 3, 0], [8, 5, 3, 3]] }, { of: [[8, 6, 4, 4], [10, 6, 4, 4]] }, { of: [[10, 7, 4, 8], [10, 7, 5, 8]] }, { of: [[12, 8, 5, 10], [12, 9, 5, 6]] }], TRIES = 20000;
+    function board(idx, lv){
+      const V = LV[lv - 1], G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x9a7e), [K, parts, par, hands] = V.of[Math.floor(G() * V.of.length)], mixed = L => { for (let i = L.length - 1; i > 0; i--){ const j = Math.floor(G() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; }; let P = null, spare = null, tried = 0;
+      while (++tried <= TRIES){
+        const at = mixed(Array.from({ length: K }, (_, i) => i)).slice(0, parts).sort((a, b) => a - b), L = at.map((a, i) => Array.from({ length: (at[(i + 1) % parts] - a + K) % K || K }, (_, j) => (a + j) % K + 1)), Q = mixed(L).flatMap(b => G() < 0.5 ? b : b.reverse().map(v => -v));
+        if (broken(Q).length !== parts || can(Q, par - 1) || !can(Q, par)) continue; spare = spare || Q; let easy = false; for (let i = 0; i < hands && !easy; i++) easy = hand(Q, G) <= par; if (easy) continue; P = Q; break;
+      }
+      const easy = !P, S = P || spare, X = { idx, lv, K, P: S, par, way: [], easy, tried }; let T = S; for (let d = par; d; d--){ const M = turns(T).filter(m => can(turned(T, ...m), d - 1)), m = M[Math.floor(G() * M.length)]; X.way.push(m); T = turned(T, ...m); } return X;
+    }
+    return { LV, after, meets, broken, turned, turns, can, need, hand, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, UP = 0.54, DOWN = 0.30, WIN = { x: 0.126, y: 0.046, w: 0.748, h: 0.748 * 3 * (UP + DOWN) / TAU }, MID = [0.5, 0.662], R = 0.294, THIRD = 1 / 3, TURN = 0.62, PEEK = 0.3, LAY = 0.18, FOLLOW = 0.11, TOUR = 7;
+
+  /* ─── THE GLASS ─── a drawing as a strip, `LONG` px round, with halves and quarters of it for smaller boards; and as a ring of K flat places: a height `v` above the ring's foot is as far out as leaves every shape its shape, so the ring's middle is small and its
+     rim large. Both are made when first wanted and kept: a pane, wherever it lies and whichever way about, is a part of one of them. */
+  const LONG = 2100, STRIPS = ROUND_DRAWINGS.map(() => []), RINGS = new Map(), sheet = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
+  // (a light of its own for the planets, going through the colours once round: their sky is dark all the way, and one pane of it was hard to tell from another. The viaduct has its hours and the street its seasons for that)
+  const GLOW = [null, null, ['#0a5468', '#0f5a2c', '#6b4a08', '#7a1d1d', '#66165c', '#2a2388']];
+  function strips(k){
+    const M = STRIPS[k]; if (M.length) return M; const f = LONG / TAU, tall = Math.round((UP + DOWN) * f), cv = sheet(LONG, tall), g0 = cv.getContext('2d'); ROUND_DRAWINGS[k](g0, LONG, tall, UP * f, f); M.push(cv);
+    if (GLOW[k]){ const g = g0.createLinearGradient(0, 0, LONG, 0), n = GLOW[k].length; for (let i = 0; i <= n; i++) g.addColorStop(i / n, GLOW[k][i % n]); g0.save(); g0.globalCompositeOperation = 'screen'; g0.globalAlpha = 0.8; g0.fillStyle = g; g0.fillRect(0, 0, LONG, tall); g0.restore(); }
+    for (let i = 1; i < 3; i++){ const a = M[i - 1], b = sheet(a.width >> 1, a.height >> 1), g = b.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(a, 0, 0, b.width, b.height); M.push(b); } return M;
+  }
+  const stripFor = (k, wide) => { const M = strips(k); let i = 0; while (i < 2 && M[i + 1].width >= wide * 0.9) i++; return M[i]; };
+  // how far out a height is, for K places, as a part of the way to the middle of the rim's sides: the foot, and what lies between
+  const stretch = K => Math.tan(Math.PI / K) * K / Math.PI, foot = K => Math.exp(-stretch(K) * (UP + DOWN));
+  // (a large one takes some 60 ms, a phone's four frames and more: it is made a few ms at a time, and the next smaller one worn till it is there)
+  function ringFor(k, K, wide){
+    const D = wide <= 150 ? 150 : wide <= 300 ? 300 : 620, key = k + '/' + K + '/' + D; let r = RINGS.get(key); if (!r) RINGS.set(key, r = { cv: sheet(D, D), rows: null }); if (!r.done){ r.rows = r.rows || ringRows(r.cv, k, K, D); r.done = r.rows(D > 300 ? 7 : 1e9); if (r.done) r.rows = null; } return r.done ? r.cv : ringFor(k, K, 300);
+  }
+  function ringRows(cv, k, K, D){
+    const g = cv.getContext('2d'), im = g.createImageData(D, D), I = im.data, M = strips(k).map(s => [s.width, s.height, s.getContext('2d').getImageData(0, 0, s.width, s.height).data]);
+    const c = D / 2, q = TAU / K, r1 = c * Math.cos(q / 2), r0 = r1 * foot(K), t = Math.tan(q / 2), up = 1 / (stretch(K) * (UP + DOWN)), S = Array.from({ length: K }, (_, s) => Math.sin((s + 0.5) * q)), O = Array.from({ length: K }, (_, s) => Math.cos((s + 0.5) * q));
+    // by how far out, a quarter of a pixel at a time: the size of the strip to read from, how much of the next smaller, and the row in each
+    const N = Math.ceil(c * 4) + 8, L = new Uint8Array(N), B = new Float32Array(N), Y1 = new Float32Array(N), Y2 = new Float32Array(N); for (let i = 1; i < N; i++){ const d = i / 4, h = clamp(Math.log(r1 / d) * up, 0, 1), z = clamp(Math.log2(LONG / (TAU * d)), 0, 2); L[i] = Math.min(1, Math.floor(z)); B[i] = z - L[i]; Y1[i] = clamp(h * M[L[i]][1] - 0.5, 0, M[L[i]][1] - 1.001); Y2[i] = clamp(h * M[L[i] + 1][1] - 0.5, 0, M[L[i] + 1][1] - 1.001); }
+    let o = 0; const put = ([W, , A], x, y, k) => { let X = x * W - 0.5; if (X < 0) X += W; const x0 = X | 0, y0 = y | 0, fx = X - x0, fy = y - y0, a = (y0 * W + x0 % W) * 4, b = (y0 * W + (x0 + 1) % W) * 4, e = W * 4, p = (1 - fx) * (1 - fy) * k, r = fx * (1 - fy) * k, s = (1 - fx) * fy * k, t = fx * fy * k; I[o] += A[a] * p + A[b] * r + A[a + e] * s + A[b + e] * t; I[o + 1] += A[a + 1] * p + A[b + 1] * r + A[a + e + 1] * s + A[b + e + 1] * t; I[o + 2] += A[a + 2] * p + A[b + 2] * r + A[a + e + 2] * s + A[b + e + 2] * t; };
+    const in2 = (r0 - 2) ** 2, out2 = (c + 1) ** 2; let y = 0; return ms => { for (const end = performance.now() + ms; y < D && performance.now() < end; y++) for (let x = 0; x < D; x++){
+      const a = x + 0.5 - c, b = c - y - 0.5, z = a * a + b * b; if (z < in2 || z > out2) continue; let s = Math.atan2(a, b) / q; s = Math.min(K - 1, Math.floor(s < 0 ? s + K : s)); const d = a * S[s] + b * O[s]; if (d < r0 - 2 || d > r1 + 2) continue;   // (d: how far out along the middle of the pane it is in; e: how far along the pane)
+      const e = (s + clamp(0.5 + (a * O[s] - b * S[s]) / (2 * d * t), 0, 1)) / K, i = Math.round(d * 4), m = L[i], w = B[i]; o = (y * D + x) * 4; if (w < 1) put(M[m], e, Y1[i], 1 - w); if (w > 0) put(M[m + 1], e, Y2[i], w); I[o + 3] = 255;
+    } if (y < D) return false; g.putImageData(im, 0, 0); return true; };
+  }
+
+  /* ─── A RING UNDER WAY ─── the same for the one you play and the ones that play themselves: `P` what stands where (CORE's); `held` what a hand is on, or null: a run, [i, n] as in a board's `way`, or { look }, a finger on the window, which turns nothing; `next` the ring as that
+     run would leave it; `grip` where the hand took hold, and how far round it has gone since. `up` is a run in the air: `P` the ring it was taken from, `m` the run, and its angle, from `a` at `t0` to `to` in `T` seconds: it swings over under the hand (to half a turn, and stays there
+     while it is `held`), is laid down when let go, and swings back if the hand slides off. `look` is the place of the ring the window has in its middle, in whole turns from the top, clockwise; `aim` where that is going; `tour` when it set out to go once round, the drawing being
+     whole. `met` the seams the last turn mended. */
+  const clock = () => performance.now() / 1000, whole = w => !C.broken(w.P).length, picOf = X => (Math.imul(X.idx + 1, 2654435761) >>> 9) % ROUND_DRAWINGS.length, near = (a, b) => a + Math.round(b - a);   // (near: the place `a` of the ring by the way round that is nearest `b`)
+  const worldOf = (X, was) => { const at = was ? was.look : (C.broken(X.P)[0] + 1) / X.K; return { X, pic: picOf(X), P: X.P, made: 0, held: null, next: null, grip: null, up: null, look: at, aim: at, tour: null, met: null, moved: true, at: was ? was.at : 0, live: false }; };
+  const same = (a, b) => a[0] === b[0] && a[1] === b[1], gone = (u, now) => clamp((now - u.t0) / u.T, 0, 1), angle = (u, now) => { const k = gone(u, now); return u.a + (u.to - u.a) * k * k * (3 - 2 * k); };
+  const rest = w => { if (w.up && !w.up.held && w.up.to){ w.up = null; w.moved = true; } };   // (a run on its way back has changed nothing, and may be let go for good the next moment)
+  function run(w, now, live){ if (w.live !== live){ w.live = live; w.moved = true; } const u = w.up; if (!u || u.held && u.still) return; w.moved = true; if (gone(u, now) >= 1){ if (u.held) u.still = true; else w.up = null; } }
+  // (a run let go is laid down from where it hangs; one no hand was on is taken up and turned over whole)
+  function make(w, m, now){
+    if (!Array.isArray(m)) return false; const u = w.up, P = C.turned(w.P, ...m), K = w.X.K, ends = [(m[0] + K - 1) % K, (m[0] + m[1] - 1) % K], a = u && u.P === w.P && same(u.m, m) ? angle(u, now) : 0, T = a ? LAY + PEEK * (1 - a / Math.PI) : TURN;
+    w.up = { P: w.P, m, a, to: Math.PI, t0: now, T, held: false }; w.met = { of: ends.filter(s => C.meets(P, s)), at: now + T }; w.P = P; w.made++; w.held = w.next = null; w.moved = true; return true;
+  }
+  const keep = w => ({ P: w.P }), back = (w, was) => { const m = C.turns(was.P).find(t => C.turned(was.P, ...t).every((v, i) => v === w.P[i])) || C.turns(was.P).map(([i, n]) => [(i + n) % w.X.K, w.X.K - n]).find(t => C.turned(was.P, ...t).every((v, i) => v === w.P[i])); w.up = m ? { P: w.P, m, a: 0, to: Math.PI, t0: clock(), T: 0.42, held: false } : null; w.P = was.P; w.met = w.tour = null; w.aim = w.look; };
+  // the window brought after the hand; and round the whole of it once, on the ring you play, when it is mended
+  function chase(w, now){
+    const dt = clamp(now - w.at, 0, 0.2); let go = !!w.wait; w.at = now; if (w.met && now < w.met.at + 0.6) go = true; else w.met = null; if (w.live && w.made && !w.up && !w.tour && whole(w)) w.tour = { t0: now + 0.5, from: w.look };
+    if (w.tour){ const k = clamp((now - w.tour.t0) / TOUR, 0, 1), e = k * k * (3 - 2 * k); w.look = w.aim = w.tour.from + e; return go || k < 1; }
+    if (w.look !== w.aim){ const d = w.aim - w.look; w.look = Math.abs(d) < 0.0006 ? w.aim : w.look + d * (1 - Math.exp(-dt / FOLLOW)); go = true; } return go;
+  }
+  // glass swung round and laid down; a bell for every seam that meets
+  function heard(w){ const T = w.up.T; K.puff(0.2, 0.06, 1500); K.tone(2600, 2300, 0.07, 'triangle', 0.035, T - 0.02); K.tone(3900, 3700, 0.05, 'sine', 0.025, T); w.met.of.forEach((_, i) => { const f = 988 * [1, 1.25][i]; K.tone(f, f, 0.5, 'triangle', 0.06, T + 0.05 + i * 0.1); }); }
+
+  /* ─── THE RUN UNDER A FINGER ─── from the piece the finger came down on to the one it has gone round to, whichever way round it went; one piece alone, if it is still there; all but one at the most. In the ring's middle or well outside it a finger is off it. */
+  const round = ([u, v]) => { const a = Math.atan2(u - MID[0], MID[1] - v) / TAU; return [a < 0 ? a + 1 : a, Math.hypot(u - MID[0], v - MID[1])]; }, OFF = [0.45 * 0.4, 1.28];
+  function runOf(P, at, sweep){   // the pieces from the place `at` as far round as `sweep`
+    const K = P.length, S = C.broken(P), n = S.length, g = at * K, seam = i => S[((i % n) + n) % n] + 1 + K * Math.floor(i / n); let i = 0; while (seam(i) > g) i--; while (seam(i + 1) <= g) i++;   // (the piece between the broken seams i and i + 1)
+    let a = i, b = i + 1; const to = g + sweep * K; while (seam(b) <= to && b - a < n - 1) b++; while (seam(a) > to && b - a < n - 1) a--; return [((seam(a) % K) + K) % K, seam(b) - seam(a)];
+  }
+  function find(w, q, first){
+    const inWin = q[0] > WIN.x && q[0] < WIN.x + WIN.w && q[1] > WIN.y && q[1] < WIN.y + WIN.h, [a, r] = round(q), on = r > OFF[0] * R && r < OFF[1] * R;
+    if (first){ w.grip = null; if (whole(w)) return null; if (inWin){ w.grip = { look: w.look, u: q[0] }; return { look: w.look }; } if (!on || r > 1.1 * R) return null; w.grip = { at: a, sweep: 0 }; }
+    const g = w.grip; if (!g) return null; if (g.look != null) return { look: g.look - (q[0] - g.u) / WIN.w * THIRD }; if (!on) return null;
+    const d = a - g.at - g.sweep; g.sweep = clamp(g.sweep + d - Math.round(d), -1, 1); const m = runOf(w.P, g.at, g.sweep); m.look = a; return m;
+  }
+  const begun = m => !Array.isArray(m);
+  function hold(w, m, blind){
+    const h = w.held, now = clock(), u = w.up; if (h === m) return false; w.held = m; const other = !m || !h || begun(h) !== begun(m) || !begun(m) && !same(h, m);
+    if (m && begun(m)) w.look = w.aim = m.look; else if (m) w.aim = near(m.look != null ? m.look : (m[0] + m[1] / 2) / w.X.K, w.look); if (!other) return begun(m);
+    w.next = !m || begun(m) || blind ? null : C.turned(w.P, ...m); if (w.next){ const a = u && !u.held && u.P === w.P && same(u.m, m) ? angle(u, now) : 0; w.up = { P: w.P, m, a, to: Math.PI, t0: now, T: PEEK * (1 - a / Math.PI) + 0.01, held: true, still: false }; }
+    else if (u && u.held){ const a = angle(u, now); w.up = { P: u.P, m: u.m, a, to: 0, t0: now, T: PEEK * a / Math.PI + 0.01, held: false }; } return true;
+  }
+
+  /* ─── THE GLASS AS A PICTURE ─── */
+  const LEAD = '#15171d', SHINE = '#8d95a6', GOLD = '#ffd257', DARK = '#1a1e27';
+  function ground(ctx, n){
+    const g = ctx.createLinearGradient(0, 0, 0, n); g.addColorStop(0, '#39404f'); g.addColorStop(1, '#2b303c'); ctx.fillStyle = g; ctx.fillRect(0, 0, n, n); ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = Math.max(0.5, n * 0.0016); for (let i = 1; i < 12; i++){ ctx.beginPath(); ctx.moveTo(0, n * i / 12); ctx.lineTo(n, n * i / 12); ctx.stroke(); }
+    ctx.fillStyle = DARK; ctx.fillRect(WIN.x * n, WIN.y * n, WIN.w * n, WIN.h * n); ctx.fillStyle = 'rgba(12,14,20,.28)'; ctx.beginPath(); ctx.arc(MID[0] * n, MID[1] * n, (R + 0.006) * n, 0, TAU); ctx.fill();
+  }
+  // the corner of the ring at the seam before place `s`, on the rim or at the foot; and the line round a run of places
+  const rimPath = (ctx, K, i, n, r, foot, k = 1) => { const q = TAU / K; ctx.beginPath(); for (let s = i; s <= i + n; s++) ctx[s === i ? 'moveTo' : 'lineTo'](Math.sin(s * q) * r * k, -Math.cos(s * q) * r * k); for (let s = i + n; s >= i; s--) ctx.lineTo(Math.sin(s * q) * r * foot, -Math.cos(s * q) * r * foot); ctx.closePath(); };
+  function paint(ctx, n, few, w, now){
+    const { X, pic } = w, { K } = X, q = TAU / K, r = R * n, ft = foot(K), cv = ringFor(pic, K, 2 * r), u = w.up, a = u ? angle(u, now) : 0, over = u && a > Math.PI - 1e-6, c = Math.cos(a), z = Math.sin(a), hang = !u ? 0 : u.held ? 1 : 1 - gone(u, now);
+    const Q = u ? C.turned(u.P, ...u.m) : null, P = over ? Q : u ? u.P : w.P, h = w.held && !begun(w.held) ? w.held : null, m = u ? u.m : h, inRun = s => !!m && (s - m[0] + K) % K < m[1], ends = m ? [(m[0] + K - 1) % K, (m[0] + m[1] - 1) % K] : [], thick = n * (few ? 0.016 : 0.0105), lit = s => !few && w.met && now >= w.met.at && w.met.of.includes(s) ? 1 - (now - w.met.at) / 0.6 : 0;
+    ctx.lineJoin = ctx.lineCap = 'round'; w.wait = cv.width === 300 && r > 150;
+    // ─ the ring
+    const pieces = (i, len, put) => { for (let s = i; s < i + len;){ let e = s + 1; while (e < i + len && C.meets(P, (e - 1 + K) % K)) e++; put(s, e - s); s = e; } };
+    const glass = (i, len) => pieces(i, len, (s, z) => { const v = P[s % K]; ctx.save(); rimPath(ctx, K, s, z, r, ft); ctx.clip(); if (v > 0) ctx.rotate((s - v + 1) * q); else { ctx.rotate((s + 0.5 - v - 0.5) * q); ctx.scale(-1, 1); } ctx.drawImage(cv, -r, -r, 2 * r, 2 * r); ctx.restore(); });
+    const line = (s, style, wide, over = 0) => { const x = Math.sin((s + 1) * q), y = -Math.cos((s + 1) * q); ctx.beginPath(); ctx.moveTo(x * r * (ft - over), y * r * (ft - over)); ctx.lineTo(x * r * (1 + over), y * r * (1 + over)); ctx.strokeStyle = style; ctx.lineWidth = wide; ctx.stroke(); };
+    const seam = s => { if (C.meets(P, s)){ if (!few) line(s, 'rgba(15,18,28,.22)', n * 0.0016); } else { line(s, LEAD, thick); if (!few) line(s, SHINE, thick * 0.22); } };
+    ctx.save(); ctx.translate(MID[0] * n, MID[1] * n);
+    rimPath(ctx, K, 0, K, r, 0); ctx.fillStyle = DARK; ctx.fill();
+    // the light in the middle: the third that the window shows
+    { const l = w.look * TAU, e = TAU * THIRD / 2; ctx.save(); rimPath(ctx, K, 0, K, r * ft, 0); ctx.clip(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, l - e - TAU / 4, l + e - TAU / 4); ctx.closePath(); if (few) ctx.fillStyle = '#d9bf7e'; else { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * ft); g.addColorStop(0, '#fff3cf'); g.addColorStop(0.5, 'rgba(255,214,120,.72)'); g.addColorStop(1, 'rgba(255,196,84,.34)'); ctx.fillStyle = g; } ctx.fill(); ctx.restore(); if (!few){ ctx.beginPath(); ctx.arc(0, 0, n * 0.013, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = LEAD; ctx.lineWidth = n * 0.004; ctx.stroke(); } }
+    if (!m) glass(0, K); else glass(m[0] + m[1], K - m[1]); for (let s = 0; s < K; s++) if (!ends.includes(s) && !inRun(s)) seam(s); if (u && !over) ends.forEach(s => line(s, LEAD, thick)); else ends.forEach(seam);
+    const hoop = (i, len) => { ctx.beginPath(); for (const e of [1, ft]) for (let s = i; s <= i + len; s++) ctx[s === i ? 'moveTo' : 'lineTo'](Math.sin(s * q) * r * e, -Math.cos(s * q) * r * e); ctx.strokeStyle = LEAD; ctx.lineWidth = thick * 0.8; ctx.stroke(); }; hoop(m ? m[0] + m[1] : 0, m ? K - m[1] : K);
+    if (m){   // the run, in the air: on its way over, or, under a hand, as it would come to lie
+      const mid = (m[0] + m[1] / 2) * q, up = 1 + (few ? 0 : 0.045 * hang) + (u ? 0.09 * z : 0); ctx.save(); ctx.rotate(mid); ctx.scale((!u || over ? 1 : Math.abs(c) < 0.012 ? 0.012 : c) * up, up); ctx.rotate(-mid);
+      if (!few){ ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = n * (0.004 + 0.026 * hang + 0.02 * z); ctx.shadowOffsetY = n * (0.012 * hang + 0.02 * z); rimPath(ctx, K, m[0], m[1], r, ft); ctx.fillStyle = DARK; ctx.fill(); ctx.restore(); }
+      glass(m[0], m[1]); for (let j = 0; j < m[1] - 1; j++) seam((m[0] + j) % K); if (z > 0.02){ rimPath(ctx, K, m[0], m[1], r, ft); ctx.fillStyle = `rgba(12,14,24,${(0.4 * z).toFixed(3)})`; ctx.fill(); }
+      rimPath(ctx, K, m[0], m[1], r, ft); ctx.strokeStyle = h ? '#fff' : LEAD; ctx.lineWidth = h ? n * (few ? 0.02 : 0.0065) : thick; ctx.stroke(); if (h && over) for (const s of ends) if (C.meets(P, s)){ ctx.save(); ctx.shadowColor = GOLD; ctx.shadowBlur = n * 0.03; line(s, GOLD, n * 0.014, 0.03); ctx.restore(); } ctx.restore();
+    }
+    for (let s = 0; s < K; s++){ const g = lit(s); if (g > 0) line(s, `rgba(255,226,120,${g.toFixed(2)})`, n * (0.006 + 0.02 * g), 0.04 * g); } ctx.restore();
+    // ─ the window
+    const x0 = WIN.x * n, y0 = WIN.y * n, W = WIN.w * n, H = WIN.h * n, st = stripFor(pic, 3 * W), at = p => x0 + W / 2 + (p - w.look) * 3 * W, base = Math.floor(w.look);
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, W, H); ctx.clip(); const bar = (p, style, wide) => { ctx.fillStyle = style; ctx.fillRect(at(p) - wide / 2, y0, wide, H); }, each = fn => { for (const o of [base - 1, base, base + 1]) for (let s = 0; s < K; s++) if (at(o + (s + 1) / K) > x0 - thick && at(o + s / K) < x0 + W + thick) fn(s, o + s / K, o + (s + 1) / K); };
+    const view = P => { each((s, p, e) => { const v = P[s], l = Math.round(at(p)), t = Math.round(at(e)) - l, sw = st.width / K, sx = (Math.abs(v) - 1) * sw; if (v > 0) ctx.drawImage(st, sx, 0, sw, st.height, l, y0, t, H); else { ctx.save(); ctx.translate(2 * l + t, 0); ctx.scale(-1, 1); ctx.drawImage(st, sx, 0, sw, st.height, l, y0, t, H); ctx.restore(); } });
+      each((s, p, e) => { if (C.meets(P, s)){ if (!few) bar(e, 'rgba(15,18,28,.20)', Math.max(1, n * 0.0016)); } else { bar(e, LEAD, thick); if (!few) bar(e, SHINE, thick * 0.2); } }); };
+    view(P); if (u && !over && a > 0.02){ ctx.globalAlpha = a / Math.PI; view(Q); ctx.globalAlpha = 1; }   // (a run on its way over fades, in the window, from the one to the other: swung round there it left the window black for a moment)
+    if (h) for (const o of [base - 2, base - 1, base, base + 1]){ const p = o + m[0] / K, e = p + m[1] / K, b = n * (few ? 0.018 : 0.0065); if (at(e) < x0 || at(p) > x0 + W) continue; ctx.strokeStyle = '#fff'; ctx.lineWidth = b; ctx.strokeRect(at(p), y0 + b, at(e) - at(p), H - 2 * b); if (over) for (const [s, t] of [[ends[0], p], [ends[1], e]]) if (C.meets(P, s)){ ctx.save(); ctx.shadowColor = GOLD; ctx.shadowBlur = n * 0.03; bar(t, GOLD, n * 0.012); ctx.restore(); } }
+    for (const o of [base - 1, base, base + 1]) for (let s = 0; s < K; s++){ const g = lit(s); if (g > 0) bar(o + (s + 1) / K, `rgba(255,226,120,${g.toFixed(2)})`, n * (0.006 + 0.02 * g)); } ctx.restore();
+    ctx.strokeStyle = LEAD; ctx.lineWidth = n * 0.012; ctx.strokeRect(x0, y0, W, H); ctx.strokeStyle = '#b08d4c'; ctx.lineWidth = n * (few ? 0.008 : 0.005); ctx.strokeRect(x0, y0, W, H);
+  }
+
+  const K = PEEK_KIT({
+    id: 'panes', name: 'Panes', pre: 'pn', CORE, C, MOVE_T: 2.2, count: ['turn', 'turns'], far: { light: 0x39404f, dark: 0x2b303c },
+    levels: 'Every board is its own ring of glass, harder the farther it is from the corner: more panes, more of them out of place, and turns that mend nothing yet and must come first. Easy, Normal and Hard move every board a level up.', sounds: 'Glass swung over and laid down, a bell for every seam that meets.',
+    worldOf, rest, run, chase, find, begun, hold, make, keep, back, heard, over: w => whole(w) ? 'done' : '', ground, paint, specks: () => [], geos: {},
+    ask: 'drag along the ring to take a run of panes and see it turned over, let go to turn it; drag the window to look round', spoilt: '', say: X => X.K + ' panes of one drawing that goes all the way round, ' + C.broken(X.P).length + ' seams to mend', tell: w => { const n = C.broken(w.P).length; return n + (n === 1 ? ' seam' : ' seams') + ' to mend'; },
+    icon(ctx, sz){
+      ctx.fillStyle = '#2f3542'; ctx.fillRect(0, 0, sz, sz); ctx.save(); ctx.translate(sz / 2, sz / 2); const r = sz * 0.45, q = TAU / 8, sky = ['#1b2140', '#6d5f8c', '#e3b79d', '#8fc3c4', '#79b9c6', '#efc78f', '#c2607a', '#3a2f5e'], land = ['#39406b', '#8f7f98', '#cdb59f', '#5d9a86', '#5d9a86', '#cf9a72', '#8a4a66', '#2b2a4c'];
+      for (let s = 0; s < 8; s++){ const v = s === 1 ? 5 : s === 5 ? 1 : s; rimPath(ctx, 8, s, 1, r, 0.42); ctx.fillStyle = sky[v]; ctx.fill(); rimPath(ctx, 8, s, 1, r * 0.66, 0.42 / 0.66); ctx.fillStyle = land[v]; ctx.fill(); } ctx.strokeStyle = LEAD; ctx.lineWidth = sz * 0.035; ctx.lineCap = 'round'; for (const s of [1, 2, 5, 6]){ const x = Math.sin(s * q), y = -Math.cos(s * q); ctx.beginPath(); ctx.moveTo(x * r * 0.42, y * r * 0.42); ctx.lineTo(x * r, y * r); ctx.stroke(); }
+      ctx.lineWidth = sz * 0.025; rimPath(ctx, 8, 0, 8, r, 0.42); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, sz * 0.055, 0, TAU); ctx.fillStyle = '#ffe9b8'; ctx.fill(); ctx.restore();
+    },
+    debug: { LV, rng: BOARD_KIT.rng, WIN, MID, R, TURN, PEEK, LAY, angle, foot, stripFor, ringFor, runOf, whole, picOf, hold, keep, back, chase, STRIPS, RINGS },
+  });
+  return K.app;
+})();
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -74760,7 +75051,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -74769,7 +75060,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],

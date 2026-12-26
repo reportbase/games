@@ -913,3 +913,28 @@ ink that was there too, so a board played out is a marbled paper. `MARBLING_APP`
   press off the water that holds, a comb taken where there is none, or a preview that is not what comes, it fails. (The hand's filter it did not see at first: the check's own hand is too coarse for a board with a comb, so it now tries it at level 3, and
   the game's own hand at all.) By probes: whole rounds with a mouse at level 3 and with touches at a phone's size at levels 1, 4 and 5, three stars each; a second finger, which lets go of the drop and pinches; a tap on a finished board, which begins it
   again. Not played on a phone; its sounds not listened to.
+
+### Panes: turn runs of glass over till the drawing goes all the way round again, in as few turns as you can (Dec 26)
+
+"horizon session just created a great demo for k slots.    could we create a game with this is?", and to the one put forward, "Build Panes": the demo is wander's `all-round.html`, one drawing that goes all the way round and ends where it began, seen a third at a time. Here
+it is painted on a ring of glass panes, and the panes have been mixed, some back to front. Drag along the ring and that run turns over where it lies, like a revolving door: first for last, and each pane from its other side. `PANES_APP`, id `panes`, after Marbling and on the
+same `PEEK_KIT`. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+- **The puzzle is an old hard one** (sorting by reversals, on a ring, with signs). The par is the fewest there is (`need`: every turn, and every one after it). It tries only runs from one broken seam to another: on every ring of 4 to 7 panes, seven sampled, a search of every run
+  there is found none shorter, so no seam that meets need ever be parted, and a finger takes whole pieces.
+- **Is it a puzzle?** `hand` always takes the turn that mends the most seams at once; past level 1 only rings it misses are kept, and fresh hands make par on 100, 45, 13, 6 and 2 in 100 at levels 1 to 5, and par and one more on nearly all. Of 5, 8, 15, 21 and 28 to 36 first
+  turns some two or three keep par in reach. How a person does has not been measured.
+- **The whole ring from behind is mended too.** Turning a run and turning all but that run come to the same ring, seen from its two sides; both count.
+- **The drawings are the demo's own text** (`ROUND_DRAWINGS`), copied, not loaded: games.html is one file. If wander's change, these do not. A pane must show where it belongs: the viaduct has its hours and the street its seasons, but the planets' sky was one dark blue, and cut
+  edges far apart in it were hard to tell from each other. It has a light of its own here that goes once through the colours (`GLOW`). No two edges that do not belong together are nearer than 17 of 255 on the mean now.
+- **The ring is flat panes, each like a trapezium**, not a round disc: such a run, turned about the line through its middle, lies exactly in its own bed. The strip is bent into it so that shapes keep their angles (`ringRows`): what is far down the drawing is small, near the middle.
+- **It swings over under the finger and stays there**, white round it, gold where an end would meet, and is laid down from where it hangs when let go; slid off, it swings back. At first letting go swung it over a second time. In the window the run fades from one side to the other:
+  swung round there it left the window black for a moment.
+- **The window comes after the finger**, by the short way round, and can be dragged to look about, which is no turn. When the ring you play is whole it goes once round by itself, some 7 s; no other board's does.
+- **The far field holds still** by the kit's rule (see Suds): nothing changes at rest, and under a slow pan a board's squares change by 1.3 to 1.6 of 255 on the mean from one picture to the next.
+- **Cost.** A board you play takes 1.6 to 2.5 ms a picture at 448 px and 6 to 8.5 at 1024. A drawing is painted once (45 to 78 ms), and its ring once for every number of panes: 5 to 16 ms for the small ones, and 40 to 60 for the largest, which is therefore made 7 ms at a time while the next
+  smaller one is worn. To make a ring takes 2, 9 and 40 ms at levels 3 to 5 in the middle, 0.4 s at the most of 300.
+- **Checked** (part 7, "panes"): what the check's own comment lists, with a real mouse at the end. With panes that keep their side when turned, a par one too many, rings kept that the hand makes, a pane that shows the
+  wrong side in the ring or in the window, a run turned about a line beside its middle, the planets' sky dark again, a finger that goes round one way only or takes the whole ring, a run that jumps when it is let go, every ring going round when whole, the window going the long way, a large
+  ring left blurred, a look round that turns, the middle of the ring taken for glass, or ↶ that swings the wrong run, it fails (three of these by coming to a stop). The par it did not see at first: too few of the boards it tried were of level 2 with four pieces, where alone it can be wrong
+  with no hand to tell. By probes: whole rounds with a mouse at level 2 and with touches at a phone's size at level 3, three stars both. Not
+  played on a phone; its sounds (glass swung round and laid down, a bell for every seam that meets) not listened to.
