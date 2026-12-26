@@ -70907,6 +70907,7 @@ const BAND_APP = (() => {
    - `ground(ctx, n)`, `paint(ctx, n, few, w, now)`: the empty board, and the board as it is over that; `few` where little can be seen
    - if the game has them: `stills`, how many still pictures it has for boards far off, `still(ctx, n, k)`, the `k`th of them, and `stillOf(idx)`, which a board wears (without them, a dozen of its own boards, finished); `blank(idx)`: a board as it is before there is a puzzle on it,
      by its number alone, worn by the one you play while it is being made (without it, the empty board); `ended(X)`: a board under way with its answer played, for a game that need not play it to know
+   - `atFirst`: far off, and before it first plays itself, a board lies as it is at first and not as its answer leaves it (Dec 26, Plait: "the board are not being tied into knots at the horizon": done, its ropes hang straight, and so they did on every board far off)
    - `specks(X, w, small)`: what lies on it, as the field's pieces; `geos`; `say(X)`, `tell(w)`, `spoilt`: its title's words; `icon(ctx, size)`; `debug`
    THE FAR FIELD HOLDS STILL (Dec 26, Marbling: "you can keep it much simpler in the far horizon", then "the far field in marbling is flashing.  turnoff motion in the far field"; and to whether Suds, Crackle and Crease should too, "yes, hold still in those three too"). By how
    wide a board truly is on the screen (`FIELD_WORLD.itemWide`): under FAR_PX one no one plays is neither made nor asked for, and wears one of the still pictures all of them share; under REST_PX it is its own board as its answer leaves it, and holds still; from there up it plays
@@ -70945,19 +70946,19 @@ const PEEK_KIT = G => {
   const IDLE = new Map(), START = BOARD_KIT.budget(4, 60), idle = X => { const T = 1 + X.way.length * MOVE_T + 3.5; return { X, w: G.worldOf(X), T, t: -T * BOARD_KIT.phase(X.idx), lies: false }; };
   // all its moves made and everything on it come to rest, a move at a time, in the boards' share of time; false till that is done
   function lying(o, now){
-    if (o.lies) return true; const W = o.X.way; if (G.ended && !o.w.made) o.w = G.ended(o.X); while (o.w.made < W.length) if (!START.take(() => { G.rest(o.w); return G.make(o.w, W[o.w.made], now - 9); })) return false;
+    if (o.lies || G.atFirst) return true; const W = o.X.way; if (G.ended && !o.w.made) o.w = G.ended(o.X); while (o.w.made < W.length) if (!START.take(() => { G.rest(o.w); return G.make(o.w, W[o.w.made], now - 9); })) return false;
     return !!START.take(() => { G.rest(o.w); for (let t = now - 8; t < now; t += 0.1){ G.run(o.w, t, false); if (!G.chase(o.w, t)) break; } return o.lies = true; });
   }
   function idleOf(X, k, now = clock()){
     let o = IDLE.get(k); if (o && o.X === X){ IDLE.delete(k); IDLE.set(k, o); } else { IDLE.set(k, o = idle(X)); if (IDLE.size > 400) IDLE.delete(IDLE.keys().next().value); } return lying(o, now) ? o : null;
   }
   function stepIdle(o, now, small){
-    o.t += clamp(now - (o.on || now), 0, 0.25); o.on = now; const t = o.t < 0 ? o.T : o.t % o.T - 1, W = o.X.way, k = t < 0 ? -1 : Math.min(W.length, Math.floor(t / MOVE_T)), f = t - k * MOVE_T, n = k < 0 ? 0 : k + (k < W.length && f >= LOOK_T ? 1 : 0); let w = o.w;
+    o.t += clamp(now - (o.on || now), 0, 0.25); o.on = now; const t = o.t < 0 ? G.atFirst ? -1 : o.T : o.t % o.T - 1, W = o.X.way, k = t < 0 ? -1 : Math.min(W.length, Math.floor(t / MOVE_T)), f = t - k * MOVE_T, n = k < 0 ? 0 : k + (k < W.length && f >= LOOK_T ? 1 : 0); let w = o.w;
     if (n < w.made) w = o.w = G.worldOf(o.X, w); if (w.made < n){ G.rest(w); G.make(w, W[w.made], now - Math.max(0, f - LOOK_T)); }
     G.run(w, now, false); if (k >= 0 && k < W.length && f < LOOK_T){ G.rest(w); onto(w, W[k], false, small); } else if (w.held != null) onto(w, null);   // (on a small board only the move is shown: what would come of it could not be made out)
   }
-  // far off: what is under way comes to its end, and nothing more is begun
-  function stopIdle(o, now){ o.on = 0; G.run(o.w, now, false); if (o.w.held != null) onto(o.w, null); }
+  // far off: what is under way comes to its end, and nothing more is begun. (`atFirst`: one with moves made is as at first again, in one change, and its round is yet to begin)
+  function stopIdle(o, now){ o.on = 0; if (G.atFirst && o.w.made){ const n = idle(o.X); o.w = n.w; o.t = n.t; } G.run(o.w, now, false); if (o.w.held != null) onto(o.w, null); }
 
   /* ─── A PICTURE A BOARD ─── a board on the screen holds one of the `SLOTS`, a flat square wearing its painted picture. The one being played is painted as fine as the screen shows it. A board far off, or one more than there are slots, wears
      a still picture, painted once. A change of a picture is no change the field can see, so the piece's colour goes between two whites a shade apart (`flip`, Bell pond's). */
@@ -70979,7 +70980,7 @@ const PEEK_KIT = G => {
   const white = S => ({ kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe });
   // THE BOARD YOU PLAY WITH NOTHING ON IT YET: what it wears while it is being made. (Any other waits in a still picture, and changes once: for a day Marbling's near by wore this too, and went from the one to the other to the board)
   function blankOn(key, idx, px, bp, now){ const S = slotFor(key, px, true); if (!S.w || !S.w.blank){ const w = G.blank ? G.worldOf(G.blank(idx)) : {}; w.blank = true; render(S, w, now, bp); } return white(S); }
-  /* THE STILL PICTURES that boards far off, and those waiting to be made, share: the game's own (`still`), or its boards 0, 1, 2 … at level STILL_LV, finished: made by the workers as any other is, and empty till they come. (There was one, made on the page, and with the view
+  /* THE STILL PICTURES that boards far off, and those waiting to be made, share: the game's own (`still`), or its boards 0, 1, 2 … at level STILL_LV, finished (`atFirst`: as they are at first): made by the workers as any other is, and empty till they come. (There was one, made on the page, and with the view
      drawn right back 110 to 137 of 323 boards wore it) */
   const stillKind = k => pre + 'S' + (k || ''), STILLS = Array.from({ length: G.stills || 12 }, () => ({ S: null, o: null, done: !!G.still })), stillSlot = k => STILLS[k].S || (STILLS[k].S = Object.assign(slotNew(stillKind(k), 'c'), { still: k }));   // (no canvas till it is seen)
   function stillOf(idx, px, now){
@@ -71045,7 +71046,7 @@ const PEEK_KIT = G => {
     toolTiles(c, r){ const g = GAMES.get(gkey(c, r)); if (!g || !g.W || !LIVE || LIVE.c !== c || LIVE.r !== r) return null; return [{ glyph: '↶', title: `Undo the last ${ONE} (Z)`, dim: !g.hist.length }, { glyph: '↻', title: 'Start this board again', dim: !g.hist.length }]; },
     onToolTap(c, r, i){ const g = liveGame(); if (!g) return false; if (i === 0) undo(g); else if (g.hist.length){ app.onReset(g.c, g.r); touched(); } return true; },
     drawIcon: G.icon,
-    _debug: { C, CORE: G.CORE, STILLS, chase: G.chase, slotFor, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, boardOf, play, undo, onto, piecesOf, render, paint, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey, fromScreen, consts: { LOOK_T, MOVE_T, GRACE },
+    _debug: { C, CORE: G.CORE, atFirst: !!G.atFirst, STILLS, chase: G.chase, slotFor, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, boardOf, play, undo, onto, piecesOf, render, paint, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey, fromScreen, consts: { LOOK_T, MOVE_T, GRACE },
               worldOf: G.worldOf, run: G.run, rest: G.rest, make: G.make, find: G.find, over: G.over, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get HOLD(){ return HOLD; }, fly: (c, r) => gotoCell(c, r), ...G.debug },
   };
   addEventListener('keydown', e => {
@@ -72284,7 +72285,7 @@ const PLAIT_APP = (() => {
   }
 
   const K = PEEK_KIT({
-    id: 'plait', name: 'Plait', pre: 'pl', CORE, C, MOVE_T: 2.4, count: ['move', 'moves'], far: { light: 0xf4ecdc, dark: 0xdfd1b7 },
+    id: 'plait', name: 'Plait', pre: 'pl', CORE, C, MOVE_T: 2.4, atFirst: true, count: ['move', 'moves'], far: { light: 0xf4ecdc, dark: 0xdfd1b7 },
     levels: 'Every board is its own plait, harder the farther it is from the corner: more ropes, more moves, and ropes that must be crossed once more before they come free. Easy, Normal and Hard move every board a level up.', sounds: 'Rope drawn over rope, a string plucked for every crossing that comes free.',
     worldOf, rest, run, chase, find, begun, hold, make, keep, back, heard, over: w => straight(w) ? 'done' : '', ground, paint, specks: () => [], geos: {},
     ask: 'drag a bead past its neighbours: along the beads or below them it goes in front, above them behind; see the ropes pull tight, and let go to leave it so', spoilt: '', say: X => X.n + ' ropes, ' + X.W.length + ' crossings', tell: w => w.W.length + (w.W.length === 1 ? ' crossing' : ' crossings') + ' left',
