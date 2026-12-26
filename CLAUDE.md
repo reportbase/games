@@ -19,7 +19,7 @@ part you are about to change**, and add to it when you change it:
 | mini golf: the course, the generator, difficulty, the ground's shapes, the movers, the hole editor | `docs/minigolf.md` |
 | Board War | `docs/boardwar.md` |
 | pinball, Pong, air hockey, squash, bowling, bumper pool, crowd pool, stack pool, weak spot, burst pool, flock pool, Opposites, dark table, Encore, Twang, pool golf, domino chains, the tilt table, gravity wells, the slingshot, avalanche, demolition, zero-g pool, Gas lab, Gravity lab, Charge lab, marble run, Bell pond, Rill, Burning glass, Shepherd (the swarm), the tanks, trick shots, 9-ball, 8-ball, straight pool, one-pocket, bank pool, three-cushion billiards, pool hockey | `docs/tables.md` |
-| the tilt maze, Bejeweled, Simon, Lights Out, the block builder, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab, Rubber band, Suds, Crackle, Crease | `docs/puzzles.md` |
+| the tilt maze, Bejeweled, Simon, Lights Out, the block builder, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab, Rubber band, Suds, Crackle, Crease, Marbling | `docs/puzzles.md` |
 | Invaders, Missile Command, Asteroids, the crossing, tower defense | `docs/arcade.md` |
 | chess, the board games' position editor, share links, Levels | `docs/boards.md` |
 | the photo gallery, the EPUB, JSON and Markdown readers, loading files and buckets | `docs/gallery.md` |
@@ -80,7 +80,7 @@ a new game or a change keeps to them.
   `painted`, `say`, `stars`, `yawOf`, `flat`, `type`; boards slow to make, `maker`, on workers (a pool game's, `aheadOf`); the pictures boards wear, `slots`); a match game `MATCH_KIT` (recordings,
   hands, best); a game that makes its own boards in the row `EDIT_KIT`; sounds
   `ARCADE.sounds`; a game of a few moves each looked at before it is made
-  `PEEK_KIT` (Suds, Crackle, Crease); dot lettering `DOT_FONT`; words on a board `BOARD_KIT.type`; any text
+  `PEEK_KIT` (Suds, Crackle, Crease, Marbling); dot lettering `DOT_FONT`; words on a board `BOARD_KIT.type`; any text
   `UI_SANS` (monospace `UI_MONO`), sized in rem.
 - **Every board its own game, harder farther out.** A board's game is made from its number
   (`boardIdx`, seeded, so always the same) at a level 1–5: the ring level plus the Difficulty

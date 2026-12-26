@@ -1,6 +1,6 @@
 # Puzzles and makers
 
-The tilt maze, Bejeweled, Simon, Lights Out, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab, Rubber band, Suds, Crackle, Crease.
+The tilt maze, Bejeweled, Simon, Lights Out, Whack-a-mole, Nonograms, Sudoku, Hashi, Sokoban, the puzzle makers, 3D Tetris, Soma, the flash cards, the game lab, Rubber band, Suds, Crackle, Crease, Marbling.
 
 Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood there: the dated notes of what was built, with the owner's words, the names to search for in `games.html` and the numbers measured. `CLAUDE.md` keeps the rules; read this before working on this part, and add to it when you change it. A later note overrides an earlier one where they differ (several say so).
 
@@ -870,3 +870,28 @@ over too. `CREASE_APP`, id `crease`, after Crackle and on the same `PEEK_KIT`. T
   too many, no drawing back, or not about the finger, a spot taken from anywhere on the board or reached from anywhere, a fold that is not the one shown, ↶ that leaves the sheet folded, a hold or Z given to the field, or a board that never begins its round
   again, it fails (or, for two of them, never comes to an end). By probes: whole rounds with a mouse at levels 3 and 5 and with touches at a phone's size in full page at level 5, three stars each; two folds with no pause; a second finger. Not played on a phone;
   its sounds (paper going over and pressed flat, a bell for every two stacks that meet, the pin) not listened to.
+
+### Marbling: drops of ink on water float every gold fleck into its ring, in as few drops as you can (Dec 26)
+
+"suggest another new game we could create", and to the one put forward, "Build Marbling": a tray of water with a few flecks on it and a ring for each. A drop of ink spreads and all about it makes way, what is near a good deal and what is far a little, the
+ink that was there too, so a board played out is a marbled paper. `MARBLING_APP`, id `marbling`, after Crease and on the same `PEEK_KIT`. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+- **The water is exact.** What was at a distance d from a drop is after it at sqrt(d² + R²), on the same line out: a drop takes up its own area and nothing is squeezed or torn. Every outline drawn is a circle taken through all the moves after it, so no
+  picture of the water is kept, only the moves, and ↶ is to leave the last one out. The comb is as exact: what lies on its line is pulled along it, what lies beside less, and only slid past itself.
+- **The difficulty was the part to get right**: any place at all may be pressed, so a board must want a plan and not the one right pixel. A fleck is in when it lies wholly in its ring (`ROOM`). The last drop can be let fall 0.024 to 0.078 of a board's
+  width from the best place and still end the board, some 12 to 27 px on a phone; and no board is kept on which any one move of its answer, 0.012 off to any side, no longer does it (`fair`).
+- **Is it a puzzle?** A hand that always takes the drop that is best at once makes par on nearly every board at level 1 and three in four at level 2; from level 3 only boards it misses are kept (`hand`), and in up to four drops more it ends about half of
+  them. Of all first drops, one in a hundred keeps par in reach at level 1, one in fourteen at 2, one in ten at 3, one in fifty at 4 and 5. How a person does has not been measured.
+- **The par is found, not proved** (`way`): a board is made from its answer, and none is kept if thousands of tries, each brought nearer step by step, find one a move shorter. A search several times longer found none shorter on any board looked at at levels 1,
+  3 and 4 (100, 21 and 35 of them), and one on 2 of 19 at level 5. Three stars are for the par or better, so such a board is only a little kind.
+- **A fleck is not pushed off the water**: a drop that would is shown in red with a cross on the fleck, and letting go does nothing.
+- **The comb** (levels 4 and 5, once a board) lies on the rim. A press on the rim takes it, it goes in where the finger leaves the rim and lies along the way to the finger, and letting go on the rim lays it down. The rim is a handle only while there is a
+  comb; else a drag from it is the field's. It is drawn from the press's own place (`rim`), told from the place of a drop held on the water, or a held drop would put the comb in the tray's corner, as at first it did.
+- **A drop goes on from where it had spread.** It grows under the finger; let go, it does not begin again.
+- **The colours are told by shape too**: round, diamond, triangle, on the flecks and in their rings.
+- **Cost.** 196 boards no one plays at 60 px, asked for 60 times a second: 128 ms a second (Crease's: 78 to 94). The board you play takes 5 to 8 ms a picture under a held finger, at 720 and 1024 px. To make a board takes 17 ms at level 1 and 0.3 to 0.7 s from
+  level 3 (the slowest seen 1.4), nearly all of it spent looking for a shorter answer: far out, 196 new boards take some 30 s to come, on three workers, where Crease's take 3 to 4. Close up, on Easy, the 33 about you were all there within 4 s; on Normal and Hard that was not timed.
+- **Checked** (part 7, "marbling"): what the check's own comment lists, with a real mouse at the end. With water squeezed a little, or slanted under the comb, ink that does not make way for the next move, a ring that takes any colour, answers that must be exact, no
+  look for a shorter answer, boards kept that the hand makes, or with no ring of another colour nearer, a fleck let over the edge, the comb used twice, a drop that begins again when let go, ↶ that keeps the comb, the comb in the corner, a tick at every pixel, a
+  press off the water that holds, a comb taken where there is none, or a preview that is not what comes, it fails. (The hand's filter it did not see at first: the check's own hand is too coarse for a board with a comb, so it now tries it at level 3, and
+  the game's own hand at all.) By probes: whole rounds with a mouse at level 3 and with touches at a phone's size at levels 1, 4 and 5, three stars each; a second finger, which lets go of the drop and pinches; a tap on a finished board, which begins it
+  again. Not played on a phone; its sounds not listened to.
