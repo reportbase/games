@@ -70900,18 +70900,19 @@ const BAND_APP = (() => {
    - `worldOf(X, was)`; `rest(w)`: what is still under way, finished; `run(w, now, live)`: gone on with, by the clock; `chase(w, now)`: what is drawn, brought after what is, true while any of it moves
    - `find(w, [u, v], first)`: the move a finger there means, or null; `hold(w, m, blind)`: a hand on it, and what would come of it unless `blind`; true if that is another than before, and is to be heard; `begun(m)` (if the game has it): a move only begun, which letting go does not make; `make(w, m, now)`: made; false if it cannot be
    - `keep(w)`, `back(w, was)`: the board as it is, and that put back; `over(w)`: '', 'done' or 'spoilt'; `heard(w, was, m)`: the sound of the move `m`
-   - if the game has them (Dec 26: "speed up the boards if you can, but you can keep it much simpler in the far horizon"): `blankPx`: a board less than so many px across is neither made nor played, and wears a still picture; `stills`, how many of those there are, and
-     `stillOf(idx)`, which of them a board wears, so that a far field is not one board over and over; `blank(idx)`: a board as it is before there is a puzzle on it, by its number alone, worn by the one you play while it is being made
-   - if the game has it (Dec 26: "the far field in marbling is flashing.  turnoff motion in the far field"): `restPx`: a board less than so many px across that no one plays holds still, as its answer leaves it; nearer than that it goes on from there,
-     and one that goes off stops where it is. Such a game's boards are measured as they are on the screen (`FIELD_WORLD.itemWide`), and its small pictures are painted finer, with smaller copies for far off, so that they do not shimmer as the view goes over them
-   - `ground(ctx, n)`, `paint(ctx, n, few, w, now)`, `still(ctx, n, k)`: the empty board, the board as it is over that, and one for all the boards too small to be made out (the `k`th, if there are more); `few` where little can be seen
+   - `ground(ctx, n)`, `paint(ctx, n, few, w, now)`: the empty board, and the board as it is over that; `few` where little can be seen
+   - if the game has them: `stills`, how many still pictures it has for boards far off, `still(ctx, n, k)`, the `k`th of them, and `stillOf(idx)`, which a board wears (without them, a dozen of its own boards, finished); `blank(idx)`: a board as it is before there is a puzzle on it,
+     by its number alone, worn by the one you play while it is being made (without it, the empty board); `ended(X)`: a board under way with its answer played, for a game that need not play it to know
    - `specks(X, w, small)`: what lies on it, as the field's pieces; `geos`; `say(X)`, `tell(w)`, `spoilt`: its title's words; `icon(ctx, size)`; `debug`
+   THE FAR FIELD HOLDS STILL (Dec 26, Marbling: "you can keep it much simpler in the far horizon", then "the far field in marbling is flashing.  turnoff motion in the far field"; and to whether Suds, Crackle and Crease should too, "yes, hold still in those three too"). By how
+   wide a board truly is on the screen (`FIELD_WORLD.itemWide`): under FAR_PX one no one plays is neither made nor asked for, and wears one of the still pictures all of them share; under REST_PX it is its own board as its answer leaves it, and holds still; from there up it plays
+   itself, going on from there, and one that goes off ends what it is about and stops. A board waiting to be made wears a still picture. The small pictures have smaller copies for far off, so that they do not shimmer as the view goes over them.
    It gives back `app`, and `tone`, `puff`, `onto` for the game's own use. */
 const PEEK_KIT = G => {
-  const { id, pre, C } = G, FINE_PX = G.restPx || 200, STILL_PX = 56, ASK_PX = 40, GRACE = 0.8, LOOK_T = 0.55, { MOVE_T } = G;
+  const { id, pre, C } = G, FAR_PX = 75, REST_PX = 140, STILL_PX = 56, STILL_LV = 3, GRACE = 0.8, LOOK_T = 0.55, { MOVE_T } = G;
   const DL = ARCADE.difficulty(id + '.level', G.levels, true), SND = ARCADE.sounds(id + '.sound', G.sounds);
   const { gkey, boardIdx, clamp } = BOARD_KIT, begun = m => !!(G.begun && G.begun(m)), levelAt = idx => BOARD_KIT.levelAt(idx, DL), clock = () => performance.now() / 1000;
-  const { BOARDS, JOBS, WK, pkey, boardOf } = BOARD_KIT.maker(G.CORE, C, { still: STILL_PX, ask: ASK_PX });   // (a board waiting to be made, or too small for one to be made out, wears the still picture)
+  const { BOARDS, JOBS, WK, pkey, boardOf } = BOARD_KIT.maker(G.CORE, C);
 
   /* ─── PLAYING ─── g.state 'play', 'done' or 'spoilt'. `hist` holds what each move changed, for ↶. */
   const GAMES = new Map(); let LIVE = null, HOLD = null, LAST = null, PRESS = 0;
@@ -70935,34 +70936,35 @@ const PEEK_KIT = G => {
   function follow(){ const q = HOLD && fromScreen(turn.currentX, turn.currentY); if (q) onto(HOLD.g.W, G.find(HOLD.g.W, q, false), true); }
   function letGo(){ const H = HOLD; HOLD = null; if (H && H.g.W) onto(H.g.W, null); }
 
-  /* ─── A BOARD NO ONE PLAYS ─── the way that was found, over and over: a hand on each move for a moment, with what will come of it, then the move; a rest with the board as it should be; the board whole again. */
-  const IDLE = new Map(), START = BOARD_KIT.budget(4, 60);
-  function idleOf(X, k){
-    let o = IDLE.get(k); if (o && o.X === X){ IDLE.delete(k); IDLE.set(k, o); return o; }
-    START.take(() => { o = { X, w: G.worldOf(X), T: 1 + X.way.length * MOVE_T + 3.5 }; if (G.restPx){ for (const m of X.way){ G.rest(o.w); G.make(o.w, m, -9); } G.rest(o.w); o.t = -o.T * BOARD_KIT.phase(X.idx); } IDLE.set(k, o); if (IDLE.size > 400) IDLE.delete(IDLE.keys().next().value); }); return o && o.X === X ? o : null;
+  /* ─── A BOARD NO ONE PLAYS ─── as its answer leaves it; and near by, the way that was found, over and over: the board whole again; a hand on each move for a moment, with what will come of it, then the move; a rest with the board as it should be. Its round is by a clock of
+     its own, `o.t`, that goes only while the board is near, so that what a board shows as it comes near is what it showed far off; below nothing the round has yet to begin, each board's at a time of its own. */
+  const IDLE = new Map(), START = BOARD_KIT.budget(4, 60), idle = X => { const T = 1 + X.way.length * MOVE_T + 3.5; return { X, w: G.worldOf(X), T, t: -T * BOARD_KIT.phase(X.idx), lies: false }; };
+  // all its moves made and everything on it come to rest, a move at a time, in the boards' share of time; false till that is done
+  function lying(o, now){
+    if (o.lies) return true; const W = o.X.way; if (G.ended && !o.w.made) o.w = G.ended(o.X); while (o.w.made < W.length) if (!START.take(() => { G.rest(o.w); return G.make(o.w, W[o.w.made], now - 9); })) return false;
+    return !!START.take(() => { G.rest(o.w); for (let t = now - 8; t < now; t += 0.1){ G.run(o.w, t, false); if (!G.chase(o.w, t)) break; } return o.lies = true; });
   }
-  // (with `restPx` its round is by a clock of its own, `o.t`, that goes only while the board is near: what a board shows as it comes near is what it showed far off. Below nothing it has yet to begin, and lies as the answer leaves it)
+  function idleOf(X, k, now = clock()){
+    let o = IDLE.get(k); if (o && o.X === X){ IDLE.delete(k); IDLE.set(k, o); } else { IDLE.set(k, o = idle(X)); if (IDLE.size > 400) IDLE.delete(IDLE.keys().next().value); } return lying(o, now) ? o : null;
+  }
   function stepIdle(o, now, small){
-    if (o.t != null){ o.t += clamp(now - (o.on || now), 0, 0.25); o.on = now; } const t = o.t == null ? BOARD_KIT.loopT(BOARD_KIT.phase(o.X.idx), o.T, now) - 1 : o.t < 0 ? o.T : o.t % o.T - 1, W = o.X.way, k = t < 0 ? -1 : Math.min(W.length, Math.floor(t / MOVE_T)), f = t - k * MOVE_T, n = k < 0 ? 0 : k + (k < W.length && f >= LOOK_T ? 1 : 0); let w = o.w;
-    if (n < w.made) w = o.w = G.worldOf(o.X, w);
-    // (a board that comes in the middle of its round is brought up to it in the boards' share of time)
-    while (w.made + 1 < n) if (!START.take(() => { G.rest(w); return G.make(w, W[w.made], now - 9); })) return; if (w.made < n){ G.rest(w); G.make(w, W[w.made], now - Math.max(0, f - LOOK_T)); }
+    o.t += clamp(now - (o.on || now), 0, 0.25); o.on = now; const t = o.t < 0 ? o.T : o.t % o.T - 1, W = o.X.way, k = t < 0 ? -1 : Math.min(W.length, Math.floor(t / MOVE_T)), f = t - k * MOVE_T, n = k < 0 ? 0 : k + (k < W.length && f >= LOOK_T ? 1 : 0); let w = o.w;
+    if (n < w.made) w = o.w = G.worldOf(o.X, w); if (w.made < n){ G.rest(w); G.make(w, W[w.made], now - Math.max(0, f - LOOK_T)); }
     G.run(w, now, false); if (k >= 0 && k < W.length && f < LOOK_T){ G.rest(w); onto(w, W[k], false, small); } else if (w.held != null) onto(w, null);   // (on a small board only the move is shown: what would come of it could not be made out)
   }
-
   // far off: what is under way comes to its end, and nothing more is begun
   function stopIdle(o, now){ o.on = 0; G.run(o.w, now, false); if (o.w.held != null) onto(o.w, null); }
 
-  /* ─── A PICTURE A BOARD ─── a board on the screen holds one of the `SLOTS`, a flat square wearing its painted picture. The one being played is painted as fine as the screen shows it. A board under STILL_PX, or one more than there are slots, wears
-     the still picture, painted once. A change of a picture is no change the field can see, so the piece's colour goes between two whites a shade apart (`flip`, Bell pond's). */
-  const PX = { f: 448, c: G.restPx ? 192 : 96 }, sheet = n => { const cv = document.createElement('canvas'); cv.width = cv.height = n; return cv; }, GROUND = new Map();
+  /* ─── A PICTURE A BOARD ─── a board on the screen holds one of the `SLOTS`, a flat square wearing its painted picture. The one being played is painted as fine as the screen shows it. A board far off, or one more than there are slots, wears
+     a still picture, painted once. A change of a picture is no change the field can see, so the piece's colour goes between two whites a shade apart (`flip`, Bell pond's). */
+  const PX = { f: 448, c: 192 }, sheet = n => { const cv = document.createElement('canvas'); cv.width = cv.height = n; return cv; }, GROUND = new Map();
   function groundOf(n){ let cv = GROUND.get(n); if (!cv){ cv = sheet(n); G.ground(cv.getContext('2d'), n); GROUND.set(n, cv); } return cv; }
-  const paint = (S, w, now) => { S.ctx.drawImage(groundOf(S.n), 0, 0); if (w) G.paint(S.ctx, S.n, S.t === 'c', w, now); };
+  const paint = (S, w, now) => { S.ctx.drawImage(groundOf(S.n), 0, 0); if (w && w.X) G.paint(S.ctx, S.n, S.t === 'c', w, now); };
   function slotNew(kind, t){ const cv = sheet(PX[t]); return { kind, t, n: PX[t], cv, ctx: cv.getContext('2d'), tex: null, key: null, at: -1e9, w: null, flip: false, last: 0 }; }
-  const { SLOTS, slotFor, kinds } = BOARD_KIT.slots({ f: pre + 'F', c: pre + 'C' }, { f: 28, c: 220 }, slotNew, { fine: FINE_PX, still: STILL_PX });
+  const { SLOTS, slotFor, kinds } = BOARD_KIT.slots({ f: pre + 'F', c: pre + 'C' }, { f: 28, c: 220 }, slotNew, { fine: REST_PX, still: STILL_PX });
   function squareGeo(T, S){
-    if (S.still != null){ paint(S, null, 0); G.still(S.ctx, S.n, S.still); } else if (!S.w) paint(S, null, 0);
-    S.tex = new T.CanvasTexture(S.cv); S.tex.flipY = false; S.tex.magFilter = T.LinearFilter; S.tex.generateMipmaps = !!G.restPx && S.t === 'c'; S.tex.minFilter = S.tex.generateMipmaps ? T.LinearMipmapLinearFilter : T.LinearFilter; if (S.tex.generateMipmaps) S.tex.anisotropy = 4;   // (smaller copies for far off: without them a field that holds still shimmers as the view goes over it)
+    if (!S.w) paint(S, null, 0); if (S.still != null && G.still) G.still(S.ctx, S.n, S.still);
+    S.tex = new T.CanvasTexture(S.cv); S.tex.flipY = false; S.tex.magFilter = T.LinearFilter; S.tex.generateMipmaps = S.t === 'c'; S.tex.minFilter = S.tex.generateMipmaps ? T.LinearMipmapLinearFilter : T.LinearFilter; if (S.tex.generateMipmaps) S.tex.anisotropy = 4;   // (smaller copies for far off: without them a field that holds still shimmers as the view goes over it)
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0.5, 0.001, 0.5, -0.5, 0.001, 0.5, 0.5, 0.001, -0.5, -0.5, 0.001, -0.5], 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 2, 1, 1, 2, 3]); g.userData.unlit = true; g.userData.map = S.tex; return g;
   }
   function render(S, w, now, bp){
@@ -70970,8 +70972,16 @@ const PEEK_KIT = G => {
     paint(S, w, now); if (S.tex) S.tex.needsUpdate = true; S.w = w; S.last = now; S.flip = !S.flip; w.moved = false;
   }
 
-  // THE BOARD YOU PLAY WITH NOTHING ON IT YET: what it wears while it is being made, for a game that has a `blank`. (Any other waits in its still picture, and changes once: for a day those near by wore this too, and went from the one to the other to the board)
-  function blankOn(key, idx, bp, now){ const S = slotFor(key, bp, true); if (!S.w || !S.w.blank){ const w = G.worldOf(G.blank(idx)); w.blank = true; render(S, w, now, bp); } return { kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe }; }
+  const white = S => ({ kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe });
+  // THE BOARD YOU PLAY WITH NOTHING ON IT YET: what it wears while it is being made. (Any other waits in a still picture, and changes once: for a day Marbling's near by wore this too, and went from the one to the other to the board)
+  function blankOn(key, idx, px, bp, now){ const S = slotFor(key, px, true); if (!S.w || !S.w.blank){ const w = G.blank ? G.worldOf(G.blank(idx)) : {}; w.blank = true; render(S, w, now, bp); } return white(S); }
+  /* THE STILL PICTURES that boards far off, and those waiting to be made, share: the game's own (`still`), or its boards 0, 1, 2 … at level STILL_LV, finished: made by the workers as any other is, and empty till they come. (There was one, made on the page, and with the view
+     drawn right back 110 to 137 of 323 boards wore it) */
+  const stillKind = k => pre + 'S' + (k || ''), STILLS = Array.from({ length: G.stills || 12 }, () => ({ S: null, o: null, done: !!G.still })), stillSlot = k => STILLS[k].S || (STILLS[k].S = Object.assign(slotNew(stillKind(k), 'c'), { still: k }));   // (no canvas till it is seen)
+  function stillOf(idx, px, now){
+    const k = G.stillOf ? G.stillOf(idx) : (Math.imul(idx + 1, 40503) >>> 5) % STILLS.length, P = STILLS[k], S = stillSlot(k);
+    if (!P.done){ const X = P.o ? P.o.X : boardOf(k, STILL_LV, px, false), o = P.o = P.o || X && idle(X); if (o && lying(o, now)){ render(S, o.w, now, 0); P.done = true; P.o = null; } } return white(S);
+  }
 
   /* ─── THE PIECES ─── */
   function piecesOf(X, w, g, now, square, small){
@@ -70981,8 +70991,7 @@ const PEEK_KIT = G => {
     if (g && g.state !== 'play' && now > g.doneAt + 0.7) BOARD_KIT.type.put(out, BOARD_KIT.stars(g.state === 'done' ? starsOf(w.made, X.par) : 0), { u: 0.5, v: 0.979, h: 0.05, color: g.state === 'done' ? 0xd07a00 : 0x6b5a5a, lift: 0.02 });
     return out;
   }
-  const stillKind = k => pre + 'S' + (k || ''), stillOf = idx => stillKind(G.stillOf ? G.stillOf(idx) : 0);
-  const GEOS = { ...Object.fromEntries(Array.from({ length: G.stills || 1 }, (_, k) => [stillKind(k), T => squareGeo(T, Object.assign(slotNew(stillKind(k), 'c'), { still: k }))])), [pre + 'Bead']: T => PEEK_KIT.at(new T.SphereGeometry(0.5, 14, 8), 0, 0.4, 0), ...G.geos, ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')) }; Object.assign(GEOS, kinds(squareGeo));
+  const GEOS = { ...Object.fromEntries(STILLS.map((_, k) => [stillKind(k), T => squareGeo(T, stillSlot(k))])), [pre + 'Bead']: T => PEEK_KIT.at(new T.SphereGeometry(0.5, 14, 8), 0, 0.4, 0), ...G.geos, ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')) }; Object.assign(GEOS, kinds(squareGeo));
 
   const PAINT = BOARD_KIT.budget(4, 40), [ONE, MANY] = G.count, many = n => n + ' ' + (n === 1 ? ONE : MANY), PIC = new RegExp('^' + pre + '[FC]\\d'), colors = [G.far.light];
   const app = {
@@ -70999,14 +71008,14 @@ const PEEK_KIT = G => {
     itemGeometries: GEOS,
     cellGrid(){ return { n: 1, colors }; },
     cellItems(c, r, bp){
-      const px = G.restPx ? window.FIELD_WORLD.itemWide() : bp, key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), mine = g && (live || g.hist.length > 0), X = mine || !(px < G.blankPx) ? boardOf(idx, lv, px, live) : null, now = clock(), rests = !mine && px < G.restPx;
-      const still = { kind: stillOf(idx), scale: 1, color: 0xffffff }; if (!X) return piecesOf(null, null, null, now, live && G.blank && !(px < STILL_PX) ? blankOn(key, idx, px, now) : still); const S = slotFor(key, px, live), small = !S || S.t === 'c'; let w = null, o = null;
+      const px = window.FIELD_WORLD.itemWide(), key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), mine = g && (live || g.hist.length > 0), X = mine || px >= FAR_PX ? boardOf(idx, lv, px, live) : null, now = clock(), rests = !mine && px < REST_PX;
+      if (!X) return piecesOf(null, null, null, now, live && px >= STILL_PX ? blankOn(key, idx, px, bp, now) : stillOf(idx, px, now)); const S = slotFor(key, px, live), small = !S || S.t === 'c'; let w = null, o = null;
       if (mine){ if (!g.W) g.W = G.worldOf(X); w = g.W; if (live && HOLD){ if (turn.active && !turn.multi) follow(); else letGo(); }   // (a press the system took away, or a second finger down, makes no move)
-        G.run(w, now, live); } else if (S && (o = idleOf(X, pkey(idx, lv)))){ if (o.out && o.S === S && S.w === o.w && (rests ? o.calm : small && now - o.at < 0.066)) return o.out; o.at = now; o.S = S; if (rests) stopIdle(o, now); else stepIdle(o, now, small); w = o.w; }   // (a small one is worked out as often as it is painted)
-      if (!S || !w) return piecesOf(X, w, mine ? g : null, now, still, small);
+        G.run(w, now, live); } else if (S && (o = idleOf(X, pkey(idx, lv), now))){ if (o.out && o.S === S && S.w === o.w && (rests ? o.calm : small && now - o.at < 0.066)) return o.out; o.at = now; o.S = S; if (rests) stopIdle(o, now); else stepIdle(o, now, small); w = o.w; }   // (a small one is worked out as often as it is painted)
+      if (!S || !w) return piecesOf(w && X, w, mine ? g : null, now, stillOf(idx, px, now), small);
       // drawn again only when it has changed: the one you play at once, another as often as the boards' share of time allows, fifteen times a second at most
       const going = G.chase(w, now), due = S.w !== w || w.moved || going; if (S.w !== w || live && due) render(S, w, now, live ? bp : 0); else if (due && now - S.last > 0.066) PAINT.take(() => render(S, w, now, 0)); if (due) w.moved = w.moved || going; if (o) o.calm = rests && !due;
-      const out = piecesOf(X, w, mine ? g : null, now, { kind: S.kind, scale: 1, color: S.flip ? 0xffffff : 0xfffffe }, small); if (o) o.out = out; return out;
+      const out = piecesOf(X, w, mine ? g : null, now, white(S), small); if (o) o.out = out; return out;
     },
     cellTitle(c, r){
       const idx = boardIdx(c, r), lv = levelAt(idx), X = BOARDS.get(pkey(idx, lv)), g = GAMES.get(gkey(c, r)), best = BEST.get(idx + '@' + lv), head = G.name + ' — level ' + lv; if (!X) return head;
@@ -71032,7 +71041,7 @@ const PEEK_KIT = G => {
     toolTiles(c, r){ const g = GAMES.get(gkey(c, r)); if (!g || !g.W || !LIVE || LIVE.c !== c || LIVE.r !== r) return null; return [{ glyph: '↶', title: `Undo the last ${ONE} (Z)`, dim: !g.hist.length }, { glyph: '↻', title: 'Start this board again', dim: !g.hist.length }]; },
     onToolTap(c, r, i){ const g = liveGame(); if (!g) return false; if (i === 0) undo(g); else if (g.hist.length){ app.onReset(g.c, g.r); touched(); } return true; },
     drawIcon: G.icon,
-    _debug: { C, CORE: G.CORE, slotFor, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, boardOf, play, undo, onto, piecesOf, render, paint, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey, fromScreen, consts: { LOOK_T, MOVE_T, GRACE },
+    _debug: { C, CORE: G.CORE, STILLS, chase: G.chase, slotFor, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, boardOf, play, undo, onto, piecesOf, render, paint, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey, fromScreen, consts: { LOOK_T, MOVE_T, GRACE },
               worldOf: G.worldOf, run: G.run, rest: G.rest, make: G.make, find: G.find, over: G.over, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get HOLD(){ return HOLD; }, fly: (c, r) => gotoCell(c, r), ...G.debug },
   };
   addEventListener('keydown', e => {
@@ -71158,13 +71167,13 @@ const SUDS_APP = (() => {
     function hand(S, G, most = 14){
       for (let k = 0; k <= most; k++){ if (joined(S)) return k; const A = touching(S), T = golds(S), c = cost(S, A, T); if (c > 90) return 99; const L = walls(S).filter(h => seen(S, A, T, h) === c - 1); S = L.length && popped(S, L[Math.floor(G() * L.length)]); if (!S) return 99; } return 99;
     }
-    /* A BOARD: a foam grown from the board's number (one in some hundreds is still on the move when its growing is done, and is not used), gold and soot strewn in it (no two gold bubbles touching), kept if the fewest pops found are right for its level and fewer than every one of `hands` trial hands takes; failing that in
+    /* A BOARD (`last` is the foam as its answer leaves it, settled, which the search for that answer ends on): a foam grown from the board's number (one in some hundreds is still on the move when its growing is done, and is not used), gold and soot strewn in it (no two gold bubbles touching), kept if the fewest pops found are right for its level and fewer than every one of `hands` trial hands takes; failing that in
        `SALTS` tries, one that was only too easy. */
     const LV = [{ n: 15, gold: 2, soot: 2, lo: 3, hi: 4, hands: 0 }, { n: 18, gold: 3, soot: 3, lo: 3, hi: 5, hands: 1 }, { n: 21, gold: 3, soot: 5, lo: 4, hi: 6, hands: 2 }, { n: 25, gold: 4, soot: 6, lo: 5, hi: 7, hands: 3 }, { n: 28, gold: 4, soot: 8, lo: 5, hi: 8, hands: 4 }], WIDE = 10, SALTS = 400;
     function board(idx, lv){
       const L = LV[lv - 1]; let S = null, spare = null, tried = 0; for (let salt = 0; salt < SALTS; salt++){ const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ (salt * 7919) ^ 0x50d5); if (salt % 4 === 0) S = grow(G, L.n, 0.35); if (S.still > 1e-3) continue; const q = copy(S), id = S.area.map((_, i) => i).slice(1), any = () => id.splice(Math.floor(G() * id.length), 1)[0], A = touching(S), T = [];
         for (let t = 0; t < 60 && T.length < L.gold; t++){ const c = any(); if (T.some(g => A[g].includes(c))){ id.push(c); continue; } T.push(c); q.gold[c] = 1; } for (let i = 0; i < L.soot; i++) q.soot[any()] = 1; q.still = 0; const c = look(q); if (T.length < L.gold || c < L.lo || c > L.hi) continue; tried++;
-        let m = 99; for (let i = 0; i < L.hands && m > L.lo; i++) m = Math.min(m, hand(q, G)); const easy = !!L.hands && m <= L.lo, o = easy && spare ? null : best(q, WIDE, Math.min(L.hi, easy || !L.hands ? L.hi : m - 1)); if (!o || o.way.length < L.lo) continue; const X = { idx, lv, S: q, par: o.way.length, way: o.way, easy, salt, tried }; if (!easy) return X; spare = spare || X; }
+        let m = 99; for (let i = 0; i < L.hands && m > L.lo; i++) m = Math.min(m, hand(q, G)); const easy = !!L.hands && m <= L.lo, o = easy && spare ? null : best(q, WIDE, Math.min(L.hi, easy || !L.hands ? L.hi : m - 1)); if (!o || o.way.length < L.lo) continue; const X = { idx, lv, S: q, par: o.way.length, way: o.way, last: o.S, easy, salt, tried }; if (!easy) return X; spare = spare || X; }
       return spare;
     }
     return { HALF, ROUND, RIM, DISH, LV, ITS, rimAt, rimArea, rimNear, copy, step, settled, settle, canPop, pop, popped, round, grow, golds, joined, touching, look, walls, best, hand, board };
@@ -71175,6 +71184,8 @@ const SUDS_APP = (() => {
   /* ─── A FOAM UNDER WAY ─── the same for the one you play and the ones that play themselves: `S` the foam; `specks` the gold and the soot, each in a bubble; `t0` when the last wall went, while the foam still settles (else null); `held` the
      wall a hand is on, or null, and `next` the foam as it would settle if that went. `X`, `Y` are where the corners are drawn: they run after the foam's own, so that a wall that turns about is seen to turn. */
   const worldOf = (X, was) => { const w = { X, S: X.S, specks: [], made: 0, t0: null, held: null, next: null, DX: null, DY: null, at: 0, burst: null, slips: 0, moved: true }; for (const k of ['gold', 'soot']) X.S[k].forEach((n, c) => { if (n) w.specks.push({ gold: k === 'gold', c, x: null, y: 0 }); }); if (was) w.specks.forEach((s, i) => { s.x = was.specks[i].x; s.y = was.specks[i].y; }); return w; };   // (`was`, the round before on a board no one plays: its specks go home from where they lie)
+  // as its answer leaves it: no soot is let in on the way, so every speck of soot is where it was, and all the gold in the one bubble. (Played through instead, the foam takes 4 to 8 ms a board to settle, and a far field stood empty for seconds)
+  const ended = X => { const w = worldOf(X), g = C.golds(X.last)[0]; w.S = X.last; w.made = X.way.length; for (const s of w.specks) if (s.gold) s.c = g; return w; };
   const slipsOf = S => S.rest.reduce((a, r) => a + Math.floor(r / 100), 0), rest = w => { if (w.t0 != null){ C.settle(w.S); w.t0 = null; w.moved = true; } };
   // the settling by the clock: slowly at first, for most of the way is gone in the first steps
   function run(w, now, live){ if (w.t0 == null) return; const t = Math.max(0, now - w.t0), n = 4 + 90 * t + 300 * t * t; while (w.S.it < n && !C.settled(w.S)) C.step(w.S); if (C.settled(w.S)) w.t0 = null; w.moved = true; if (live){ const n = slipsOf(w.S); if (n > w.slips) K.tone(1900, 2300, 0.03, 'sine', 0.018); w.slips = n; } }
@@ -71257,7 +71268,6 @@ const SUDS_APP = (() => {
     const b = w.burst, t = b ? (now - b.t0) / BURST : 9; if (t < 1 && !few){ ctx.fillStyle = `rgba(255,255,255,${(0.95 * (1 - t)).toFixed(3)})`; for (let i = 0; i + 1 < b.L.length; i += 2) for (const s of [-1, 1]){ const a = i * 2.1 + s * 1.3, d = 0.012 + 0.055 * (1 - (1 - t) * (1 - t)) * (0.6 + 0.4 * Math.sin(i * 5 + s)), x = (b.L[i] + 0.5 + Math.cos(a) * d) * n, y = (b.L[i + 1] + 0.5 + Math.sin(a) * d) * n; ctx.beginPath(); ctx.arc(x, y, n * 0.0062 * (1.2 - t), 0, 6.2832); ctx.fill(); } }
   }
 
-  const still = (ctx, n) => { const F = C.grow(BOARD_KIT.rng(5), 24, 0.35); paintFoam(ctx, F, F.x, F.y, n, true); };   // (a dish of suds like any other)
 
   /* ─── THE PIECES ─── */
   // (a board with no foam under way: its specks where they lie to begin with, kept beside the board, never on it, for a board is just what the workers make)
@@ -71270,14 +71280,14 @@ const SUDS_APP = (() => {
   const sum = L => L.reduce((a, b) => a + b, 0), K = PEEK_KIT({
     id: 'suds', name: 'Suds', pre: 'sd', CORE, C, MOVE_T: 2.1, count: ['pop', 'pops'], far: { light: 0xd3dde6, dark: 0xbccad6 },
     levels: 'Every board is its own dish, harder the farther it is from the corner: more bubbles, more gold to bring together and more soot in the way. Easy, Normal and Hard move every board a level up.', sounds: 'A wall popping, the gold meeting, the soot getting in.',
-    worldOf, rest, run, chase, find, hold, make: burstWall, keep, back, heard, over: w => spoiltIn(w) ? 'spoilt' : wonBy(w) ? 'done' : '', ground, paint, still, specks, geos: GEOS,
+    worldOf, ended, rest, run, chase, find, hold, make: burstWall, keep, back, heard, over: w => spoiltIn(w) ? 'spoilt' : wonBy(w) ? 'done' : '', ground, paint, specks, geos: GEOS,
     ask: 'press a wall to see how the foam would settle, let go to pop it', spoilt: 'soot got in with the gold: undo, or tap to begin again', say: X => sum(X.S.gold) + ' specks of gold to bring into one bubble, ' + sum(X.S.soot) + ' of soot to keep out', tell: w => 'the gold in ' + C.golds(w.S).length + ' bubbles',
     icon(ctx, sz){
       ctx.fillStyle = '#1c5a72'; ctx.fillRect(0, 0, sz, sz); const B = [[0.5, 0.46, 0.25, '#f7c64e'], [0.15, 0.2, 0.22, '#a5d8e6'], [0.84, 0.2, 0.2, '#a5d8e6'], [0.12, 0.74, 0.22, '#4a4148'], [0.52, 0.93, 0.2, '#a5d8e6'], [0.9, 0.72, 0.22, '#a5d8e6']];
       for (const [x, y, r, c] of B){ ctx.beginPath(); ctx.arc(x * sz, y * sz, r * sz, 0, 6.2832); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = '#f2fbff'; ctx.lineWidth = sz * 0.035; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse((x - r * 0.4) * sz, (y - r * 0.5) * sz, r * 0.22 * sz, r * 0.1 * sz, -0.7, 0, 6.2832); ctx.fill(); }
       ctx.fillStyle = '#c98508'; ctx.beginPath(); ctx.arc(sz * 0.5, sz * 0.49, sz * 0.085, 0, 6.2832); ctx.fill(); ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.arc(sz * 0.475, sz * 0.46, sz * 0.03, 0, 6.2832); ctx.fill();
     },
-    debug: { LV, burstWall, wallAt, wonBy, spoiltIn, arcOf, midOf, GRAB, HANG },
+    debug: { LV, ended, burstWall, wallAt, wonBy, spoiltIn, arcOf, midOf, GRAB, HANG },
   });
   return K.app;
 })();
@@ -71423,15 +71433,13 @@ const CRACKLE_APP = (() => {
     if (N.L) for (const q of [N.L[w.held.k], N.L[N.L.length - 1]]){ const k = kindOf(q.B, X.spots); shape(ctx, q.P, n, 0, 0); ctx.fillStyle = k === 'gold' ? 'rgba(240,190,70,.68)' : k === 'blue' ? 'rgba(96,150,222,.56)' : 'rgba(255,255,255,.22)'; ctx.fill(); }
     const L = N.line; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = few ? 3 : n * 0.016; on(L); ctx.strokeStyle = '#c2310f'; ctx.lineWidth = few ? 1.6 : n * 0.0072; if (!few) ctx.setLineDash([n * 0.017, n * 0.014]); on(L); ctx.setLineDash([]); ctx.fillStyle = '#c2310f'; ctx.beginPath(); ctx.arc((L[0] + 0.5) * n, (L[1] + 0.5) * n, few ? 2.4 : n * 0.0125, 0, 6.2832); ctx.fill();
   }
-  // (a plate like any other, its cracks made, for the boards too small to be made out)
-  let ANY = null; const still = (ctx, n) => { if (!ANY){ const X = C.board(3, 2); let L = C.start(X); for (const m of X.way) L = C.crack(L, X.spots, m).L; ANY = { X, L }; } pieces(ctx, ANY.X, ANY.L, n, true, 0); };
 
   /* ─── THE PIECES ─── the spots stand up out of the glaze: a gold one round, a blue one cut to a point, so the two differ by more than their colour. */
   const specks = (X, w, small) => { const out = []; if (small) return out; const put = (b, dx, dy) => { const s = X.spots[b]; out.push({ kind: s.k ? 'ckGold' : 'ckBlue', u: s.x + dx + 0.5, v: s.y + dy + 0.5, scale: 0.056, yaw: 0.4 + b, color: 0xffffff }); }; if (!w) X.spots.forEach((s, b) => put(b, 0, 0)); else for (const q of w.was || w.L){ const m = mid(q.P); for (const b of q.B) put(b, m[0] * OPEN * w.open, m[1] * OPEN * w.open); } return out; };
   const { at, joined } = PEEK_KIT, K = PEEK_KIT({
     id: 'crackle', name: 'Crackle', pre: 'ck', CORE, C, MOVE_T: 1.9, count: ['crack', 'cracks'], far: { light: 0xdfd1bb, dark: 0xcbb999 },
     levels: 'Every board is its own plate, harder the farther it is from the corner: more spots to part, closer together. Easy, Normal and Hard move every board a level up.', sounds: 'The glaze cracking, a piece all of one colour, the plate done.',
-    worldOf, rest, run, chase, find, hold, make: crackAt, keep, back, heard, over, ground, paint, still, specks,
+    worldOf, rest, run, chase, find, hold, make: crackAt, keep, back, heard, over, ground, paint, specks,
     geos: {
       ckGold: T => joined(T, [[at(new T.SphereGeometry(0.48, 18, 10, 0, 6.2832, 0, 1.5708), 0, 0, 0), 0xf3b01c], [at(new T.SphereGeometry(0.1, 8, 6), 0.15, 0.4, 0.17), 0xfff4c8]]),
       ckBlue: T => joined(T, [[at(new T.ConeGeometry(0.52, 0.5, 4, 1), 0, 0.25, 0), 0x2f6fd0]]),
@@ -71575,15 +71583,13 @@ const CREASE_APP = (() => {
     } else for (const o of S) put(o, f);
     const a = f(w.S.at[h.a]); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = n * 0.006; ctx.beginPath(); ctx.arc(a[0] * n, a[1] * n, n * 0.036 * s, 0, 6.2832); ctx.stroke();
   }
-  // (a sheet like any other, folded once, for the boards too small to be made out)
-  let ANY = null; const still = (ctx, n) => { if (!ANY){ const X = C.board(5, 2), S = C.crease(C.start(X), X.way[0]); ANY = { X, S, view: viewOf(S), held: null, next: null, turn: null, met: null, pin: 0 }; } paint(ctx, n, true, ANY, 0); };
 
   /* ─── THE PIECES ─── the pin, once every spot is in one stack; all else is in the picture. */
   const specks = (X, w, small) => { if (small || !w || !w.pin) return []; const p = seen(w, w.S.at[0]); return [{ kind: 'crPin', u: p[0], v: p[1], scale: 0.085, yaw: 0.5, color: 0xffffff, lift: 0.3 * (1 - w.pin) * (1 - w.pin) }]; };
   const { at, joined } = PEEK_KIT, K = PEEK_KIT({
     id: 'crease', name: 'Crease', pre: 'cr', CORE, C, MOVE_T: 2.1, count: ['fold', 'folds'], far: { light: 0x2b6358, dark: 0x1f4e45 },
     levels: 'Every board is its own sheet, harder the farther it is from the corner: more spots to bring together, and fewer that lie alike. Easy, Normal and Hard move every board a level up.', sounds: 'Paper going over, spots meeting, the pin.',
-    worldOf, rest, run, chase, find, begun, hold, make: foldIt, keep, back, heard, over: w => C.done(w.S) ? 'done' : '', ground, paint, still, specks,
+    worldOf, rest, run, chase, find, begun, hold, make: foldIt, keep, back, heard, over: w => C.done(w.S) ? 'done' : '', ground, paint, specks,
     geos: { crPin: T => joined(T, [[at(new T.CylinderGeometry(0.035, 0.02, 0.5, 8), 0, 0.25, 0), 0xc9d2da], [at(new T.CylinderGeometry(0.2, 0.26, 0.1, 18), 0, 0.42, 0), 0xb3271d], [at(new T.CylinderGeometry(0.15, 0.13, 0.26, 18), 0, 0.6, 0), 0xd8352a], [at(new T.CylinderGeometry(0.24, 0.2, 0.09, 18), 0, 0.76, 0), 0xe8483b]]) },
     ask: 'drag one gold spot onto another to see how the sheet would fold, let go to fold it', spoilt: '', say: X => X.spots.length + ' gold spots to bring together in one stack', tell: w => { const n = left(w); return n + (n === 1 ? ' stack' : ' stacks left'); },
     icon(ctx, sz){
@@ -71793,7 +71799,7 @@ const MARBLING_APP = (() => {
   const NAMES = ['gold', 'blue', 'red'], K = PEEK_KIT({
     id: 'marbling', name: 'Marbling', pre: 'mb', CORE, C, MOVE_T: 2.2, count: ['move', 'moves'], far: { light: 0xd9cfb8, dark: 0xb9ab92 },
     levels: 'Every board is its own water, harder the farther it is from the corner: more flecks and more drops, flecks of two and three colours, and a comb to draw through the ink. Easy, Normal and Hard move every board a level up.', sounds: 'Ink falling, the comb, a bell for every ring filled.',
-    worldOf, blank, blankPx: 75, restPx: 140, stills: PAPERS, stillOf, rest, run, chase, find, hold, begun, make, keep, back, over: w => C.done(w.X, w.S) ? 'done' : '', heard, ground, paint, still, specks: () => [], geos: {},
+    worldOf, blank, stills: PAPERS, stillOf, rest, run, chase, find, hold, begun, make, keep, back, over: w => C.done(w.X, w.S) ? 'done' : '', heard, ground, paint, still, specks: () => [], geos: {},
     ask: 'hold a finger on the water to see where a drop would push the flecks, let go to drop it', spoilt: '',
     say: X => { const n = [0, 1, 2].map(k => X.kind.filter(q => q === k).length); return (n[1] ? n.flatMap((v, k) => v ? [v + ' ' + NAMES[k]] : []).join(', ') + ' flecks, each to a ring of its colour' : n[0] + ' gold flecks, each to a ring') + (X.comb ? ', and a comb to draw in from the rim once' : ''); },
     tell: w => C.lit(w.X, w.S) + ' of ' + w.X.rings.length + ' rings filled',
