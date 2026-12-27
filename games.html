@@ -19166,6 +19166,10 @@ const BOARD_KIT = (() => {
   const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const nextBoard = (c, r) => { const GS = gs(); return [((c - 1) % GS + GS) % GS, r]; };   // (mini golf's next board)
+  /* A TURN WITHOUT TRIGONOMETRY, as the pool and the swarm engines have it, for the games on boards (Dec 27: "are you using the trig free math of the pool engine other non pool games"; Nov 29: "People lean on trig to much, let's keep pushing non-trig."): held as the pair (c, s) a cosine and
+     a sine would give, and made from a fraction with neither called. `half(t)`: by the slope `t` of half of it, from -1 a quarter round one way to 1 a quarter round the other. `over(p)`: the part `p` of half a round, nought to one, going evenly enough (twice as fast at the ends as in the middle) and past a quarter round, where a
+     half-slope runs out: a quarter is reached at a half, and what is left is the same way back with the cosine turned about. `by(p, q)`: the pair or the point `p` turned by `q`. */
+  const turn = { half: t => [(1 - t * t) / (1 + t * t), 2 * t / (1 + t * t)], over: p => { const [c, s] = turn.half(2 * Math.min(p, 1 - p)); return [p > 0.5 ? -c : c, s]; }, by: (p, q) => [p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0]] };
   function best(key){
     const BEST = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem(key) || '{}'))); } catch { return new Map(); } })();
     const saveBest = () => { try { localStorage.setItem(key, JSON.stringify(Object.fromEntries([...BEST].slice(-500)))); } catch {} };
@@ -19381,7 +19385,7 @@ const BOARD_KIT = (() => {
     const kinds = geo => { const G = {}; for (const t of ['f', 'c']) for (let i = 0; i < many[t]; i++) G[names[t] + i] = T => geo(T, SLOTS[t][i]); return G; };
     return { SLOTS, slotFor, kinds };
   }
-  return { SHIFT, gs, boardIdx, cellOfIdx, ringOf, ringLevel, levelAt, rng, nextBoard, best, budget, say,
+  return { SHIFT, gs, boardIdx, cellOfIdx, ringOf, ringLevel, levelAt, rng, turn, nextBoard, best, budget, say,
            gkey, gameAt, liveGame, clamp, now, yawOf, hash, LV_COL, stars, phase, loopT, frameAt, painted, flat, type, maker, slots };
 })();
 /* ═══ DOT_FONT — the page's two dot fonts, once (Oct 27: "do the dot font next", after the board kit). A 5 × 7 (each glyph seven
@@ -73876,6 +73880,119 @@ const NORTH_APP = (() => {
   return K.app;
 })();
 
+/* ═══ PANCAKES (Dec 27: "suggest another new game we could create", and to the one put forward, "yes, build Pancakes") ═════════════════════════════════════════
+   A pile of pancakes on a plate, each golden on one side and burnt on the other, all in a muddle. Slide the spatula in under one and it and all that lie on it go over together, what was on top beneath and every side the other way up. The pile is done when the biggest is on the plate, the smallest on top, and every golden side up.
+   Played as Suds and the rest are (PEEK_KIT, above).
+   - THE PANCAKE UNDER THE FINGER IS THE LOWEST THAT GOES OVER. While the finger is down the spatula is under it and those are tipped up; slide up or down to another; let go and they go over. Slide off the pile, and nothing is done.
+   - NOBODY CAN GET STUCK: the biggest to the top, over, and down to its place, then the next, always comes to an end. The par is the fewest flips there are (`least`), and from level 3 on that plain way takes more.
+   - NO ANGLE ANYWHERE ("are you using the trig free math of the pool engine other non pool games"; and Nov 29: "let's keep pushing non-trig"): a turn is a pair (BOARD_KIT.turn), and the one half round a flip is comes from a fraction.
+   - THERE IS NOTHING TO READ: the pile shows how it stands, and one that is done gets its butter and syrup. */
+const CAKES_APP = (() => {
+  /* ─── THE PILES ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    /* A PILE is a list, the one on the plate first: each a size, 1 to n, and less than nought with its burnt side up. `flip(S, j)`: the one at `j` and all that lie on it, over as one. It is neat when the biggest is on the plate, the next on that, and all golden side up. */
+    const flip = (S, j) => S.slice(0, j).concat(S.slice(j).reverse().map(v => -v)), neat = S => S.every((v, i) => v === S.length - i), placed = S => { let n = 0; while (n < S.length && S[n] === S.length - n) n++; return n; };
+    // where two that touch do not belong so, the plate being as one bigger than any: a flip mends one of these at the most, so there are never fewer flips to go than that
+    const gaps = S => { let g = S[0] === S.length ? 0 : 1; for (let i = 1; i < S.length; i++) if (S[i - 1] - S[i] !== 1) g++; return g; };
+    // THE FEWEST FLIPS, and which: one flip deeper at a time, and nothing gone into that has more gaps than flips left
+    function least(S){
+      const n = S.length, way = [], go = (S, left) => { const g = gaps(S); if (!g) return true; if (g > left) return false; for (let j = 0; j < n; j++) if (j !== way[way.length - 1]){ way.push(j); if (go(flip(S, j), left - 1)) return true; way.pop(); } return false; };
+      for (let d = gaps(S); ; d++) if (go(S, d)) return way;
+    }
+    // THE PLAIN WAY, which anyone finds and which always comes to an end: the biggest that is not in its place to the top, over if its golden side is up, and down to its place
+    function plain(S){ let c = 0; const n = S.length, f = j => { S = flip(S, j); c++; }; for (let m = n; m > 0; m--){ const at = n - m; if (S[at] === m) continue; const i = S.findIndex(v => Math.abs(v) === m); if (i < n - 1) f(i); if (S[n - 1] > 0) f(n - 1); f(at); } return c; }
+    /* THE LEVELS, `n`: how many pancakes; `par`: from how many flips to how many; `more`: how many more than that the plain way must take, at the least. */
+    const LV = [{ n: 3, par: [3, 4], more: 0 }, { n: 4, par: [4, 5], more: 0 }, { n: 5, par: [5, 6], more: 1 }, { n: 5, par: [7, 8], more: 1 }, { n: 6, par: [7, 9], more: 2 }];
+    /* A BOARD: `S`, the pile as it comes; `par`, the fewest flips; `way`, an answer with as many; and for the eye alone `W`, how wide each size is, the smallest first, and `dish`, which plate it is on. */
+    function board(idx, lv){
+      const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x7a3d), any = n => Math.floor(G() * n), { n, par: [lo, hi], more } = LV[lv - 1]; let S, way, tried = 0;
+      do { tried++; S = Array.from({ length: n }, (_, i) => i + 1); for (let i = n - 1; i > 0; i--){ const j = any(i + 1); [S[i], S[j]] = [S[j], S[i]]; } S = S.map(v => G() < 0.5 ? -v : v); way = least(S); } while (way.length < lo || way.length > hi || plain(S) < way.length + more);
+      const small = 0.2 + 0.05 * G(), step = (0.5 + 0.02 * G() - small) / (n - 1); return { idx, lv, par: way.length, way, S, W: S.map((_, i) => Math.round(1e3 * (small + step * (i + 0.24 * (G() - 0.5)))) / 1e3), dish: any(5), tried };
+    }
+    return { LV, flip, neat, placed, gaps, least, plain, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { flip, neat } = C, { clamp } = BOARD_KIT, { half, over, by } = BOARD_KIT.turn, ROUND = 2 * Math.PI, clock = () => performance.now() / 1000, ease = t => t * t * (3 - 2 * t), sum = (a, b) => [a[0] + b[0], a[1] + b[1]];
+
+  /* ─── A PILE UNDER WAY ─── `S`, as it is by the moves; `shown`, as it lies, which comes after: `todo`, the flips it has yet to do, the first of them under way, `t` of it done, nought to one. `tip`: how far each is lifted with what lies on it, as a half-slope, by the spatula, which is at `at` (between two as it goes from one to the other) and in by `inn`.
+     `jig`: how much the pile gives, as one that comes down makes it, and how fast that goes, a damped spring; `sweet`, how much of the butter and syrup is on; `was`, where each lay before the board began again, with `back`, how far they have come from there. */
+  const BASE = 0.885, DEEP = 0.5, TIP = 0.136, FLIP_T = 0.55, JIG = 1.8, STIFF = 640, DRAG = 16, SWEET_T = 1.1, BACK_T = 0.7, thick = X => Math.min(0.1, DEEP / X.S.length), wide = (X, v) => X.W[Math.abs(v) - 1];
+  const worldOf = (X, u) => ({ X, S: X.S, shown: X.S, todo: [], t: 0, tip: X.S.map(() => 0), at: 0, inn: 0, jig: [0, 0], sweet: 0, was: u ? u.shown : null, back: u ? 0 : 1, made: 0, held: null, on: !!u, when: null, moved: true });
+  function settle(w){ w.shown = w.S; w.todo = []; w.t = 0; w.tip = w.tip.map(() => 0); w.inn = 0; w.jig = [0, 0]; w.sweet = neat(w.S) ? 1 : 0; w.was = null; w.back = 1; w.on = false; w.moved = true; }
+  const wake = (w, now) => { if (!w.on) w.when = now; w.on = w.moved = true; };
+  function make(w, j, now){ if (!(j >= 0 && j < w.S.length)) return false; w.S = flip(w.S, j); w.todo.push({ j, a: w.todo.length ? 0 : w.tip[j] }); if (w.todo.length === 1) w.tip = w.tip.map((a, i) => i < j ? a : 0); w.made++; w.held = null; wake(w, now); return true; }
+  const keep = w => ({ S: w.S }), back = (w, was) => { const j = [...w.S.keys()].find(j => String(flip(w.S, j)) === String(was.S)); w.S = was.S; w.held = null; w.todo.push({ j, a: 0, under: true }); wake(w, clock()); };
+  function run(w, now){
+    if (w.still && w.on) settle(w); if (!w.on) return; const dt = clamp(now - (w.when == null ? now : w.when), 0, 0.25), near = (v, to, T) => v < to ? Math.min(to, v + dt / T) : Math.max(to, v - dt / T); w.when = now; w.moved = true; let busy = false;
+    if (w.back < 1){ w.back = near(w.back, 1, BACK_T); busy = true; if (w.back === 1) w.was = null; }
+    else if (w.todo.length){ busy = true; w.t += dt / FLIP_T * w.todo.length; if (w.t >= 1){ w.shown = flip(w.shown, w.todo.shift().j); w.t = 0; w.jig[1] = JIG; } }
+    { const g = w.jig, n = Math.ceil(dt * 240); for (let k = 0; k < n; k++){ g[1] -= (STIFF * g[0] + DRAG * g[1]) * dt / n; g[0] += g[1] * dt / n; } if (Math.abs(g[0]) > 0.0008 || Math.abs(g[1]) > 0.02) busy = true; else g[0] = g[1] = 0; }
+    // the spatula: in and tipped where the hand is; and out again
+    const free = !w.todo.length && w.back === 1, h = free ? w.held : null; if (h != null){ if (!w.inn) w.at = h; w.at = near(w.at, h, 0.05); } w.inn = near(w.inn, h != null ? 1 : 0, 0.13); if (h != null ? w.at !== h || w.inn < 1 : w.inn > 0) busy = true;
+    w.tip = w.tip.map((a, i) => free ? TIP * ease(w.inn) * clamp(1 - 1.4 * Math.abs(i - w.at), 0, 1) : near(a, 0, 0.8));
+    const to = free && neat(w.S) ? 1 : 0; w.sweet = near(w.sweet, to, to ? SWEET_T : 0.12); if (w.sweet !== to) busy = true; w.on = busy;
+  }
+  const chase = w => w.on;
+
+  /* WHERE EACH PANCAKE IS, the one on the plate first: { v, x, y its middle, q its turn }. What is lifted at a joint takes all above it along: so each joint adds its own turn, about a point, to those below it, `A` and `T` the turn and the way they come to.
+     One with its burnt side up is half a round over. Those that go over turn about their middle, that goes up as high as they need to clear what is beneath, whatever way they are turned; but not off the board, so the broadest from the top of a tall pile goes over a little before it. */
+  function poses(w){
+    const { X } = w, H = thick(X), n = X.S.length, S = w.shown, F = w.todo[0], y = i => BASE - i * H, out = [], way = v => v < 0 ? [-1, 0] : [1, 0]; let A = [1, 0], T = [0, 0]; const about = (p, q, to = p) => { const m = by(p, q); T = sum(T, by([to[0] - m[0], to[1] - m[1]], A)); A = by(A, q); };
+    if (w.was && w.back < 1){ const e = ease(w.back); return S.map((v, i) => { const k = w.was.findIndex(u => Math.abs(u) === Math.abs(v)); return { v, x: 0.5 + (k === i && w.was[k] === v ? 0 : (i % 2 ? 0.68 : -0.68) * e * (1 - e)), y: y(k + (i - k) * e) - H / 2, q: w.was[k] === v ? way(v) : by(way(v), over(1 - e)) }; }); }
+    for (let i = 0; i < n; i++){
+      if (F && F.j === i){ const L = S.slice(i), k = L.length, mid = [0.5, y(i) - k * H / 2], from = F.a / 2, e = ease(w.t), side = ([c, s]) => [c, F.under ? s : -s], q = side(over(from + (1 - from) * e)), low = ([c, s]) => Math.max(...L.map((v, z) => { const o = (k / 2 - z - 0.5) * H; return Math.abs(s) * wide(X, v) / 2 + Math.max((o + H / 2) * c, (o - H / 2) * c); }));
+        const at = q => [0.5, Math.max(y(i) - low(q), 0.03 + low([-q[0], -q[1]]))], q0 = side(half(F.a)), p0 = [0.5 - wide(X, L[0]) / 2, y(i)], m0 = sum(p0, by([mid[0] - p0[0], mid[1] - p0[1]], q0)), o0 = at(q0), f = (1 - e) ** 2, to = at(q); about(mid, q, [to[0] + f * (m0[0] - o0[0]), to[1] + f * (m0[1] - o0[1]) - 0.06 * e * (1 - e)]); }
+      if (w.tip[i]) about([0.5 - wide(X, S[i]) / 2, y(i)], half(-w.tip[i]));
+      const [x, u] = sum(T, by([0.5, y(i) - H / 2], A)); out.push({ v: S[i], x, y: u, q: by(A, way(S[i])) });
+    }
+    return out;
+  }
+
+  /* ─── A FINGER ─── which pancake is under it, by where they lie and not by how they are tipped; it stays with one till another is plainly nearer. */
+  function find(w, [u, v], first){
+    const n = w.S.length, H = thick(w.X), k = (BASE - v) / H, d = Math.abs(u - 0.5); if (first ? d > 0.33 || k < -0.6 || k > n + 0.7 : d > 0.45 || k < -1.4 || k > n + 1.6) return null; const j = clamp(Math.floor(k), 0, n - 1), h = w.held; return h != null && Math.abs(k - h - 0.5) < 0.72 ? h : j;
+  }
+  function hold(w, m){ if (m === w.held) return false; w.held = m; wake(w, clock()); return true; }
+  function heard(w, was, j){ const k = w.S.length - j; K.puff(0.16, 0.035, 900 + 200 * j); K.tone(150 - 9 * k, 60, 0.1, 'sine', 0.1 + 0.012 * k, FLIP_T); K.tone(420 - 30 * k, 120, 0.04, 'triangle', 0.05, FLIP_T); }
+
+  /* ─── THE PILE AS A PICTURE ─── from the side */
+  const GOLD = ['#dd8427', '#eba94a'], BURNT = ['#2b1811', '#4b2b1b'], CRUMB = '#f4dba4', DISH = ['#4f86b8', '#c65b4e', '#5d9a68', '#c99a2c', '#8a6bb0'], lay = (c, x, y, [p, q]) => c.transform(p, q, -q, p, x, y), line = (c, P, w, col) => { c.beginPath(); P.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
+  function ground(ctx, n){ ctx.save(); ctx.scale(n, n); const g = ctx.createLinearGradient(0, 0, 0, 1); g.addColorStop(0, '#c3e2e0'); g.addColorStop(1, '#9ecac8'); ctx.fillStyle = g; ctx.fillRect(0, 0, 1, 1); ctx.fillStyle = 'rgba(255,255,255,.13)'; for (let i = 0; i < 32; i++) ctx.fillRect((2 * (i % 4) + (i >> 2) % 2) / 8, (i >> 2) / 8, 1 / 8, 1 / 8); ctx.restore(); }
+  // (golden side up: one that is not is turned round by whoever lays it)
+  function cake(c, W, H, few){
+    const R = H * 0.46, x = -W / 2, y = -H / 2; c.beginPath(); c.roundRect(x, y, W, H, R); c.fillStyle = CRUMB; c.fill(); const g = c.createLinearGradient(0, y, 0, -y); g.addColorStop(0, GOLD[0]); g.addColorStop(0.3, GOLD[1]); g.addColorStop(0.44, CRUMB); g.addColorStop(0.56, CRUMB); g.addColorStop(0.7, BURNT[1]); g.addColorStop(1, BURNT[0]); c.fillStyle = g; c.fill();
+    c.lineWidth = few ? 0.006 : 0.004; c.strokeStyle = 'rgba(64,32,14,.8)'; c.stroke(); if (few) return;
+    for (let i = 0; i < 9; i++){ const u = x + R + (W - 2 * R) * ((i * 0.618 + 0.2) % 1); c.beginPath(); c.arc(u, H * (0.02 + 0.017 * (i * 7 % 5 - 2)), H * (0.022 + 0.012 * (i % 3)), 0, ROUND); c.fillStyle = 'rgba(196,140,66,.5)'; c.fill(); }
+    line(c, [[x + R, y + H * 0.15], [-x - R, y + H * 0.15]], H * 0.07, 'rgba(255,228,160,.7)');
+  }
+  function plate(c, col, few){
+    if (!few){ c.beginPath(); c.ellipse(0.5, 0.946, 0.4, 0.024, 0, 0, ROUND); c.fillStyle = 'rgba(20,50,60,.25)'; c.fill(); } const y = BASE; c.beginPath(); c.moveTo(0.13, y - 0.012); c.quadraticCurveTo(0.22, y + 0.055, 0.34, y + 0.058); c.lineTo(0.66, y + 0.058); c.quadraticCurveTo(0.78, y + 0.055, 0.87, y - 0.012); c.lineTo(0.8, y + 0.001); c.lineTo(0.2, y + 0.001); c.closePath(); c.fillStyle = '#f2f6f9'; c.fill(); c.lineWidth = 0.004; c.strokeStyle = '#8ea3b5'; c.stroke(); line(c, [[0.215, y + 0.02], [0.785, y + 0.02]], 0.011, col);
+  }
+  // the spatula: its blade from `p` on to the right for `L`, turned by `q`, and its handle
+  function spatula(c, p, L, q, k){ c.save(); lay(c, ...p, q); c.globalAlpha = Math.min(1, 2.5 * k); c.lineCap = 'round'; const o = (1 - k) * 0.3; line(c, [[o + 0.01, 0.004], [o + L, 0.004]], 0.012, '#57616c'); line(c, [[o + 0.01, 0.0015], [o + L, 0.0015]], 0.004, '#dbe3ea'); line(c, [[o + L, 0.004], [o + L + 0.05, -0.012]], 0.014, '#57616c'); line(c, [[o + L + 0.055, -0.013], [o + L + 0.2, -0.045]], 0.03, '#8b2f2a'); line(c, [[o + L + 0.06, -0.018], [o + L + 0.19, -0.047]], 0.007, '#c4655c'); c.restore(); }
+  // butter and syrup on the uppermost, `W` wide with its top at `y`: `k` of it
+  function sweets(c, X, W, y, k, few){
+    const s = ease(clamp((k - 0.25) / 0.6, 0, 1)), H = thick(X), G = BOARD_KIT.rng(X.idx + 5), r = 0.37 * W * Math.min(1, 2 * s); if (s > 0){ const step = 2 * r / 5, L = Array.from({ length: 5 }, (_, i) => (0.2 + (i % 2 ? 0.25 : 1.35) * (0.35 + 0.65 * G())) * H * s); let x = 0.5 + r; c.beginPath(); c.moveTo(0.5 - r, y + 0.012); c.quadraticCurveTo(0.5 - r, y - 0.009, 0.5 - 0.6 * r, y - 0.009); c.lineTo(0.5 + 0.6 * r, y - 0.009); c.quadraticCurveTo(0.5 + r, y - 0.009, x, y + 0.012);
+      for (const l of L){ const w = step * 0.72; c.lineTo(x, y + 0.012 + l); c.arc(x - w / 2, y + 0.012 + l, w / 2, 0, ROUND / 2); c.lineTo(x - w, y + 0.03); c.quadraticCurveTo(x - (w + step) / 2, y + 0.022, x - step, y + 0.03); x -= step; } c.closePath(); c.fillStyle = 'rgba(176,82,12,.94)'; c.fill(); if (!few) line(c, [[0.5 - 0.7 * r, y - 0.002], [0.5 + 0.45 * r, y - 0.002]], 0.006, 'rgba(255,196,110,.8)'); }
+    const d = ease(clamp(k / 0.25, 0, 1)); if (k > 0){ c.save(); c.globalAlpha = clamp(k * 8, 0, 1); lay(c, 0.5, y - 0.022 - 0.16 * (1 - d), half(-0.035)); c.beginPath(); c.roundRect(-0.042, -0.022, 0.084, 0.045, 0.009); c.fillStyle = '#ffe98a'; c.fill(); c.lineWidth = 0.004; c.strokeStyle = '#c99a2c'; c.stroke(); c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(-0.031, -0.016, 0.055, 0.007); c.restore(); }
+    const m = clamp((k - 0.6) / 0.4, 0, 1); if (m > 0 && !few) for (const x of [0.43, 0.5, 0.57]){ c.beginPath(); c.moveTo(x, y - 0.075); c.bezierCurveTo(x - 0.03, y - 0.075 - 0.04 * m, x + 0.03, y - 0.075 - 0.07 * m, x, y - 0.075 - 0.11 * m); c.lineWidth = 0.009; c.lineCap = 'round'; c.strokeStyle = `rgba(255,255,255,${0.6 * m})`; c.stroke(); }
+  }
+  function paint(ctx, n, few, w, now){
+    const { X } = w, H = thick(X), P = poses(w), g = w.jig[0], c = ctx; c.save(); c.scale(n, n); plate(c, DISH[X.dish], few);
+    c.translate(0.5, BASE); c.scale(1 + 0.5 * g, 1 - g); c.translate(-0.5, -BASE); if (w.inn > 0){ const i = Math.round(w.at), L = wide(X, w.shown[i]); spatula(c, [0.5 - L / 2, BASE - w.at * H], L + 0.03, half(-TIP * ease(w.inn)), w.inn); }
+    for (const { v, x, y, q } of P){ c.save(); lay(c, x, y, q); cake(c, wide(X, v), H, few); c.restore(); } if (w.sweet > 0) sweets(c, X, X.W[0], BASE - X.S.length * H, w.sweet, few); c.restore();
+  }
+
+  const K = PEEK_KIT({
+    id: 'pancakes', name: 'Pancakes', pre: 'ca', CORE, C, MOVE_T: 1.9, LEAD: 1.6, atFirst: true, count: ['flip', 'flips'], far: { light: 0xb4d6d3, dark: 0xa3cac7 },
+    levels: 'Every board has its own pile, harder the farther it is from the corner: from three pancakes to six. Easy, Normal and Hard move every board a level up.', sounds: 'Pancakes going over, and coming down.',
+    worldOf, rest: () => {}, run, chase, find, hold, make, keep, back, heard, over: w => neat(w.S) ? 'done' : '', ground, paint, specks: () => [], geos: {},
+    ask: 'slide the spatula in under a pancake to turn it over with all that lie on it: the biggest at the bottom, the golden sides up', spoilt: '', say: X => X.S.length + ' pancakes', tell: w => C.placed(w.S) + ' of ' + w.S.length + ' in place',
+    icon(ctx, sz){ ctx.save(); ctx.scale(sz, sz); ground(ctx, 1); const H = 0.17; ctx.save(); ctx.translate(0, -0.03); [0.8, 0.64, 0.46].forEach((W, i) => { ctx.save(); ctx.translate(0.5, 0.79 - i * H); cake(ctx, W, H, true); ctx.restore(); }); ctx.translate(0.5, 0.368); ctx.scale(1.9, 1.9); ctx.translate(-0.5, 0); sweets(ctx, { S: [1, 1, 1, 1, 1], idx: 2 }, 0.24, 0, 0.55 + 0.3, true); ctx.restore(); ctx.restore(); },
+    debug: { settle, hold, back, poses, thick, wide, flip, neat, CONST: { BASE, TIP, FLIP_T, SWEET_T, BACK_T } },
+  });
+  return K.app;
+})();
+
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -76821,7 +76938,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -76830,7 +76947,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],

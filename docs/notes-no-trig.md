@@ -71,3 +71,20 @@ copy of the camera's turn (an `asin` and two `atan2`), and a texture's matrix is
 So, for the essay: **the whole program, physics, planning and camera, does its work without trigonometry; trig is called only when a person
 turns the view (once per new angle) and inside the drawing library**, which keeps angles for its own interface. The last step, the camera held
 as a direction turned by half-slopes, stays untried.
+
+## The puzzle games on boards (Dec 27)
+
+Asked "are you using the trig free math of the pool engine other non pool games": no, the puzzle games on `PEEK_KIT` had mostly been written with
+sines and cosines. Counted in the page's text (places where `Math`'s trigonometric functions are called, comments left out; not how often they run):
+Suds 15, Crackle 7, Crease 4, Marbling 17, Panes 19 (and ten more in its drawings, which are wander's text word for word), Plait 5, Mobile 2, Catnap 7, Meadow 4, Sidings 4, Pinwheels 25, Paint cube 8, Quicksilver 2,
+Fairy lights 0, Stargazer 18, Fair share 29, True north 12, and Pancakes 0.
+
+Pancakes was changed over while it was being made. What it needed, now `BOARD_KIT.turn` for any game:
+
+- `half(t)`: a turn from the slope of half of it, as `rackOf`'s. Enough for anything that turns by less than half a round.
+- `over(p)`: half a round in one go, as a pancake does. A half-slope runs to infinity there; so the first quarter is a half-slope from 0 to 1, and the
+  second the same way back with the cosine's sign turned about. No case is left out, and nothing is seen where the two meet: the speed is the same from both sides.
+- `by(p, q)`: turns put one after another, and points turned, are the same four products. A pile lifted at one place while another is lifted
+  further up is a row of these.
+- The wobble as a pile lands was a sine in an exponential. As a damped spring worked out a step at a time it is the same wobble, and one that comes
+  down while the last is still going just adds to it.
