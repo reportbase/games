@@ -2348,7 +2348,7 @@ try {
   }
 
   // NO TRIGONOMETRY (Dec 27: "are you using the trig free math of the pool engine other non pool games", and then, to making the others so, "yes.   use this as an opportunity to do a fair comparison."): none of the games on PEEK_KIT asks `Math` for a sine, a cosine, a tangent or one of the ways back from them, while boards
-  // are made, played by their answers and painted; three still do and are named, with why (Suds: its foam's own arithmetic, where the area under an arc is an arcsine whatever it is called; Panes: its drawings, which are wander's text; Fair share: not changed over yet), and they are counted to show that the counting counts.
+  // are made, played by their answers and painted; two still do and are named, with why (Suds: its foam's own arithmetic, where the area under an arc is an arcsine whatever it is called; Panes: its drawings, which are wander's text; Fair share was the third until it was changed over the same day), and they are counted to show that the counting counts.
   // Nothing that is no number is given to the canvas (a pair handed to what wants an angle makes no error: the canvas turns by nothing, and Marbling's comb lay level for an hour so). And the kit's own turns are right: a part of a round and the way back from it against `Math`'s, a ring, a turn by a pair, a half-slope, a turn over.
   {
     current = 'notrig'; const before = failures.length;

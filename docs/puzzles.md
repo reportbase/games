@@ -1218,9 +1218,13 @@ those of a colour that touch are one from then on. `QUICKSILVER_APP`, id `quicks
 Tom, to "Shall I make the other puzzle games trig-free too, starting with True north?": "yes.   use this as an opportunity to do a fair comparison.
 write an essay on what you learned.      Im particularly interested if it easier to conceptualize about."
 
-- **Fifteen games ask `Math` for no trigonometric function now**: Crackle, Crease, Marbling, Panes, Plait, Mobile, Catnap, Meadow, Sidings, Pinwheels, Paint
-  cube, Quicksilver, Stargazer, True north, and Suds but for its foam's own arithmetic (3 places). 149 places became 3. Fairy lights and Pancakes had
-  none. **Fair share is not changed yet** (29 places). Panes' drawings are wander's and stay.
+- **Sixteen games ask `Math` for no trigonometric function now**: Crackle, Crease, Marbling, Panes, Plait, Mobile, Catnap, Meadow, Sidings, Pinwheels, Paint
+  cube, Quicksilver, Stargazer, True north, Fair share, and Suds but for its foam's own arithmetic (3 places). 178 places became 3. Fairy lights and Pancakes had
+  none. Panes' drawings are wander's and stay.
+- **Fair share was the last, done by itself**: a cut is its two ends now, each a pair one long (it was their two angles); how far round the table a mouse
+  sits, how the knife lies and how far the finger has gone round stay numbers, in parts of a round. Its cheeses and its answers are the same (100 of 100
+  boards), it is no faster and no slower, and 1.1% longer. Its check keeps reckoning in angles and turns what it gives and takes at the door (24 places);
+  it now also looks at where the first mouse sits and which way each piece goes, which two of twelve copies with a fault put in had got past.
 - **What a game keeps**: a way something points is a pair one long, and how two of them lie to each other is how much of the one goes along the other
   and how much across (`BOARD_KIT.turn`: `unit`, `along`, `across`, `within`, `by`, `back`, `lay`). How far something has turned, where that is the thing
   itself (Pinwheels' cogs, Stargazer's turntable, Paint cube's roll, Panes' look), stays a number and is made a pair where it is drawn (`part`, and
@@ -1232,10 +1236,10 @@ write an essay on what you learned.      Im particularly interested if it easier
   faster (Catnap), 23% (Crease), 10% (Marbling), and 25% slower in True north (the other measure tries more boards: 0.4 ms a board), 22% in Crackle (other
   boards), 65% in Stargazer (`part`: 0.07 ms a board); the code 0.3% longer.
 - **Checked** (part 7, "No trigonometry"): each game on `PEEK_KIT` makes three boards, plays their answers, paints, and has a finger put down and dragged
-  98 times, with `Math`'s seven counted: none in fifteen games; Suds, Panes and Fair share are named, and counted to show that the counting counts.
+  98 times, with `Math`'s seven counted: none in sixteen games; Suds and Panes are named, and counted to show that the counting counts.
   Nothing that is no number is given to the canvas: a pair handed to `ctx.rotate` makes no error, and Marbling's comb lay level in the picture for an hour
   with every check passing. The kit's turns are set against `Math`'s. It fails on each of 16 copies with one fault put in. Each changed game's own check
   passes; those of True north, Panes and Marbling had reached in for angles in 21 places and were changed.
-- **Not done**: Fair share; the games that are not on `PEEK_KIT` (Bell pond 23 places, Rill 16, Rubber band 13, Burning glass 2, and the older ones);
-  `Math.hypot`, powers and `Math.exp` in ten makers, which are no more the same in every browser than a sine is. Nobody played the two forms by hand.
+- **Not done**: Suds' foam; the games that are not on `PEEK_KIT` (Bell pond 23 places, Rill 16, Rubber band 13, Burning glass 2, and the older ones);
+  `Math.hypot`, powers and `Math.exp` in eleven makers, which are no more the same in every browser than a sine is. Nobody played the two forms by hand.
 - **The essay**: `essay-no-trig.md`.

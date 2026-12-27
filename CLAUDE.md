@@ -83,7 +83,7 @@ a new game or a change keeps to them.
   `PEEK_KIT` (Suds, Crackle, Crease, Marbling, Panes, Plait, Mobile, Catnap, Meadow, Sidings, Pinwheels, Paint cube, Quicksilver, Fairy lights, Stargazer, Fair share, True north, Pancakes), and pieces dragged from hole to hole on it `PEG_KIT` (Catnap, Meadow, Pinwheels, Fairy lights, True north); dot lettering `DOT_FONT`; words on a board `BOARD_KIT.type`; any text
   `UI_SANS` (monospace `UI_MONO`), sized in rem.
 - **No trigonometry in a game on boards** (Dec 27: "yes.   use this as an opportunity to do a fair comparison.", `docs/essay-no-trig.md`): a game on `PEEK_KIT`
-  asks `Math` for no sine, cosine, tangent or way back from one, in making a board, playing it or painting it (part 7's "No trigonometry" counts, and names the three that still do and why: Suds' foam, Panes' drawings, Fair share). A way
+  asks `Math` for no sine, cosine, tangent or way back from one, in making a board, playing it or painting it (part 7's "No trigonometry" counts, and names the two that still do and why: Suds' foam, Panes' drawings). A way
   something points is kept as a pair and asked how much of it lies along another and how much across; an amount of turning is kept as a number, in parts
   of a round, and made a pair where it is drawn. Never hand a pair to what wants an angle: nothing says so.
 - **Every board its own game, harder farther out.** A board's game is made from its number
