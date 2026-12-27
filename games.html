@@ -42308,6 +42308,59 @@ const tvf = (function() {
             return { x, y };
         }
 
+        // A SHAPE SAID ONCE, AND ITS COPIES (papers/tvf.md §2.16, 27 Dec 2026, Tom: "store each letter once in tvf next").
+        // `original:3` is a shape that is not drawn where it stands: it is there to be copied, and its corners are in units of
+        // its own. `copies` is where it is drawn, it and others, "x y a b: 3 0 0, 5 640, …": the number of each and how far
+        // along and up from x, y its own 0 0 lies (how far up is as before where it is left out), all of it in those units,
+        // which a and b size and turn. This gives a file's text with every copy written out as a document of its own, which
+        // is what the file means, so a reader that begins with it need know nothing else of the two tags. The first copy has
+        // all that is said of them, and the others all but what is said once of a group of shapes: its name, a note, its words.
+        // Text that has neither tag comes back as it is.
+        function tvfWhole(text) {
+            if (!/^\s*#meta\s+(original|copies)\s*:/m.test(text))
+                return text;
+            const originals = new Map(),
+                nums = t => (t || '').trim().split(/\s+/).filter(Boolean).map(Number),
+                N = '([-+.\\de]+)',
+                pair = new RegExp(`${N}\\s+${N}`, 'gi'),
+                edge = new RegExp(`(\\d+)\\s+${N}\\s+${N}\\s+${N}\\s+${N}`, 'gi'),
+                isShape = /^(exact|corners|radii|smooth|curves|holes|holesmooth|holecurves)$/;
+            return String(text).split(/^(?=[ \t]*TVF\s+\d+\s+\d+\s+\d+\s*$)/m).map((doc, i) => {
+                const meta = [...doc.matchAll(/^\s*#meta\s*([^:\n]*?)\s*:(.*)$/gm)].map(m => [m[1], m[2].trim()]),
+                    said = Object.fromEntries(meta);
+                if (said.original !== undefined) { // (the last of its number so far, so that files may be joined end to end)
+                    originals.set(+said.original, meta.filter(m => isShape.test(m[0])));
+                    return '';
+                }
+                if (said.copies === undefined)
+                    return doc;
+                const tags = meta.filter(m => m[0] !== 'copies' && !isShape.test(m[0])),
+                    out = [];
+                for (const frame of said.copies.split('|')) {
+                    const [place, list] = frame.split(':'),
+                        [x, y, a, b = 0] = nums(place),
+                        put = v => String(+v.toPrecision(12));
+                    let up = 0;
+                    for (const one of (list || '').split(',')) {
+                        const [n, along, v = up] = nums(one),
+                            shape = originals.get(n),
+                            at = (_, p, q) => put(x + a * (+p + along) - b * (+q + up)) + ' ' + put(y + b * (+p + along) + a * (+q + up));
+                        up = v;
+                        if (![x, y, a, b, along, up].every(Number.isFinite) || !(a || b))
+                            throw new Error('copies: one of them is not "number along up", after "x y a b:"');
+                        if (!shape)
+                            throw new Error(`copies: number ${n} is copied, and no original ${n} stands above it`);
+                        out.push(['TVF 0 1 2', ...(out.length ? tags.filter(([k]) => !/^(name|note|words|source)$/.test(k)) : tags).map(([k, t]) =>
+                            `#meta ${k}:${out.length && k === 'group' ? t.split('|').map(g => g.split('=')[0].trim()).join(' | ') : t}`),
+                        ...shape.map(([k, t]) => `#meta ${k}:${k === 'corners' || k === 'holes' ? t.replace(pair, at)
+                            : k === 'curves' || k === 'holecurves' ? t.replace(edge, (_, e, p, q, r, s) => `${e} ${at(0, p, q)} ${at(0, r, s)}`)
+                            : k === 'radii' ? nums(t).map(r => put(r * Math.hypot(a, b))).join(' ') : t}`), ''].join('\n'));
+                    }
+                }
+                return out.join('\n') + '\n';
+            }).join('');
+        }
+
         // Parse a TVF curve file: header `TVF W H C`, then #meta lines, then
         // (H × C) data rows each of the form `<rung> <coeff_0> ... <coeff_{W-1}>`.
         //
@@ -42334,7 +42387,7 @@ const tvf = (function() {
             //
             // Each row × channel pair becomes one subpath in the output array.
             // Per §2.4 row order: all channels of row 0 first, then row 1, etc.
-            const lines = text.split(/\r?\n/);
+            const lines = tvfWhole(text).split(/\r?\n/);
             let i = 0;
             // Skip leading blanks
             while (i < lines.length && !lines[i].trim())
