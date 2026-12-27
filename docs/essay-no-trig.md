@@ -12,6 +12,11 @@ places in four were go-betweens; in the last and hardest game, about half. The l
 places, which of the two it was. Nobody had asked that when the games were written, me included. And how a thing is kept does not answer it: only what
 is done with it does.
 
+**Read again through the tower and TVF (below), the result is not mixed but split, and the split has a name.** A pair is a read: how one thing in the
+picture stands to another. An angle is a write: an amount against a zero line and a unit that are in neither. Wherever I found the pair form worse, what
+was wanted was an amount, and wherever I found it better, what was wanted was a relation. I had scored two notations against each other; they are two
+charts with two jobs.
+
 ## What was done
 
 Sixteen games were rewritten so that making a board, playing it and painting it ask `Math` for no sine, cosine, tangent or any way back from one: fifteen
@@ -128,6 +133,59 @@ Its check found something as well. I put twelve mistakes into the new arithmetic
 written `0.25`, which seats the first mouse at the near side of the table) and a piece sent to the crowded side. The check had never looked at either,
 with angles or without.
 
+## Read again through the tower and TVF
+
+Tom, on reading the above (Dec 27): "the draw session is currently considering these ideas.    to me, I want a mental image of what is going on.
+that's why we developed the tvf format.  see drew repos.     it's is also to relational.   your mixed results comparison I think needs to consider the
+tower and tvf."
+
+I read draw's `papers/tb_algebra.md` (the abstract, the leaves, the two ladders) and `papers/tvf.md` (§1), and wander's `plans/tower-note.md` and the
+one-page model of `papers/reads-and-writes.md`. Parts, not the whole, and what follows is my reading of them against my own numbers.
+
+**A pair is a read and an angle is a write.** Reads and Writes begins with two relations, a and b, and no size: all there is, is how b stands to a.
+That is `along` and `across`. Both things are in the picture and the answer is a ratio between them, which is why there is a mental image: the needle,
+its mark, and how much of the one lies along the other. An angle measures each of them against a line that is neither (the x axis) in a unit that is in
+neither (the radian, which the paper lets in only with size: "the 1 is a length. Then there are amounts, a total, the circle and π"). So what I called a
+go-between is a relation written down as two amounts and read back. The tower note says the same of buildings: a link between two things in view is a
+ratio and needs no amount; an amount is needed only to meet something outside.
+
+**The two charts have two jobs, and the Bridge paper says which.** "The reconstruction is proved in one coordinate system and executed in another": the
+angle chart, where equal arc carries equal weight, and the slope chart, where the operations are algebraic and carry no trigonometry. Every place where
+I found the pair form worse wanted *evenness*: Paint cube's roll, even in time, which stood at 53° for 45°; `over(p)`, which does not go evenly round;
+True north's sum of how far each needle was off; an eased swing. That unevenness is one thing, the weight 1/(1 + s²) between the two charts. I had met
+it four times and listed it as four surprises.
+
+**So "the thing itself" was three things, and only one of them is an amount.**
+
+- *A place on a ring*: the k-th of n alike. Seats round a table, teeth, corners of a cheese, the 28 sides of a hole. This is a count, and TVF's own
+  leaves are such places. `ring(n)[k]` holds it with no amount at all. And where I wrote the number, parts of a round read better than radians
+  (`-0.25`, `b + 0.5`) for a reason I noted without knowing: the round is the system's own unit, and the radian comes from outside.
+- *A link between two turnings*: a cog that drives another by its teeth, a turn done twice, a turn halved. Turns compose by `by`, and a half is a
+  root, which is the cascade's own step.
+- *An amount met from outside*: evenly in time, an arbitrary share of a turn, a number tuned by hand with a protractor in mind. Here the write is
+  truly needed, and `part` and `round` are it. They belong at the border, once.
+
+I had counted all three as "trigonometry by another name". Only the third is.
+
+**The seam in Fair share was mine.** I kept how far the finger had gone round as an amount, so the line had to read the finger twice with `round`,
+gear the number and make a pair of it again. But where the finger is now against where it was at the grab is a relation, a pair with no `round` at all,
+and it can be geared in its half-slope. Tried beside the present line: for a finger gone up to 30° round the two move the end within 0.4° of each
+other; at 60° they are 2.8° apart and at 90° 7.2°. No `round`, no `part`, no `TAU`. So one of my two cases for the angle goes: I had written an amount
+where there was a relation and then blamed the pair for the join. It is not in the game; how it feels under a finger past a quarter turn is not known.
+
+**Crackle's line with no arrow has a name too.** Squaring both directions so that opposite ones agree is the papers' two arcs: a line lives on the
+reader's arc, whose total is half a round, and squaring carries it to the whole round. I wrote that one has to know trigonometry to see why it works.
+One has to know that, which is not trigonometry.
+
+**And I wrote my comments in the writer's language.** `NEAR = 0.176` got the comment "the slope of ten degrees", and I concluded that angles are
+still how one says how much. Said as a read it is "one across for about six along", which is a picture, and is how a roof or a road is stated. Ten
+degrees is not a picture; it is a habit.
+
+What this does not change: `lineAt` is still longer as pairs; forty readers still could not tell the forms apart; nothing is faster or slower for
+being read another way. And it is not tested where it matters to Tom's point: whether a *person* gets the mental image. What it changes is the answer.
+I asked which notation is easier and got "it depends". The better question is whether a thing is a relation between what is in view or an amount to be
+met from outside, and for a puzzle on a board nearly all of it is the first.
+
 ## What readers showed
 
 Forty fresh readers, language models told nothing of the purpose, each had one text of one function and two questions with one right answer. 40 of 40
@@ -164,7 +222,9 @@ arithmetic, which should favour the old form, and the readers did equally well o
 
 ## A rule to work by
 
-1. **Keep a direction as a pair.** Never make it a number in order to compare it: ask how much lies along and how much across.
-2. **Keep an amount of turning as a number, in parts of a round.** Make it a pair once, at the edge: where it is drawn, or where it turns a direction.
-3. **Before writing `Math.cos`, say which of the two it is**, by what is done with it and not by how it is kept. That question did more than either
+1. **A relation between two things in view is a pair.** Never make it a number in order to compare it: ask how much lies along and how much across.
+   That holds for a turn too: where a thing is now against where it was.
+2. **A place on a ring is a count**, the k-th of n.
+3. **An amount is for meeting what is outside**: a time, a number tuned by hand. Keep it in parts of a round and make it a pair once, at the border.
+4. **Before writing `Math.cos`, say which of these it is**, by what is done with it and not by how it is kept. That question did more than either
    answer.
