@@ -234,6 +234,15 @@ What it adds to the three kinds in the essay:
   rounded to four places and are one long to within 0.00007 (reckoned, not measured), which puts an end 0.00002 of a board off the rim. Nothing shows.
   But it is a second number for one freedom, and something to remember.
 
+## Read again through the tower and TVF (Dec 27)
+
+Tom: "your mixed results comparison I think needs to consider the tower and tvf." The reading is in the essay. One thing was measured for it: Fair
+share's geared end with the finger's turn held as a relation (the finger now against the finger at the grab, `by(now, back(grab))`, geared in its
+half-slope `across / (1 + along)` by `slow(2t) / 2`) against as it is (two `round`, a number geared, a `part`). How far the end turns for a finger
+gone so far round, as it is and as a relation: 3° gives 0.39° and 0.39°; 10° gives 3.33° and 3.34°; 23° gives 12.29° and 12.48°; 45° gives 31.13° and
+32.47°; 60° gives 44.97° and 47.79°; 90° gives 73.60° and 80.80°; 150° gives 132.31° and 148.66°. Apart by at most 0.43° up to 30°, 2.82° up to 60°,
+7.2° up to 90°. Reckoned in a scratch file, not put in the game, not tried under a finger.
+
 ## The texts the readers were given
 
 Three functions, cut out of their games and made to stand alone, each with and without trigonometry. A reader had one text, the two questions (what does
