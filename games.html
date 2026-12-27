@@ -70909,7 +70909,8 @@ const BAND_APP = (() => {
      by its number alone, worn by the one you play while it is being made (without it, the empty board); `ended(X)`: a board under way with its answer played, for a game that need not play it to know
    - `atFirst`: far off, and before it first plays itself, a board lies as it is at first and not as its answer leaves it (Dec 26, Plait: "the board are not being tied into knots at the horizon": done, its ropes hang straight, and so they did on every board far off)
    - `free`: nothing is counted (Stargazer): no beads for the moves, no stars for the par and no best; the title says what is found (`tell`). `par` is then only how many moves the answer has
-   - `tall`: something tall stands on the board (Paint cube). So the beads and the stars are on the near edge, the one to the left and the other to the right, for in the far row it would stand before them; and the still pictures have the board's pieces with them
+   - `used(w)`: what counts towards the par, the stars and the best, if it is not the moves made (Fair share: how often the cheese was shared out; and that is not less for a move taken back). `par` and `count` are then of that, and `way` has as many moves as it needs
+   - `tall`: something tall stands on the board (Paint cube), or something all round it (Fair share's mice). So the beads and the stars are on the near edge, the one to the left and the other to the right, for in the far row it would stand before them; and the still pictures have the board's pieces with them
    - `specks(X, w, small)`: what lies on it, as the field's pieces; `geos`; `say(X)`, `tell(w)`, `spoilt`: its title's words; `icon(ctx, size)`; `debug`
    THE FAR FIELD HOLDS STILL (Dec 26, Marbling: "you can keep it much simpler in the far horizon", then "the far field in marbling is flashing.  turnoff motion in the far field"; and to whether Suds, Crackle and Crease should too, "yes, hold still in those three too"). By how
    wide a board truly is on the screen (`FIELD_WORLD.itemWide`): under FAR_PX one no one plays is neither made nor asked for, and wears one of the still pictures all of them share; under REST_PX it is its own board as its answer leaves it, and holds still; from there up it plays
@@ -70926,13 +70927,13 @@ const PEEK_KIT = G => {
   const { BEST, saveBest } = BOARD_KIT.best(id + '.best');
   const fresh = (c, r) => { const idx = boardIdx(c, r), lv = levelAt(idx); return { c, r, idx, lv, state: 'play', W: null, hist: [], doneAt: 0 }; };
   const gameAt = BOARD_KIT.gameAt(GAMES, fresh), liveGame = BOARD_KIT.liveGame(() => app, () => LIVE, gameAt), bestKey = g => g.idx + '@' + g.lv, touched = () => { try { fieldItemsChanged(); bbRefreshNow(); } catch {} };
-  const starsOf = (n, par) => n <= par ? 3 : n === par + 1 ? 2 : 1;
+  const starsOf = (n, par) => n <= par ? 3 : n === par + 1 ? 2 : 1, usedOf = w => G.used ? G.used(w) : w.made;
   const tone = (...a) => { if (SND.on) try { if (ARCADE.audio()) ARCADE.tone(...a); } catch {} }, puff = (...a) => { if (SND.on) try { ARCADE.hiss(...a); } catch {} };
   function play(g, m){
     const w = g.W, now = clock(); G.rest(w); const was = { ...G.keep(w), press: PRESS }; if (!G.make(w, m, now)){ tone(210, 190, 0.05, 'square', 0.03); return false; }
     g.hist.push(was); G.heard(w, was, m); const e = G.over(w);
     if (e === 'spoilt'){ g.state = e; g.doneAt = now; tone(170, 80, 0.4, 'sawtooth', 0.045, 0.08); puff(0.3, 0.08, 500); }
-    else if (e === 'done'){ const n = w.made, k = bestKey(g), had = BEST.get(k); g.state = e; g.doneAt = now; if (!G.free && (had == null || n < had)){ BEST.delete(k); BEST.set(k, n); saveBest(); } [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.07, 0.15 + i * 0.1)); }
+    else if (e === 'done'){ const n = usedOf(w), k = bestKey(g), had = BEST.get(k); g.state = e; g.doneAt = now; if (!G.free && (had == null || n < had)){ BEST.delete(k); BEST.set(k, n); saveBest(); } [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.07, 0.15 + i * 0.1)); }
     touched(); return true;
   }
   function undo(g, quiet){ const w = g && g.W, b = w && g.hist.pop(); if (!b) return false; onto(w, null); G.back(w, b); w.made--; w.moved = true; g.state = 'play'; if (!quiet) tone(300, 520, 0.09, 'sine', 0.05); touched(); return true; }
@@ -70994,8 +70995,8 @@ const PEEK_KIT = G => {
   function piecesOf(X, w, g, now, square, small){
     const out = [square]; if (!X) return square.on ? out.concat(square.on) : out; out.push(...G.specks(X, w, small)); if (G.free) return out;
     // the moves as beads along the far edge: as many as the par gold, those past it red, and a dark one for each still to be had
-    const used = w ? w.made : 0, n = Math.max(X.par, used); for (let k = 0; k < n; k++) out.push({ kind: pre + 'Bead', u: G.tall ? 0.07 + k * 0.036 : 0.5 + (k - (n - 1) / 2) * 0.036, v: G.tall ? 0.963 : 0.021, scale: 0.022, color: k >= X.par ? 0xd8402a : k < used ? 0xf2b632 : 0x6f8296 });
-    if (g && g.state !== 'play' && now > g.doneAt + 0.7) BOARD_KIT.type.put(out, BOARD_KIT.stars(g.state === 'done' ? starsOf(w.made, X.par) : 0), { u: G.tall ? 0.94 : 0.5, v: G.tall ? 0.963 : 0.979, align: G.tall ? 'right' : 'center', h: 0.05, color: g.state === 'done' ? 0xd07a00 : 0x6b5a5a, lift: 0.02 });
+    const used = w ? usedOf(w) : 0, n = Math.max(X.par, used); for (let k = 0; k < n; k++) out.push({ kind: pre + 'Bead', u: G.tall ? 0.07 + k * 0.036 : 0.5 + (k - (n - 1) / 2) * 0.036, v: G.tall ? 0.963 : 0.021, scale: 0.022, color: k >= X.par ? 0xd8402a : k < used ? 0xf2b632 : 0x6f8296 });
+    if (g && g.state !== 'play' && now > g.doneAt + 0.7) BOARD_KIT.type.put(out, BOARD_KIT.stars(g.state === 'done' ? starsOf(usedOf(w), X.par) : 0), { u: G.tall ? 0.94 : 0.5, v: G.tall ? 0.963 : 0.979, align: G.tall ? 'right' : 'center', h: 0.05, color: g.state === 'done' ? 0xd07a00 : 0x6b5a5a, lift: 0.02 });
     return out;
   }
   const GEOS = { ...Object.fromEntries(STILLS.map((_, k) => [stillKind(k), T => squareGeo(T, stillSlot(k))])), [pre + 'Bead']: T => PEEK_KIT.at(new T.SphereGeometry(0.5, 14, 8), 0, 0.4, 0), ...G.geos, ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')) }; Object.assign(GEOS, kinds(squareGeo));
@@ -71028,7 +71029,7 @@ const PEEK_KIT = G => {
       const idx = boardIdx(c, r), lv = levelAt(idx), X = BOARDS.get(pkey(idx, lv)), g = GAMES.get(gkey(c, r)), best = BEST.get(idx + '@' + lv), head = G.name + ' — level ' + lv; if (!X) return head;
       if (G.free) return head + ' · ' + G.say(X) + ' · ' + (g && g.W && g.hist.length ? G.tell(g.W) : G.ask);
       const say = head + ' · ' + G.say(X) + ' · par ' + many(X.par) + (best != null ? ' · best ' + best : ''); if (!g || !g.W || !g.hist.length) return say + ' · ' + G.ask;
-      const w = g.W; return say + ' · ' + (g.state === 'spoilt' ? G.spoilt : g.state === 'done' ? BOARD_KIT.stars(starsOf(w.made, X.par)) + ' in ' + many(w.made) : many(w.made) + ', ' + G.tell(w));
+      const w = g.W; return say + ' · ' + (g.state === 'spoilt' ? G.spoilt : g.state === 'done' ? BOARD_KIT.stars(starsOf(usedOf(w), X.par)) + ' in ' + many(usedOf(w)) : many(usedOf(w)) + ', ' + G.tell(w));
     },
     onReset(c, r){ LIVE = { c, r }; HOLD = null; GAMES.set(gkey(c, r), fresh(c, r)); return true; },
     onSelect(){ return true; },
@@ -73580,6 +73581,190 @@ const STARGAZER_APP = (() => {
     ask: 'turn the stars till they are a picture, and let go: there are two in every cloud', spoilt: '', say: X => (X.stars.length) + ' stars, two pictures', tell: w => w.S.found === 3 ? 'both found' : w.S.found ? 'one found, one still to find' : 'none found yet',
     icon(ctx, sz){ ctx.save(); ctx.scale(sz, sz); ctx.fillStyle = WOOD; ctx.fillRect(0, 0, 1, 1); lens(ctx, 0.5, 0.5, 0.43, 0.035); ctx.lineCap = 'round'; ctx.lineWidth = 0.028; ctx.strokeStyle = 'rgba(255,214,128,.75)'; const X = { pics: ['star', 'star'] }; drawn(ctx, X, 0, FLAT[0], 0.5, 0.5, 0.58); ctx.fillStyle = '#fff'; for (let i = 0; i < 10; i++){ const a = i * TAU / 10 - TAU / 4, r = i & 1 ? 0.118 : 0.302; disc(ctx, 0.5 + r * Math.cos(a), 0.513 + r * Math.sin(a), i & 1 ? 0.024 : 0.034, '#fff'); } ctx.restore(); },
     debug: { LV: C.LV, hold, begun, turning, laid, drawn, STAR: { HAND, NEAR, GLOW, STIR, TIP, LENS, BADGE } },
+  });
+  return K.app;
+})();
+
+/* ═══ FAIR SHARE (Dec 27: "suggest another new game we could create", and to the one put forward, "yes") ═════════════════════════════════════════════════════════════════
+   An odd-shaped cheese full of holes on a round wooden board, and two to six mice about it: cut it with one to three straight cuts so that every mouse gets as much. By eye: there is nothing to count or to work out. A mouse with its fair share smiles, one that went short weeps, and one with too much has its cheeks full.
+   Played as the games before it are (PEEK_KIT, above), but that what counts is not moves: it is how often the cheese was shared out (`used`), three stars for the first time.
+   - A STROKE ACROSS THE CHEESE LAYS A LINE from rim to rim of the wooden board, and nothing is cut yet. ITS ENDS SLIDE ALONG THE RIM, slowly at first (`slow`), so that it can be set as finely as you like (Dec 25: "it should move slowly so player can be precise").
+   - THE KNIFE STANDS AT ONE END OF THE LINE: pulled along it, it cuts; let go before it is through, and it goes back. Pushed sideways it slides along the rim as the other end does.
+   - WHEN THE LAST CUT IS MADE the pieces go apart, each to a mouse, and the mice go to them. If it was not fair the cheese closes again after a while, or as soon as it is touched, with every line still lying there to be moved; and the mice keep their faces, so that it can be seen who needs more.
+   - ON THE WOOD A FINGER HAS THE KNIFE, on the cloth beside it, it moves the view, as everywhere. In full page, where the view stands still, a stroke may begin on the cloth. */
+const SHARE_APP = (() => {
+  /* ─── THE CHEESES ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    const TAU = 2 * Math.PI, RIM = 0.345, REACH = 0.272, CRUMB = 0.02, cut4 = v => Math.round(v * 1e4) / 1e4;
+    /* A LINE lies from rim to rim of the round board the cheese is on: [a, b], the angles of its ends. A point is on its one side or the other (`side`, how far). */
+    const rim = (a, r = RIM) => [0.5 + r * Math.cos(a), 0.5 + r * Math.sin(a)];
+    const side = ([a, b]) => { const p = rim(a), q = rim(b), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, x = (q[0] - p[0]) / l, y = (q[1] - p[1]) / l; return ([u, v]) => x * (v - p[1]) - y * (u - p[0]); };
+    // the line at right angles to `f`, `d` from the middle that way
+    const lineAt = (f, d) => { const h = Math.acos(Math.max(-1, Math.min(1, d / RIM))); return [f - h, f + h]; };
+    // the line through two points, in the direction from the one to the other; null if it goes by outside the rim
+    function through(p, q){ const x = q[0] - p[0], y = q[1] - p[1], l = Math.hypot(x, y), u = p[0] - 0.5, v = p[1] - 0.5, d = l && (u * y - v * x) / l; return l && Math.abs(d) < RIM * 0.98 ? lineAt(Math.atan2(-x, y), d) : null; }
+    const areaOf = P => { let s = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) s += P[j][0] * P[i][1] - P[i][0] * P[j][1]; return Math.abs(s) / 2; };
+    const middle = P => { let s = 0, x = 0, y = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++){ const c = P[j][0] * P[i][1] - P[i][0] * P[j][1]; s += c; x += (P[j][0] + P[i][0]) * c; y += (P[j][1] + P[i][1]) * c; } return s ? [x / 3 / s, y / 3 / s] : [0.5, 0.5]; };
+    // what of an outline lies where `f` is over nought
+    function part(P, f){ const out = []; for (let i = 0, j = P.length - 1; i < P.length; j = i++){ const p = P[j], q = P[i], a = f(p), b = f(q); if (a > 0 !== b > 0){ const t = a / (a - b); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } if (b > 0) out.push(q); } return out.length > 2 ? out : []; }
+    /* THE PIECES cuts along `lines` make of it: `sig`, on which side of each it lies, a bit for each; `out`, its outline, and `holes`, what of the holes lies in that, which is no cheese; `area`, its share of the whole, and `c`, its middle. What lies on the same side of every line is one piece, though a hole may have it in two. */
+    function pieces(X, lines){
+      let L = [{ sig: 0, out: X.out, holes: X.holes }]; lines.forEach((l, i) => { const s = side(l), t = p => -s(p), next = []; for (const P of L) for (const [f, b] of [[s, 1 << i], [t, 0]]){ const out = part(P.out, f); if (out.length) next.push({ sig: P.sig | b, out, holes: P.holes.map(h => part(h, f)).filter(h => h.length) }); } L = next; });
+      for (const P of L){ const a = areaOf(P.out), m = middle(P.out); let s = a, x = m[0] * a, y = m[1] * a; for (const h of P.holes){ const b = areaOf(h), q = middle(h); s -= b; x -= q[0] * b; y -= q[1] * b; } P.area = s / X.all; P.c = s > 1e-7 ? [x / s, y / s] : m; } return L.filter(P => P.area > 1e-5);
+    }
+    // how fair it is: the most any mouse's piece is more or less than it should be, as a part of that; 9 if there are not as many pieces as mice. (A crumb is no piece: three lines never meet in one point)
+    const unfair = (P, n) => { const L = P.filter(p => p.area >= CRUMB); return L.length === n ? Math.max(...L.map(p => Math.abs(p.area * n - 1))) : 9; };
+    // where along it, from 0 to 1, a line is over cheese at first and at last; null if it is over next to none
+    function over(X, l){ const s = side(l), A = rim(l[0]), B = rim(l[1]), x = B[0] - A[0], y = B[1] - A[1], n = x * x + y * y, T = []; for (let P = X.out, i = 0, j = P.length - 1; i < P.length; j = i++){ const a = s(P[j]), b = s(P[i]); if (a > 0 !== b > 0){ const t = a / (a - b), u = P[j][0] + (P[i][0] - P[j][0]) * t, v = P[j][1] + (P[i][1] - P[j][1]) * t; T.push(((u - A[0]) * x + (v - A[1]) * y) / n); } } const lo = Math.min(...T), hi = Math.max(...T); return T.length && (hi - lo) * Math.sqrt(n) > 0.08 ? [lo, hi] : null; }
+
+    /* A CHEESE: three to six corners about a middle, well rounded; and in it holes, some of them open at the rim, more of them to one side the higher the level (`lean`). */
+    function shape(R, many, lean){
+      const m = 3 + Math.floor(4 * R()), t0 = TAU * R(); let P = Array.from({ length: m }, (_, i) => { const a = t0 + TAU * (i + 0.5 * (R() - 0.5)) / m, r = 0.62 + 0.38 * R(); return [r * Math.cos(a), r * Math.sin(a)]; });
+      for (let k = 0; k < 4; k++) P = P.flatMap((p, i) => { const q = P[(i + 1) % P.length], z = k ? 0.25 : 0.2; return [[p[0] + (q[0] - p[0]) * z, p[1] + (q[1] - p[1]) * z], [q[0] + (p[0] - q[0]) * z, q[1] + (p[1] - q[1]) * z]]; });
+      const box = [0, 1].map(j => (Math.min(...P.map(p => p[j])) + Math.max(...P.map(p => p[j]))) / 2), far = Math.max(...P.map(p => Math.hypot(p[0] - box[0], p[1] - box[1]))), out = P.map(p => [0, 1].map(j => cut4(0.5 + (p[j] - box[j]) * REACH / far)));
+      const inside = (x, y) => { let c = false; for (let i = 0, j = out.length - 1; i < out.length; j = i++){ const [a, b] = out[i], [d, e] = out[j]; if (b > y !== e > y && x < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; }, toRim = (x, y) => { let b = 9; for (let i = 0, j = out.length - 1; i < out.length; j = i++){ const [px, py] = out[j], ux = out[i][0] - px, uy = out[i][1] - py, t = Math.max(0, Math.min(1, ((x - px) * ux + (y - py) * uy) / (ux * ux + uy * uy || 1))); b = Math.min(b, Math.hypot(px + ux * t - x, py + uy * t - y)); } return b; };
+      const rings = [], to = TAU * R(); for (let t = 0; t < 600 && rings.length < many; t++){ const x = 0.5 + (2 * R() - 1) * REACH, y = 0.5 + (2 * R() - 1) * REACH, r = 0.02 + 0.036 * R(), d = toRim(x, y), on = inside(x, y); if (!on || !(d > r + 0.016 || d < 0.6 * r)) continue; if (R() < lean * (0.5 - ((x - 0.5) * Math.cos(to) + (y - 0.5) * Math.sin(to)) / REACH)) continue; if (rings.every(h => Math.hypot(h[0] - x, h[1] - y) > h[2] + r + 0.016)) rings.push([cut4(x), cut4(y), cut4(r)]); }
+      // (a hole as an outline of its own: that of the cheese, less what lies beyond each of its sides)
+      const holes = rings.map(([x, y, r]) => { let P = out; for (let k = 0; k < 28 && P.length; k++){ const a = TAU * k / 28, u = Math.cos(a), v = Math.sin(a), q = r * 1.004 * Math.cos(Math.PI / 28); P = part(P, ([p, s]) => q - (p - x) * u - (s - y) * v); } return P; }).filter(h => h.length);
+      return { out, holes, all: areaOf(out) - holes.reduce((s, h) => s + areaOf(h), 0) };
+    }
+    // the line at right angles to `f` that has `k` of the cheese beyond it
+    function level(X, f, k){ let lo = -RIM * 0.97, hi = -lo; const u = Math.cos(f), v = Math.sin(f); for (let i = 0; i < 24; i++){ const d = (lo + hi) / 2, g = ([x, y]) => (x - 0.5) * u + (y - 0.5) * v - d, a = areaOf(part(X.out, g)) - X.holes.reduce((s, h) => s + areaOf(part(h, g)), 0); if (a / X.all > k) lo = d; else hi = d; } return (lo + hi) / 2; }
+    /* AN ANSWER, from a direction `f`: two mice, the line across it that halves the cheese; three, two lines, near enough level with each other; four, that line and the one other halving line that halves both halves: turned from the first right round to it again, what it has of the one goes from all to none, so somewhere it has half; six, three lines through a point, found by going downhill from there. */
+    function answer(X, n, f){
+      if (n === 2) return [lineAt(f, level(X, f, 1 / 2))];
+      if (n === 3){ for (const e of [0.35, 0.2, 0.1, 0]){ const L = [lineAt(f + e, level(X, f + e, 1 / 3)), lineAt(f + Math.PI + e, level(X, f + Math.PI + e, 1 / 3))]; if (unfair(pieces(X, L), 3) < 0.01) return L; } return null; }
+      const half = g => lineAt(g, level(X, g, 1 / 2)), one = half(f), both = l => (pieces(X, [one, l]).find(p => p.sig === 3) || { area: 0 }).area; if (n === 4){ let lo = 0.02, hi = Math.PI - 0.02; const up = both(half(f + lo)) > 0.25; for (let i = 0; i < 18; i++){ const m = (lo + hi) / 2; if (both(half(f + m)) > 0.25 === up) lo = m; else hi = m; } return [one, half(f + (lo + hi) / 2)]; }
+      const lines = v => [0, 1, 2].map(k => { const g = v[2 + k]; return lineAt(g, (v[0] - 0.5) * Math.cos(g) + (v[1] - 0.5) * Math.sin(g)); }), S = [1, 3, 7, 6, 4, 0], rest = v => { const P = pieces(X, lines(v)); return S.map(s => { const p = P.find(p => p.sig === s); return (p ? p.area : 0) - 1 / 6; }); }, size = r => r.reduce((s, x) => s + x * x, 0);
+      const c = pieces(X, [])[0].c; let v = [c[0], c[1], f, f + Math.PI / 3, f + 2 * Math.PI / 3], r = rest(v); for (let it = 0; it < 14 && size(r) > 1e-7; it++){
+        // (a step of Gauss and Newton, a little damped: how each of the six pieces grows with each of the five numbers)
+        const J = v.map((_, k) => { const w = v.slice(), h = k < 2 ? 1e-3 : 4e-3; w[k] += h; return rest(w).map((x, i) => (x - r[i]) / h); }), M = J.map((a, i) => [...J.map((b, j) => a.reduce((s, x, m) => s + x * b[m], 0) + (i === j ? 1e-5 : 0)), -a.reduce((s, x, m) => s + x * r[m], 0)]);
+        for (let i = 0; i < 5; i++){ let p = i; for (let j = i + 1; j < 5; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j; [M[i], M[p]] = [M[p], M[i]]; if (Math.abs(M[i][i]) < 1e-12) return null; for (let j = 0; j < 5; j++) if (j !== i){ const q = M[j][i] / M[i][i]; for (let k = i; k < 6; k++) M[j][k] -= q * M[i][k]; } }
+        const d = M.map((m, i) => m[5] / m[i]); let t = 1, ok = false; for (; t > 0.05; t /= 2){ const w = v.map((x, i) => x + t * Math.max(-0.4, Math.min(0.4, d[i]))), q = rest(w); if (size(q) < size(r)){ v = w; r = q; ok = true; break; } } if (!ok) break; }
+      return lines(v);
+    }
+    /* A BOARD: `mice`, `cuts`, `fair`, how far from its share a piece may be and still be a fair one; the cheese (`out`, `holes`, `all`, its size); and `way`, an answer: each line laid, and cut. Not every cheese will do: with a cut through the middle of its frame, whichever way, or for more mice as many as they need, a fair share comes out seldom, or it would ask for no eye at all.
+       `of`: mice, cuts, holes from and to, what is fair. */
+    const LV = [[2, 1, 2, 3, 0.05], [3, 2, 3, 4, 0.06], [4, 2, 4, 6, 0.08], [4, 2, 7, 9, 0.06], [6, 3, 4, 7, 0.12]];
+    function plain(X, n, k, f){ return unfair(pieces(X, Array.from({ length: k }, (_, i) => n === 3 ? lineAt(f + i * Math.PI, REACH / 3.4) : lineAt(f + i * Math.PI / k, 0))), n); }
+    function board(idx, lv){
+      const R = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x3a7c), [n, k, from, to, fair] = LV[lv - 1]; let X = null, way = null; for (let t = 0; t < 60; t++){ X = shape(R, from + Math.floor((to - from + 1) * R()), 0.3 * (lv - 1)); let easy = 0; for (let i = 0; i < 12; i++) if (plain(X, n, k, i * Math.PI / 12 + 0.1) < fair) easy++; if (X.holes.length < from || X.all < 0.09 || t < 50 && easy > (lv < 2 ? 4 : 1)) continue; for (let i = 0; i < 6 && !way; i++){ const L = answer(X, n, TAU * R()); if (L && L.every(l => over(X, l)) && unfair(pieces(X, L), n) < 0.02) way = L; } if (way) break; }
+      return { idx, lv, par: 1, mice: n, cuts: k, fair, out: X.out, holes: X.holes.map(h => h.map(p => p.map(cut4))), all: X.all, way: (way || []).flatMap((l, i) => [{ lay: l.map(cut4) }, { pull: i }]) };
+    }
+    return { LV, RIM, REACH, CRUMB, rim, side, lineAt, through, over, pieces, unfair, level, answer, shape, plain, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { RIM, CRUMB, rim, side, through, over, pieces } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, wrap = a => a - TAU * Math.round(a / TAU), ease = k => k * k * (3 - 2 * k);
+  const SEAT = 0.425, HEAD = 0.05, GRAB = 0.075, STIR = 0.012, LAY = 0.1, SLOW = 0.16, TIP = 0.05, SLIT = 0.0045, APART = 0.034, CUT_T = 0.18, SHARE_T = 0.7, SHOW_T = 2.6, SHUT_T = 0.45;
+
+  /* ─── A CHEESE UNDER WAY ─── `L`: the lines laid, each with its ends (`l`) and whether it is `cut`; `act`: the one the knife is at, or -1; `tries`: how often it was shared out. `D`: the cuts as they are drawn, each a gap that opens and closes, and `P` the pieces they make; `out`: how far those are apart. `sh`: shared out, `fair` or not.
+     `seats`: where the mice sit, by the angle, and `mood`, how each looks: 0 it waits, 1 it is content, -1 it went short, 2 it has too much. */
+  const seatsAt = n => Array.from({ length: n }, (_, i) => { const a = -TAU / 4 + (i + (n === 4 ? 0.5 : 0)) * TAU / n; return { from: a, to: a, k: 1 }; }), seatOf = s => s.from + (s.to - s.from) * ease(s.k), sit = (s, a) => { const at = seatOf(s); return { from: at, to: at + wrap(a - at), k: 0 }; };
+  function worldOf(X, u){
+    const w = { X, L: [], act: -1, tries: 0, D: [], P: null, out: 0, sh: null, seats: seatsAt(X.mice), mood: Array(X.mice).fill(0), knife: null, t: 0, hk: 0, h0: 0, key: '', made: 0, held: null, grip: null, moved: true };
+    if (u){ w.D = u.D.map(d => ({ ...d, on: false })); w.P = u.P; w.out = u.out; w.seats = u.seats.map((s, i) => sit(s, w.seats[i].to)); } else w.P = pieces(X, []); return w;
+  }
+  const anew = w => { w.P = pieces(w.X, w.D.map(d => d.l)); w.moved = true; };
+  // the cheese closed again, every line where it was
+  function heal(w){ w.sh = null; w.L = w.L.map(o => ({ l: o.l, cut: false })); w.act = w.L.length - 1; w.D.forEach(d => { d.on = false; }); w.moved = true; }
+  // which way a piece goes: away from the middle; and one that lies about the middle, as the inner of three does, along its length, to where there is more room
+  function ways(w, L){
+    const m = pieces(w.X, [])[0].c, far = p => { const q = p.out.reduce((b, v) => Math.hypot(v[0] - m[0], v[1] - m[1]) > Math.hypot(b[0] - m[0], b[1] - m[1]) ? v : b); return Math.atan2(q[1] - m[1], q[0] - m[0]); }, A = L.map(p => Math.hypot(p.c[0] - m[0], p.c[1] - m[1]) > 0.04 ? Math.atan2(p.c[1] - m[1], p.c[0] - m[0]) : null);
+    return A.map((a, i) => { if (a != null) return a; const b = far(L[i]), room = c => Math.min(...A.filter(x => x != null).map(x => Math.abs(wrap(x - c))), 9); return room(b) >= room(b + Math.PI) ? b : b + Math.PI; });
+  }
+  /* SHARED OUT: the largest pieces, one to a mouse, each to the one that has least far to go; the mice sit by them, none too close to the next */
+  function share(w){
+    const n = w.X.mice, big = w.P.filter(p => p.area >= CRUMB).sort((a, b) => b.area - a.area), A = ways(w, big), G = big.slice(0, n).map((p, i) => ({ p, a: A[i] })).sort((x, y) => wrap(x.a) - wrap(y.a)), M = w.seats.map((s, i) => ({ i, a: wrap(s.to) })).sort((x, y) => x.a - y.a); big.forEach((p, i) => { p.go = A[i]; });
+    let best = null; for (let z = 0; z < n; z++){ const c = G.reduce((s, g, i) => s + Math.abs(wrap(g.a - M[(i + z) % n].a)), 0); if (!best || c < best.c) best = { c, z }; } const to = w.seats.map(s => s.to), mood = Array(n).fill(-1); G.forEach((g, i) => { const k = M[(i + best.z) % n].i, more = g.p.area * n - 1; to[k] = g.a; mood[k] = Math.abs(more) <= w.X.fair ? 1 : more < 0 ? -1 : 2; });
+    const near = n > 4 ? 0.42 : 0.5; for (let t = 0; t < 40; t++) for (let i = 0; i < n; i++) for (let j = 0; j < i; j++){ const d = wrap(to[i] - to[j]), by = (near - Math.abs(d)) / 2; if (by > 0){ to[i] += d < 0 ? -by : by; to[j] -= d < 0 ? -by : by; } }
+    w.seats = w.seats.map((s, i) => sit(s, to[i])); w.sh = { fair: C.unfair(w.P, n) <= w.X.fair, mood, t: 0 }; w.tries++;
+  }
+  // (`still`: gone far off, where what is under way is at its end at once)
+  function run(w, now){
+    const dt = clamp(now - (w.t || now), 0, 0.25), on = w.still, go = (v, to, T) => { const x = on ? to : v < to ? Math.min(to, v + dt / T) : Math.max(to, v - dt / T); if (x !== v) w.moved = true; return x; }; w.t = now; if (on && w.sh && !w.sh.fair) heal(w);
+    w.D.forEach(d => { d.gap = go(d.gap, d.on ? 1 : 0, CUT_T); }); w.out = go(w.out, w.sh ? 1 : 0, w.sh ? SHARE_T : SHUT_T); if (!w.out && w.D.some(d => !d.on && !d.gap)){ w.D = w.D.filter(d => d.on || d.gap); anew(w); }
+    w.seats.forEach(s => { s.k = go(s.k, 1, SHARE_T); }); if (w.sh){ if (w.out > 0.75 && w.mood !== w.sh.mood){ w.mood = w.sh.mood; w.moved = true; } if (w.out === 1 && (w.sh.t += dt) > SHOW_T && !w.sh.fair) heal(w); }
+    if (w.held && w.held.auto){ w.h0 = w.h0 || now; w.hk = go(w.hk, clamp((now - w.h0) / 0.48, 0, 1), 0.001); } const K = knifeAt(w); if (!K) w.knife = null; else { const o = w.knife; if (!o) w.knife = { of: K.of, from: K, k: 1 }; else if (o.of !== K.of) w.knife = { of: K.of, from: o.at || K, k: 0 }; const q = w.knife; q.k = go(q.k, 1, 0.3); const e = ease(q.k), f = q.from; q.at = { x: f.x + (K.x - f.x) * e, y: f.y + (K.y - f.y) * e, r: f.r + wrap(K.r - f.r) * e }; }
+  }
+  const chase = w => w.D.some(d => d.gap !== (d.on ? 1 : 0)) || w.out !== (w.sh ? 1 : 0) || w.seats.some(s => s.k < 1) || !!(w.sh && w.mood !== w.sh.mood) || !!(w.held && w.held.auto && w.hk < 1) || !!(w.knife && w.knife.k < 1);
+  // (touched while it is seen to be unfair, the cheese closes)
+  const rest = w => { if (w.sh && !w.sh.fair && w.sh.t > 0.4) heal(w); };
+
+  /* ─── THE KNIFE AND THE LINES ─── */
+  const long = l => { const p = rim(l[0]), q = rim(l[1]); return { p, x: q[0] - p[0], y: q[1] - p[1], n: Math.hypot(q[0] - p[0], q[1] - p[1]) }; }, slow = a => a * Math.abs(a) / (Math.abs(a) + SLOW);
+  // the lines there are, with what a hand is doing to one of them
+  function lines(w){ const m = w.held, L = w.L.map((o, i) => ({ ...o, i })); if (!m) return L; if (m.lay && !m.short) L[m.at != null ? m.at : L.length] = { l: m.lay, cut: false, i: m.at, by: m.auto ? w.hk : 1 }; if (m.turn != null) L[m.turn] = { ...L[m.turn], l: m.l }; return L; }
+  // where its point is, and which way it lies: at the first end of its line, a little way in; or as far as it is pulled
+  function knifeAt(w){ const m = w.held, i = m && m.turn != null ? m.turn : m && m.pull != null ? m.pull : m && m.lay && !m.short && !m.auto ? m.at : w.act, o = i != null && i >= 0 && lines(w)[i]; if (!o || o.cut) return null; const g = long(o.l), t = TIP / g.n, e = m && m.pull === i ? m.auto ? t + (over(w.X, o.l)[1] + 0.02 - t) * ease(w.hk) : m.t : t; return { of: i, t: e, x: g.p[0] + g.x * e, y: g.p[1] + g.y * e, r: Math.atan2(g.y, g.x) }; }
+  function find(w, p, first){
+    const r = Math.hypot(p[0] - 0.5, p[1] - 0.5);
+    if (first){
+      w.grip = null; let b = GRAB, G = null; if (!w.sh) w.L.forEach((o, i) => { if (!o.cut) o.l.forEach((a, e) => { const q = rim(a, e || i !== w.act ? RIM : RIM + 0.01), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < b){ b = d; G = { i, e, l: o.l, p, knife: !e && i === w.act }; } }); }); if (!G && r > RIM + 0.015 && !fieldFocus.on) return null; if (!w.sh) w.grip = G || { p, lay: true }; return { still: true };
+    }
+    const G = w.grip; if (!G) return { still: true }; const x = p[0] - G.p[0], y = p[1] - G.p[1], d = Math.hypot(x, y);
+    // (all lines laid and none to spare: the one at the knife is laid anew)
+    if (G.lay){ const l = d > LAY / 2 && through(G.p, p); return l && over(w.X, l) ? { lay: l, at: w.L.length < w.X.cuts ? w.L.length : w.act, short: d < LAY } : { still: true }; }
+    if (!G.how){ if (d < STIR) return { still: true }; const g = long(G.l), a = G.l[G.e]; G.how = G.knife && (x * g.x + y * g.y) / g.n > Math.abs(y * Math.cos(a) - x * Math.sin(a)) ? 'pull' : 'turn'; G.by = 0; G.a = Math.atan2(G.p[1] - 0.5, G.p[0] - 0.5); G.last = { still: true }; }
+    if (G.how === 'pull'){ const g = long(G.l), end = over(w.X, G.l)[1] + 0.02, t = clamp((TIP + (x * g.x + y * g.y) / g.n) / g.n, TIP / g.n, end); return { pull: G.i, t, through: t >= end - 0.01 }; }
+    const a = Math.atan2(p[1] - 0.5, p[0] - 0.5); if (r > 0.12) G.by = wrap(a - G.a); const l = G.l.slice(); l[G.e] += slow(G.by); if (over(w.X, l)) G.last = { turn: G.i, l }; return G.last;   // (an end goes no farther than where its line still crosses the cheese)
+  }
+  const begun = m => !!m.still || !!m.short || m.pull != null && !m.through && !m.auto;
+  function hold(w, m){ const auto = m && (m.lay || m.pull != null) && m.at == null && m.t == null, h = auto ? { ...m, auto } : m && !m.still ? m : null, key = h ? JSON.stringify(h) : ''; if (key !== w.key){ w.key = key; w.held = h; w.hk = w.h0 = 0; w.moved = true; } else if (!h !== !w.held) w.held = h; if (m && !h) w.held = m; return false; }
+  function make(w, m, now){
+    const L = w.L.slice(), k = w.X.cuts, i = m.pull; if (w.sh) return false;
+    if (m.lay){ const at = m.at != null ? m.at : L.length; if (at >= k || at < 0) return false; L[at] = { l: m.lay, cut: false }; w.act = at; } else if (m.turn != null){ L[m.turn] = { l: m.l, cut: false }; w.act = m.turn; }
+    else { if (!L[i] || L[i].cut) return false; L[i] = { l: L[i].l, cut: true }; w.D = w.D.filter(d => d.on); w.out = 0; w.D.push({ i, l: L[i].l, gap: 0, on: true }); anew(w); w.act = L.findIndex(o => !o.cut); }
+    w.L = L; w.made++; w.held = null; w.key = ''; w.moved = true; if (L.length === k && L.every(o => o.cut)) share(w); return true;
+  }
+  const keep = w => ({ L: w.L, act: w.act, tries: w.tries });
+  // (taken back after the cheese was shared out, no cut is left: it closed again since, or closes now)
+  function back(w, was){ const all = was.tries < w.tries; if (w.sh && w.sh.fair) w.mood = Array(w.X.mice).fill(0); w.sh = null; w.L = all ? was.L.map(o => ({ l: o.l, cut: false })) : was.L; w.act = all ? w.L.length - 1 : was.act; w.D.forEach(d => { d.on = !!(w.L[d.i] && w.L[d.i].cut); }); w.moved = true; }
+  const over_ = w => w.sh && w.sh.fair ? 'done' : '';
+  function heard(w, was, m){ if (m.pull == null){ K.tone(900, 760, 0.03, 'sine', 0.03); return; } K.puff(0.16, 0.06, 2600); if (w.sh && !w.sh.fair){ K.tone(420, 300, 0.22, 'sine', 0.05, 0.6); K.tone(330, 220, 0.3, 'sine', 0.05, 0.85); } }
+
+  /* ─── THE BOARD AS A PICTURE ─── */
+  const CLOTH = ['#4f8a7b', '#5b9485'], WOOD = ['#8a5a34', '#c99762', '#d9ad7a', '#b98552'], CHEESE = { face: '#f7cf5e', edge: '#ffeaa6', side: '#d9a138', foot: '#b57f2a' }, FUR = ['#9aa3b2', '#6f7888', '#c9cfda', '#f2b6c0', '#e8718a', '#2b2f38'], THICK = 0.026;
+  const disc = (c, x, y, r, col) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = col; c.fill(); };
+  function ground(ctx, n){
+    ctx.save(); ctx.scale(n, n); ctx.fillStyle = CLOTH[0]; ctx.fillRect(0, 0, 1, 1); ctx.fillStyle = CLOTH[1]; for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) if ((i + j) % 2) ctx.fillRect(i / 10, j / 10, 0.1, 0.1);
+    disc(ctx, 0.504, 0.515, RIM + 0.012, 'rgba(20,40,34,.35)'); disc(ctx, 0.5, 0.506, RIM + 0.008, WOOD[0]); disc(ctx, 0.5, 0.5, RIM + 0.008, WOOD[1]); disc(ctx, 0.5, 0.5, RIM - 0.012, WOOD[2]); ctx.beginPath(); ctx.arc(0.5, 0.5, RIM - 0.014, 0, TAU); ctx.clip(); ctx.strokeStyle = WOOD[3]; ctx.globalAlpha = 0.35; ctx.lineWidth = 0.003; for (let k = -6; k < 13; k++){ ctx.beginPath(); ctx.moveTo(0.1, 0.17 + k * 0.06); ctx.bezierCurveTo(0.35, 0.14 + k * 0.06, 0.6, 0.21 + k * 0.06, 0.9, 0.16 + k * 0.06); ctx.stroke(); } ctx.restore();
+  }
+  // a piece as a path of its own, its holes out of it
+  function pathOf(P){ if (!P.path){ const p = P.path = new Path2D(); for (const L of [P.out, ...P.holes]){ L.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); } } return P.path; }
+  function cheese(ctx, n, few, w){
+    const N = w.D.map(d => { const g = long(d.l); return [-g.y / g.n * SLIT * d.gap, g.x / g.n * SLIT * d.gap]; }), e = ease(w.out) * APART, step = few ? THICK / 5 : Math.max(THICK / 18, 1 / n);
+    const at = w.P.map(P => { let x = 0, y = 0; N.forEach(([a, b], i) => { const s = P.sig >> i & 1 ? 1 : -1; x += s * a; y += s * b; }); if (P.go != null){ x += e * Math.cos(P.go); y += e * Math.sin(P.go); } return { P, x, y }; }).sort((a, b) => a.P.c[1] + a.y - b.P.c[1] - b.y), put = (o, dx, dy, col) => { ctx.save(); ctx.translate(o.x + dx, o.y + dy); ctx.fillStyle = col; ctx.fill(pathOf(o.P), 'evenodd'); ctx.restore(); };
+    for (const o of at) put(o, 0.007, THICK + 0.01, 'rgba(70,38,12,.3)'); for (const o of at){ for (let z = THICK; z > 0; z -= step) put(o, 0, z, z > THICK * 0.82 ? CHEESE.foot : CHEESE.side); put(o, -0.0008, -0.0026, CHEESE.edge); put(o, 0, 0, CHEESE.face); }
+  }
+  // the lines, dashed and with a knob at each end, and the slit the knife has made so far
+  function strokes(ctx, few, w){
+    const m = w.held; ctx.lineCap = 'round'; for (const o of lines(w)){ if (!o || o.cut) continue; const g = long(o.l), by = o.by == null ? 1 : o.by, q = [g.p[0] + g.x * by, g.p[1] + g.y * by], pull = m && m.pull === o.i && o.i != null, first = o.i == null || o.i === w.act || pull || m && m.turn === o.i;
+      if (pull && w.knife){ const v = over(w.X, o.l), t = Math.min(v[1], knifeAt(w).t); if (t > v[0]){ ctx.lineWidth = 0.007; ctx.strokeStyle = CHEESE.foot; ctx.beginPath(); ctx.moveTo(g.p[0] + g.x * v[0], g.p[1] + g.y * v[0]); ctx.lineTo(g.p[0] + g.x * t, g.p[1] + g.y * t); ctx.stroke(); } }
+      for (const [wide, col, dy] of [[few ? 0.013 : 0.0085, 'rgba(90,50,15,.45)', 0.003], [few ? 0.012 : 0.0075, first ? '#fff' : 'rgba(255,255,255,.75)', 0]]){ ctx.setLineDash([0.018, 0.019]); ctx.lineWidth = wide; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(g.p[0], g.p[1] + dy); ctx.lineTo(q[0], q[1] + dy); ctx.stroke(); } ctx.setLineDash([]);
+      for (const [x, y] of o.i == null || o.i !== (w.knife && w.knife.of) ? [g.p, q] : [q]){ disc(ctx, x + 0.002, y + 0.005, 0.0165, 'rgba(50,28,10,.35)'); disc(ctx, x, y, 0.016, '#a8781f'); disc(ctx, x, y, 0.0125, '#f3cf72'); disc(ctx, x - 0.004, y - 0.004, 0.0045, '#fff6d8'); } }
+  }
+  function knife(ctx, { x, y, r }){
+    for (const s of [1, 0]){ ctx.save(); ctx.translate(x + s * 0.004, y + s * 0.009); ctx.rotate(r); const f = Math.cos(r) < 0 ? -1 : 1; ctx.scale(1, f); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-0.03, 0.019, -0.075, 0.019); ctx.lineTo(-0.075, -0.004); ctx.lineTo(-0.012, -0.004); ctx.closePath(); ctx.fillStyle = s ? 'rgba(40,20,8,.3)' : '#eef2f6'; ctx.fill(); if (!s){ ctx.lineWidth = 0.0022; ctx.strokeStyle = '#9aa7b5'; ctx.stroke(); } ctx.beginPath(); ctx.roundRect(-0.14, -0.006, 0.067, 0.022, 0.009); ctx.fillStyle = s ? 'rgba(40,20,8,.3)' : '#7a3f22'; ctx.fill(); if (!s) for (const k of [-0.122, -0.09]) disc(ctx, k, 0.005, 0.0032, '#e9c99a'); ctx.restore(); }
+  }
+  // a mouse's head, looking to the cheese; `mood` as above
+  function mouse(c, x, y, r, mood, few, look){
+    const [g, d, l, pink, nose, ink] = FUR, up = mood === 1; c.save(); c.translate(x, y); c.scale(r, r); c.lineCap = 'round'; disc(c, 0.08, 0.28, 1.02, 'rgba(20,40,34,.32)'); for (const s of [-1, 1]){ disc(c, s * 0.82, -0.74, 0.56, d); disc(c, s * 0.82, -0.72, 0.4, pink); } disc(c, 0, 0, 1, g); if (mood === 2) for (const s of [-1, 1]) disc(c, s * 0.62, 0.4, 0.5, g); disc(c, 0, 0.38, 0.5, l); if (mood === 2) for (const s of [-1, 1]) disc(c, s * 0.62, 0.42, 0.36, l);
+    for (const s of [-1, 1]){ c.strokeStyle = ink; c.lineWidth = few ? 0.16 : 0.1; if (up){ c.beginPath(); c.arc(s * 0.42, -0.06, 0.18, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); } else { const a = look, e = mood === 2 ? 0.25 : 0.19; disc(c, s * 0.42, -0.16, e, '#fff'); disc(c, s * 0.42 + 0.07 * Math.cos(a), -0.16 + 0.07 * Math.sin(a), mood === 2 ? 0.1 : 0.13, ink); if (mood < 0){ c.beginPath(); c.moveTo(s * 0.2, -0.56); c.lineTo(s * 0.62, -0.42); c.stroke(); } }
+      if (!few){ c.lineWidth = 0.035; c.strokeStyle = '#59606d'; for (const a of [-0.12, 0.08, 0.28]){ c.beginPath(); c.moveTo(s * 0.42, 0.34 + a * 0.4); c.lineTo(s * 1.15, 0.28 + a); c.stroke(); } } }
+    disc(c, 0, 0.2, 0.14, nose); c.strokeStyle = ink; c.lineWidth = few ? 0.14 : 0.09; c.beginPath(); if (up) c.arc(0, 0.36, 0.28, 0.12 * Math.PI, 0.88 * Math.PI); else if (mood < 0) c.arc(0, 0.86, 0.24, 1.2 * Math.PI, 1.8 * Math.PI); else if (mood === 2) c.arc(0, 0.56, 0.08, 0, TAU); else { c.moveTo(-0.12, 0.58); c.lineTo(0.12, 0.58); } c.stroke();
+    if (mood < 0){ c.beginPath(); c.moveTo(0.6, 0.02); c.quadraticCurveTo(0.86, 0.42, 0.6, 0.44); c.quadraticCurveTo(0.34, 0.42, 0.6, 0.02); c.fillStyle = '#6fc3ff'; c.fill(); } c.restore();
+  }
+  function paint(ctx, n, few, w, now){
+    ctx.save(); ctx.scale(n, n); cheese(ctx, n, few, w); strokes(ctx, few, w); w.seats.forEach((s, i) => { const a = seatOf(s); mouse(ctx, 0.5 + SEAT * Math.cos(a), 0.5 + SEAT * Math.sin(a), HEAD, w.mood[i], few, a + Math.PI); }); if (w.knife && w.knife.at) knife(ctx, w.knife.at); ctx.restore();
+  }
+
+  const many = (n, one, more) => ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] + ' ' + (n === 1 ? one : more);
+  const K = PEEK_KIT({
+    id: 'fairshare', name: 'Fair share', pre: 'fs', CORE, C, MOVE_T: 1.5, LEAD: 1.8, atFirst: true, tall: true, used: w => w.tries, count: ['try', 'tries'], far: { light: 0x8fa684, dark: 0x7d9474 },
+    levels: 'Every board has its own cheese, harder to share the farther it is from the corner: from two mice and one cut to six mice and three, odder cheeses and more holes. Easy, Normal and Hard move every board a level up.', sounds: 'The knife, and a sigh when somebody went short.',
+    worldOf, rest, run, chase, find, begun, hold, make, keep, back, heard, over: over_, ground, paint, specks: () => [], geos: {},
+    ask: 'draw a line across the cheese, slide its ends till it is right, then pull the knife along it', spoilt: '', say: X => many(X.mice, 'mouse', 'mice') + ', ' + many(X.cuts, 'cut', 'cuts'), tell: w => w.tries ? 'somebody went short' : 'not shared out yet',
+    icon(ctx, sz){ ctx.save(); ctx.scale(sz, sz); ctx.fillStyle = CLOTH[0]; ctx.fillRect(0, 0, 1, 1); ctx.fillStyle = CLOTH[1]; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) ctx.fillRect(i / 4, j / 4, 0.25, 0.25); const wedge = (dy, col) => { ctx.beginPath(); ctx.moveTo(0.08, 0.36 + dy); ctx.quadraticCurveTo(0.38, 0.02 + dy, 0.84, 0.16 + dy); ctx.lineTo(0.92, 0.5 + dy); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); }; for (let z = 0.12; z > 0; z -= 0.01) wedge(z, CHEESE.side); wedge(0, CHEESE.face); for (const [x, y, r] of [[0.4, 0.25, 0.065], [0.63, 0.32, 0.05], [0.73, 0.2, 0.03]]){ disc(ctx, x, y, r, CHEESE.side); disc(ctx, x, y + r * 0.35, r * 0.8, CHEESE.foot); } mouse(ctx, 0.42, 0.72, 0.2, 1, true, 0); ctx.restore(); },
+    debug: { LV: C.LV, hold, begun, lines, knifeAt, heal, share, seatOf, slow, CONST: { RIM, SEAT, HEAD, GRAB, STIR, LAY, SLOW, TIP, SHOW_T, APART } },
   });
   return K.app;
 })();
@@ -76529,7 +76714,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -76538,7 +76723,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
