@@ -70901,7 +70901,7 @@ const BAND_APP = (() => {
    `G`, what the game brings (a `w` is a board under way: `X` its board, `made` the moves made, `held` the one a hand is on or null, `moved` when it must be drawn again; the rest of it is the game's own):
    - `id`, `name`, `pre` (what its pieces' names begin with), `levels`, `sounds` (the two settings' words), `count` (['pop', 'pops']), `ask` (what to do, for the board's title), `far` (its colours from far off), `MOVE_T` (how long a move takes on a board no one plays), and `LEAD` if it needs more than a second to be as at first again (Sidings, whose trains run back)
    - `CORE`, `C`, and `part` if CORE takes one: the boards' maker (BOARD_KIT.maker); a board has `idx`, `lv`, `par` and its `way`, the moves of an answer
-   - `worldOf(X, was)`; `rest(w)`: what is still under way, finished; `run(w, now, live)`: gone on with, by the clock; `chase(w, now)`: what is drawn, brought after what is, true while any of it moves
+   - `worldOf(X, was)`; `rest(w)`: what is still under way, finished; `run(w, now, live)`: gone on with, by the clock; `chase(w, now)`: what is drawn, brought after what is, true while any of it moves. (`w.still`, the kit's word: true far off, where what would go on for ever stands: Pinwheels' cogs)
    - `find(w, [u, v], first)`: the move a finger there means, or null; `hold(w, m, blind)`: a hand on it, and what would come of it unless `blind`; true if that is another than before, and is to be heard; `begun(m)` (if the game has it): a move only begun, which letting go does not make; `make(w, m, now)`: made; false if it cannot be
    - `keep(w)`, `back(w, was)`: the board as it is, and that put back; `over(w)`: '', 'done' or 'spoilt'; `heard(w, was, m)`: the sound of the move `m`
    - `ground(ctx, n)`, `paint(ctx, n, few, w, now)`: the empty board, and the board as it is over that; `few` where little can be seen
@@ -70955,10 +70955,10 @@ const PEEK_KIT = G => {
   function stepIdle(o, now, small){
     o.t += clamp(now - (o.on || now), 0, 0.25); o.on = now; const t = o.t < 0 ? G.atFirst ? -1 : o.T : o.t % o.T - LEAD, W = o.X.way, k = t < 0 ? -1 : Math.min(W.length, Math.floor(t / MOVE_T)), f = t - k * MOVE_T, n = k < 0 ? 0 : k + (k < W.length && f >= LOOK_T ? 1 : 0); let w = o.w;
     if (n < w.made) w = o.w = G.worldOf(o.X, w); if (w.made < n){ G.rest(w); G.make(w, W[w.made], now - Math.max(0, f - LOOK_T)); }
-    G.run(w, now, false); if (k >= 0 && k < W.length && f < LOOK_T){ G.rest(w); onto(w, W[k], false, small); } else if (w.held != null) onto(w, null);   // (on a small board only the move is shown: what would come of it could not be made out)
+    w.still = false; G.run(w, now, false); if (k >= 0 && k < W.length && f < LOOK_T){ G.rest(w); onto(w, W[k], false, small); } else if (w.held != null) onto(w, null);   // (on a small board only the move is shown: what would come of it could not be made out)
   }
   // far off: what is under way comes to its end, and nothing more is begun. (`atFirst`: one with moves made is as at first again, in one change, and its round is yet to begin)
-  function stopIdle(o, now){ o.on = 0; if (G.atFirst && o.w.made){ const n = idle(o.X); o.w = n.w; o.t = n.t; } G.run(o.w, now, false); if (o.w.held != null) onto(o.w, null); }
+  function stopIdle(o, now){ o.on = 0; if (G.atFirst && o.w.made){ const n = idle(o.X); o.w = n.w; o.t = n.t; } o.w.still = true; G.run(o.w, now, false); if (o.w.held != null) onto(o.w, null); }
 
   /* ─── A PICTURE A BOARD ─── a board on the screen holds one of the `SLOTS`, a flat square wearing its painted picture. The one being played is painted as fine as the screen shows it. A board far off, or one more than there are slots, wears
      a still picture, painted once. A change of a picture is no change the field can see, so the piece's colour goes between two whites a shade apart (`flip`, Bell pond's). */
@@ -71015,7 +71015,7 @@ const PEEK_KIT = G => {
     cellItems(c, r, bp){
       const px = window.FIELD_WORLD.itemWide(), key = gkey(c, r), idx = boardIdx(c, r), lv = levelAt(idx), live = !!(LIVE && LIVE.c === c && LIVE.r === r), g = live ? gameAt(c, r) : GAMES.get(key), mine = g && (live || g.hist.length > 0), X = mine || px >= FAR_PX ? boardOf(idx, lv, px, live) : null, now = clock(), rests = !mine && px < REST_PX;
       if (!X) return piecesOf(null, null, null, now, live && px >= STILL_PX ? blankOn(key, idx, px, bp, now) : stillOf(idx, px, now)); const S = slotFor(key, px, live), small = !S || S.t === 'c'; let w = null, o = null;
-      if (mine){ if (!g.W) g.W = G.worldOf(X); w = g.W; if (live && HOLD){ if (turn.active && !turn.multi) follow(); else letGo(); }   // (a press the system took away, or a second finger down, makes no move)
+      if (mine){ if (!g.W) g.W = G.worldOf(X); w = g.W; w.still = px < REST_PX; if (live && HOLD){ if (turn.active && !turn.multi) follow(); else letGo(); }   // (a press the system took away, or a second finger down, makes no move)
         G.run(w, now, live); } else if (S && (o = idleOf(X, pkey(idx, lv), now))){ if (o.out && o.S === S && S.w === o.w && (rests ? o.calm : small && now - o.at < 0.066)) return o.out; o.at = now; o.S = S; if (rests) stopIdle(o, now); else stepIdle(o, now, small); w = o.w; }   // (a small one is worked out as often as it is painted)
       if (!S || !w) return piecesOf(w && X, w, mine ? g : null, now, stillOf(idx, px, now), small);
       // drawn again only when it has changed: the one you play at once, another as often as the boards' share of time allows, fifteen times a second at most
@@ -71063,29 +71063,33 @@ PEEK_KIT.joined = (T, parts) => {
 };
 
 /* ═══ PEG_KIT: PIECES THAT STAND IN HOLES (Dec 26, for Meadow's pots; Catnap's posts had these lines to themselves for a day, and "I want to reuse resources and code between games as much as possible") ═══
-   For a game on PEEK_KIT whose board has five by five holes and a few pieces in them, any of which can be taken to any free hole; and things lying about that show what they make of it, each in one of two ways: a cat awake or asleep, a butterfly's wings open or shut.
+   For a game on PEEK_KIT whose board has five by five holes and a few pieces in them, any of which can be taken to any free hole; and things lying about that show what they make of it, each in one of two ways: a cat awake or asleep, a butterfly's wings open or shut, a pinwheel that goes its way or not.
    `PEG_CORE` is what the boards are made with. It uses nothing from outside, for its text goes to the workers beside the game's own (`part` of PEEK_KIT): the game's CORE is given what it returns. `S` is the hole each piece is in, `T` the one it is wanted in, `K` its kind, a small number: pieces of a kind can take each other's places. */
 const PEG_CORE = () => {
-  const N = 5, EDGE = 0.13, STEP = (1 - 2 * EDGE) / (N - 1), HOLES = Array.from({ length: N * N }, (_, h) => [EDGE + (h % N) * STEP, EDGE + Math.floor(h / N) * STEP]);
+  const N = 5, EDGE = 0.13, STEP = (1 - 2 * EDGE) / (N - 1), GRID = Array.from({ length: N * N }, (_, h) => [EDGE + (h % N) * STEP, EDGE + Math.floor(h / N) * STEP]);
   const put = (S, i, h) => { const Q = S.slice(); Q[i] = h; return Q; }, bits = m => { let c = 0; for (; m; m &= m - 1) c++; return c; };
-  /* THE FEWEST MOVES from `S` to `T`: one for every hole that is wanted and has none of its kind in it; and one more for every lot of kinds that only want holes the others of that lot are in, for there one must first go out of the way. Kinds are of one lot (`up`, nought for a hole with nothing in it) when one wants a hole that the other is in. */
-  function cost(K, S, T){
-    const up = [0, 1, 2, 3, 4, 5, 6, 7, 8], top = k => { while (up[k] !== k) k = up[k]; return k; }; let n = 0, want = 0;
-    for (let i = 0; i < T.length; i++){ const j = S.indexOf(T[i]); if (j >= 0 && K[j] === K[i]) continue; n++; want |= 2 << K[i]; const a = top(K[i] + 1), b = j < 0 ? 0 : top(K[j] + 1); up[Math.max(a, b)] = Math.min(a, b); }
-    for (let k = 1; k < 9; k++) if (want >> k & 1 && up[k] === k) n++; return n;
-  }
-  // the moves [piece, hole] of one such way, each to a hole that is free
-  function wayTo(K, S, T, G){ const o = []; for (let c = cost(K, S, T); c; c--){ const L = []; for (let i = 0; i < S.length; i++) for (let h = 0; h < HOLES.length; h++) if (!S.includes(h) && cost(K, put(S, i, h), T) === c - 1) L.push([i, h]); const m = L[Math.floor(G() * L.length)]; o.push(m); S = put(S, ...m); } return o; }
-  // a board's first standing: one of the ways `W` it can be right, with `par` of its pieces stood elsewhere, if from there it is `par` moves to the nearest of them: [that, the one it is nearest to], or null
-  function start(W, K, par, any){
-    const S = W[any(W.length)].slice(), I = K.map((_, i) => i); while (I.length > par) I.splice(any(I.length), 1); const free = HOLES.map((_, h) => h).filter(h => !S.includes(h)); for (const i of I) S[i] = free.splice(any(free.length), 1)[0];
-    let b = 99, near = []; for (const T of W){ const c = cost(K, S, T); if (c < b){ b = c; near = []; if (b < par) return null; } if (c === b) near.push(T); } return b === par ? [S, near[any(near.length)]] : null;
-  }
-  // A TRIAL HAND that always makes the move that leaves the fewest things wrong (`wrong(S)`, a bit for each), any one of those that do so alike: whether it is done in `par`
-  function hand(S, par, wrong, G){ for (let d = 0; d < par; d++){ let b = 99, L = []; for (let i = 0; i < S.length; i++) for (let h = 0; h < HOLES.length; h++) if (!S.includes(h)){ const Q = put(S, i, h), v = bits(wrong(Q)); if (v < b){ b = v; L = []; } if (v === b) L.push(Q); } S = L[Math.floor(G() * L.length)]; } return !wrong(S); }
-  return { N, EDGE, STEP, HOLES, put, bits, cost, wayTo, start, hand };
+  // (`on(HOLES)`: all this for a board with holes of its own: Pinwheels' pegs)
+  const on = HOLES => {
+    /* THE FEWEST MOVES from `S` to `T`: one for every hole that is wanted and has none of its kind in it; and one more for every lot of kinds that only want holes the others of that lot are in, for there one must first go out of the way. Kinds are of one lot (`up`, nought for a hole with nothing in it) when one wants a hole that the other is in. */
+    function cost(K, S, T){
+      const up = [0, 1, 2, 3, 4, 5, 6, 7, 8], top = k => { while (up[k] !== k) k = up[k]; return k; }; let n = 0, want = 0;
+      for (let i = 0; i < T.length; i++){ const j = S.indexOf(T[i]); if (j >= 0 && K[j] === K[i]) continue; n++; want |= 2 << K[i]; const a = top(K[i] + 1), b = j < 0 ? 0 : top(K[j] + 1); up[Math.max(a, b)] = Math.min(a, b); }
+      for (let k = 1; k < 9; k++) if (want >> k & 1 && up[k] === k) n++; return n;
+    }
+    // the moves [piece, hole] of one such way, each to a hole that is free
+    function wayTo(K, S, T, G){ const o = []; for (let c = cost(K, S, T); c; c--){ const L = []; for (let i = 0; i < S.length; i++) for (let h = 0; h < HOLES.length; h++) if (!S.includes(h) && cost(K, put(S, i, h), T) === c - 1) L.push([i, h]); const m = L[Math.floor(G() * L.length)]; o.push(m); S = put(S, ...m); } return o; }
+    // a board's first standing: one of the ways `W` it can be right, with `par` of its pieces stood elsewhere, if from there it is `par` moves to the nearest of them: [that, the one it is nearest to], or null
+    function start(W, K, par, any){
+      const S = W[any(W.length)].slice(), I = K.map((_, i) => i); while (I.length > par) I.splice(any(I.length), 1); const free = HOLES.map((_, h) => h).filter(h => !S.includes(h)); for (const i of I) S[i] = free.splice(any(free.length), 1)[0];
+      let b = 99, near = []; for (const T of W){ const c = cost(K, S, T); if (c < b){ b = c; near = []; if (b < par) return null; } if (c === b) near.push(T); } return b === par ? [S, near[any(near.length)]] : null;
+    }
+    // A TRIAL HAND that always makes the move that leaves the fewest things wrong (`wrong(S)`, a bit for each), any one of those that do so alike: whether it is done in `par`
+    function hand(S, par, wrong, G){ for (let d = 0; d < par; d++){ let b = 99, L = []; for (let i = 0; i < S.length; i++) for (let h = 0; h < HOLES.length; h++) if (!S.includes(h)){ const Q = put(S, i, h), v = bits(wrong(Q)); if (v < b){ b = v; L = []; } if (v === b) L.push(Q); } S = L[Math.floor(G() * L.length)]; } return !wrong(S); }
+    return { HOLES, put, bits, cost, wayTo, start, hand };
+  };
+  return { N, EDGE, STEP, on, ...on(GRID) };
 };
-/* A BOARD OF THEM UNDER WAY, the same for the one you play and the ones that play themselves. The game brings `rad(X, i)`, how big a piece is; `more(X, was)`, what a board under way has besides; `marks(w, S)`, which of its things show the second of their two ways, a bit for each; and `wrong(w, S)`, which are not as they would be. A `w` has
+/* A BOARD OF THEM UNDER WAY, the same for the one you play and the ones that play themselves. The game brings `rad(X, i)`, how big a piece is (below nought: no finger can take it); `more(X, was)`, what a board under way has besides; `marks(w, S)`, which of its things show the second of their two ways, a bit for each; and `wrong(w, S)`, which are not as they would be. A `w` has
    `S`, the hole each piece is in; `held`, what a hand is on, or null: a move, [piece, hole] as in a board's `way`, or { i }, a piece taken and not yet over another hole, which moves nothing; `next`, the holes that move would leave; `shown`, what is seen, `next` or `S`; `fly`, pieces on their way to the hole they are shown in;
    `mood`, how far each thing has gone over to its second way, nought to one; and `on` while anything moves. */
 const PEG_KIT = ({ HOLES, put }, { rad, more, marks, wrong }) => {
@@ -72918,6 +72922,111 @@ const SIDINGS_APP = (() => {
   });
   return K.app;
 })();
+/* ═══ PINWHEELS (Dec 27: "suggest another new game we could create", and to the one put forward, "yes, build Pinwheels") ═════════════════════════════════
+   A board of pegs with a dark cog on it that never stops, one to four pinwheels, and loose brass cogs. Cogs side by side mesh, and each goes the other way from the one that turns it. Take a brass cog to any free peg; go on till every pinwheel goes the way its arrows point, in as few moves as you can. Played as Suds, Crackle, Crease,
+   Marbling, Panes, Plait, Mobile, Catnap, Meadow and Sidings are (PEEK_KIT, above); a cog is taken from peg to peg as Meadow's pots are from hole to hole (PEG_KIT).
+   - IT IS THE THING ITSELF: what is joined to the dark cog goes, and a pinwheel that goes its way is lit. There is nothing to read, and what would come of a move is seen going before it is made.
+   - ONE COG MORE OR LESS turns about all that comes after it; and three that all mesh with each other jam, and nothing goes: red shows where. The pegs stand three-cornered for that.
+   - WHICH WAY A PINWHEEL WANTS TO GO must be plain while it is still: its sails are three arrows, one after another round it, red with the clock and blue against it. Sails without heads, as real ones have, did not tell it (that was the part to doubt).
+   - THE PAR IS THE FEWEST THERE IS: every way the loose cogs could stand is looked at (`board`). Past level 1 a board is one that only joining the wheels up would not settle; and from level 3 one that is not made in par by seeing to one wheel after another, each in the fewest moves.
+   - FAR OFF ALL OF IT STANDS (`w.still` of PEEK_KIT): "turnoff motion in the far field". */
+const PINWHEELS_APP = (() => {
+  /* ─── THE PEGS AND THE BOARDS ─── one function with nothing from outside but the seeded generator and what PEG_CORE returns, for its text is also what the workers run. */
+  const CORE = (rngOf, { on }) => {
+    /* THE PEGS stand three-cornered, five in a row and four in the next, so that any two side by side are as far apart (`GAP`) as two cogs that mesh. That is what makes it a puzzle: on pegs in squares it would be settled by where a wheel stands which way it could ever go. */
+    const GAP = 0.185, HOLES = []; for (let r = 0; r < 5; r++) for (let c = 0; c < 5 - (r & 1); c++) HOLES.push([0.5 + (c + (r & 1) / 2 - 2) * GAP, 0.5 + (r - 2) * GAP * Math.sqrt(3) / 2]);
+    const { put, bits, cost, wayTo } = on(HOLES), NEAR = HOLES.map(p => HOLES.reduce((m, q, h) => Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1]) - GAP) < 1e-6 ? m | 1 << h : m, 0));
+    /* A BOARD: `S`, the peg each piece is on: loose cogs, then the driver, then the pinwheels, which stay where they are (`loose` of them are; `K`, their kinds: nought is a loose cog, and each of the others is its own); and the pinwheels `Q`, each [its peg, which way it wants to go: nought with the clock, as the driver goes, one against it].
+       WHICH WAY ALL GO: two that mesh go opposite ways, on from the driver. `ways(M, d)`: of the pegs `M` with something on them, those that go as the driver on `d` does and those that go the other way, a bit for each. JAMMED, nothing goes: one is to go both ways, as when three mesh with each other. */
+    const all = S => S.reduce((m, h) => m | 1 << h, 0), W = [0, 0];
+    function ways(M, d){ let a = 1 << d, b = 0, p = a, q = 0; while (p | q){ let x = 0, y = 0; for (; p; p &= p - 1) y |= NEAR[31 - Math.clz32(p & -p)]; for (; q; q &= q - 1) x |= NEAR[31 - Math.clz32(q & -q)]; p = x & M & ~a; q = y & M & ~b; a |= p; b |= q; if (a & b){ W[0] = W[1] = 0; return false; } } W[0] = a; W[1] = b; return true; }
+    // which of the pinwheels `Q` do not go the way they want to, a bit for each
+    const wrong = (Q, d, M) => { ways(M, d); let m = 0; for (let i = 0; i < Q.length; i++) if (!(W[Q[i][1]] >> Q[i][0] & 1)) m |= 1 << i; return m; };
+    /* A BOARD is found among all the ways its loose cogs could stand (fifty thousand at the most, each looked at once: `A`, their pegs; `R`, the wheels that are not right; `U`, those that do not go at all): one that has every wheel right, with `par` of its cogs then stood elsewhere, if from there it is `par` moves to the nearest that is right. A cog can go to any free peg, so the moves are the pegs that are wanted and empty.
+       Past level 1 one that only had to be joined up, whichever way the wheels then went, would take fewer moves (`plain`): the turning is to count. And `hands` trial hands must fail, that get one wheel more to go right after another, each time in the fewest moves there are.
+       `of`: how many wheels, loose cogs, par, and hands. */
+    const LV = [{ of: [[1, 4, 2, 0], [2, 4, 2, 0]] }, { of: [[2, 5, 2, 0]] }, { of: [[2, 5, 3, 1], [2, 6, 3, 1], [3, 6, 3, 1]] }, { of: [[3, 6, 3, 2], [3, 7, 3, 2], [3, 6, 4, 2]] }, { of: [[3, 7, 4, 3], [4, 7, 4, 3]] }], TRIES = 60;
+    const A = new Int32Array(50400), R = new Uint8Array(50400), U = new Uint8Array(50400);
+    function board(idx, lv){
+      const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x91f5), any = n => Math.floor(G() * n), [wheels, loose, par, hands] = LV[lv - 1].of[any(LV[lv - 1].of.length)]; let P = null, spare = null, tried = 0;
+      while (!P && (++tried <= TRIES || !spare)){
+        const L = HOLES.map((_, h) => h), Q = [], d = L.splice(any(L.length), 1)[0]; while (L.length && Q.length < wheels){ const h = L.splice(any(L.length), 1)[0]; if (!(NEAR[h] >> d & 1) && !Q.some(q => NEAR[q[0]] >> h & 1)) Q.push([h, any(2)]); } if (Q.length < wheels) continue;
+        const set = all([d, ...Q.map(q => q[0])]), F = HOLES.map((_, h) => h).filter(h => !(set >> h & 1)); let n = 0; const W0 = [];
+        (function stand(i, k, m){ if (!k){ const r = wrong(Q, d, m | set), go = W[0] | W[1]; let u = 0; for (let j = 0; j < Q.length; j++) if (!(go >> Q[j][0] & 1)) u |= 1 << j; A[n] = m; R[n] = r; U[n++] = u; if (!r) W0.push(m); return; } for (; i <= F.length - k; i++) stand(i + 1, k - 1, m | 1 << F[i]); })(0, loose, 0); if (!W0.length) continue;
+        for (let z = 0; z < 12 && !P; z++){
+          const to = W0[any(W0.length)], on = F.filter(h => to >> h & 1), off = F.filter(h => !(to >> h & 1)); let S = to, plain = 99, near = []; for (let k = 0; k < par; k++) S = S & ~(1 << on.splice(any(on.length), 1)[0]) | 1 << off.splice(any(off.length), 1)[0];
+          if (W0.some(m => bits(m & ~S) < par) || lv < 2 && !ways(S | set, d)) continue; for (const m of W0) if (bits(m & ~S) === par) near.push(m); if (lv > 1) for (let i = 0; i < n; i++) if (!U[i]) plain = Math.min(plain, bits(A[i] & ~S));
+          const B = { d, Q, S, T: near[any(near.length)], n: near.length }; spare = spare || B; if (lv > 1 && plain >= par) continue; let easy = false;
+          for (let i = 0; i < hands && !easy; i++){ let s = S, k = 0; while (k < par && !easy){ const now = bits(wrong(Q, d, s | set)); let b = 99, L = []; for (let j = 0; j < n; j++) if (bits(R[j]) < now){ const v = bits(A[j] & ~s); if (v < b){ b = v; L = []; } if (v === b) L.push(j); } k += b; const j = L[any(L.length)]; s = A[j]; easy = k <= par && !R[j]; } } if (!easy) P = B;
+        }
+      }
+      const { d, Q, S, T, n } = P || spare, pegs = m => HOLES.map((_, h) => h).filter(h => m >> h & 1), still = [d, ...Q.map(q => q[0])], a = pegs(S), K = [...a.map(() => 0), ...still.map((_, i) => i + 1)]; return { idx, lv, K, Q, d, S: [...a, ...still], loose, par, way: wayTo(K, [...a, ...still], [...pegs(T), ...still], G), easy: !P, tried, n };
+    }
+    return { HOLES, GAP, NEAR, LV, all, ways: (S, d) => ways(all(S), d) ? W.slice() : null, wrong: (X, S) => wrong(X.Q, X.d, all(S)), put, bits, cost, board };
+  };
+  const C = CORE(BOARD_KIT.rng, PEG_CORE()), { LV, HOLES, GAP, NEAR } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, RAD = GAP / 2, TEETH = 12, PITCH = TAU / TEETH, SPEED = 0.8, FAST = 1.6, PATH = 0.05;
+
+  /* ─── A BOARD UNDER WAY ─── PEG_KIT's: `marks` are the pinwheels that do not go their way, and `mood` how dark they are. The driver and the pinwheels are pieces like any, that no finger can take (`rad`). Besides: `turn`, how far round each piece is; `v`, how fast it all goes; and `mesh`, which way each goes just now. */
+  const wrongIn = (w, S) => C.wrong(w.X, S), P = PEG_KIT(C, { rad: (X, i) => i < X.loose ? RAD : -1, more: (X, u) => ({ turn: u ? u.turn.slice() : null, v: u ? u.v : SPEED, mesh: null, last: 0 }), marks: wrongIn, wrong: wrongIn }), { seen, begun, make, keep, back, over, find, hold } = P;
+  /* WHAT GOES WITH WHAT, as it stands: a cog on its way to a peg meshes with nothing. `way`: 1 with the clock, -1 against it, nought still. `lots`: every lot of cogs that mesh, the driver's first, as [piece, whether it goes as the first of its lot does]. TEETH MESH where the turns of two side by side come to half a tooth, for there are twelve and the pegs lie a sixth of a round apart.
+     `jam`: where it is stuck, the middle of every three that all mesh, or else between two that would go the same way. */
+  function meshOf(w){
+    const S = w.shown, on = S.map((_, i) => i).filter(i => !w.fly.has(i)), D = w.X.loose, left = new Set(on), lots = [], jam = [], next = (i, j) => NEAR[S[i]] >> S[j] & 1;
+    for (const a of [D, ...on]){ if (!left.delete(a)) continue; const L = [[a, 1]]; for (const [i, s] of L) for (const j of left) if (next(i, j)){ left.delete(j); L.push([j, -s]); } lots.push(L); }
+    const mid = (...L) => L.reduce((p, [i]) => [p[0] + HOLES[S[i]][0] / L.length, p[1] + HOLES[S[i]][1] / L.length], [0, 0]), L = lots[0]; let two = null; L.forEach((a, x) => L.slice(x + 1).forEach((b, y) => { if (!next(a[0], b[0])) return; if (a[1] === b[1]) two = mid(a, b); for (const c of L.slice(x + y + 2)) if (next(a[0], c[0]) && next(b[0], c[0])) jam.push(mid(a, b, c)); })); if (two && !jam.length) jam.push(two);
+    const way = S.map(() => 0); if (!jam.length) for (const [i, s] of L) way[i] = s; return { shown: S, up: w.fly.size, lots, way, jam };
+  }
+  // all turned on by `dt`, and each brought to where its teeth mesh (`now`: at once), the shorter way
+  function turn(w, dt, now){
+    if (!w.mesh || w.mesh.shown !== w.shown || w.mesh.up !== w.fly.size) w.mesh = meshOf(w); const M = w.mesh, T = w.turn, to = w.marks ? SPEED : FAST; w.v += (to - w.v) * Math.min(1, dt * 3); M.way.forEach((s, i) => { T[i] += s * w.v * dt; });
+    const k = now ? 1 : Math.min(1, dt / 0.07); for (const L of M.lots) for (const [i, s] of L.slice(1)){ let r = ((s > 0 ? T[L[0][0]] : PITCH / 2 - T[L[0][0]]) - T[i]) % PITCH; if (r > PITCH / 2) r -= PITCH; if (r < -PITCH / 2) r += PITCH; T[i] += r * k; }
+  }
+  function worldOf(X, u){ const w = P.worldOf(X, u); if (!w.turn){ const G = BOARD_KIT.rng(X.idx + 77); w.turn = X.S.map(() => G() * TAU); } turn(w, 0, !u); return w; }
+  function run(w, now){ P.run(w, now); const dt = clamp(now - (w.last || now), 0, 0.1); w.last = now; turn(w, w.still ? 0 : dt, w.still); }
+  const chase = w => w.on || !w.still;   // (near by it never stops)
+  // a cog set down; a rising whirr for every pinwheel that this has set right; and a grating if it is stuck now
+  function heard(w, was){
+    K.tone(520, 300, 0.05, 'square', 0.03, 0); K.puff(0.04, 0.08, 2600); const d0 = wrongIn(w, was.S); let n = 0; w.X.Q.forEach((_, i) => { if (!(d0 >> i & 1) || w.marks >> i & 1) return; const t = 0.12 + 0.13 * n, f = 587 * 2 ** (n++ * 3 / 12); K.tone(f, f * 1.26, 0.16, 'triangle', 0.07, t); K.tone(f * 1.5, f * 1.88, 0.2, 'sine', 0.035, t + 0.05); });
+    if (!C.ways(w.S, w.X.d)) for (const t of [0.1, 0.17, 0.24]) K.tone(95, 70, 0.05, 'sawtooth', 0.05, t);
+  }
+
+  /* ─── THE BOARD AS A PICTURE ─── */
+  const FELT = '#5f8f8b', WOOD = '#e6d3a8', PEG = '#3f6663', BRASS = ['#f0b73a', '#8d6010', '#c78c1d'], IRON = ['#454d5b', '#20252e'], TIN = ['#c7c3b6', '#75705f'], WAYS = [['#e2353b', '#8a1216'], ['#3a66f2', '#152e80']];
+  const ring = (c, r) => { c.beginPath(); c.arc(0, 0, r, 0, TAU); };
+  // a cog's outline round the middle, a tooth to the right: from the root of its teeth to their tips it is as deep as two that mesh go into each other. `more`: so much larger all round
+  function cog(c, more = 0){ const r0 = GAP * 0.425 + more, r1 = GAP * 0.563 + more, m = more / r0; c.beginPath(); for (let i = 0; i < TEETH; i++){ const t = i * PITCH; c.arc(0, 0, r0, t - PITCH / 2, t - 0.26 * PITCH - m); c.lineTo(r1 * Math.cos(t - 0.13 * PITCH - m), r1 * Math.sin(t - 0.13 * PITCH - m)); c.lineTo(r1 * Math.cos(t + 0.13 * PITCH + m), r1 * Math.sin(t + 0.13 * PITCH + m)); c.lineTo(r0 * Math.cos(t + 0.26 * PITCH + m), r0 * Math.sin(t + 0.26 * PITCH + m)); } c.closePath(); }
+  // an arrow round the middle at `r`, with the clock, from the thin end at `a` to its point at `b`; half as thick as `t` where the head begins, `h` back from the point
+  function sweep(c, r, a, b, t, h){ const e = b - h, N = 14; c.beginPath(); for (let i = 0; i <= N; i++){ const k = i / N, q = r + t * k ** 0.7, g = a + (e - a) * k; c.lineTo(q * Math.cos(g), q * Math.sin(g)); } c.lineTo((r + 2.1 * t) * Math.cos(e - 0.06), (r + 2.1 * t) * Math.sin(e - 0.06)); c.lineTo((r - 0.1 * t) * Math.cos(b), (r - 0.1 * t) * Math.sin(b)); c.lineTo((r - 2.1 * t) * Math.cos(e - 0.06), (r - 2.1 * t) * Math.sin(e - 0.06)); for (let i = N; i >= 0; i--){ const k = i / N, q = r - t * k ** 0.7, g = a + (e - a) * k; c.lineTo(q * Math.cos(g), q * Math.sin(g)); } c.closePath(); }
+  const fill = (c, col, edge, wide) => { c.fillStyle = col; c.fill(); if (edge){ c.lineJoin = 'round'; c.lineWidth = wide; c.strokeStyle = edge; c.stroke(); } };
+  function brass(c){ cog(c); fill(c, BRASS[0], BRASS[1], 0.0035); ring(c, GAP * 0.35); c.lineWidth = 0.003; c.strokeStyle = BRASS[2]; c.stroke(); for (let i = 0; i < 6; i++){ c.beginPath(); c.arc(GAP * 0.225 * Math.cos(i * TAU / 6), GAP * 0.225 * Math.sin(i * TAU / 6), GAP * 0.073, 0, TAU); fill(c, BRASS[2], BRASS[1], 0.002); } ring(c, GAP * 0.07); fill(c, BRASS[1]); }
+  function iron(c){ cog(c); fill(c, IRON[0], IRON[1], 0.0035); sweep(c, GAP * 0.235, -2.5, 2.75, GAP * 0.05, 0.75); fill(c, '#fff'); ring(c, GAP * 0.07); fill(c, '#fff'); }
+  function sails(c, k, lit){ c.save(); if (k) c.scale(1, -1); cog(c); fill(c, TIN[0], TIN[1], 0.0035); ring(c, GAP * 0.425); fill(c, lit ? '#fffbe6' : '#c3c8bf', lit ? '#ffbe0a' : '#8b9189', lit ? 0.0075 : 0.004); if (!lit) c.globalAlpha = 0.72; for (let i = 0; i < 3; i++){ c.save(); c.rotate(i * TAU / 3); sweep(c, GAP * 0.245, -0.95, 0.98, GAP * 0.066, 0.62); fill(c, WAYS[k][0], WAYS[k][1], 0.003); c.restore(); } c.globalAlpha = 1; ring(c, GAP * 0.065); fill(c, WAYS[k][1]); c.restore(); }
+  // the pieces ready painted for a picture `n` across: they are laid down turned, which is quicker than drawing them
+  const LAID = new Map();
+  function laid(n){
+    let L = LAID.get(n); if (L) return L; const h = Math.ceil((GAP * 0.563 + 0.012) * n) + 1, white = c => { cog(c, 0.008); fill(c, '#fff'); }, one = f => { const cv = document.createElement('canvas'); cv.width = cv.height = 2 * h; const c = cv.getContext('2d'); c.translate(h, h); c.scale(n, n); if (f !== white){ cog(c, 0.0045); fill(c, 'rgba(12,32,32,.36)'); } f(c); return cv; };   // (its shadow is all round it, in the same picture: one to a side would not turn with it, and was half of what a board costs)
+    L = { h, brass: one(brass), iron: one(iron), dark: [0, 1].map(k => one(c => sails(c, k, false))), lit: [0, 1].map(k => one(c => sails(c, k, true))), rim: one(white) }; if (LAID.size > 5) LAID.delete(LAID.keys().next().value); LAID.set(n, L); return L;
+  }
+  function ground(ctx, n){ ctx.fillStyle = WOOD; ctx.fillRect(0, 0, n, n); ctx.fillStyle = FELT; ctx.fillRect(0, PATH * n, n, (1 - 2 * PATH) * n); for (const [x, y] of HOLES){ ctx.beginPath(); ctx.arc(x * n, y * n, 0.0125 * n, 0, TAU); ctx.fillStyle = PEG; ctx.fill(); } }
+  function paint(ctx, n, few, w, now){
+    const { X } = w, at = seen(w, now), L = laid(n), D = X.loose, hand = P.taken(w), lay = (cv, [x, y], a) => { const c = Math.cos(a), s = Math.sin(a); ctx.setTransform(c, s, -s, c, x * n, y * n); ctx.drawImage(cv, -L.h, -L.h); }, plain = () => ctx.setTransform(1, 0, 0, 1, 0, 0); P.holes(ctx, n, w, PEG, '#fff');
+    // (stuck, the driver strains at it: a little this way and that)
+    const strain = w.mesh.jam.length && !w.still ? 0.035 * Math.sin(now * 7) : 0, turned = i => w.turn[i] + (i === D ? strain : 0), one = i => { const p = at[i], a = turned(i); if (i === hand) lay(L.rim, p, a); if (i < D) lay(L.brass, p, a); else if (i === D) lay(L.iron, p, a); else { const k = X.Q[i - D - 1][1], m = w.mood[i - D - 1]; if (m > 0) lay(L.dark[k], p, a); if (m < 1){ ctx.globalAlpha = 1 - m; lay(L.lit[k], p, a); ctx.globalAlpha = 1; } } };
+    at.forEach((_, i) => { if (i !== hand) one(i); }); if (hand >= 0) one(hand); plain();
+    for (const [x, y] of w.mesh.jam){ ctx.beginPath(); for (let i = 0; i < 16; i++){ const r = (i & 1 ? 0.013 : 0.03) * n, a = i * TAU / 16 + 0.2; ctx.lineTo(x * n + r * Math.cos(a), y * n + r * Math.sin(a)); } ctx.closePath(); ctx.fillStyle = '#ff3b1f'; ctx.fill(); ctx.lineJoin = 'round'; ctx.lineWidth = 0.005 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+  }
+
+  const K = PEEK_KIT({
+    id: 'pinwheels', name: 'Pinwheels', pre: 'pw', CORE, C, part: PEG_CORE, MOVE_T: 2.8, atFirst: true, count: ['move', 'moves'], far: { light: 0x8fa79b, dark: 0x7c948a },
+    levels: 'Every board has its own pinwheels, harder the farther it is from the corner: more of them, more cogs, and more to move. Easy, Normal and Hard move every board a level up.', sounds: 'A cog set down, a whirr for every pinwheel that starts to go its way, a grating when it all jams.',
+    worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
+    ask: 'drag a brass cog to any free peg: two that touch turn opposite ways, three that all touch jam, and each pinwheel wants to go the way its arrows point', spoilt: '', say: X => X.Q.length + (X.Q.length === 1 ? ' pinwheel, ' : ' pinwheels, ') + X.loose + ' loose cogs', tell: w => { const n = C.bits(wrongIn(w, w.S)); return n + (n === 1 ? ' pinwheel' : ' pinwheels') + ' still to go' + (C.ways(w.S, w.X.d) ? '' : ', jammed'); },
+    icon(ctx, sz){ ctx.save(); ctx.fillStyle = FELT; ctx.fillRect(0, 0, sz, sz); ctx.scale(sz * 3.3, sz * 3.3); ctx.translate(0.098, 0.118); ctx.rotate(0.12); sails(ctx, 0, true); ctx.restore(); ctx.save(); ctx.scale(sz * 3.3, sz * 3.3); ctx.translate(0.098 + GAP * Math.cos(Math.PI / 3), 0.118 + GAP * Math.sin(Math.PI / 3)); ctx.rotate(PITCH / 2 - 0.12); brass(ctx); ctx.restore(); },
+    debug: { ...P, worldOf, run, chase, LV, NEAR, rng: BOARD_KIT.rng, wrongIn, meshOf, turn, laid, GEAR: { TEETH, PITCH, SPEED, FAST } },
+  });
+  return K.app;
+})();
+
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -75863,7 +75972,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -75872,7 +75981,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
