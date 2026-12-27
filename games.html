@@ -70908,6 +70908,7 @@ const BAND_APP = (() => {
    - if the game has them: `stills`, how many still pictures it has for boards far off, `still(ctx, n, k)`, the `k`th of them, and `stillOf(idx)`, which a board wears (without them, a dozen of its own boards, finished); `blank(idx)`: a board as it is before there is a puzzle on it,
      by its number alone, worn by the one you play while it is being made (without it, the empty board); `ended(X)`: a board under way with its answer played, for a game that need not play it to know
    - `atFirst`: far off, and before it first plays itself, a board lies as it is at first and not as its answer leaves it (Dec 26, Plait: "the board are not being tied into knots at the horizon": done, its ropes hang straight, and so they did on every board far off)
+   - `free`: nothing is counted (Stargazer): no beads for the moves, no stars for the par and no best; the title says what is found (`tell`). `par` is then only how many moves the answer has
    - `tall`: something tall stands on the board (Paint cube). So the beads and the stars are on the near edge, the one to the left and the other to the right, for in the far row it would stand before them; and the still pictures have the board's pieces with them
    - `specks(X, w, small)`: what lies on it, as the field's pieces; `geos`; `say(X)`, `tell(w)`, `spoilt`: its title's words; `icon(ctx, size)`; `debug`
    THE FAR FIELD HOLDS STILL (Dec 26, Marbling: "you can keep it much simpler in the far horizon", then "the far field in marbling is flashing.  turnoff motion in the far field"; and to whether Suds, Crackle and Crease should too, "yes, hold still in those three too"). By how
@@ -70931,7 +70932,7 @@ const PEEK_KIT = G => {
     const w = g.W, now = clock(); G.rest(w); const was = { ...G.keep(w), press: PRESS }; if (!G.make(w, m, now)){ tone(210, 190, 0.05, 'square', 0.03); return false; }
     g.hist.push(was); G.heard(w, was, m); const e = G.over(w);
     if (e === 'spoilt'){ g.state = e; g.doneAt = now; tone(170, 80, 0.4, 'sawtooth', 0.045, 0.08); puff(0.3, 0.08, 500); }
-    else if (e === 'done'){ const n = w.made, k = bestKey(g), had = BEST.get(k); g.state = e; g.doneAt = now; if (had == null || n < had){ BEST.delete(k); BEST.set(k, n); saveBest(); } [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.07, 0.15 + i * 0.1)); }
+    else if (e === 'done'){ const n = w.made, k = bestKey(g), had = BEST.get(k); g.state = e; g.doneAt = now; if (!G.free && (had == null || n < had)){ BEST.delete(k); BEST.set(k, n); saveBest(); } [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.07, 0.15 + i * 0.1)); }
     touched(); return true;
   }
   function undo(g, quiet){ const w = g && g.W, b = w && g.hist.pop(); if (!b) return false; onto(w, null); G.back(w, b); w.made--; w.moved = true; g.state = 'play'; if (!quiet) tone(300, 520, 0.09, 'sine', 0.05); touched(); return true; }
@@ -70991,7 +70992,7 @@ const PEEK_KIT = G => {
 
   /* ─── THE PIECES ─── */
   function piecesOf(X, w, g, now, square, small){
-    const out = [square]; if (!X) return square.on ? out.concat(square.on) : out; out.push(...G.specks(X, w, small));
+    const out = [square]; if (!X) return square.on ? out.concat(square.on) : out; out.push(...G.specks(X, w, small)); if (G.free) return out;
     // the moves as beads along the far edge: as many as the par gold, those past it red, and a dark one for each still to be had
     const used = w ? w.made : 0, n = Math.max(X.par, used); for (let k = 0; k < n; k++) out.push({ kind: pre + 'Bead', u: G.tall ? 0.07 + k * 0.036 : 0.5 + (k - (n - 1) / 2) * 0.036, v: G.tall ? 0.963 : 0.021, scale: 0.022, color: k >= X.par ? 0xd8402a : k < used ? 0xf2b632 : 0x6f8296 });
     if (g && g.state !== 'play' && now > g.doneAt + 0.7) BOARD_KIT.type.put(out, BOARD_KIT.stars(g.state === 'done' ? starsOf(w.made, X.par) : 0), { u: G.tall ? 0.94 : 0.5, v: G.tall ? 0.963 : 0.979, align: G.tall ? 'right' : 'center', h: 0.05, color: g.state === 'done' ? 0xd07a00 : 0x6b5a5a, lift: 0.02 });
@@ -71025,6 +71026,7 @@ const PEEK_KIT = G => {
     },
     cellTitle(c, r){
       const idx = boardIdx(c, r), lv = levelAt(idx), X = BOARDS.get(pkey(idx, lv)), g = GAMES.get(gkey(c, r)), best = BEST.get(idx + '@' + lv), head = G.name + ' — level ' + lv; if (!X) return head;
+      if (G.free) return head + ' · ' + G.say(X) + ' · ' + (g && g.W && g.hist.length ? G.tell(g.W) : G.ask);
       const say = head + ' · ' + G.say(X) + ' · par ' + many(X.par) + (best != null ? ' · best ' + best : ''); if (!g || !g.W || !g.hist.length) return say + ' · ' + G.ask;
       const w = g.W; return say + ' · ' + (g.state === 'spoilt' ? G.spoilt : g.state === 'done' ? BOARD_KIT.stars(starsOf(w.made, X.par)) + ' in ' + many(w.made) : many(w.made) + ', ' + G.tell(w));
     },
@@ -73411,6 +73413,173 @@ const FAIRY_APP = (() => {
     ask: 'drag a gold peg to any free hole, and its strings go with it: two that cross are dark, and so is one that lies over a peg. Light them all', spoilt: '', say: X => X.Q.length + ' strings, ' + X.loose + ' loose pegs', tell: w => { const n = C.bits(darkIn(w, w.S)); return n + (n === 1 ? ' string' : ' strings') + ' still dark'; },
     icon(ctx, sz){ const w = worldOf({ S: [0, 1, 5], Q: [[0, 1], [1, 2], [0, 2]], loose: 3 }), n = Math.round(2.9 * sz); ctx.save(); ctx.fillStyle = NIGHT[0]; ctx.fillRect(0, 0, sz, sz); ctx.translate(sz / 2 - 0.2 * n, sz / 2 - 0.225 * n); paint(ctx, n, true, w, 0); ctx.restore(); },
     debug: { ...P, LV, rng: BOARD_KIT.rng, darkIn, strung, laid, HUES, NET: { GAP, RAD } },
+  });
+  return K.app;
+})();
+
+/* ═══ STARGAZER (Dec 27: "what's next", and to the one put forward, "Build Stargazer") ═════════════════════════════════════════════════════════════════
+   A cloud of stars in a telescope, and only dust, till it is turned to just the right side: then they are a picture. From another side the same stars are a second one. Turn the cloud with a finger and let go near a picture, and it settles there and lights; a board is done when both are found.
+   Played as the games before it are (PEEK_KIT, above), but that there is nothing to count here: no par, no stars for it, no best.
+   - A PICTURE IS SEEN FROM IN FRONT, AND FROM BEHIND, turned over; either will do.
+   - THE LENS IS WHERE A FINGER TURNS THE STARS, and beside it, it moves the view, as everywhere. In full page, where the view stands still, it turns them from anywhere on the board.
+   - THE STARS FOLLOW THE FINGER, those nearest you as if it held them (`HAND`). They grow a little brighter close to a picture; nothing else gives one away.
+   - A BOARD NO ONE PLAYS SHOWS ONE OF ITS TWO PICTURES, and that a lens is still empty: with both, the boards next door would have told you what is in them.
+   - NOTHING MOVES BY ITSELF: no drifting, no twinkling (Dec 26: "turnoff motion in the far field"). */
+const STARGAZER_APP = (() => {
+  /* ─── THE CLOUDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    /* THE PICTURES, each in lines on a hundred by a hundred: M, L, C and Q as in any drawing; O, a ring (its middle, its half width); D, a single star; what stands after | is there again on the other side, turned over, up to a ~. */
+    const PICS = {
+      heart: '|M50 30 C44 8 8 6 8 36 C8 62 36 78 50 96',
+      star: 'M50 4 L61.8 38 L97 38.5 L68.8 60 L79 94 L50 73.5 L21 94 L31.2 60 L3 38.5 L38.2 38 L50 4',
+      house: 'M14 96 L14 46 L50 8 L86 46 L86 96 L14 96 M42 96 L42 70 L58 70 L58 96 M69 27 L69 10 L79 10 L79 38 M24 56 L36 56 L36 68 L24 68 L24 56',
+      tree: '|M50 3 L30 32 L40 32 L20 58 L34 58 L10 86 L44 86 L44 97 L50 97',
+      cat: 'M30 96 C16 96 12 84 22 78 C30 73 26 62 30 52 C32 46 34 42 35 38 C31 30 31 20 33 6 L43 15 C48 13 54 13 59 15 L69 6 C71 20 71 30 67 38 C70 46 74 54 74 66 C75 80 74 90 72 96 L30 96 M72 92 C90 92 94 78 88 68 C84 60 90 54 95 58 D43 27 D59 27 D51 33',
+      fish: 'M6 50 C18 10 54 8 72 44 L94 14 C88 38 88 62 94 88 L72 58 C54 92 18 90 6 50 M40 30 C48 44 48 58 40 72 O25 42 3',
+      boat: 'M4 72 L96 72 C90 90 82 96 70 96 L28 96 C16 94 8 84 4 72 M50 72 L50 4 C76 22 86 44 88 64 L50 64 M50 14 C32 30 18 48 14 64 L50 64',
+      duck: 'M52 38 C58 22 48 4 34 6 C20 8 16 22 20 32 L4 36 C6 44 14 46 24 44 C28 50 12 58 12 74 C12 92 30 96 50 96 C76 96 94 82 95 48 C84 56 70 58 60 54 C52 50 50 44 52 38 M38 68 C48 84 66 82 74 66 D32 22',
+      rabbit: '|M50 42 C46 41 45 41 44 41 C46 22 40 3 32 4 C22 5 26 30 36 44 C20 52 18 66 24 80 C30 93 42 96 50 96 M50 82 C46 86 42 85 40 82 M50 74 L50 82 D38 62 D50 72',
+      butterfly: '|M50 34 C40 4 6 2 6 26 C6 44 26 52 46 52 C26 52 14 66 20 82 C26 99 46 92 50 62 M50 30 L50 76 M50 30 C48 18 42 9 36 6',
+      mushroom: '|M50 5 C20 5 3 30 5 54 C20 62 36 60 50 60 M37 60 C40 74 36 86 31 94 C40 98 50 97 50 97 O28 36 6 O50 28 7',
+      teapot: '|M50 40 L26 40 C12 56 16 82 32 95 L50 95 M28 40 C32 26 42 24 50 24 O50 15 8 ~M18 64 C4 62 10 40 0 32 L-6 36 C2 48 -4 80 24 84 M80 50 C104 40 104 80 82 78',
+      umbrella: '|M50 10 C26 10 6 28 4 54 C12 45 20 45 27 54 C34 45 43 45 50 54 ~M50 3 L50 86 C50 99 33 99 33 85',
+      key: 'O50 22 19 O50 22 8 M46 41 L46 97 L54 97 L54 41 M54 92 L72 92 L72 82 L63 82 L63 76 L74 76 L74 66 L54 66',
+      apple: '|M50 28 C40 16 8 18 8 50 C8 76 30 100 50 92 ~M50 28 C50 18 53 10 59 4 M53 21 C60 8 76 6 84 11 C80 24 64 28 53 21',
+      snail: 'M96 92 L18 92 C2 92 4 68 9 58 C12 50 22 50 24 58 C26 68 30 76 36 78 M88 72 C92 78 95 84 96 92 O60 46 34 M60 46 C58 36 74 36 74 48 C74 64 46 64 44 46 C44 26 66 22 78 32 M11 53 L4 32 M20 52 L24 30',
+      owl: '|M50 20 C42 20 34 16 24 4 C18 20 16 30 16 48 C14 72 26 96 50 96 O35 36 11 D35 36 M50 44 L45 50 L50 60 M17 56 C34 58 36 78 26 86',
+      tulip: '|M50 54 C30 54 24 36 27 6 L39 22 L50 4 ~M50 54 L50 97 M50 94 C30 90 20 76 19 62 C35 66 46 78 50 94 M50 88 C66 84 78 72 80 58 C66 60 54 72 50 88',
+      bell: '|M50 10 C32 12 28 28 28 46 C28 64 22 72 10 82 L50 82 O50 89 8 O50 6 4',
+      anchor: '|M50 20 L50 96 M50 32 L28 32 M50 96 C28 93 14 80 9 58 L3 76 M9 58 L23 70 O50 12 8',
+      crown: '|M50 90 L12 90 L6 32 L28 58 L50 16 M50 76 L11 76 O6 26 6 O50 10 6',
+      cup: 'M12 40 L18 82 C20 94 28 96 38 96 L54 96 C64 96 72 94 74 82 L80 40 L12 40 M79 50 C100 46 98 80 75 77 M34 32 C24 23 44 17 34 4 M56 32 C46 23 66 17 56 4',
+      bulb: '|M50 3 C22 3 10 24 13 41 C16 57 34 62 36 76 L50 76 M37 76 L37 88 L44 97 L50 97 M37 84 L50 84 M42 74 L37 45 L45 53 L50 43',
+      balloon: '|M50 3 C16 3 6 28 11 46 C16 62 34 72 41 84 L50 84 M50 3 C32 14 32 60 46 84 M41 84 L42 90 L50 90 M42 90 L43 98 L50 98',
+      rocket: '|M50 2 C34 16 30 36 32 62 L36 78 L50 78 M32 50 C18 58 12 72 14 90 L35 74 M42 78 C42 88 46 92 50 99 O50 36 9',
+      penguin: '|M50 3 C33 3 31 18 32 28 C20 40 18 66 24 86 C30 95 42 95 50 95 M50 34 C40 34 34 46 34 62 C34 80 42 87 50 87 M30 34 C16 44 10 58 9 72 L21 62 M29 92 L20 98 L42 98 L44 95 D43 16 M50 21 L45 22 L50 31',
+      icecream: '|M50 4 C32 4 22 18 24 36 C14 40 18 51 28 49 C36 54 42 48 50 51 M27 50 L50 98 ~M37 70 L62 52 M44 85 L69 58 M63 70 L38 52 M56 85 L31 58',
+      guitar: '|M50 44 C38 38 27 45 29 55 C31 62 31 64 27 70 C18 86 32 98 50 98 M46 42 L46 15 L43 13 L42 3 L50 3 M50 84 L41 84 O50 63 7',
+      cherries: 'O28 78 18 O72 80 17 M28 60 C32 40 46 22 60 5 M72 63 C72 44 67 24 60 5 C74 0 92 8 97 22 C82 26 66 20 60 5',
+      moon: 'M64 4 C20 2 -2 56 34 86 C52 100 78 97 90 80 C54 86 34 48 64 4 O78 34 3 D94 20 D90 52',
+      glass: '|M50 6 L25 6 C22 38 34 54 50 57 L50 92 C44 92 34 92 28 97 L50 97 M50 28 L26 28',
+      whale: 'M4 58 C4 34 30 30 48 38 C62 44 72 58 80 46 C84 36 78 28 66 24 C76 14 88 18 90 28 C94 18 100 16 106 20 C106 32 98 38 92 42 C96 70 76 94 46 94 C18 94 4 80 4 58 M4 64 C20 74 36 72 44 62 M32 30 L32 16 C30 6 20 6 16 12 M32 16 C34 6 44 6 48 12 D22 54',
+      flower: 'O50 30 9 M50 21 C38 -2 62 -2 50 21 M58 26 C82 12 86 36 59 32 M56 38 C74 58 50 66 48 39 M43 37 C24 56 12 34 41 31 M41 27 C16 18 32 0 46 22 M50 52 L50 98 M50 90 C34 88 24 78 22 68 C38 70 46 78 50 90 M50 82 C64 80 74 70 76 60 C62 62 54 70 50 82',
+      hand: 'M30 97 C28 82 20 74 8 56 C4 48 14 44 20 52 L30 64 L24 22 C23 12 34 12 36 22 L42 50 L42 12 C42 2 53 2 53 12 L54 50 L62 16 C64 6 75 9 73 19 L67 54 L78 34 C83 26 92 31 88 40 C82 58 78 82 72 97 L30 97',
+    }, NAMES = Object.keys(PICS);
+    // a picture as lines (lists of points), each star alone a list of one
+    function lines(d){
+      const out = [], tok = d.match(/[|~MLCQOD]|-?[\d.]+/g); let twice = false, L = null, i = 0; const num = () => +tok[i++], put = P => { out.push(P); if (twice){ const m = P.map(([x, y]) => [100 - x, y]); if (P.length > 1 || P[0][0] !== 50) out.push(m); } }, shut = () => { if (L && L.length > 1) put(L); L = null; };
+      while (i < tok.length){ const c = tok[i++], p = L && L[L.length - 1]; if (c === '|' || c === '~'){ shut(); twice = c === '|'; } else if (c === 'M'){ shut(); L = [[num(), num()]]; } else if (c === 'D'){ shut(); put([[num(), num()]]); }
+        else if (c === 'O'){ shut(); const x = num(), y = num(), r = num(), P = Array.from({ length: 37 }, (_, k) => [x + r * Math.cos(k * Math.PI / 18), y + r * Math.sin(k * Math.PI / 18)]); out.push(P); if (twice && x !== 50) out.push(P.map(([x, y]) => [100 - x, y])); }
+        else { i--; const n = c === 'C' ? 3 : c === 'Q' ? 2 : 1; if (/[A-Z]/.test(c)) i++; const Q = [p]; for (let k = 0; k < n; k++) Q.push([num(), num()]); if (n === 1) L.push(Q[1]); else for (let k = 1; k <= 14; k++){ const t = k / 14, u = 1 - t, w = n === 3 ? [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t] : [u * u, 2 * u * t, t * t]; L.push([0, 1].map(j => w.reduce((s, v, m) => s + v * Q[m][j], 0))); } } }
+      shut(); return out;
+    }
+    /* A PICTURE MADE READY: as high as any other (so that two can share their stars' heights), its middle in the middle. `L`, its lines; `r`, how far it reaches from there; `rows`, for each height (`ROW`) what lies there: `must`, the stars it needs, one every `GAP` along its lines, and `more`, others between them, to be put in as they are wanted. */
+    const GAP = 0.033, ROW = 0.022, READY = new Map(), row = y => Math.round(y / ROW);
+    function ready(k){
+      let R = READY.get(k); if (R) return R; let L = lines(PICS[k]); const all = L.flat(), lo = j => Math.min(...all.map(p => p[j])), hi = j => Math.max(...all.map(p => p[j])), h = hi(1) - lo(1), mx = (lo(0) + hi(0)) / 2, my = (lo(1) + hi(1)) / 2; L = L.map(P => P.map(([x, y]) => [(x - mx) / h, (y - my) / h])); const rows = new Map(), lay = (p, how) => { const q = row(p[1]); if (!rows.has(q)) rows.set(q, { must: [], more: [] }); rows.get(q)[how].push(p); };
+      for (const P of L){ if (P.length < 2){ lay(P[0], 'must'); continue; } const at = [0]; for (let i = 1; i < P.length; i++) at.push(at[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const l = at[at.length - 1], n = Math.max(1, Math.round(l / GAP)), ring = Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1e-6, on = s => { let i = 1; while (i < P.length - 1 && at[i] < s) i++; const f = (s - at[i - 1]) / (at[i] - at[i - 1] || 1); return [0, 1].map(j => P[i - 1][j] + (P[i][j] - P[i - 1][j]) * f); }; for (let i = 0; i < n + (ring ? 0 : 1); i++) lay(on(l * i / n), 'must'); for (const f of [0.5, 0.25, 0.75]) for (let i = 0; i < n; i++) lay(on(l * (i + f) / n), 'more'); }
+      R = { L, r: Math.max(...L.flat().map(p => Math.hypot(...p))), rows, n: [...rows.values()].reduce((s, r) => s + r.must.length, 0) }; READY.set(k, R); return R;
+    }
+    /* ONE CLOUD, TWO PICTURES: a star is at [x, y, z], and `a` has one at [x, y], seen from the front, and `b` one at [z, y], seen from the side. So the stars of a height in the one are paired with those of that height in the other, anyhow; where the one has fewer, it gets more between its own. How deep a star lies in the one picture
+       is only how far across it is in the other, and tells nothing of either. */
+    function cloud(a, b, R){
+      const A = ready(a).rows, B = ready(b).rows, mix = L => { L = L.slice(); for (let i = L.length - 1; i > 0; i--){ const j = Math.floor(R() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; }, out = [], none = { must: [], more: [] };
+      const few = (r, n) => { const L = [...r.must, ...mix(r.more)]; while (L.length < n && L.length) L.push(...L.slice(0, n - L.length)); return mix(L.slice(0, n)); };
+      for (const q of new Set([...A.keys(), ...B.keys()])){ let u = A.get(q) || none, v = B.get(q) || none; const near = (m, e) => e === none ? m.get(q - 1) || m.get(q + 1) || none : e; u = near(A, u); v = near(B, v); const n = Math.max(A.has(q) ? u.must.length : 0, B.has(q) ? v.must.length : 0), U = few(u, n), V = few(v, n); if (U.length < n || V.length < n) continue; for (let i = 0; i < n; i++) out.push([U[i][0], A.has(q) && B.has(q) ? (U[i][1] + V[i][1]) / 2 : (A.has(q) ? U : V)[i][1], V[i][0]]); }
+      return out;
+    }
+    /* TURNING: a cloud is seen turned about its upright axis by `yaw`, tipped by `pitch`, and last, in the picture itself, by `roll`. `seen(P)`: three rows, for the star's place across, down, and towards you. Before all that it lies tilted in its frame (`T`), by so much and to such a side, so that neither picture lies level. */
+    const seen = ({ yaw, pitch, roll = 0 }) => { const c = Math.cos(yaw), s = Math.sin(yaw), C = Math.cos(pitch), D = Math.sin(pitch), e = Math.cos(roll), f = Math.sin(roll), a = [c, 0, s], b = [s * D, C, -c * D]; return [a.map((v, i) => v * e - b[i] * f), a.map((v, i) => v * f + b[i] * e), [-s * C, D, c * C]]; };
+    const times = (M, N) => M.map(r => [0, 1, 2].map(j => r[0] * N[0][j] + r[1] * N[1][j] + r[2] * N[2][j])), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const tilted = (a, b) => { const x = Math.cos(b), z = Math.sin(b), c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [[c + x * x * t, -z * s, x * z * t], [z * s, c, -x * s], [x * z * t, x * s, c + z * z * t]]; };
+    // the four ways to look that show a picture: each from in front and, turned over, from behind. `k`: which of the two; and how the cloud stands then, the picture upright
+    const FACES = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[0, 0, 1], [0, 1, 0], [-1, 0, 0]], [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]]];
+    function facesOf(tilt){ const T = tilted(...tilt), I = [0, 1, 2].map(i => T.map(r => r[i])); return FACES.map((F, i) => { const D = times(F, I), pitch = Math.asin(Math.max(-1, Math.min(1, D[2][1]))), yaw = Math.atan2(-D[2][0], D[2][2]), S = seen({ yaw, pitch }); return { k: i % 2, yaw, pitch, roll: Math.atan2(-dot(D[0], S[1]), dot(D[0], S[0])), d: D[2] }; }); }
+    // how far, as an angle, it is turned from the nearest of them, and which that is
+    function nearest(F, at){ const d = seen(at)[2]; let b = -2, f = null; for (const g of F){ const c = dot(d, g.d); if (c > b){ b = c; f = g; } } return { f, a: Math.acos(Math.min(1, b)) }; }
+    /* A BOARD: `pics`, its two pictures; `way`, what a board no one plays shows of itself: one of the two (to see both next door would be to be told them; that the other is still to be found is seen); `stars`, [x, y, z] in the cloud's own frame, the last `stray` of them in neither; `tilt`; `size`, how large a picture is drawn; and how it stands at first, a good way from any picture.
+       `of`: how many of the pictures to choose from, those with the fewest stars first; the tilt, from and to, in degrees; strays, to a hundred of its own; how far from a picture it is at first, at the least. */
+    const LV = [[16, 0, 8, 0, 34], [24, 8, 18, 10, 40], [28, 16, 28, 25, 40], [34, 26, 38, 45, 40], [34, 34, 46, 70, 40]];
+    // (the picture a board shows is dealt by where it lies, so that no two side by side or corner to corner show the same: drawn anyhow, a board stood between two that both showed cherries. `placeOf` undoes BOARD_KIT's boardIdx)
+    const placeOf = idx => { const s = Math.floor(Math.sqrt(idx)), k = idx - s * s; return k < s ? [k, s] : [s, k - s]; };
+    const ORDER = NAMES.slice().sort((a, b) => ready(a).n - ready(b).n);
+    function board(idx, lv){
+      const R = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x5e11), [many, from, to, stray, far] = LV[lv - 1], q = Math.PI / 180, [c, r] = placeOf(idx), i = (5 * c + 7 * r) % many, j = (i + 1 + Math.floor(R() * (many - 1))) % many, show = R() < 0.5 ? 0 : 1, pics = show ? [ORDER[j], ORDER[i]] : [ORDER[i], ORDER[j]], stars = cloud(...pics, R), n = stars.length, reach = Math.max(...pics.map(k => ready(k).r)), W = pics.map(k => Math.max(...ready(k).L.flat().map(p => Math.abs(p[0]))));
+      const extra = Math.round(n * stray / 100); for (let k = 0; k < extra; k++) stars.push([(2 * R() - 1) * W[0], R() - 0.5, (2 * R() - 1) * W[1]]);
+      const tilt = [(from + (to - from) * R()) * q, 2 * Math.PI * R()], F = facesOf(tilt); let at = null, best = -1; for (let t = 0; t < 40; t++){ const p = { yaw: 2 * Math.PI * R() - Math.PI, pitch: (2 * R() - 1) * 50 * q, roll: 0 }, a = nearest(F, p).a; if (a > best){ best = a; at = p; } if (a > far * q) break; }
+      const cut = v => Math.round(v * 1e4) / 1e4; return { idx, lv, par: 2, way: [[show]], pics, stars: stars.map(p => p.map(cut)), stray: extra, tilt: tilt.map(cut), size: cut(0.42 / reach), at: { yaw: cut(at.yaw), pitch: cut(at.pitch), roll: 0 } };
+    }
+    return { PICS, NAMES, ORDER, LV, lines, ready, cloud, seen, times, tilted, facesOf, nearest, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { seen, times, nearest, ready } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, DEG = Math.PI / 180, LENS = 0.44;
+
+  /* ─── A CLOUD UNDER WAY ─── `S`: how it stands (`yaw`, `pitch`, `roll`), the face it has settled on or -1 (`on`), and which pictures are found, a bit for each. `at`: how it is drawn, on its way there (`path`) or in the hand. `lit`: how far the picture it is on is lit; `fresh`: one just found, which comes into its small lens with that light. */
+  const HAND = 2.4, NEAR = 8 * DEG, GLOW = 14 * DEG, STIR = 0.012, TIP = 85 * DEG, SETTLE_T = 0.5, TURN_T = 1.7, LIGHT_T = 0.45, ease = k => k * k * (3 - 2 * k);
+  function worldOf(X, u){
+    const w = { X, T: C.tilted(...X.tilt), F: C.facesOf(X.tilt), S: { ...X.at, on: -1, found: 0 }, at: { ...X.at }, path: null, lit: 0, face: -1, fresh: -1, t: 0, made: 0, held: null, grip: null, moved: true };
+    if (u){ w.at = u.at; w.lit = u.lit; w.face = u.face; aim(w, w.S, 1.2); } return w;
+  }
+  // on its way to stand as `S`, the shorter way round, from when it is next looked at, or from `t0`
+  function aim(w, S, T, t0 = 0){ const from = { ...w.at }, turn = a => a - TAU * Math.round(a / TAU); w.path = { S, from, by: { yaw: turn(S.yaw - from.yaw), pitch: S.pitch - from.pitch, roll: turn(S.roll - from.roll) }, t0, T }; w.moved = true; }
+  // (`still`: gone far off, where what is under way is at its end at once)
+  function run(w, now){
+    const P = w.path, dt = clamp(now - (w.t || now), 0, 0.25); w.t = now; let left = 0; if (P){ P.t0 = P.t0 || now; const k = w.still ? 1 : clamp((now - P.t0) / P.T, 0, 1); left = (1 - k) * P.T; const e = ease(k); for (const j of ['yaw', 'pitch', 'roll']) w.at[j] = P.from[j] + P.by[j] * e; w.moved = true; if (k >= 1) w.path = null; }
+    const on = !turning(w) && w.S.on >= 0 && left < 0.12; if (on) w.face = w.S.on; const to = on ? 1 : 0, was = w.lit; w.lit = w.still ? to : to ? Math.min(1, was + dt / LIGHT_T) : Math.max(0, was - dt / (LIGHT_T / 2)); if (w.lit !== was) w.moved = true; if (w.lit >= 1 || !on && !w.path) w.fresh = -1;
+  }
+  const turning = w => !!w.held && w.held.yaw != null, chase = w => !!w.path || w.lit !== (!turning(w) && w.S.on >= 0 ? 1 : 0);
+
+  /* ─── A FINGER ─── takes the cloud where it touches the lens, and turns it as far as it goes; one that has hardly moved has turned nothing. */
+  function find(w, p, first){
+    if (first){ w.grip = null; if (!fieldFocus.on && Math.hypot(p[0] - 0.5, p[1] - 0.5) > LENS) return null; w.grip = { p, at: { ...w.at } }; return { still: true }; }
+    const g = w.grip; if (!g) return null; const x = p[0] - g.p[0], y = p[1] - g.p[1], d = Math.hypot(x, y); if (!turning(w)){ if (d < STIR) return { still: true }; g.at = { ...w.at }; }   // (from where it has got to, if it was still settling)
+    return { yaw: g.at.yaw + x * HAND, pitch: clamp(g.at.pitch - y * HAND, -TIP, TIP), roll: g.at.roll * (1 - ease(clamp(d / 0.15, 0, 1))) };   // (a picture that has settled was set upright: that goes again as it is turned on)
+  }
+  const begun = m => !!m.still, side = (w, k) => w.F.filter(g => g.k === k).sort((a, b) => nearest([a], w.at).a - nearest([b], w.at).a)[0];
+  // (`[k]`, on a board no one plays: it begins to turn to the nearer side of the `k`th picture, and `make` lets it go on)
+  function hold(w, m){ if (Array.isArray(m)){ if (w.held !== m){ w.held = m; aim(w, side(w, m[0]), TURN_T); } return false; } const was = turning(w) || Array.isArray(w.held); w.held = m; if (m && !m.still){ w.path = null; w.at = { yaw: m.yaw, pitch: m.pitch, roll: m.roll }; w.moved = true; } else if (was){ if (w.still){ w.path = null; w.at = { ...w.S }; } else aim(w, w.S, SETTLE_T); } return false; }
+  // let go: near a picture it settles on it
+  function make(w, m, now){
+    const auto = Array.isArray(m), on = auto && w.held === m && w.path; let f; if (auto) f = on ? w.F.find(g => g.yaw === on.S.yaw && g.pitch === on.S.pitch) : side(w, m[0]); else { const n = nearest(w.F, m); w.at = { yaw: m.yaw, pitch: m.pitch, roll: m.roll }; if (n.a < NEAR) f = n.f; }
+    w.fresh = f && !(w.S.found >> f.k & 1) ? f.k : -1; w.S = f ? { yaw: f.yaw, pitch: f.pitch, roll: f.roll, on: w.F.indexOf(f), found: w.S.found | 1 << f.k } : { ...w.at, on: -1, found: w.S.found }; w.made++; w.held = null; if (f){ if (!on) aim(w, w.S, auto ? TURN_T : SETTLE_T, now); } else { w.path = null; w.moved = true; } return true;
+  }
+  const keep = w => ({ S: w.S }), back = (w, was) => { w.S = was.S; aim(w, w.S, 0.7); }, over = w => w.S.found === 3 ? 'done' : '';
+  function heard(w, was){ if (w.S.found !== was.S.found) [659, 988, 1319].forEach((f, i) => K.tone(f, f, 0.5, 'sine', 0.05, 0.25 + i * 0.09)); }
+
+  /* ─── THE BOARD AS A PICTURE ─── */
+  const SKY = ['#233268', '#141d42', '#0a1026'], WOOD = '#5b3f2c', BRASS = ['#8a6428', '#e2bd6a', '#fbe9b6'], HUES = ['255,236,190', '208,226,255', '255,255,255', '255,214,160', '190,212,255'], BADGE = [[0.092, 0.908], [0.908, 0.908]], BIT = 0.056;
+  const LAID = new Map(), SIZES = 6;
+  // the stars ready painted, for a picture `n` across: of each hue in so many sizes
+  function laid(n, few){
+    let L = LAID.get(n); if (L) return L; const r0 = few ? 0.0072 : 0.0044, one = (hue, r) => { const h = Math.ceil(r * 4 * n) + 1, cv = document.createElement('canvas'); cv.width = cv.height = 2 * h; const c = cv.getContext('2d'); c.translate(h, h); c.scale(n, n); const g = c.createRadialGradient(0, 0, r * 0.7, 0, 0, r * 4); g.addColorStop(0, `rgba(${hue},.42)`); g.addColorStop(0.4, `rgba(${hue},.1)`); g.addColorStop(1, `rgba(${hue},0)`); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 4, 0, TAU); c.fill(); c.fillStyle = `rgb(${hue})`; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); return { cv, h }; };
+    L = HUES.map(hue => Array.from({ length: SIZES }, (_, i) => one(hue, r0 * (0.75 + 0.13 * i)))); if (LAID.size > 5) LAID.delete(LAID.keys().next().value); LAID.set(n, L); return L;
+  }
+  const disc = (c, x, y, r, col) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = col; c.fill(); };
+  function lens(c, x, y, r, rim){ const g = c.createLinearGradient(x - r, y - r, x + r, y + r); g.addColorStop(0, BRASS[2]); g.addColorStop(0.35, BRASS[1]); g.addColorStop(1, BRASS[0]); disc(c, x + rim * 0.3, y + rim * 0.5, r + rim * 1.25, 'rgba(0,0,0,.28)'); disc(c, x, y, r + rim, g); disc(c, x, y, r + rim * 0.22, '#3a2712'); const s = c.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, SKY[0]); s.addColorStop(0.65, SKY[1]); s.addColorStop(1, SKY[2]); disc(c, x, y, r, s); }
+  function ground(ctx, n){ ctx.save(); ctx.scale(n, n); ctx.fillStyle = WOOD; ctx.fillRect(0, 0, 1, 1); lens(ctx, 0.5, 0.5, LENS, 0.02); for (const [x, y] of BADGE) lens(ctx, x, y, BIT, 0.009); ctx.restore(); }
+  // the lines of a picture, `M` telling where a point of the cloud is seen, from [x, y], `s` how large
+  function drawn(ctx, X, k, M, x, y, s){ ctx.beginPath(); for (const P of ready(X.pics[k]).L) P.forEach(([a, b], i) => { const q = k ? [0, b, a] : [a, b, 0], u = x + s * (M[0][0] * q[0] + M[0][1] * q[1] + M[0][2] * q[2]), v = y + s * (M[1][0] * q[0] + M[1][1] * q[1] + M[1][2] * q[2]); if (i) ctx.lineTo(u, v); else ctx.moveTo(u, v); if (P.length < 2) ctx.lineTo(u + 1e-4, v); }); ctx.stroke(); }
+  const FLAT = [[[1, 0, 0], [0, 1, 0]], [[0, 0, 1], [0, 1, 0]]];
+  function paint(ctx, n, few, w, now){
+    const { X, lit } = w, M = times(seen(w.at), w.T), L = laid(n, few), s = X.size, own = X.stars.length - X.stray, glow = turning(w) ? 1 - clamp((nearest(w.F, w.at).a - NEAR) / (GLOW - NEAR), 0, 1) : 0;
+    ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; ctx.save(); ctx.scale(n, n);
+    if (lit > 0 && w.face >= 0){ const k = w.F[w.face].k; for (const [wide, a] of [[0.036, 0.07], [0.02, 0.1], [few ? 0.009 : 0.0055, 0.5]]){ ctx.lineWidth = wide; ctx.strokeStyle = `rgba(255,214,128,${a * lit})`; drawn(ctx, X, k, M, 0.5, 0.5, s); } }
+    // (light upon light: where stars lie together it is brighter. On a small picture they are fainter, and larger for it: as bright as near by, a field of them glittered as the view went over it. At the rim they fade: cut off round, a picture took twice as long)
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; const z0 = 0.8, dim = few ? 0.62 + 0.38 * lit : 1; X.stars.forEach(([x, y, z], i) => {
+      const u = 0.5 + s * (M[0][0] * x + M[0][1] * y + M[0][2] * z), v = 0.5 + s * (M[1][0] * x + M[1][1] * y + M[1][2] * z), d = clamp((M[2][0] * x + M[2][1] * y + M[2][2] * z) / z0, -1, 1), a = i < own ? Math.min(1, 0.74 + 0.22 * d + 0.3 * Math.max(glow, lit)) : (0.74 + 0.22 * d) * (1 - 0.88 * lit); const e = (LENS - Math.hypot(u - 0.5, v - 0.5)) / 0.025; if (e <= 0) return;
+      const o = L[(i * 7 + (i >> 3)) % HUES.length][clamp(Math.round(2.5 + 1.6 * d + ((i * 5) % 3 - 1) * 0.8), 0, SIZES - 1)]; ctx.globalAlpha = a * dim * Math.min(1, e); ctx.drawImage(o.cv, Math.round(u * n) - o.h, Math.round(v * n) - o.h);
+    });
+    ctx.restore(); ctx.globalAlpha = 1; ctx.save(); ctx.scale(n, n);
+    // what has been found, small, in the two lenses below
+    [...w.S.found.toString(2)].reverse().forEach((b, k) => { if (b !== '1') return; const [x, y] = BADGE[k]; ctx.lineWidth = few ? 0.007 : 0.0042; ctx.strokeStyle = `rgba(255,220,140,${0.95 * (w.fresh === k ? lit : 1)})`; drawn(ctx, X, k, FLAT[k], x, y, 0.076 / Math.max(1, ready(X.pics[k]).r / 0.55)); }); ctx.restore(); ctx.restore();
+  }
+
+  const K = PEEK_KIT({
+    id: 'stargazer', name: 'Stargazer', pre: 'sz', CORE, C, MOVE_T: 4.4, LEAD: 2.6, atFirst: true, free: true, count: ['turn', 'turns'], far: { light: 0x3a3440, dark: 0x332d38 },
+    levels: 'Every board has its own cloud and two pictures of its own, harder to see the farther it is from the corner: strange stars among them, and pictures that lie aslant. Easy, Normal and Hard move every board a level up.', sounds: 'A few notes when a picture is found.',
+    worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
+    ask: 'turn the stars till they are a picture, and let go: there are two in every cloud', spoilt: '', say: X => (X.stars.length) + ' stars, two pictures', tell: w => w.S.found === 3 ? 'both found' : w.S.found ? 'one found, one still to find' : 'none found yet',
+    icon(ctx, sz){ ctx.save(); ctx.scale(sz, sz); ctx.fillStyle = WOOD; ctx.fillRect(0, 0, 1, 1); lens(ctx, 0.5, 0.5, 0.43, 0.035); ctx.lineCap = 'round'; ctx.lineWidth = 0.028; ctx.strokeStyle = 'rgba(255,214,128,.75)'; const X = { pics: ['star', 'star'] }; drawn(ctx, X, 0, FLAT[0], 0.5, 0.5, 0.58); ctx.fillStyle = '#fff'; for (let i = 0; i < 10; i++){ const a = i * TAU / 10 - TAU / 4, r = i & 1 ? 0.118 : 0.302; disc(ctx, 0.5 + r * Math.cos(a), 0.513 + r * Math.sin(a), i & 1 ? 0.024 : 0.034, '#fff'); } ctx.restore(); },
+    debug: { LV: C.LV, hold, begun, turning, laid, drawn, STAR: { HAND, NEAR, GLOW, STIR, TIP, LENS, BADGE } },
   });
   return K.app;
 })();
@@ -76360,7 +76529,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -76369,7 +76538,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
