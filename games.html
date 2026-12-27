@@ -70899,7 +70899,7 @@ const BAND_APP = (() => {
    their number, a level by how far out they are, a par, stars and a best; ↶ and ↻ in the tool bar (a move taken back is not counted), Z; boards no one plays that play the answer over and over; a painted picture a board; and the lessons learnt in
    Suds: a hold is the game's and not the field's long press; a second finger, or a press the system takes away, makes no move; a double click fills the page and makes none; a tap on a finished board begins it again.
    `G`, what the game brings (a `w` is a board under way: `X` its board, `made` the moves made, `held` the one a hand is on or null, `moved` when it must be drawn again; the rest of it is the game's own):
-   - `id`, `name`, `pre` (what its pieces' names begin with), `levels`, `sounds` (the two settings' words), `count` (['pop', 'pops']), `ask` (what to do, for the board's title), `far` (its colours from far off), `MOVE_T` (how long a move takes on a board no one plays)
+   - `id`, `name`, `pre` (what its pieces' names begin with), `levels`, `sounds` (the two settings' words), `count` (['pop', 'pops']), `ask` (what to do, for the board's title), `far` (its colours from far off), `MOVE_T` (how long a move takes on a board no one plays), and `LEAD` if it needs more than a second to be as at first again (Sidings, whose trains run back)
    - `CORE`, `C`, and `part` if CORE takes one: the boards' maker (BOARD_KIT.maker); a board has `idx`, `lv`, `par` and its `way`, the moves of an answer
    - `worldOf(X, was)`; `rest(w)`: what is still under way, finished; `run(w, now, live)`: gone on with, by the clock; `chase(w, now)`: what is drawn, brought after what is, true while any of it moves
    - `find(w, [u, v], first)`: the move a finger there means, or null; `hold(w, m, blind)`: a hand on it, and what would come of it unless `blind`; true if that is another than before, and is to be heard; `begun(m)` (if the game has it): a move only begun, which letting go does not make; `make(w, m, now)`: made; false if it cannot be
@@ -70914,7 +70914,7 @@ const BAND_APP = (() => {
    itself, going on from there, and one that goes off ends what it is about and stops. A board waiting to be made wears a still picture. The small pictures have smaller copies for far off, so that they do not shimmer as the view goes over them.
    It gives back `app`, and `tone`, `puff`, `onto` for the game's own use. */
 const PEEK_KIT = G => {
-  const { id, pre, C } = G, FAR_PX = 75, REST_PX = 140, STILL_PX = 56, STILL_LV = 3, GRACE = 0.8, LOOK_T = 0.55, { MOVE_T } = G;
+  const { id, pre, C } = G, FAR_PX = 75, REST_PX = 140, STILL_PX = 56, STILL_LV = 3, GRACE = 0.8, LOOK_T = 0.55, { MOVE_T, LEAD = 1 } = G;
   const DL = ARCADE.difficulty(id + '.level', G.levels, true), SND = ARCADE.sounds(id + '.sound', G.sounds);
   const { gkey, boardIdx, clamp } = BOARD_KIT, begun = m => !!(G.begun && G.begun(m)), levelAt = idx => BOARD_KIT.levelAt(idx, DL), clock = () => performance.now() / 1000;
   const { BOARDS, JOBS, WK, pkey, boardOf } = BOARD_KIT.maker(G.CORE, C, { part: G.part });
@@ -70943,7 +70943,7 @@ const PEEK_KIT = G => {
 
   /* ─── A BOARD NO ONE PLAYS ─── as its answer leaves it; and near by, the way that was found, over and over: the board whole again; a hand on each move for a moment, with what will come of it, then the move; a rest with the board as it should be. Its round is by a clock of
      its own, `o.t`, that goes only while the board is near, so that what a board shows as it comes near is what it showed far off; below nothing the round has yet to begin, each board's at a time of its own. */
-  const IDLE = new Map(), START = BOARD_KIT.budget(4, 60), idle = X => { const T = 1 + X.way.length * MOVE_T + 3.5; return { X, w: G.worldOf(X), T, t: -T * BOARD_KIT.phase(X.idx), lies: false }; };
+  const IDLE = new Map(), START = BOARD_KIT.budget(4, 60), idle = X => { const T = LEAD + X.way.length * MOVE_T + 3.5; return { X, w: G.worldOf(X), T, t: -T * BOARD_KIT.phase(X.idx), lies: false }; };
   // all its moves made and everything on it come to rest, a move at a time, in the boards' share of time; false till that is done
   function lying(o, now){
     if (o.lies || G.atFirst) return true; const W = o.X.way; if (G.ended && !o.w.made) o.w = G.ended(o.X); while (o.w.made < W.length) if (!START.take(() => { G.rest(o.w); return G.make(o.w, W[o.w.made], now - 9); })) return false;
@@ -70953,7 +70953,7 @@ const PEEK_KIT = G => {
     let o = IDLE.get(k); if (o && o.X === X){ IDLE.delete(k); IDLE.set(k, o); } else { IDLE.set(k, o = idle(X)); if (IDLE.size > 400) IDLE.delete(IDLE.keys().next().value); } return lying(o, now) ? o : null;
   }
   function stepIdle(o, now, small){
-    o.t += clamp(now - (o.on || now), 0, 0.25); o.on = now; const t = o.t < 0 ? G.atFirst ? -1 : o.T : o.t % o.T - 1, W = o.X.way, k = t < 0 ? -1 : Math.min(W.length, Math.floor(t / MOVE_T)), f = t - k * MOVE_T, n = k < 0 ? 0 : k + (k < W.length && f >= LOOK_T ? 1 : 0); let w = o.w;
+    o.t += clamp(now - (o.on || now), 0, 0.25); o.on = now; const t = o.t < 0 ? G.atFirst ? -1 : o.T : o.t % o.T - LEAD, W = o.X.way, k = t < 0 ? -1 : Math.min(W.length, Math.floor(t / MOVE_T)), f = t - k * MOVE_T, n = k < 0 ? 0 : k + (k < W.length && f >= LOOK_T ? 1 : 0); let w = o.w;
     if (n < w.made) w = o.w = G.worldOf(o.X, w); if (w.made < n){ G.rest(w); G.make(w, W[w.made], now - Math.max(0, f - LOOK_T)); }
     G.run(w, now, false); if (k >= 0 && k < W.length && f < LOOK_T){ G.rest(w); onto(w, W[k], false, small); } else if (w.held != null) onto(w, null);   // (on a small board only the move is shown: what would come of it could not be made out)
   }
@@ -71046,7 +71046,7 @@ const PEEK_KIT = G => {
     toolTiles(c, r){ const g = GAMES.get(gkey(c, r)); if (!g || !g.W || !LIVE || LIVE.c !== c || LIVE.r !== r) return null; return [{ glyph: '↶', title: `Undo the last ${ONE} (Z)`, dim: !g.hist.length }, { glyph: '↻', title: 'Start this board again', dim: !g.hist.length }]; },
     onToolTap(c, r, i){ const g = liveGame(); if (!g) return false; if (i === 0) undo(g); else if (g.hist.length){ app.onReset(g.c, g.r); touched(); } return true; },
     drawIcon: G.icon,
-    _debug: { C, CORE: G.CORE, atFirst: !!G.atFirst, STILLS, chase: G.chase, slotFor, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, boardOf, play, undo, onto, piecesOf, render, paint, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey, fromScreen, consts: { LOOK_T, MOVE_T, GRACE },
+    _debug: { C, CORE: G.CORE, atFirst: !!G.atFirst, STILLS, chase: G.chase, slotFor, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, boardOf, play, undo, onto, piecesOf, render, paint, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey, fromScreen, consts: { LOOK_T, MOVE_T, GRACE, LEAD },
               worldOf: G.worldOf, run: G.run, rest: G.rest, make: G.make, find: G.find, over: G.over, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get HOLD(){ return HOLD; }, fly: (c, r) => gotoCell(c, r), ...G.debug },
   };
   addEventListener('keydown', e => {
@@ -72761,6 +72761,160 @@ const MEADOW_APP = (() => {
       ctx.save(); ctx.translate(0.52 * sz, 0.52 * sz); ctx.scale(9 * sz, 9 * sz); fly(ctx, 3, 0); ctx.restore();
     },
     debug: { ...P, LV, KIND, rng: BOARD_KIT.rng, wrongIn: shutIn, beds },
+  });
+  return K.app;
+})();
+/* ═══ SIDINGS (Dec 27: "what's next", and of what was put forward, "try the railway"; then, with a picture of it, "yes, build Sidings") ═════════════════════════════════════════════
+   A railway yard: three or four sidings, their open ends to one side, where a track runs past them all; on them wagons of up to four colours, all mixed up. Take hold of a wagon and it comes with every wagon between it and the open end, as one train; take that to any siding with room for it. Go on till the wagons of each colour are all together, in as few moves as you can. Played as Suds,
+   Crackle, Crease, Marbling, Panes, Plait, Mobile, Catnap and Meadow are (PEEK_KIT, above).
+   - A TRAIN GOES ROUND THE BEND AND IN THE OTHER WAY ROUND: the wagon that leads goes in first, and ends up the deepest. All there is to work out comes from that.
+   - THE WAGONS TELL IT THEMSELVES: two of a colour that meet become one long car, and when all of a colour are together their lamps are lit. There is nothing to read.
+   - NO SIDING TO SPARE, past level 1. With one, it is the old game of sorting coloured balls; without, most boards cannot be done in the fewest moves but by taking a train of more than one colour along (measured: `mixed` in CORE, which sees to it that all of them are such).
+   - NO MOVE IS THE LAST WORD: a train can always be taken back.
+   - A COLOUR IS NOT ALL THERE IS TO TELL BY: each carries a load of its own, barrels, planks, crates or diamonds. */
+const SIDINGS_APP = (() => {
+  /* ─── THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    /* A BOARD: `S`, what stands in each siding, a string with a digit for the colour of each wagon, the one by the buffer first and the one at the open end last; `K`, the colours there are; `cap`, how many wagons a siding holds.
+       A MOVE [a, b, k]: the `k` wagons at the open end of the siding `a` go into `b`, if there is room. The first of them goes in first, so they stand the other way round there. */
+    const flip = s => { let o = ''; for (let i = s.length - 1; i >= 0; i--) o += s[i]; return o; }, moved = (S, [a, b, k]) => { const Q = S.slice(), n = S[a].length - k; Q[a] = S[a].slice(0, n); Q[b] = S[b] + flip(S[a].slice(n)); return Q; };
+    // the lots: wagons of a colour one after another in a siding are one. All is well when there are no more of them than there are colours
+    const lots = S => { let n = 0; for (const s of S) for (let i = 0; i < s.length; i++) if (!i || s[i] !== s[i - 1]) n++; return n; };
+    // which colours are all in one lot, a bit for each
+    const whole = S => { const n = [0, 0, 0, 0]; for (const s of S) for (let i = 0; i < s.length; i++) if (!i || s[i] !== s[i - 1]) n[s[i]]++; return n.reduce((m, v, c) => v === 1 ? m | 1 << c : m, 0); };
+    // every move there is, but for those that differ only in which of the empty sidings they go to; `plain`: only trains of one colour
+    function moves(S, cap, plain){ const o = []; for (let a = 0; a < S.length; a++) for (let k = 1, n = S[a].length; k <= n; k++){ if (plain && S[a][n - k] !== S[a][n - 1]) break; let hole = false; for (let b = 0; b < S.length; b++) if (b !== a && S[b].length + k <= cap){ if (!S[b]){ if (hole) continue; hole = true; } o.push([a, b, k]); } } return o; }
+    /* THE FEWEST MOVES. A move parts two wagons and joins two others, so the lots get fewer by one a move at the most: a standing with more lots too many than there are moves left is given up at once. Looked for one move deep, two, and so on; `memo` is what has been given up already, whichever way the sidings lie. */
+    const key = S => S.slice().sort().join('|');
+    function within(S, n, cap, d, plain, memo, way){ const r = lots(S) - n; if (!r) return true; if (r > d) return false; const k = key(S), m = memo.get(k); if (m >= d) return false; for (const t of moves(S, cap, plain)) if (within(moved(S, t), n, cap, d - 1, plain, memo, way)){ if (way) way.unshift(t); return true; } memo.set(k, d); return false; }
+    function fewest(S, n, cap, most, plain, way){ for (let d = Math.max(0, lots(S) - n); d <= most; d++) if (within(S, n, cap, d, plain, new Map(), way)) return d; return 99; }
+
+    /* THE BOARDS: the wagons anyhow, no colour all together yet, till there is one that takes `par` moves.
+       `of`: sidings, how many wagons one holds, colours, wagons of each, par; and whether it must take a train of more than one colour (`mixed`).
+       NO SIDING TO SPARE (as many as there are colours, but for level 1): with one more, twelve to thirty-one boards in a hundred need a train of more than one colour, and it is the old game of sorting coloured balls; without, eighty-five to all of them do. (No trial hand is asked to fail, as in Meadow: one that always leaves the fewest lots fails on most of them as they are.) */
+    const LV = [{ of: [[3, 5, 2, 3, 2, 0], [3, 5, 2, 4, 2, 0]] }, { of: [[3, 6, 3, 3, 3, 1]] }, { of: [[3, 6, 3, 3, 4, 1]] }, { of: [[4, 5, 4, 3, 5, 1]] }, { of: [[4, 5, 4, 3, 6, 1]] }], TRIES = 6000;
+    function board(idx, lv){
+      const V = LV[lv - 1], G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x51d1), any = n => Math.floor(G() * n), [rows, cap, kinds, each, par, mixed] = V.of[any(V.of.length)], mix = L => { for (let i = L.length - 1; i > 0; i--){ const j = any(i + 1); [L[i], L[j]] = [L[j], L[i]]; } return L; };
+      const K = mix([0, 1, 2, 3]).slice(0, kinds).sort(), all = K.flatMap(k => Array(each).fill(k)); let P = null, spare = null, tried = 0;
+      while (!P && (++tried <= TRIES || !spare)){
+        const S = Array(rows).fill(''); for (const k of mix(all.slice())){ let b; do b = any(rows); while (S[b].length >= cap); S[b] += k; }
+        const r = lots(S) - kinds; if (r > par || r < par - 2 || whole(S) || fewest(S, kinds, cap, par) !== par) continue; spare = spare || S; if (!mixed || fewest(S, kinds, cap, par, true) > par) P = S;
+      }
+      const S = P || spare, way = []; fewest(S, kinds, cap, par, false, way); return { idx, lv, rows, cap, each, K, S, par, way, easy: !P, tried };
+    }
+    return { LV, flip, moved, lots, whole, moves, fewest, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { LV, lots, whole } = C, { clamp } = BOARD_KIT, clock = () => performance.now() / 1000, TAU = 2 * Math.PI;
+
+  /* ─── THE YARD ─── the sidings lie across, the buffers at `END`, the open ends at `OUT`; past those a track runs from near to far at `LINE`, and each siding has a bend to it both ways. All in shares of the board's width. */
+  const END = 0.955, OUT = 0.245, LINE = 0.095, HIGH = 0.12, PATH = 0.046, YARDS = new Map();
+  function yard({ rows, cap }){
+    const k = rows * 10 + cap; let q = YARDS.get(k); if (q) return q; const top = rows > 3 ? 0.145 : 0.19, gap = (1 - 2 * top) / (rows - 1), r = Math.min(0.15, gap / 2), out = OUT - LINE - r, bend = r * Math.PI / 2;
+    YARDS.set(k, q = { rows, cap, Y: Array.from({ length: rows }, (_, i) => top + i * gap), long: (END - OUT) / cap, gap, r, out, bend }); return q;
+  }
+  /* THE WAY FROM ONE SIDING TO ANOTHER, `s` along it from the open end of the siding `a`; before that, `s` is under nought, it is that siding: straight out, a bend, along the line, a bend, straight in. `spotOf` is how far along it a train's first wagon is, that stands in a siding as the `j`th: in `a`, or, given `b`, there. */
+  const line = (q, a, b) => Math.abs(q.Y[b] - q.Y[a]) - 2 * q.r, reach = (q, a, b) => 2 * (q.out + q.bend) + line(q, a, b), spotOf = (q, a, j, b) => { const s = (j + 0.5) * q.long - (END - OUT); return b == null ? s : reach(q, a, b) - s; };
+  function along(q, a, b, s){
+    const { r, out, bend } = q, up = b < a ? -1 : 1, x = LINE + r, ya = q.Y[a], yb = q.Y[b], n = line(q, a, b); if (s <= out) return [OUT - s, ya, up * Math.PI]; s -= out;
+    if (s < bend){ const t = s / r; return [x - Math.sin(t) * r, ya + up * r * (1 - Math.cos(t)), up * (Math.PI - t)]; } s -= bend; if (s < n) return [LINE, ya + up * (r + s), up * Math.PI / 2]; s -= n;
+    if (s < bend){ const t = s / r; return [x - Math.cos(t) * r, yb - up * r * (1 - Math.sin(t)), up * (Math.PI / 2 - t)]; } return [x + s - bend, yb, 0];
+  }
+  // how far from `a` the ways to `b` and to `c` are one and the same
+  const fork = (q, a, b, c) => b < a === c < a ? q.out + q.bend + Math.min(line(q, a, b), line(q, a, c)) : q.out;
+
+  /* ─── A BOARD UNDER WAY ─── a wagon is a number (`hue` has its colour), a siding a list of them, the deepest first.
+     `S`: how they stand; `held`, what a hand is on, or null: a move, [from, to, how many], or { a, k }, a train taken and not yet over a siding with room for it, which moves nothing; `next`, how that move would leave them. What is seen is `base`, and one train that is not in its place there: `trip`, its wagons (`ids`, the leading one first), the siding `a` it comes from and its way in
+     `legs`, each [to which siding, from how far along, to how far]. `marks`: the colours that are all together, a bit for each; `mood`, how far lit each colour's lamps are; `log`, the moves made; `tape`, those still to be run back. */
+  const PACE = 3.4, SOON = 0.16, LATE = 0.5, TURN = 0.3;
+  const words = (w, S) => S.map(s => s.map(i => w.hue[i]).join('')), marks = w => whole(words(w, w.next || w.S)), begun = m => !Array.isArray(m), fits = (w, S, a, b, k) => b !== a && S[b].length + k <= w.X.cap;
+  const shift = (S, [a, b, k]) => { const Q = S.slice(), n = S[a].length - k; Q[a] = S[a].slice(0, n); Q[b] = S[b].concat(S[a].slice(n).reverse()); return Q; };
+  function worldOf(X, u){
+    let n = 0; const S = X.S.map(s => Array.from(s, () => n++)), w = { X, hue: [...X.S.join('')].map(Number), S, base: S, made: 0, held: null, next: null, grip: null, trip: null, tape: [], log: [], marks: 0, mood: [0, 0, 0, 0], on: false, at: 0, moved: true }; w.marks = marks(w); w.mood = w.mood.map((_, c) => w.marks >> c & 1);
+    if (u && u.log.length){ const now = clock(); w.mood = u.mood.slice(); w.tape = u.log.slice(); recall(w, w.tape.pop(), now); } return w;   // (one that begins its round again: every move run back, the last first)
+  }
+  // where the train under way is: the siding it is bound for, and how far along the way there its first wagon is
+  function ahead(t, now){ const k = t.T > 0 ? clamp((now - t.t0) / t.T, 0, 1) : 1; let f = t.len * k * k * (3 - 2 * k), at = null; for (const [b, s0, s1] of t.legs){ const d = Math.abs(s1 - s0), g = Math.min(f, d); at = [b, s0 + Math.sign(s1 - s0) * g]; if (f <= d) break; f -= d; } return k < 1 ? at : [at[0], t.legs[t.legs.length - 1][2]]; }
+  // every wagon's place and which way it heads
+  function seen(w, now){ const q = yard(w.X), P = []; w.base.forEach((s, a) => s.forEach((i, j) => { P[i] = [END - (j + 0.5) * q.long, q.Y[a], 0]; })); if (w.trip){ const [b, s] = ahead(w.trip, now); w.trip.ids.forEach((i, j) => { P[i] = along(q, w.trip.a, b, s - j * q.long); }); } return P; }
+  /* THE `k` WAGONS AT THE OPEN END OF `a` ON THEIR WAY to `b`, or home (null). If they are on the way to another siding already they go back as far as where the two ways part, and on from there: nothing leaps, and the train is never the wrong way round. */
+  function send(w, a, b, k, now){
+    let t = w.trip; if (t && (w.base !== w.S || t.a !== a || t.ids.length !== k)){ w.tape = []; t = null; } const q = yard(w.X), home = spotOf(q, a, w.S[a].length - 1), [r, s] = t ? ahead(t, now) : [b, home]; if (r == null) return;
+    const goal = b == null ? home : spotOf(q, a, w.S[b].length, b), part = b == null || b === r ? 1e9 : fork(q, a, r, b), legs = b == null ? [[r, s, goal]] : s <= part ? [[b, s, goal]] : [[r, s, part], [b, part, goal]];
+    w.base = w.S; start(w, a, t ? t.ids : w.S[a].slice(-k).reverse(), legs, now);
+  }
+  function start(w, a, ids, legs, now){ const len = legs.reduce((n, l) => n + Math.abs(l[2] - l[1]), 0); w.trip = { a, ids, legs, len, t0: now, T: len < 1e-6 ? 0 : clamp(len / PACE, SOON, LATE) }; if (!w.on) w.at = now; w.on = w.moved = true; }
+  // a move made, run back: from where it went to where it came from
+  function recall(w, { S, m: [a, b, k] }, now){ const q = yard(w.X); w.base = S; start(w, a, S[a].slice(-k).reverse(), [[b, spotOf(q, a, S[b].length, b), spotOf(q, a, S[a].length - 1)]], now); w.trip.back = true; }
+  function run(w, now){
+    if (!w.on) return; const step = clamp(now - w.at, 0, 0.25) / TURN; w.at = now; w.moved = true; let there = !w.trip || now - w.trip.t0 >= w.trip.T; if (there && w.trip && !w.next){ const e = w.tape.pop(); if (e){ recall(w, e, w.trip.t0 + w.trip.T); there = false; } else { w.base = w.S; w.trip = null; } }
+    // (lamps go out at once, and come on when the train that brings the last of a colour is in)
+    w.marks = marks(w); let busy = !there; w.mood.forEach((m, c) => { const to = w.marks >> c & 1; if (m === to) return; if (to && !m && !there){ busy = true; return; } w.mood[c] = to ? Math.min(1, m + step) : Math.max(0, m - step); if (w.mood[c] !== to) busy = true; }); if (!busy) w.on = false;
+  }
+  function settle(w){ w.tape = []; w.marks = marks(w); w.mood = w.mood.map((_, c) => w.marks >> c & 1); if (w.next && w.trip) w.trip.T = 0; else { w.base = w.S; w.trip = null; } w.on = false; w.moved = true; }
+  const same = (h, m) => h === m || !!h && !!m && begun(h) === begun(m) && (begun(h) ? h.a === m.a && h.k === m.k : h.join() === m.join());
+  function hold(w, m, blind){
+    if (same(w.held, m)) return false; const now = clock(); if (w.on) run(w, now); w.held = m; w.next = m && !begun(m) && !blind ? shift(w.S, m) : null; w.moved = true;
+    if (w.next) send(w, m[0], m[1], m[2], now); else if (w.trip && w.base === w.S && !w.trip.back) send(w, w.trip.a, null, w.trip.ids.length, now); w.marks = marks(w); if (!w.on){ w.on = true; w.at = now; } return true;
+  }
+  function make(w, m, now){ if (begun(m) || !w.S[m[0]] || w.S[m[0]].length < m[2] || !fits(w, w.S, ...m)) return false; if (w.on) run(w, now); const S = w.S; send(w, ...m, now); w.S = shift(S, m); w.log.push({ S, m }); w.made++; w.held = w.next = null; w.marks = marks(w); return true; }
+  // a move taken back: if its train is still on the way it turns round where it is
+  const keep = w => ({ S: w.S }), back = w => { const e = w.log.pop(), now = clock(), t = w.trip; if (!e) return; if (w.on) run(w, now); w.next = null; if (t && t === w.trip && w.base === e.S && !w.tape.length){ w.S = e.S; send(w, e.m[0], null, e.m[2], now); } else { settle(w); w.S = e.S; recall(w, e, now); } w.trip.back = true; w.marks = marks(w); };
+  const chase = w => w.on, over = w => lots(words(w, w.S)) > w.X.K.length ? '' : 'done';
+
+  /* A TRAIN UNDER A FINGER: it goes to the siding the finger is nearest to, if there is room, and stays with that till another is plainly nearer; over one without room, or off the board, it is back where it stood. */
+  const SLACK = 0.03, KEEP = 0.03;
+  function find(w, p, first){
+    const q = yard(w.X), d = a => Math.abs(p[1] - q.Y[a]); let to = 0; for (let a = 1; a < q.rows; a++) if (d(a) < d(to)) to = a;
+    if (first){ w.grip = null; const n = w.S[to].length, x = END - p[0]; if (over(w) || !n || d(to) > HIGH / 2 + SLACK || x < -SLACK || x > n * q.long + SLACK) return null; const j = clamp(Math.floor(x / q.long), 0, n - 1); w.grip = { a: to, b: to, k: n - j }; return { a: to, k: n - j }; }
+    const g = w.grip; if (!g) return null; if (p[0] < -0.1 || p[0] > 1.1 || p[1] < -0.06 || p[1] > 1.06) to = g.a; else if (to !== g.b && d(g.b) - d(to) < KEEP) to = g.b; g.b = to; return fits(w, w.S, g.a, to, g.k) ? [g.a, to, g.k] : { a: g.a, k: g.k };
+  }
+  // off it goes, and the wagons knock together one after another as they come to rest; and for a colour that is all together now, its whistle
+  function heard(w, was, m){ K.puff(0.07, 0.05, 900); for (let i = 0; i < m[2]; i++) K.tone(150 - 8 * i, 90, 0.05, 'square', 0.035, 0.22 + 0.055 * i); const now = whole(words(w, w.S)) & ~whole(words(w, was.S)); let n = 0; for (let c = 0; c < 4; c++) if (now >> c & 1){ const t = 0.4 + 0.3 * n++, f = [587, 659, 740, 880][c]; for (const g of [1, 1.26]) K.tone(f * g, f * g * 1.02, 0.26, 'triangle', 0.045, t); } }
+
+  /* ─── THE YARD AS A PICTURE ─── the same however small it is, so that a board which goes from its small picture to its large one does not blink. Of each colour the paint, and the dark of its edge and its load. */
+  const GRASS = '#8fa377', KIND = [['#e2353b', '#8f1518'], ['#ffd02e', '#a86c00'], ['#4f74f7', '#1c358f'], ['#fdfdff', '#83838f']], LAID = new Map();
+  function ground(ctx, n){ ctx.fillStyle = '#d9cdb2'; ctx.fillRect(0, 0, n, n); ctx.fillStyle = GRASS; ctx.fillRect(0, PATH * n, n, (1 - 2 * PATH) * n); }
+  // the tracks and the buffers, painted once for each size
+  function laid(n, q){
+    const k = n * 100 + q.rows; let cv = LAID.get(k); if (cv) return cv; cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'), { Y, r } = q, z = q.rows - 1; c.scale(n, n);
+    const track = (wide, col, dash, off = 0) => { c.lineWidth = wide; c.strokeStyle = col; c.setLineDash(dash || []); const go = f => { c.beginPath(); f(); c.stroke(); }; go(() => { c.moveTo(LINE + off, Y[0] + r); c.lineTo(LINE + off, Y[z] - r); });
+      Y.forEach((y, i) => { go(() => { c.moveTo(END, y + off); c.lineTo(LINE + r, y + off); }); if (i) go(() => c.arc(LINE + r, y - r, r + off, Math.PI / 2, Math.PI)); if (i < z) go(() => c.arc(LINE + r, y + r, r + off, -Math.PI / 2, -Math.PI, true)); }); };
+    track(0.084, '#b9ae98'); track(0.064, '#84664a', [0.0105, 0.0165]); track(0.0062, '#4d525c', null, -0.019); track(0.0062, '#4d525c', null, 0.019); c.setLineDash([]);
+    for (const y of Y){ c.fillStyle = '#4a3626'; c.fillRect(END + 0.002, y - HIGH * 0.46, 0.017, HIGH * 0.92); c.fillStyle = '#c9402b'; for (const s of [-1, 1]) c.fillRect(END - 0.004, y + s * 0.024 - 0.008, 0.01, 0.016); }
+    if (LAID.size > 7) LAID.delete(LAID.keys().next().value); LAID.set(k, cv); return cv;
+  }
+  // what a wagon of the colour `k` carries, `h` high and `l` long, its middle at the middle
+  function load(c, k, l, h){
+    const u = h * 0.125; c.fillStyle = KIND[k][1]; c.beginPath(); if (k === 0) for (const i of [-1, 0, 1]){ c.moveTo(i * l * 0.25 + u * 1.05, 0); c.arc(i * l * 0.25, 0, u * 1.05, 0, TAU); }
+    else if (k === 1) for (const i of [-1, 0, 1]) c.rect(-l * 0.32, i * h * 0.21 - u * 0.32, l * 0.64, u * 0.64); else for (const i of [-1, 1]){ const x = i * l * 0.19; if (k === 2) c.rect(x - u * 1.05, -u * 1.05, u * 2.1, u * 2.1); else { c.moveTo(x, -u * 1.6); c.lineTo(x + u * 1.6, 0); c.lineTo(x, u * 1.6); c.lineTo(x - u * 1.6, 0); c.closePath(); } } c.fill();
+  }
+  function paint(ctx, n, few, w, now){
+    const { X, hue, mood } = w, q = yard(X), { long } = q, P = seen(w, now), t = w.trip, out = new Set(t ? t.ids : []), gone = w.held && (begun(w.held) ? [w.held.a, w.held.k] : [w.held[0], w.held[2]]), hand = new Set(gone ? w.S[gone[0]].slice(-gone[1]) : []); ctx.drawImage(laid(n, q), 0, 0); ctx.save(); ctx.scale(n, n); ctx.lineCap = 'butt';
+    const slots = (b, j, k) => [END - (j + k) * long + 0.004, q.Y[b] - HIGH / 2, k * long - 0.008, HIGH];
+    // a train in hand: where there is room for it, and where it came from
+    if (gone){ const [a, k] = gone, to = w.next ? w.held[1] : -1; for (let b = 0; b < q.rows; b++) if (b !== to && fits(w, w.S, a, b, k)){ const at = slots(b, w.S[b].length, k); ctx.fillStyle = 'rgba(255,255,255,.34)'; ctx.fillRect(...at); ctx.lineWidth = 0.005; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.strokeRect(...at); }
+      if (w.next){ const at = slots(a, w.S[a].length - k, k); ctx.setLineDash([0.015, 0.012]); ctx.lineWidth = 0.009; ctx.strokeStyle = 'rgba(30,36,50,.55)'; ctx.strokeRect(...at); ctx.lineWidth = 0.0048; ctx.strokeStyle = '#fff'; ctx.strokeRect(...at); ctx.setLineDash([]); } }
+    /* every wagon as [number, whether it is one car with the one behind it, with the one before it]: two of a colour side by side, both standing or both in the train and on the straight */
+    const cars = [], lines = w.base.map(s => s.filter(i => !out.has(i))); if (t) lines.push(t.ids.slice().reverse()); lines.forEach(s => s.forEach((i, j) => { const one = o => o != null && hue[o] === hue[i] && hand.has(o) === hand.has(i) && Math.abs(P[o][2] - P[i][2]) < 1e-3; cars.push([i, one(s[j + 1]), one(s[j - 1])]); }));
+    const each = (f, off = 0) => { for (const [i, a, b] of cars){ const [x, y, turn] = P[i], g = 0.0055; ctx.save(); ctx.translate(x + off, y + 1.6 * off); ctx.rotate(turn); const l = out.has(i) ? b : a, r = out.has(i) ? a : b; f(i, -long / 2 + (l ? -0.0004 : g), long / 2 - (r ? -0.0004 : g), l, r); ctx.restore(); } };
+    for (const s of lines) if (s.length > 1){ ctx.beginPath(); s.forEach((i, j) => j ? ctx.lineTo(P[i][0], P[i][1]) : ctx.moveTo(P[i][0], P[i][1])); ctx.lineWidth = 0.014; ctx.strokeStyle = '#2d3038'; ctx.stroke(); }
+    each((i, x0, x1) => { ctx.fillStyle = 'rgba(24,34,18,.32)'; ctx.fillRect(x0, -HIGH / 2, x1 - x0, HIGH); }, 0.0045);
+    each((i, x0, x1, l, r) => { const m = mood[hue[i]], rim = (e, col) => { ctx.fillStyle = col; ctx.fillRect(x0 - (l ? 0 : e), -HIGH / 2 - e, x1 - x0 + (l ? 0 : e) + (r ? 0 : e), HIGH + 2 * e); }; if (hand.has(i)) rim(0.0125, '#fff'); if (m > 0){ ctx.globalAlpha = m; rim(0.0075, '#ffe08a'); ctx.globalAlpha = 1; } });
+    each((i, x0, x1, l, r) => { const k = hue[i], e = 0.0085, m = mood[k], a = x0 + (l ? 0 : e), b = x1 - (r ? 0 : e); ctx.fillStyle = KIND[k][1]; ctx.fillRect(x0, -HIGH / 2, x1 - x0, HIGH); ctx.fillStyle = KIND[k][0]; ctx.fillRect(a, -HIGH / 2 + e, b - a, HIGH - 2 * e); if (l){ ctx.fillStyle = KIND[k][1]; ctx.globalAlpha = 0.45; ctx.fillRect(-long / 2 - 0.0013, -HIGH / 2 + e, 0.0026, HIGH - 2 * e); ctx.globalAlpha = 1; } load(ctx, k, long, HIGH);
+      if (m > 0){ ctx.globalAlpha = m; for (const s of [-1, 1]){ ctx.beginPath(); ctx.arc(0, s * (HIGH / 2 + 0.003), 0.0118, 0, TAU); ctx.fillStyle = '#a3700f'; ctx.fill(); ctx.beginPath(); ctx.arc(0, s * (HIGH / 2 + 0.003), 0.0092, 0, TAU); ctx.fillStyle = '#fff8cf'; ctx.fill(); } ctx.globalAlpha = 1; } });
+    ctx.restore();
+  }
+
+  const K = PEEK_KIT({
+    id: 'sidings', name: 'Sidings', pre: 'yd', CORE, C, MOVE_T: 2.4, LEAD: 3.2, atFirst: true, count: ['move', 'moves'], far: { light: 0xa08f78, dark: 0x897a66 },
+    levels: 'Every board is its own yard, harder the farther it is from the corner: more colours, more sidings, and more trains to take. Easy, Normal and Hard move every board a level up.', sounds: 'The wagons as they knock together, a whistle for every colour that is all together.',
+    worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
+    ask: 'take hold of a wagon and drag it, and those in front of it, to another siding: get the wagons of each colour together', spoilt: '', say: X => X.rows + ' sidings, ' + X.K.length + ' colours', tell: w => { const n = X => { let k = 0; for (; X; X &= X - 1) k++; return k; }, d = n(whole(words(w, w.S))); return d + ' of ' + w.X.K.length + ' colours together'; },
+    icon(ctx, sz){
+      ctx.fillStyle = GRASS; ctx.fillRect(0, 0, sz, sz); ctx.save(); ctx.scale(sz, sz); const q = { rows: 2, Y: [0.29, 0.71], r: 0.21 }; ctx.drawImage(laid(Math.max(64, Math.round(sz)), q), 0, 0, 1, 1);
+      for (const [x, y, k] of [[0.52, 0.29, 0], [0.8, 0.29, 0], [0.8, 0.71, 2], [0.52, 0.71, 1]]){ const l = 0.25, h = 0.27; ctx.fillStyle = KIND[k][1]; ctx.fillRect(x - l / 2, y - h / 2, l, h); ctx.fillStyle = KIND[k][0]; ctx.fillRect(x - l / 2 + 0.02, y - h / 2 + 0.02, l - 0.04, h - 0.04); ctx.save(); ctx.translate(x, y); load(ctx, k, l, h * 0.9); ctx.restore(); } ctx.restore();
+    },
+    debug: { LV, KIND, rng: BOARD_KIT.rng, yard, along, reach, spotOf, fork, seen, ahead, words, shift, marks, settle, hold, keep, back, begun, YARD: { END, OUT, LINE, HIGH, PACE, SOON, LATE } },
   });
   return K.app;
 })();
@@ -75709,7 +75863,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -75718,7 +75872,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
