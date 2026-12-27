@@ -73097,7 +73097,8 @@ const PAINTCUBE_APP = (() => {
     const was = w.held; if (!m){ if (w.hand) w.hand.to = 0; w.hand = w.held = w.lean = w.grab = null; if (was) w.moved = true; return !!was; }
     if (!w.hand || w.hand.d !== m[0]){ if (w.hand) w.hand.to = 0; w.path.push(w.hand = { base: w.S, d: m[0], a: 0, to: 0 }); } w.hand.to = w.lean == null ? m[1] : w.lean; w.held = m; if (!was) w.moved = true; return !was || was[1] !== m[1] || m[1] > 0 && was[0] !== m[0];
   }
-  function make(w, [d, k]){ if (!(k > 0) || k > C.room(w.X.n, w.S.q, d)) return false; const s = w.path[w.path.length - 1]; if (s && s.base === w.S && s.d === d) s.to = k; else w.path.push({ base: w.S, d, a: 0, to: k }); w.S = { ...C.rolled(w.X, w.S, [d, k]), by: [d, k], prev: w.S }; w.made++; return true; }
+  // (a roll that is made is no longer the hand's: on a board no one plays the hand lets go only afterwards, and for a day that rolled the cube back again)
+  function make(w, [d, k]){ if (!(k > 0) || k > C.room(w.X.n, w.S.q, d)) return false; const s = w.path[w.path.length - 1]; if (s && s.base === w.S && s.d === d) s.to = k; else w.path.push({ base: w.S, d, a: 0, to: k }); w.hand = null; w.S = { ...C.rolled(w.X, w.S, [d, k]), by: [d, k], prev: w.S }; w.made++; return true; }
   const keep = w => ({ S: w.S }), over = w => C.wrong(w.X, w.S) ? '' : 'done';
   function back(w, was){ const [d, k] = w.S.by, s = w.path[w.path.length - 1]; if (s && s.base === was.S && s.to) s.to = 0; else w.path.push({ base: was.S, d, a: k, to: 0 }); w.S = was.S; }
   // the frames it comes to on the way, each as the cube lands on it: a rising note for one that is right now, a dull one for one that no longer is
