@@ -60,8 +60,9 @@ If 1 to 4 fail, the two ways are not the same program and the rest compares less
 
 # What was measured
 
-Fifteen of the sixteen were changed over on Dec 27; **Fair share is not yet** (its 29 places are untouched, and what is expected of it is below,
-written before it is begun). Everything below is those fifteen.
+Fifteen of the sixteen were changed over first on Dec 27 (reportbase/games#498). **Fair share was changed after them, by itself**: what was expected of
+it is further down, written before it was begun, and what it showed comes after that. The table and everything down to "Not done, and not known" are
+those fifteen.
 
 ## The table
 
@@ -130,24 +131,24 @@ shared out evenly from it (`ring`); the rest, some hundred, are plain arithmetic
 
 ## The check
 
-Part 7, "No trigonometry": every game on `PEEK_KIT` makes three boards, plays their answers, paints as it goes, and has a finger put down and dragged 98
-times, with `Math`'s seven trigonometric functions counted. Fifteen games ask for none; Suds, Panes (its drawings) and Fair share are named and counted.
-Nothing that is no number may reach the canvas. The kit's turns are set against `Math`. It fails on each of 16 copies with one fault put in; two of
-them got by at first (a call in what reads the finger: the finger was not tried; a wrong `halve`: the check waited for ever on a maker that could find
-no board) and the check was changed for both.
+Part 7, "No trigonometry": every game on `PEEK_KIT` makes three boards, plays their answers, paints as it goes, and has a finger put down and dragged
+98 times, with `Math`'s seven trigonometric functions counted. Sixteen games ask for none (fifteen before Fair share was changed); Suds and Panes (its
+drawings) are named and counted. Nothing that is no number may reach the canvas. The kit's turns are set against `Math`. It fails on each of 16 copies
+with one fault put in; two of them got by at first (a call in what reads the finger: the finger was not tried; a wrong `halve`: the check waited for
+ever on a maker that could find no board) and the check was changed for both.
 
 ## Not done, and not known
 
-- Fair share. Suds' foam (3 places). Panes' drawings (wander's).
+- Suds' foam (3 places). Panes' drawings (wander's). (Fair share stood here when this was written; it is done now, below.)
 - **The same board in every browser, to the last bit**: only where a maker uses nothing but + − × ÷ and a root, which the standard for numbers fixes; a
   sine is left to each browser. Six makers are so now (Panes, Plait, Sidings, Paint cube, Quicksilver, Pancakes). Ten still call `Math.hypot`, a power
-  (`**`, `Math.pow`) or `Math.exp`, which are promised no more than a sine is.
+  (`**`, `Math.pow`) or `Math.exp`, which are promised no more than a sine is. (Fair share's maker is an eleventh: it measures with `Math.hypot`.)
 - Twelve places in the fifteen still give the canvas an angle that is written out or kept as a number (`ctx.rotate`), which asks nothing of `Math`.
 - The games that are not on `PEEK_KIT`: Bell pond 23 places, Rill 16, Rubber band 13, Burning glass 2, and the older games.
 - No person read the two forms; the readers were language models, which have read far more trigonometry than anything else.
 - Not played by hand on a phone. How a geared end or an eased turn *feels* was not compared, only what is drawn.
 
-## Expected of Fair share (written before it is begun)
+## Expected of Fair share (written before it was begun)
 
 It is the hard one: a cut is kept as the two angles of its ends on the rim, the answer is searched for by stepping angles, an end is slid round the rim
 by a geared part of how far the finger went round, and the mice sit by angle round the table.
@@ -159,6 +160,79 @@ by a geared part of how far the finger went round, and the mice sit by angle rou
 3. **The seats and the gearing will stay numbers** (parts of a round, through the kit's `part` and `round`): there how far round is the thing itself.
 4. Its check will need more changing than any other's: it reaches in for angles in some 25 places.
 5. Boards made and pictures within 5%.
+
+## What Fair share showed
+
+Changed the same day, after the fifteen were merged. 29 calls became none, in 34 changed places.
+
+| | before | after |
+| --- | --- | --- |
+| calls of `Math`'s seven while 12 boards are made, played and painted | 31 913 (making 19 529, playing 6 306, painting 6 078) | 0 |
+| the cheese of 100 boards | | the same to the letter in 100 |
+| the answer of those 100 boards | | the same in 100: every end within 0.0001 of a radian at levels 1 to 4 (the rounding to four places) and within 0.0009 at level 5 (where the search stops) |
+| 186 pictures of 12 boards | | 0.004 of 255 apart on the mean, 12 at the worst cell |
+| 36 boards made | 181.8 ms (170.8 to 245.8) | 179.1 (158.3 to 208.2): −1%, inside the spread |
+| 240 pictures | 245.4 ms | 244.8: no change |
+| code, comments left out | 26 105 characters | 26 381: +1.1% |
+
+Against the five expectations:
+
+1. **Half right.** The cuts went over wholly. `rim` was 75 characters and is 60; `level` was 350 and is 328; `through` was
+   225 and is 223, and makes no arctangent for `lineAt` to undo; `side` did not change by a letter. But **`lineAt` was 109 and is 179**:
+
+   ```js
+   const lineAt = (f, d) => { const h = Math.acos(Math.max(-1, Math.min(1, d / RIM))); return [f - h, f + h]; };
+   ```
+   ```js
+   const lineAt = ([c, s], d) => { const k = Math.max(-1, Math.min(1, d / RIM)), z = Math.sqrt(1 - k * k);
+     return [[c * k + s * z, s * k - c * z], [c * k - s * z, s * k + c * z]]; };
+   ```
+
+   The first says "so far round to either side of `f`" in six characters, `f - h`. The second writes out a turn four times. It is not plainer, and ten
+   readers (below) found the two equally plain.
+2. **Wrong.** No answer is another one. I had reasoned from Marbling and True north, whose makers *choose* among candidates: there a measure that
+   differs in its last digits can prefer another candidate. Fair share's maker *solves*: it halves towards the one line that halves the cheese, and
+   steps towards the one place where three lines share it in six. Where it ends is fixed by the cheese and not by how the unknown is written. The
+   search for the second halving line now goes over `over(p)`, which does not go evenly round as `p` grows, and ends at the same line.
+3. **Right.** How far round the table a mouse sits, which piece goes to which mouse (an order round a table), how the knife lies as it goes from one
+   cut to the next (eased the nearer way round) and how far the finger has gone round the middle all stayed numbers, in parts of a round. `part` and
+   `round` are asked for 14 times in this one game, against 28 in the other fifteen together; five of the seven uses of `round` in all sixteen are here.
+4. **Right**: 24 places in its check. The check goes on reckoning in angles (its own `cos` and `sin` for where an end lies) and turns what it gives
+   the game and takes from it at the door, so the game's pairs are now checked against trigonometry by a witness that shares no code with them.
+5. **Right**: −1% and 0%. Nearly twenty thousand calls less in twelve boards and nothing gained: this maker's time goes into cutting polygons.
+
+**Mistakes put in**: twelve copies with one fault each in the new arithmetic. Its own check failed on nine of the eleven it was run on: the ends of a
+cut the other way about, a line through a stroke turned round, an end not geared, an end geared backwards, the seats' least distance left in radians, the
+knife flipped, the knife level, a number where a pair is wanted for the way a piece goes (the count check catches that one too, as something that is no
+number given to the canvas), and a level reckoned across instead of along (the maker finds no answer and the check stops with an error). **Two got
+past**: the first mouse seated at the near side instead of the far one (a sign lost in changing the unit: `-TAU / 4` written as `0.25`), and a piece
+that lies about the middle sent to the crowded side. Neither hole was new; the check had never looked at either. It does now, and fails on both. The
+twelfth, a sine put back, is caught by the count check.
+
+**Readers**: ten more, five to each form of `lineAt`, asked what one call returns and to mend one line made wrong (an arcsine for the arccosine; `k` and
+`z` changed about; in both the cut through the middle comes out with both ends at one place). 10 of 10 and 10 of 10, every one sure. Those with the
+angles said "the half-angle `acos(d / RIM)` to either side of `f`"; those with the pairs said "`k` along `f` and `z` to each side across it", which is
+the comment's own wording. The pair text is a third longer (457 words to 335). With the thirty before: 40 of 40 on what is returned, 40 of 40 on which
+line is wrong, 39 of 40 on how it should read.
+
+What it adds to the three kinds in the essay:
+
+- **A kept angle can still be a go-between.** A cut was *stored* as two angles, and I had taken that for a sign that the angle was the thing itself.
+  It was not: every use of a cut began by taking the cosine and sine of each end to find where it lies, and only one line in the game ever added to
+  one. What tells the two kinds apart is not how a thing is kept but what is done with it.
+- **Where a turn meets a direction there is a seam.** That one line was `l[G.e] += slow(G.by)`: the end goes round by a geared part of how far the
+  finger has gone. It is now `l[G.e] = TK.by(l[G.e], TK.part(slow(G.by) / TAU))`, with `G.by` got from two uses of `round`. The amount stayed a
+  number, the end became a pair, and the line where they meet is longer and reads worse. With Crackle's line that has no arrow, it is one of two
+  places in sixteen games where I think the angle form was the better to read.
+- **The step of a search over directions is an amount of turning** though the unknown is a pair. The six-mouse search steps two numbers (the point the
+  three lines pass through) and three directions. Before, all five were numbers and a step was `x + t * d`. Now a step is `nudge(x, a)`, which adds to
+  a number and turns a pair. It is right, and it is one more thing to hold in the head.
+- **What was tuned by hand was tuned in radians and stays so.** `TAU` crosses the border five times (`0.35 / TAU`, `0.1 / TAU`, `0.5 / TAU`,
+  `slow(…) / TAU`, `… * TAU`), because the lean of a trial cut, the least distance between two mice and the gearing were all found by trying, in
+  radians. Parts of a round read well where the amount is a share of a round (`-0.25`, `b + 0.5`) and badly where it is a small angle.
+- **A pair has a rule to keep that a number has not.** Any two numbers were a cut. Two pairs are a cut only while each is one long; the answer's are
+  rounded to four places and are one long to within 0.00007 (reckoned, not measured), which puts an end 0.00002 of a board off the rim. Nothing shows.
+  But it is a second number for one freedom, and something to remember.
 
 ## The texts the readers were given
 
@@ -258,5 +332,32 @@ function steer(A, M, D, u, v){
   const c2 = (hu * (A - D) + hv * 2 * M) / h;
   const s2 = (hu * 2 * M - hv * (A - D)) / h;
   return PULL * e * s2 / (1 + c2);
+}
+```
+
+### A cut at a distance from the middle (Fair share), given to ten more readers
+
+With: `lineAt(Math.PI / 2, 0.1725)` gives [0.524, 2.618]; the mistake put in was line 5 (`Math.asin`).
+
+```js
+const RIM = 0.345;   // how far the rim of the round board is from its middle
+// A straight cut lies across the round board from rim to rim. It is kept as [a, b]: the angles, in radians, at which its two ends lie on the rim, as seen from the middle.
+// The cut at right angles to `f` (an angle), `d` from the middle that way:
+function lineAt(f, d){
+  const h = Math.acos(Math.max(-1, Math.min(1, d / RIM)));
+  return [f - h, f + h];
+}
+```
+
+Without: `lineAt([0, 1], 0.1725)` gives [[0.866, 0.5], [-0.866, 0.5]]; the mistake put in was line 7 (`k` and `z` changed about).
+
+```js
+const RIM = 0.345;   // how far the rim of the round board is from its middle
+// A straight cut lies across the round board from rim to rim. It is kept as [a, b]: its two ends, each the way it lies from the middle, a pair [x, y] that is one long.
+// The cut at right angles to the way `f` (a pair that is one long), `d` from the middle that way:
+// its ends lie `k` of the rim along `f` and `z` across it, the one to this side and the other to that.
+function lineAt([c, s], d){
+  const k = Math.max(-1, Math.min(1, d / RIM)), z = Math.sqrt(1 - k * k);
+  return [[c * k + s * z, s * k - c * z], [c * k - s * z, s * k + c * z]];
 }
 ```

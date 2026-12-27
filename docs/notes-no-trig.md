@@ -92,11 +92,11 @@ Pancakes was changed over while it was being made. What it needed, now `BOARD_KI
 ## The other puzzle games changed over, and compared (Dec 27)
 
 To "Shall I make the other puzzle games trig-free too": "yes.   use this as an opportunity to do a fair comparison.   write an essay on what you learned.
-     Im particularly interested if it easier to conceptualize about." Fifteen were changed over the same day (149 places to 3); Fair share is not yet. The
+     Im particularly interested if it easier to conceptualize about." Fifteen were changed over the same day (149 places to 3), and Fair share after them, by itself (29 to none). The
 method, what was expected beforehand and what was measured: `no-trig-comparison.md`. The essay: `essay-no-trig.md`.
 
-Places now: Suds 3 (its foam's own arithmetic: the area under an arc, and going along a rounded corner by its length), Fair share 29, Panes' drawings as
-they were, and none in the other fifteen. Part 7's "No trigonometry" counts them as boards are made, played, painted and touched.
+Places now: Suds 3 (its foam's own arithmetic: the area under an arc, and going along a rounded corner by its length), Panes' drawings as
+they were, and none in the other sixteen. Part 7's "No trigonometry" counts them as boards are made, played, painted and touched.
 
 What `BOARD_KIT.turn` has besides `half`, `over` and `by`:
 
