@@ -88,3 +88,26 @@ Pancakes was changed over while it was being made. What it needed, now `BOARD_KI
   further up is a row of these.
 - The wobble as a pile lands was a sine in an exponential. As a damped spring worked out a step at a time it is the same wobble, and one that comes
   down while the last is still going just adds to it.
+
+## The other puzzle games changed over, and compared (Dec 27)
+
+To "Shall I make the other puzzle games trig-free too": "yes.   use this as an opportunity to do a fair comparison.   write an essay on what you learned.
+     Im particularly interested if it easier to conceptualize about." Fifteen were changed over the same day (149 places to 3); Fair share is not yet. The
+method, what was expected beforehand and what was measured: `no-trig-comparison.md`. The essay: `essay-no-trig.md`.
+
+Places now: Suds 3 (its foam's own arithmetic: the area under an arc, and going along a rounded corner by its length), Fair share 29, Panes' drawings as
+they were, and none in the other fifteen. Part 7's "No trigonometry" counts them as boards are made, played, painted and touched.
+
+What `BOARD_KIT.turn` has besides `half`, `over` and `by`:
+
+- `back(q)`: the turn the other way. `unit(x, y)`: the way a thing points, one long; (1, 0) for a thing that points nowhere, where `atan2(0, 0)` was 0.
+- `along(p, q)`, `across(p, q)` and `within(p, q, t)`: how much of p goes q's way, how much goes across it, and whether p lies within the slope `t` of
+  q and forwards. This is what takes the place of an `atan2`, a difference, a `wrap` and a bound.
+- `lay(ctx, x, y, q)`: the canvas moved to (x, y) and turned by the pair, in place of `translate` and `rotate`.
+- `halve(q)`: half the turn, by a root.
+- `part(f)`: the pair for the part `f` of a round, by sixty halvings; within 3e-15 of `Math`'s, and some eighty times as dear (1.3 µs). `round(x, y)`:
+  the way back, in [0, 1), by forty doublings; within 1e-12 of a round. For where how far round is the thing itself (a cog, a turntable, an even roll).
+- `ring(n)`: a round shared out evenly in `n`, kept once made.
+- `sway(x)`: two parabola arcs for a round of a sine, within 0.056 of it; for a shiver or a hum, where nothing hangs on the curve.
+
+The kit's turns are made by a function of nothing (`TURN`) whose text the maker sends to the workers, so a game's `CORE` has them as its third argument.

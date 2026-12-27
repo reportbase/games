@@ -19166,10 +19166,27 @@ const BOARD_KIT = (() => {
   const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const nextBoard = (c, r) => { const GS = gs(); return [((c - 1) % GS + GS) % GS, r]; };   // (mini golf's next board)
-  /* A TURN WITHOUT TRIGONOMETRY, as the pool and the swarm engines have it, for the games on boards (Dec 27: "are you using the trig free math of the pool engine other non pool games"; Nov 29: "People lean on trig to much, let's keep pushing non-trig."): held as the pair (c, s) a cosine and
-     a sine would give, and made from a fraction with neither called. `half(t)`: by the slope `t` of half of it, from -1 a quarter round one way to 1 a quarter round the other. `over(p)`: the part `p` of half a round, nought to one, going evenly enough (twice as fast at the ends as in the middle) and past a quarter round, where a
-     half-slope runs out: a quarter is reached at a half, and what is left is the same way back with the cosine turned about. `by(p, q)`: the pair or the point `p` turned by `q`. */
-  const turn = { half: t => [(1 - t * t) / (1 + t * t), 2 * t / (1 + t * t)], over: p => { const [c, s] = turn.half(2 * Math.min(p, 1 - p)); return [p > 0.5 ? -c : c, s]; }, by: (p, q) => [p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0]] };
+  /* A TURN WITHOUT TRIGONOMETRY, as the pool and the swarm engines have it, for the games on boards (Dec 27: "are you using the trig free math of the pool engine other non pool games"; Nov 29: "People lean on trig to much, let's keep pushing non-trig."; and Dec 27, to making the puzzle
+     games so: "yes.   use this as an opportunity to do a fair comparison."). A turn, or a way something points, is held as the pair (c, s) a cosine and a sine would give, and no angle is kept:
+     - `half(t)`: the turn whose half has the slope `t`, from -1 a quarter round one way to 1 a quarter round the other; a small turn of `a` is `half(a / 2)`, near enough.
+     - `over(p)`: the part `p` of half a round, nought to one, going evenly enough (twice as fast at the ends as in the middle) and past a quarter round, where a half-slope runs out: a quarter is reached at a half, and what is left is the same way back with the cosine turned about.
+     - `by(p, q)`: the pair or the point `p` turned by `q`; `back(q)`: `q` the other way round. `unit(x, y)`: the way (x, y) lies, made one long.
+     - `along(p, q)` and `across(p, q)`: how much of `p` goes `q`'s way, and how much goes to its left (the dot and the cross). The slope between them is across over along, and "within a slope `t` of it" is `within(p, q, t)`: no root, and neither need be one long.
+     - `lay(ctx, x, y, q)`: the canvas moved to (x, y) and turned by `q`, as translate and rotate would.
+     WHERE HOW FAR ROUND IS THE THING ITSELF (petals shared out evenly, a bend gone along by its length), the pair must be worked out from the part of a round, and that is a cosine by another name; it is here once, and without `Math`'s:
+     - `halve(q)`: half as far round as `q`, which costs a root. `part(f)`: the pair the part `f` of a round on from (1, 0): the half round, the quarter, the eighth and so on are each the halving of the one before, and are put together where `f`, written in halves, has a one.
+       It takes some eighty times as long as a cosine and a sine, so not for every point of a picture. `ring(n)`: n of them, evenly round, worked out once for each n.
+     - `round(x, y)`: the way back, how far round (x, y) lies as a part of a round, nought to one: is it past the half? then that is the first half of the answer; twice as far round is asked the same for the next, and so on.
+     - `sway(x)`: up to one and down to minus one and back as `x` goes from nought to one, two arcs of a parabola: a sine's shape to within 0.06, for what only shivers or hums.
+     It is all the work of one function of nothing, `TURN`, whose text a worker is given with a game's maker (`maker`), which gets what it returns as its third argument: so a board is made without trigonometry too, and with nothing but
+     adding, multiplying, dividing and roots it comes out the same to the last bit in every browser, which a sine is not promised to. */
+  const TURN = () => { const RINGS = new Map(), turn = { half: t => [(1 - t * t) / (1 + t * t), 2 * t / (1 + t * t)], over: p => { const [c, s] = turn.half(2 * Math.min(p, 1 - p)); return [p > 0.5 ? -c : c, s]; }, by: (p, q) => [p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0]], back: q => [q[0], -q[1]],
+    unit: (x, y) => { const l = Math.sqrt(x * x + y * y); return l ? [x / l, y / l] : [1, 0]; }, along: (p, q) => p[0] * q[0] + p[1] * q[1], across: (p, q) => q[0] * p[1] - q[1] * p[0], within: (p, q, t) => { const l = turn.along(p, q); return l > 0 && Math.abs(turn.across(p, q)) <= t * l; },
+    lay: (ctx, x, y, q) => ctx.transform(q[0], q[1], -q[1], q[0], x, y),
+    halve: ([c, s]) => { const m = Math.sqrt((1 + c) / 2); return m ? [m, s / (2 * m)] : [0, 1]; },
+    part: f => { f -= Math.floor(f); let q = [1, 0]; for (let h = [-1, 0], i = 0; i < 60 && f > 0; i++){ f *= 2; if (f >= 1){ f -= 1; q = turn.by(q, h); } h = turn.halve(h); } return q; },
+    round: (x, y) => { let [c, s] = turn.unit(x, y), f = 0; for (let i = 0, b = 0.5; i < 40; i++, b /= 2){ if (s < 0 || s === 0 && c < 0) f += b; [c, s] = [c * c - s * s, 2 * c * s]; } return f; },
+    ring: n => { let L = RINGS.get(n); if (!L) RINGS.set(n, L = Array.from({ length: n }, (_, i) => turn.part(i / n))); return L; }, sway: x => { x -= Math.floor(x); return x < 0.5 ? 16 * x * (0.5 - x) : -16 * (x - 0.5) * (1 - x); } }; return turn; }, turn = TURN();
   function best(key){
     const BEST = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem(key) || '{}'))); } catch { return new Map(); } })();
     const saveBest = () => { try { localStorage.setItem(key, JSON.stringify(Object.fromEntries([...BEST].slice(-500)))); } catch {} };
@@ -19339,7 +19356,7 @@ const BOARD_KIT = (() => {
   /* BOARDS MADE ON WORKERS (Dec 25, for Burning glass; Bell pond and Rill each carried these lines, word for word): for a game whose boards take too long to make on the page's thread. `CORE` is a function of the seeded generator
      alone, for its text is what the workers run, that has `board(idx, lv)`; `C` is the page's own copy. `boardOf(idx, lv, px, live)` gives a board if it is made and otherwise asks for it, the one being played first and then the
      largest, and the field is told when the answers come. An ask not made again for three seconds is dropped (boards under `still` px are not asked for again till told, so theirs stand), and a board under `ask` px is not asked
-     for at all. Where a worker cannot be made the page makes the boards, the one being played at once and another only in `HERE`'s share of time. `part` (Dec 26): a function of nothing that CORE is given the result of as its second argument, for what several games make boards with (PEG_CORE). */
+     for at all. Where a worker cannot be made the page makes the boards, the one being played at once and another only in `HERE`'s share of time. `part` (Dec 26): a function of nothing that CORE is given the result of as its second argument, for what several games make boards with (PEG_CORE). Its third is the kit's `turn` (Dec 27), on a worker as in the page. */
   function maker(CORE, C, { still = 56, ask = 0, part = null } = {}){
     const BOARDS = new Map(), JOBS = new Map(), WK = { list: null }, HERE = budget(6, 60), pkey = (idx, lv) => idx * 8 + lv;
     function keep(k, X){ BOARDS.set(k, X); if (BOARDS.size > 2000) BOARDS.delete(BOARDS.keys().next().value); JOBS.delete(k); }
@@ -19348,7 +19365,7 @@ const BOARD_KIT = (() => {
       if (WK.list) return WK.list;
       WK.list = [];
       try {
-        const url = URL.createObjectURL(new Blob(['const C = (' + CORE.toString() + ')(' + rng.toString() + (part ? ', (' + part.toString() + ')()' : '') + ');\nonmessage = e => { const { idx, lv } = e.data; let X = null; try { X = C.board(idx, lv); } catch (err) {} postMessage({ idx, lv, X }); };'], { type: 'text/javascript' }));
+        const url = URL.createObjectURL(new Blob(['const C = (' + CORE.toString() + ')(' + rng.toString() + (part ? ', (' + part.toString() + ')()' : ', null') + ', (' + TURN.toString() + ')());\nonmessage = e => { const { idx, lv } = e.data; let X = null; try { X = C.board(idx, lv); } catch (err) {} postMessage({ idx, lv, X }); };'], { type: 'text/javascript' }));
         for (let i = 0, n = clamp(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 3) - 1, 1, 4); i < n; i++){
           const V = { w: new Worker(url), busy: null };
           V.w.onmessage = e => { const { idx, lv, X } = e.data; V.busy = null; if (X) keep(pkey(idx, lv), X); else JOBS.delete(pkey(idx, lv)); tell(); next(); };
@@ -71054,7 +71071,7 @@ const PEEK_KIT = G => {
     toolTiles(c, r){ const g = GAMES.get(gkey(c, r)); if (!g || !g.W || !LIVE || LIVE.c !== c || LIVE.r !== r) return null; return [{ glyph: '↶', title: `Undo the last ${ONE} (Z)`, dim: !g.hist.length }, { glyph: '↻', title: 'Start this board again', dim: !g.hist.length }]; },
     onToolTap(c, r, i){ const g = liveGame(); if (!g) return false; if (i === 0) undo(g); else if (g.hist.length){ app.onReset(g.c, g.r); touched(); } return true; },
     drawIcon: G.icon,
-    _debug: { C, CORE: G.CORE, atFirst: !!G.atFirst, STILLS, chase: G.chase, slotFor, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, boardOf, play, undo, onto, piecesOf, render, paint, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey, fromScreen, consts: { LOOK_T, MOVE_T, GRACE, LEAD },
+    _debug: { C, CORE: G.CORE, turn: BOARD_KIT.turn, atFirst: !!G.atFirst, STILLS, chase: G.chase, slotFor, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, boardOf, play, undo, onto, piecesOf, render, paint, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey, fromScreen, consts: { LOOK_T, MOVE_T, GRACE, LEAD },
               worldOf: G.worldOf, run: G.run, rest: G.rest, make: G.make, find: G.find, over: G.over, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get HOLD(){ return HOLD; }, fly: (c, r) => gotoCell(c, r), ...G.debug },
   };
   addEventListener('keydown', e => {
@@ -71264,7 +71281,7 @@ const SUDS_APP = (() => {
     return { HALF, ROUND, RIM, DISH, LV, ITS, rimAt, rimArea, rimNear, copy, step, settled, settle, canPop, pop, popped, round, grow, golds, joined, touching, look, walls, best, hand, board };
   };
   const C = CORE(BOARD_KIT.rng), { LV } = C;
-  const GRAB = 0.042, HANG = 0.05, BURST = 0.38, { clamp } = BOARD_KIT;
+  const GRAB = 0.042, HANG = 0.05, BURST = 0.38, { clamp } = BOARD_KIT, TURN = BOARD_KIT.turn;
 
   /* ─── A FOAM UNDER WAY ─── the same for the one you play and the ones that play themselves: `S` the foam; `specks` the gold and the soot, each in a bubble; `t0` when the last wall went, while the foam still settles (else null); `held` the
      wall a hand is on, or null, and `next` the foam as it would settle if that went. `X`, `Y` are where the corners are drawn: they run after the foam's own, so that a wall that turns about is seen to turn. */
@@ -71294,11 +71311,11 @@ const SUDS_APP = (() => {
   }
   const find = (w, q, first) => { const h = wallAt(w.S, q, first ? GRAB : HANG); return h < 0 ? null : h; }, hold = (w, h, blind) => { if (h === w.held) return false; w.held = h; w.next = h == null || blind ? null : C.popped(w.S, h); return true; };
 
-  /* ─── THE FOAM AS A PICTURE ─── each wall a line of points, from the corner its half h starts at (x, y after x, y, from the dish's middle), bent toward the bubble with less pressure; each piece of rim the rim itself. */
-  const RP = [0, 0, 0, 0, 0, 0];
+  /* ─── THE FOAM AS A PICTURE ─── each wall a line of points, from the corner its half h starts at (x, y after x, y, from the dish's middle), bent toward the bubble with less pressure; each piece of rim the rim itself. The points of a wall go along its arc by the slope of half the turn from its middle, which needs no angle (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."); so they lie a little closer at its ends than in its middle. (The foam's own arithmetic, in CORE, keeps three calls of `Math`'s: the area under an arc is an arcsine whatever it is called, and the dish's rounded corner is gone along by its length.) */
+  const RP = [0, 0, 0, 0, 0, 0], SHEEN = {};
   function arcOf(S, X, Y, h, m){
     const a = S.org[h], b = S.org[h ^ 1], xa = X[a], ya = Y[a], dx = X[b] - xa, dy = Y[b] - ya, c = Math.sqrt(dx * dx + dy * dy) || 1e-9, s = clamp((S.p[S.cell[h]] - S.p[S.cell[h ^ 1]]) * c / 2, -0.96, 0.96), L = [xa, ya];
-    if (Math.abs(s) > 0.02){ const k = 2 * s / c, th = Math.asin(s), q = Math.cos(th), ux = dx / c, uy = dy / c; for (let i = 1; i < m; i++){ const f = th * (2 * i / m - 1), l = c / 2 + Math.sin(f) / k, o = (Math.cos(f) - q) / k; L.push(xa + ux * l + uy * o, ya + uy * l - ux * o); } } L.push(X[b], Y[b]); return L;
+    if (Math.abs(s) > 0.02){ const k = 2 * s / c, q = Math.sqrt(1 - s * s), T = s / (1 + q), ux = dx / c, uy = dy / c; for (let i = 1; i < m; i++){ const t = T * (2 * i / m - 1), d = 1 + t * t, l = c / 2 + 2 * t / d / k, o = ((1 - t * t) / d - q) / k; L.push(xa + ux * l + uy * o, ya + uy * l - ux * o); } } L.push(X[b], Y[b]); return L;
   }
   function rimOf(S, h, m){ const f = S.cell[h] ? h : h ^ 1, s = S.on[S.org[f]], d = (((S.on[S.org[f ^ 1]] - s) % C.RIM) + C.RIM) % C.RIM, L = []; for (let i = 0; i <= m; i++){ C.rimAt(s + d * i / m, RP); if (f === h) L.push(RP[0], RP[1]); else L.unshift(RP[0], RP[1]); } return L; }
   const linesOf = (S, X, Y, few) => { const L = []; for (let h = 0; h < S.org.length; h += 2) L.push(S.org[h] < 0 ? null : S.cell[h] && S.cell[h + 1] ? arcOf(S, X, Y, h, few ? 3 : 8) : rimOf(S, h, few ? 5 : 14)); return L; };
@@ -71306,7 +71323,7 @@ const SUDS_APP = (() => {
   function midOf(S, c){ let a = 0, x = 0, y = 0, px = 0, py = 0, fx = 0, fy = 0, n = 0; const on = (qx, qy) => { if (n++){ const z = px * qy - qx * py; a += z; x += (px + qx) * z; y += (py + qy) * z; } else { fx = qx; fy = qy; } px = qx; py = qy; };
     for (const h of C.round(S, c)){ on(S.x[S.org[h]], S.y[S.org[h]]); if (!S.cell[h ^ 1]){ const L = rimOf(S, h, 6); for (let i = 2; i < 12; i += 2) on(L[i], L[i + 1]); } } on(fx, fy); return Math.abs(a) > 1e-9 ? [x / (3 * a), y / (3 * a)] : [fx, fy]; }
   // where the specks of a bubble lie: about its middle, close together
-  function placesOf(S, specks){ const M = new Map(), out = []; for (const s of specks) M.set(s.c, (M.get(s.c) || 0) + 1); const at = new Map(); for (const s of specks){ const n = M.get(s.c), i = at.get(s.c) || 0; at.set(s.c, i + 1); const m = out['m' + s.c] ||= midOf(S, s.c), r = n === 1 ? 0 : n < 6 ? 0.027 / Math.sin(Math.PI / n) : 0.034 * Math.sqrt(i + 0.6), a = n < 6 ? i * 6.2832 / n + 0.6 : i * 2.39996; out.push([m[0] + r * Math.cos(a), m[1] + r * Math.sin(a)]); } return out; }
+  function placesOf(S, specks){ const M = new Map(), out = []; for (const s of specks) M.set(s.c, (M.get(s.c) || 0) + 1); const at = new Map(); for (const s of specks){ const n = M.get(s.c), i = at.get(s.c) || 0; at.set(s.c, i + 1); const m = out['m' + s.c] ||= midOf(S, s.c), r = n === 1 ? 0 : n < 6 ? 0.027 / TURN.part(0.5 / n)[1] : 0.034 * Math.sqrt(i + 0.6), [c, z] = TURN.part(n < 6 ? i / n + 0.0955 : i * 0.381966); out.push([m[0] + r * c, m[1] + r * z]); } return out; }
   // what is drawn runs after what is: the corners off the rim and the specks. True while any of it moves
   function chase(w, now){
     const S = w.S, dt = clamp(now - w.at, 0, 0.2), n = S.x.length; w.at = now; let far = 0; if (!w.DX || w.DX.length !== n){ w.DX = S.x.slice(); w.DY = S.y.slice(); }
@@ -71333,7 +71350,7 @@ const SUDS_APP = (() => {
     for (const c of B){
       const k = kindOf(S, c), T = TINT[k], [mx, my] = midOf(S, c), x = (mx + 0.5) * n, y = (my + 0.5) * n, r = Math.sqrt(S.area[c] / Math.PI) * n; trace(ctx, S, c, L, n);
       let g = ctx.createRadialGradient(x - r * 0.22, y - r * 0.26, r * 0.1, x, y, r * 1.28); g.addColorStop(0, T[0]); g.addColorStop(0.5, T[1]); g.addColorStop(0.8, T[2]); g.addColorStop(1, T[3]); ctx.fillStyle = g; ctx.fill();
-      ctx.save(); ctx.clip(); const a = c * 1.7, dx = Math.cos(a) * r, dy = Math.sin(a) * r; g = ctx.createLinearGradient(x - dx, y - dy, x + dx, y + dy);
+      ctx.save(); ctx.clip(); const [pc, ps] = SHEEN[c] ||= TURN.part(c * 0.27056), dx = pc * r, dy = ps * r; g = ctx.createLinearGradient(x - dx, y - dy, x + dx, y + dy);
       if (k === 'plain'){ g.addColorStop(0, 'rgba(255,120,200,.42)'); g.addColorStop(0.3, 'rgba(255,226,120,.30)'); g.addColorStop(0.55, 'rgba(110,255,220,.34)'); g.addColorStop(0.8, 'rgba(120,170,255,.42)'); g.addColorStop(1, 'rgba(214,130,255,.42)'); } else { const o = k === 'gold' ? '255,150,20' : '0,0,0'; g.addColorStop(0, `rgba(${o},.34)`); g.addColorStop(1, `rgba(${o},.16)`); }
       ctx.strokeStyle = g; ctx.lineWidth = r * 0.34; ctx.stroke(); ctx.restore();
       ctx.save(); ctx.translate(x, y); ctx.rotate(-0.7); ctx.fillStyle = k === 'plain' || k === 'gold' ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.30)'; ctx.beginPath(); ctx.ellipse(0, -r * 0.62, r * 0.22, r * 0.085, 0, 0, 6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(r * 0.33, -r * 0.55, r * 0.045, 0, 6.2832); ctx.fill();
@@ -71350,7 +71367,7 @@ const SUDS_APP = (() => {
       ctx.beginPath(); M.forEach((l, e) => { if (l && N.cell[e * 2] && N.cell[e * 2 + 1] && moved(l, L[e])){ ctx.moveTo((l[0] + 0.5) * n, (l[1] + 0.5) * n); poly(ctx, l, n); } }); ctx.stroke(); ctx.setLineDash([]);
     }
     if (l){ const on = () => { ctx.beginPath(); ctx.moveTo((l[0] + 0.5) * n, (l[1] + 0.5) * n); poly(ctx, l, n); ctx.stroke(); }; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(120,10,50,.55)'; ctx.lineWidth = few ? 3 : n * 0.024; on(); ctx.strokeStyle = '#ff5f93'; ctx.lineWidth = few ? 2 : n * 0.0145; on(); }
-    const b = w.burst, t = b ? (now - b.t0) / BURST : 9; if (t < 1 && !few){ ctx.fillStyle = `rgba(255,255,255,${(0.95 * (1 - t)).toFixed(3)})`; for (let i = 0; i + 1 < b.L.length; i += 2) for (const s of [-1, 1]){ const a = i * 2.1 + s * 1.3, d = 0.012 + 0.055 * (1 - (1 - t) * (1 - t)) * (0.6 + 0.4 * Math.sin(i * 5 + s)), x = (b.L[i] + 0.5 + Math.cos(a) * d) * n, y = (b.L[i + 1] + 0.5 + Math.sin(a) * d) * n; ctx.beginPath(); ctx.arc(x, y, n * 0.0062 * (1.2 - t), 0, 6.2832); ctx.fill(); } }
+    const b = w.burst, t = b ? (now - b.t0) / BURST : 9; if (t < 1 && !few){ ctx.fillStyle = `rgba(255,255,255,${(0.95 * (1 - t)).toFixed(3)})`; for (let i = 0; i + 1 < b.L.length; i += 2) for (const s of [-1, 1]){ const [pc, ps] = TURN.part(i * 0.33423 + s * 0.2069), d = 0.012 + 0.055 * (1 - (1 - t) * (1 - t)) * (0.6 + 0.4 * TURN.sway(i * 0.79577 + s * 0.15915)), x = (b.L[i] + 0.5 + pc * d) * n, y = (b.L[i + 1] + 0.5 + ps * d) * n; ctx.beginPath(); ctx.arc(x, y, n * 0.0062 * (1.2 - t), 0, 6.2832); ctx.fill(); } }
   }
 
 
@@ -71390,8 +71407,9 @@ const CRACKLE_APP = (() => {
   const CORE = rngOf => {
     /* A PIECE of the plate is a closed line, `P`: x, y after x, y, from the plate's middle, in board widths, going round with the piece on its left, no side longer than `SEG`; and `B`, the numbers of the spots in it. The plate begins as one, somewhere
        between round and square. A crack makes two of one, and nothing else ever changes: what a piece does next hangs on its own edges alone. */
-    const HALF = 0.42, SEG = 0.036, STEP = 0.018, KEEP = 2, TURN = 0.21, PULL = 0.42, SPOT = 0.027, CLEAR = 0.05, SEE = 0.11, LEAST = 0.0025;
-    function plate(G){ const p = 2.4 + 2.4 * G(), P = [], m = 90; for (let i = 0; i < m; i++){ const t = i / m * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), r = HALF / Math.pow(Math.abs(c) ** p + Math.abs(s) ** p, 1 / p); P.push(r * c, r * s); } return P; }
+    const HALF = 0.42, SEG = 0.036, STEP = 0.018, KEEP = 2, TURN = 0.2131, PULL = 0.42, SPOT = 0.027, CLEAR = 0.05, SEE = 0.11, LEAST = 0.0025;
+    // (a plate's rim is the rim of a square pushed out or drawn in along the line from the middle, till x and y to the power p add up to HALF's: no circle is in it, and so no angle (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."))
+    function plate(G){ const p = 2.4 + 2.4 * G(), P = [], m = 24; for (let q = 0; q < 4; q++) for (let k = 0; k < m; k++){ const u = 2 * k / m - 1, [x, y] = [[1, u], [-u, 1], [-1, -u], [u, -1]][q], r = HALF / Math.pow(Math.abs(x) ** p + Math.abs(y) ** p, 1 / p); P.push(r * x, r * y); } return P; }
     const area = P => { let a = 0; for (let i = 0, n = P.length, j = n - 2; i < n; j = i, i += 2) a += P[j] * P[i + 1] - P[i] * P[j + 1]; return a / 2; };
     const inside = (P, x, y) => { let c = false; for (let i = 0, n = P.length, j = n - 2; i < n; j = i, i += 2) if (P[i + 1] > y !== P[j + 1] > y && x < (P[j] - P[i]) * (y - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) c = !c; return c; };
     // the place on a piece's edge nearest to a point: `i` the side, `s` how far along it, `d` how far off
@@ -71405,9 +71423,10 @@ const CRACKLE_APP = (() => {
       const S = sidesOf(P), Z = S.length, n = P.length, a = i * 2, b = (a + 2) % n; let ex = P[b] - P[a], ey = P[b + 1] - P[a + 1]; const l = Math.hypot(ex, ey); if (!l) return null; let u = -ey / l, v = ex / l, X = P[a] + ex * s, Y = P[a + 1] + ey * s; const L = [X, Y]; X += u * 0.004; Y += v * 0.004;
       for (let k = 0; k < 110; k++){
         let A = 0, M = 0, D = 0, nc = 0; for (let p = 0; p < Z; p += 5){ const ax = S[p] - X, ay = S[p + 1] - Y, cx = S[p + 2], cy = S[p + 3], t = -(ax * cx + ay * cy) * S[p + 4], k = t < 0 ? 0 : t > 1 ? 1 : t, mx = ax + cx * k, my = ay + cy * k, r2 = mx * mx + my * my + 1e-9, o = 1 / r2, z = Math.abs(ax * cy - ay * cx) * o, w = (z > 3 ? 3 : z) * o * o, x = w * mx; A += x * mx; M += x * my; D += w * my * my; if (r2 < 0.0009 && nc < 64) cand[nc++] = p; }
-        const e = Math.sqrt((A - D) * (A - D) + 4 * M * M) / (A + D); let t = Math.atan2(2 * M, A - D) / 2 - Math.atan2(v, u); t -= Math.PI * Math.round(t / Math.PI); let turn = k ? PULL * e * t : 0;
-        for (const o of B){ const mx = spots[o].x - X, my = spots[o].y - Y, f = mx * u + my * v; if (f <= 0 || f > SEE) continue; const g = u * my - v * mx, lack = CLEAR - Math.abs(g); if (lack > 0) turn -= (g < 0 ? -1 : 1) * 1.6 * Math.atan2(lack, f) * STEP / Math.max(STEP, f * 0.6); }
-        turn = turn > TURN ? TURN : turn < -TURN ? -TURN : turn; const c = Math.cos(turn), z = Math.sin(turn), nu = u * c - v * z; v = u * z + v * c; u = nu;
+        // (how it is to turn is a slope, `turn`, and not an angle: the strain's line has two ways, so it is the line and the crack's way each turned twice as far round that are set against each other, `c2` and `s2`, and s2 / (1 + c2) is the slope of half of what lies between them)
+        const h = Math.sqrt((A - D) * (A - D) + 4 * M * M), e = h / (A + D), hu = u * u - v * v, hv = 2 * u * v, c2 = h ? (hu * (A - D) + hv * 2 * M) / h : 1, s2 = h ? (hu * 2 * M - hv * (A - D)) / h : 0; let turn = k ? PULL * e * s2 / Math.max(1e-9, 1 + c2) : 0;
+        for (const o of B){ const mx = spots[o].x - X, my = spots[o].y - Y, f = mx * u + my * v; if (f <= 0 || f > SEE) continue; const g = u * my - v * mx, lack = CLEAR - Math.abs(g); if (lack > 0) turn -= (g < 0 ? -1 : 1) * 1.6 * Math.min(4, lack / f) * STEP / Math.max(STEP, f * 0.6); }
+        turn = turn > TURN ? TURN : turn < -TURN ? -TURN : turn; const c = 1 / Math.sqrt(1 + turn * turn), z = turn * c, nu = u * c - v * z; v = u * z + v * c; u = nu;
         let bt = 2, bp = -1; const dx = u * STEP, dy = v * STEP; for (let q = 0; q < nc; q++){ const p = cand[q], cx = S[p + 2], cy = S[p + 3], det = dx * cy - dy * cx; if (det > -1e-14 && det < 1e-14) continue; const wx = S[p] - X, wy = S[p + 1] - Y, t = (wx * cy - wy * cx) / det, r = (wx * dy - wy * dx) / det; if (t > 0 && t <= 1 && r >= 0 && r <= 1 && t < bt){ bt = t; bp = p / 5; } }
         const f = bp < 0 ? 1 : bt; X += dx * f; Y += dy * f; for (const o of B) if ((spots[o].x - X) ** 2 + (spots[o].y - Y) ** 2 < (SPOT + 0.007) ** 2) return null; if (bp >= 0){ if (bp === i || k < 2) return null; L.push(X, Y); return { L, i, j: bp }; } if (k % KEEP === KEEP - 1) L.push(X, Y); }
       return null;
@@ -71580,7 +71599,8 @@ const CREASE_APP = (() => {
        two stacks that all but touch, nor any on a way of the fewest; if it takes all `f` folds; and past level 1 if it takes a trial hand more, each of the `hands` times it tries: `of` is [f, n, hands]. */
     const LV = [{ of: [[2, 4, 0], [3, 5, 0]], gap: 0.16, one: 0.05, two: 0.01, way: 0.1 }, { of: [[3, 5, 4]], gap: 0.14, one: 0.045, two: 0.01, way: 0.1 }, { of: [[3, 6, 5], [4, 6, 10]], gap: 0.13, one: 0.04, two: 0.01, way: 0.09 }, { of: [[4, 7, 8], [4, 8, 8]], gap: 0.12, one: 0.03, two: 0.007, way: 0.08 }, { of: [[5, 7, 8], [5, 8, 8]], gap: 0.115, one: 0.025, two: 0.005, way: 0.06 }], TRIES = 60000, WIDE = 0.68, EDGE = 0.06;
     function unfolded(G, f, n){
-      let S = [[0, 0]]; for (let d = 0; d < f; d++){ let N = null; for (let t = 0; t < 20 && !N; t++){ const a = G() * Math.PI * 2, u = Math.cos(a), v = Math.sin(a), lo = Math.min(...S.map(p => p[0] * u + p[1] * v)), l = [u, v, lo - 0.05 - G() * 0.3], o = []; for (const p of S){ const e = 2 * (p[0] * u + p[1] * v - l[2]), q = [p[0] - e * u, p[1] - e * v], r = G(); if (r < 0.75) o.push(p); if (r < 0.5 || r >= 0.75) o.push(q); } if (o.length > S.length) N = o; } if (!N || N.length > n) return null; S = N; }
+      let S = [[0, 0]]; for (let d = 0; d < f; d++){ let N = null; for (let t = 0; t < 20 && !N; t++){ let u, v, m; do { u = 2 * G() - 1; v = 2 * G() - 1; m = u * u + v * v; } while (m > 1 || m < 0.01); m = Math.sqrt(m); u /= m; v /= m;   /* (which way a fold lies: a spot drawn in the round, and the way to it from the middle; no angle is drawn (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."). Until then an angle was, so every board was another) */
+        const lo = Math.min(...S.map(p => p[0] * u + p[1] * v)), l = [u, v, lo - 0.05 - G() * 0.3], o = []; for (const p of S){ const e = 2 * (p[0] * u + p[1] * v - l[2]), q = [p[0] - e * u, p[1] - e * v], r = G(); if (r < 0.75) o.push(p); if (r < 0.5 || r >= 0.75) o.push(q); } if (o.length > S.length) N = o; } if (!N || N.length > n) return null; S = N; }
       if (S.length !== n) return null; const x = S.map(p => p[0]), y = S.map(p => p[1]), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), k = WIDE / Math.max(x1 - x0, y1 - y0); return S.map(p => [(p[0] - (x0 + x1) / 2) * k, (p[1] - (y0 + y1) / 2) * k]);
     }
     const waysClear = (S, d, m) => gap(S) >= m && (!d || folds(S).every(x => !can(x.N, d - 1) || waysClear(x.N, d - 1, m)));
@@ -71593,7 +71613,7 @@ const CREASE_APP = (() => {
     }
     return { LV, WIDE, EDGE, near, lineOf, over, fold, folds, can, need, gap, hand, start, areaOf, parted, crease, stacks, done, board };
   };
-  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, GRAB = 0.072, REACH = 0.085, STAY = 0.022, LEAST = 0.45, BARE = 0.74, SPOT = 0.024, TURN = 0.62, SHADES = 12, FALL = 0.22;
+  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, { over } = BOARD_KIT.turn, GRAB = 0.072, REACH = 0.085, STAY = 0.022, LEAST = 0.45, BARE = 0.74, SPOT = 0.024, TURN = 0.62, SHADES = 12, FALL = 0.22;
 
   /* ─── A SHEET UNDER WAY ─── the same for the one you play and the ones that play themselves: `S` the sheet as it lies (CORE's `start`, `crease`); `held` the fold a hand is on, or null: { a, b }, spot `a` brought to `b`, as in a board's `way`; `b` is -1
      while it is on the way, and `to` where it has got to; `next` the sheet as that would leave it. `t0` when the last fold began, while the paper is still going over, and `turn` what goes over what: the sheet before, the line, and if it is a fold taken `back`. `view`
@@ -71653,7 +71673,7 @@ const CREASE_APP = (() => {
   function paint(ctx, n, few, w, now){
     const { X } = w, f = flat(w), face = faceOf(X), s = w.view[2], put = (o, g, dim) => stackAt(ctx, n, g(o.p), o.n, (few ? 0.034 : o.r) * s, few, dim); ctx.lineCap = ctx.lineJoin = 'round';
     if (w.turn){   // the paper going over, or back
-      const T = w.turn, k = clamp((now - w.t0) / TURN, 0, 1), e = k * k * (3 - 2 * k), a = Math.PI * (T.back ? 1 - e : e), c = Math.cos(a), z = Math.sin(a), l = T.line, g = lifted(f, l, c, z), on = c > 0, L = on ? T.go : [...T.go].reverse().map(q => ({ P: q.P, up: !q.up })), S = stacksOf(T.S), away = o => l[0] * o.p[0] + l[1] * o.p[1] - l[2] < -1e-9;
+      const T = w.turn, k = clamp((now - w.t0) / TURN, 0, 1), e = k * k * (3 - 2 * k), [c, z] = over(T.back ? 1 - e : e), l = T.line, g = lifted(f, l, c, z), on = c > 0, L = on ? T.go : [...T.go].reverse().map(q => ({ P: q.P, up: !q.up })), S = stacksOf(T.S), away = o => l[0] * o.p[0] + l[1] * o.p[1] - l[2] < -1e-9;
       layers(ctx, T.stay, n, f, face, few); for (const o of S) if (!away(o)) put(o, f); ctx.save(); ctx.shadowColor = 'rgba(8,12,10,.5)'; ctx.shadowBlur = n * (0.01 + 0.05 * z); ctx.shadowOffsetY = n * (0.004 + 0.05 * z); all(ctx, L, n, g); ctx.fillStyle = L.length && L[0].up ? face : BACK; ctx.fill(); ctx.restore(); layers(ctx, L, n, g, face, few, z * (on ? 0.9 : 0.5)); for (const o of S) if (away(o)) put(o, g); return;
     }
     layers(ctx, w.S.L, n, f, face, few); const S = stacksOf(w.S), h = w.held, N = w.next, sure = h && h.b >= 0;
@@ -71696,15 +71716,16 @@ const CREASE_APP = (() => {
      any one of an answer's, made a little to any side, still does it (`fair`). */
 const MARBLING_APP = (() => {
   /* ─── THE WATER AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
-  const CORE = rngOf => {
-    /* THE WATER is a square, `HALF` its half side; places are in board widths from its middle. A MOVE is [0, x, y], a drop of ink let fall there, or [1, a, s], the comb drawn right across along the line at angle `a` that passes `s` from the middle.
+  const CORE = (rngOf, _, TK) => {
+    /* THE WATER is a square, `HALF` its half side; places are in board widths from its middle. A MOVE is [0, x, y], a drop of ink let fall there, or [1, [c, z], s], the comb drawn right across along the line that lies the way (c, z), a pair one long, and passes `s` from the middle. No angle is kept or found (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."): where a comb's way is to be
+       changed a little, by a trial hand or by what betters a way, it is turned by that little (`nudged`), as a drop is moved.
        - A DROP of radius `R` takes up its own area, and the water about it can only make way: what was at a distance d from its middle is after it at sqrt(d² + R²), on the same line out from there. Areas stay as they were, nothing meets or tears.
        - THE COMB (`Z` how far it pulls, `H` half its width, `W` how fast that falls off to the sides) pulls all that lies on its line along with it, and what lies beside it less: only slid past itself, so areas stay here too.
        `go` is where the move `m` takes a place, or a part `f` of the way there: a drop let grow, a comb still pulling. */
     const HALF = 0.43, R = 0.12, Z = 0.14, H = 0.02, W = 0.06, ROOM = 0.028, FLECK = 0.014, EDGE = HALF - FLECK;
     function go(p, m, f = 1){
       if (!m[0]){ const x = p[0] - m[1], y = p[1] - m[2], k = Math.sqrt(1 + f * R * R / Math.max(1e-12, x * x + y * y)); return [m[1] + x * k, m[2] + y * k]; }
-      const c = Math.cos(m[1]), s = Math.sin(m[1]), g = f * Z * Math.exp(-Math.max(0, Math.abs(c * p[1] - s * p[0] - m[2]) - H) / W); return [p[0] + c * g, p[1] + s * g];
+      const [c, s] = m[1], g = f * Z * Math.exp(-Math.max(0, Math.abs(c * p[1] - s * p[0] - m[2]) - H) / W); return [p[0] + c * g, p[1] + s * g];
     }
     const far = (p, q) => { const x = p[0] - q[0], y = p[1] - q[1]; return Math.sqrt(x * x + y * y); }, out = p => Math.abs(p[0]) > EDGE || Math.abs(p[1]) > EDGE, all = (S, m) => { const N = S.map(p => go(p, m)); return N.some(out) ? null : N; };   // (null: a fleck would go over the edge, and that is no move)
     // THE RINGS: each asks for a fleck of its own colour lying wholly in it, its middle within `ROOM` of the ring's. The fleck in each, or -1
@@ -71715,13 +71736,15 @@ const MARBLING_APP = (() => {
     /* THE MOVES `q` MADE BETTER, a little at a time, till every fleck is in a ring or they come no nearer (a damped Gauss-Newton, the flecks farthest off weighing more and more; given up when six steps have not brought all near): the moves, and how far off the worst fleck is after them.
        Nearly all the time a board takes goes here, thousands of starts of it, so it is written on flat rows of numbers kept from one time to the next, with nothing made anew: four to six times as fast as with
        lists, and the same boards (Dec 26, "yes, speed up the boards if you can"). For each fleck and move: `j0`..`j3`, how where it goes hangs on where it was, and in `GX`, `GY` how where it ends hangs on the two numbers of every move so far. */
+    // (a move with its two numbers changed a little: a drop moved by (a, b); a comb's way turned by `a`, which is the slope of half of it doubled while it is as small as this, and its line moved by `b`)
+    const nudged = (m, a, b) => m[0] ? [1, TK.by(m[1], TK.half(a / 2)), m[2] + b] : [0, m[1] + a, m[2] + b];
     const wet = m => m[0] ? Math.abs(m[2]) < HALF * 0.95 : Math.max(Math.abs(m[1]), Math.abs(m[2])) < HALF - 0.01, after = (S, q) => { for (const m of q) if (!(S = all(S, m))) return null; return S; };
     const PX = new Float64Array(16), PY = new Float64Array(16), QX = new Float64Array(16), QY = new Float64Array(16), WT = new Float64Array(16), A = new Float64Array(256), M = new Float64Array(256), B = new Float64Array(16), V = new Float64Array(16), GX = new Float64Array(16), GY = new Float64Array(16), TO = new Int32Array(16), TO2 = new Int32Array(16), CS = new Float64Array(16), SN = new Float64Array(16);
     // where the flecks lie after the moves, into `x` and `y`; false if one goes over the edge on the way
     function sent(S, q, x, y){
       const f = S.length; for (let i = 0; i < f; i++){ x[i] = S[i][0]; y[i] = S[i][1]; }
       for (const m of q){ const m1 = m[1], m2 = m[2]; if (!m[0]) for (let i = 0; i < f; i++){ const u = x[i] - m1, v = y[i] - m2, k = Math.sqrt(1 + R * R / Math.max(1e-12, u * u + v * v)); x[i] = m1 + u * k; y[i] = m2 + v * k; if (Math.abs(x[i]) > EDGE || Math.abs(y[i]) > EDGE) return false; }
-        else { const c = Math.cos(m1), s = Math.sin(m1); for (let i = 0; i < f; i++){ const g = Z * Math.exp(-Math.max(0, Math.abs(c * y[i] - s * x[i] - m2) - H) / W); x[i] += c * g; y[i] += s * g; if (Math.abs(x[i]) > EDGE || Math.abs(y[i]) > EDGE) return false; } } } return true;
+        else { const [c, s] = m1; for (let i = 0; i < f; i++){ const g = Z * Math.exp(-Math.max(0, Math.abs(c * y[i] - s * x[i] - m2) - H) / W); x[i] += c * g; y[i] += s * g; if (Math.abs(x[i]) > EDGE || Math.abs(y[i]) > EDGE) return false; } } } return true;
     }
     // `pairs` of flecks lying at `x`, `y`
     function paired(X, f, x, y, to){
@@ -71735,7 +71758,7 @@ const MARBLING_APP = (() => {
         let worst = 0, c0 = 0; for (let i = 0; i < f; i++){ const x = PX[i] - L[TO[i]][0], y = PY[i] - L[TO[i]][1]; V[i] = Math.sqrt(x * x + y * y); if (V[i] > worst) worst = V[i]; }
         if (!best || worst < best.worst) best = { q, worst }; if (worst <= ROOM * 0.85 || it === 6 && worst > 0.12) break; if (it % 6 === 5) for (let i = 0; i < f; i++) WT[i] *= 0.4 + 1.6 * V[i] / worst; for (let i = 0; i < f; i++) c0 += WT[i] * V[i] * V[i];
         // how each fleck's end hangs on every number of every move (`GX`, `GY`), and from that what each number should be changed by
-        for (let j = 0; j < n; j++){ B[j] = 0; for (let k = 0; k < n; k++) A[j * n + k] = 0; } for (let k = 0; k < q.length; k++) if (q[k][0]){ CS[k] = Math.cos(q[k][1]); SN[k] = Math.sin(q[k][1]); }
+        for (let j = 0; j < n; j++){ B[j] = 0; for (let k = 0; k < n; k++) A[j * n + k] = 0; } for (let k = 0; k < q.length; k++) if (q[k][0]){ CS[k] = q[k][1][0]; SN[k] = q[k][1][1]; }
         for (let i = 0; i < f; i++){
           let px = S[i][0], py = S[i][1]; for (let k = 0; k < q.length; k++){ const m = q[k], e = 2 * k; let j0, j1, j2, j3;
             if (!m[0]){ const x = px - m[1], y = py - m[2], d = Math.max(1e-7, x * x + y * y), z = Math.sqrt(1 + R * R / d), h = R * R / (z * d * d); j0 = z - h * x * x; j1 = j2 = -h * x * y; j3 = z - h * y * y; GX[e] = 1 - j0; GY[e] = -j1; GX[e + 1] = -j1; GY[e + 1] = 1 - j3; px = m[1] + x * z; py = m[2] + y * z; }
@@ -71748,25 +71771,25 @@ const MARBLING_APP = (() => {
           for (let j = 0; j < n * n; j++) M[j] = A[j]; for (let j = 0; j < n; j++){ M[j * n + j] = M[j * n + j] * (1 + damp) + 1e-7; V[j] = B[j]; } damp *= 6; let flat = false;
           for (let i = 0; i < n && !flat; i++){ let p = i; for (let j = i + 1; j < n; j++) if (Math.abs(M[j * n + i]) > Math.abs(M[p * n + i])) p = j; if (p !== i){ for (let k = i; k < n; k++){ const t = M[i * n + k]; M[i * n + k] = M[p * n + k]; M[p * n + k] = t; } const t = V[i]; V[i] = V[p]; V[p] = t; } if (Math.abs(M[i * n + i]) < 1e-14){ flat = true; break; } for (let j = i + 1; j < n; j++){ const r = M[j * n + i] / M[i * n + i]; for (let k = i; k < n; k++) M[j * n + k] -= r * M[i * n + k]; V[j] -= r * V[i]; } }
           if (flat) continue; let l = 0; for (let i = n - 1; i >= 0; i--){ for (let k = i + 1; k < n; k++) V[i] -= M[i * n + k] * V[k]; V[i] /= M[i * n + i]; l = Math.max(l, Math.abs(V[i])); }
-          const r = l > 0.12 ? 0.12 / l : 1, N = q.map((m, k) => [m[0], m[1] + V[2 * k] * r, m[2] + V[2 * k + 1] * r]); if (!N.every(wet) || !sent(S, N, QX, QY)) continue; paired(X, f, QX, QY, TO2); let c = 0; for (let i = 0; i < f; i++){ const x = QX[i] - L[TO2[i]][0], y = QY[i] - L[TO2[i]][1]; c += WT[i] * (x * x + y * y); }
+          const r = l > 0.12 ? 0.12 / l : 1, N = q.map((m, k) => nudged(m, V[2 * k] * r, V[2 * k + 1] * r)); if (!N.every(wet) || !sent(S, N, QX, QY)) continue; paired(X, f, QX, QY, TO2); let c = 0; for (let i = 0; i < f; i++){ const x = QX[i] - L[TO2[i]][0], y = QY[i] - L[TO2[i]][1]; c += WT[i] * (x * x + y * y); }
           if (c < c0){ q = N; for (let i = 0; i < f; i++){ PX[i] = QX[i]; PY[i] = QY[i]; TO[i] = TO2[i]; } damp = Math.max(1e-6, damp / 30); on = true; } } if (!on) break;
       } return best;
     }
     // MOVES THAT DO IT, `n` of them, looked for from `starts` beginnings by chance: a comb there is may be one of them, at any turn, or none
-    const anyMove = (G, comb) => comb ? [1, G() * 2 * Math.PI, (G() - 0.5) * 1.3 * HALF] : [0, (G() * 2 - 1) * HALF * 0.97, (G() * 2 - 1) * HALF * 0.97];
+    const anyMove = (G, comb) => comb ? [1, TK.part(G()), (G() - 0.5) * 1.3 * HALF] : [0, (G() * 2 - 1) * HALF * 0.97, (G() * 2 - 1) * HALF * 0.97];
     function way(X, S, n, comb, G, starts){ if (!n) return done(X, S) ? [] : null; for (let i = 0; i < starts; i++){ const c = comb ? Math.floor(G() * (n + 1)) : n, r = bettered(X, S, Array.from({ length: n }, (_, k) => anyMove(G, k === c))); if (r && r.worst <= ROOM) return r.q; } return null; }
     /* A TRIAL HAND: of a drop on every spot of a close grid, and a stroke along every line of another, the one that fills the most rings, or among those leaves the rest least far off (`by` 1: only that counts), made as good as it can be; and so on, `most` times: how many it took. */
-    const SPOTS = [], LINES = []; for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) SPOTS.push([0, i * 0.03, j * 0.03]); for (let a = 0; a < 24; a++) for (let s = -10; s <= 10; s++) LINES.push([1, a * Math.PI / 12, s * 0.04]);
+    const SPOTS = [], LINES = []; for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) SPOTS.push([0, i * 0.03, j * 0.03]); for (const q of TK.ring(24)) for (let s = -10; s <= 10; s++) LINES.push([1, q, s * 0.04]);
     function hand(X, most, by){ let S = X.flecks, comb = X.comb, n = 0; for (; n < most && !done(X, S); n++){
-        let b = null, v = -1e9; const look = m => { if (!wet(m)) return; const N = all(S, m), e = N ? (by ? 0 : lit(X, N)) - 6 * off(X, N) : -1e9; if (e > v){ v = e; b = m; } }; SPOTS.forEach(look); if (comb) LINES.forEach(look); if (!b) return 99; for (const h of [0.015, 0.015, 0.0075, 0.0075, 0.004, 0.002]) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) look([b[0], b[1] + i * h * (b[0] ? 3 : 1), b[2] + j * h]);
+        let b = null, v = -1e9; const look = m => { if (!wet(m)) return; const N = all(S, m), e = N ? (by ? 0 : lit(X, N)) - 6 * off(X, N) : -1e9; if (e > v){ v = e; b = m; } }; SPOTS.forEach(look); if (comb) LINES.forEach(look); if (!b) return 99; for (const h of [0.015, 0.015, 0.0075, 0.0075, 0.004, 0.002]) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) look(nudged(b, i * h * (b[0] ? 3 : 1), j * h));
         if (b[0]) comb = false; S = all(S, b); } return done(X, S) ? n : 99; }
     /* A BOARD: made forwards. Its moves are chosen by its number, flecks thrown on the water, and a ring put where each comes to lie, so that there is always an answer (`way`). `of`: [moves, flecks]; `colours`; `cross`, how many flecks at the least
        have a ring of another colour nearer than their own; `comb`, whether one of the moves is a stroke. It is kept if every move takes two flecks a fair way, if any one of them made a little off, on any side, does it still (`fair`), if no fewer
        were found to do it, and from level 3 up only if both trial hands need more. */
     const LV = [{ of: [[1, 3], [2, 4]], colours: 1 }, { of: [[2, 5], [3, 5]], colours: 1 }, { of: [[3, 6]], colours: 2, cross: 1, hard: true }, { of: [[3, 5], [3, 6]], colours: 2, cross: 1, comb: true, hard: true }, { of: [[4, 7]], colours: 3, cross: 2, comb: true, hard: true }], MOST = 40000, LOOK = [0, 0, 300, 3000, 5000], JOG = 0.012;
-    const fair = X => X.way.every((m, k) => [0, 1, 2, 3, 4, 5].every(a => { const c = Math.cos(a * Math.PI / 3), s = Math.sin(a * Math.PI / 3), S = after(X.flecks, X.way.map((o, i) => i === k ? [m[0], m[1] + c * (m[0] ? 0.05 : JOG), m[2] + s * JOG] : o)); return S && done(X, S); }));
+    const fair = X => X.way.every((m, k) => TK.ring(6).every(([c, s]) => { const S = after(X.flecks, X.way.map((o, i) => i === k ? nudged(m, c * (m[0] ? 0.05 : JOG), s * JOG) : o)); return S && done(X, S); }));
     function thrown(G, V, n, f){
-      const r4 = v => Math.round(v * 1e4) / 1e4, c = V.comb ? Math.floor(G() * n) : -1, way = Array.from({ length: n }, (_, k) => k === c ? [1, r4(G() * 2 * Math.PI), r4((G() - 0.5) * 0.5)] : [0, r4((G() * 2 - 1) * 0.34), r4((G() * 2 - 1) * 0.34)]), D = way.filter(m => !m[0]); if (D.some((a, i) => D.some((b, j) => j < i && Math.hypot(a[1] - b[1], a[2] - b[2]) < 0.17))) return null;
+      const r4 = v => Math.round(v * 1e4) / 1e4, c = V.comb ? Math.floor(G() * n) : -1, way = Array.from({ length: n }, (_, k) => k === c ? [1, TK.part(G()).map(r4), r4((G() - 0.5) * 0.5)] : [0, r4((G() * 2 - 1) * 0.34), r4((G() * 2 - 1) * 0.34)]), D = way.filter(m => !m[0]); if (D.some((a, i) => D.some((b, j) => j < i && Math.hypot(a[1] - b[1], a[2] - b[2]) < 0.17))) return null;
       const flecks = [], rings = [], took = way.map(() => 0); for (let z = 0; z < 300 && flecks.length < f; z++){
         const p = [r4((G() * 2 - 1) * 0.36), r4((G() * 2 - 1) * 0.36)], by = []; let q = p; for (const m of way){ if (!m[0] && far(q, [m[1], m[2]]) < 0.03) { q = null; break; } const o = go(q, m); by.push(far(q, o)); q = o; if (Math.max(Math.abs(q[0]), Math.abs(q[1])) > HALF - 0.05){ q = null; break; } }
         if (!q || far(p, q) < 0.045 || flecks.some(a => far(a, p) < 0.075 || far(a, q) < 0.05) || rings.some(a => far(a, q) < 0.105 || far(a, p) < 0.05)) continue; flecks.push(p); rings.push(q.map(r4)); by.forEach((d, k) => { if (d > 0.035) took[k]++; }); }
@@ -71781,7 +71804,7 @@ const MARBLING_APP = (() => {
     }
     return { LV, HALF, R, Z, H, W, ROOM, FLECK, go, far, out, all, after, inRing, lit, done, pairs, off, bettered, way, hand, fair, board };
   };
-  const C = CORE(BOARD_KIT.rng), { LV, HALF, R } = C, { clamp } = BOARD_KIT, SPREAD = 0.8, SHORT = 0.05;
+  const C = CORE(BOARD_KIT.rng, null, BOARD_KIT.turn), { LV, HALF, R } = C, { clamp } = BOARD_KIT, TK = BOARD_KIT.turn, SPREAD = 0.8, SHORT = 0.05;
 
   /* ─── THE INK ─── every drop on the water, from the first: { m, f, c }, `m` the move that made it, `f` how much of a whole drop it is (its radius goes by the root of that), `c` its colour; a stroke of the comb has none. The first of them lie there
      when the board begins, pale, by its number; those a hand lets fall are in strong ones. A drop's outline is a circle taken through every move after it, so what is drawn is where the ink would be, not a likeness; the later ones lie over the
@@ -71796,11 +71819,11 @@ const MARBLING_APP = (() => {
   function lain(idx){   // (rings of drops let fall one in another, at a few places by turns; on every other board a comb drawn up and down through them after)
     const G = BOARD_KIT.rng((idx * 40503) ^ 0x1a5b), at = [], ops = [], n = 5 + Math.floor(G() * 3); for (let z = 0; at.length < n && z < 200; z++){ const p = [(G() * 2 - 1) * 0.38, (G() * 2 - 1) * 0.38]; if (at.every(q => C.far(p, q) > 0.2)) at.push(p); }
     const from = Math.floor(G() * 4); for (let k = 0; k < 4; k++) at.forEach((p, i) => { if (k < 3 || G() < 0.5) ops.push({ m: [0, p[0], p[1]], f: 0.2 + G() * 0.28, c: (k + i + from) % 4 }); });
-    if (G() < 0.5){ const a = G() * Math.PI, l = 5 + Math.floor(G() * 3); for (let k = 0; k < l; k++) ops.push({ m: [1, k % 2 ? a + Math.PI : a, (k % 2 ? -1 : 1) * (k - (l - 1) / 2) * 0.88 / l], f: 0.35 + G() * 0.5 }); } return ops;
+    if (G() < 0.5){ const a = TK.part(G() / 2), l = 5 + Math.floor(G() * 3); for (let k = 0; k < l; k++) ops.push({ m: [1, k % 2 ? [-a[0], -a[1]] : a, (k % 2 ? -1 : 1) * (k - (l - 1) / 2) * 0.88 / l], f: 0.35 + G() * 0.5 }); } return ops;
   }
   function outline(ops, i, few, b = 1){
-    const o = ops[i], r = R * b * Math.sqrt(o.f), gap = few ? 0.05 : 0.014, n = few ? 18 : 48, L = [], at = t => { let p = [o.m[1] + r * Math.cos(t), o.m[2] + r * Math.sin(t)]; for (let j = i + 1; j < ops.length; j++) p = C.go(p, ops[j].m, ops[j].f); return p; };
-    const between = (t, p, u, q, deep) => { if (deep && C.far(p, q) > gap){ const m = (t + u) / 2, c = at(m); between(t, p, m, c, deep - 1); between(m, c, u, q, deep - 1); } else L.push(q[0], q[1]); }; const p0 = at(0); let p = p0; for (let k = 1; k <= n; k++){ const q = k < n ? at(k / n * 2 * Math.PI) : p0; between((k - 1) / n * 2 * Math.PI, p, k / n * 2 * Math.PI, q, few ? 1 : 5); p = q; } return L;
+    const o = ops[i], r = R * b * Math.sqrt(o.f), gap = few ? 0.05 : 0.014, n = few ? 18 : 48, L = [], Q = TK.ring(n), at = t => { let p = [o.m[1] + r * t[0], o.m[2] + r * t[1]]; for (let j = i + 1; j < ops.length; j++) p = C.go(p, ops[j].m, ops[j].f); return p; };
+    const between = (t, p, u, q, deep) => { if (deep && C.far(p, q) > gap){ const m = TK.unit(t[0] + u[0], t[1] + u[1]), c = at(m); between(t, p, m, c, deep - 1);   /* (half way round between two ways: what they add up to, made one long) */ between(m, c, u, q, deep - 1); } else L.push(q[0], q[1]); }; const p0 = at(Q[0]); let p = p0; for (let k = 1; k <= n; k++){ const q = k < n ? at(Q[k]) : p0; between(Q[k - 1], p, Q[k % n], q, few ? 1 : 5); p = q; } return L;
   }
   // (a drop let fall by a hand has a pale ring in it, `BANDS`: ink let fall into ink, which the moves after it draw out as they do the drop)
   const BANDS = [[1, 0], [0.78, 1], [0.6, 0]], band = (c, k) => k ? (c + 3) % 4 : c;
@@ -71833,10 +71856,10 @@ const MARBLING_APP = (() => {
   const rimAt = (a, b) => { let k = 0; for (const i of [0, 1]) for (const e of [-HALF, HALF]) if ((a[i] - e) * (b[i] - e) < 0 && Math.abs(a[i]) >= HALF) k = Math.max(k, (e - a[i]) / (b[i] - a[i])); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };   // (where the way from `a`, on the rim, to `b`, on the water, goes in)
   function find(w, [u, v], first){
     const p = [u - 0.5, v - 0.5]; if (first){ w.grip = wet(p) ? 'ink' : w.comb && Math.max(Math.abs(p[0]), Math.abs(p[1])) < 0.5 ? 'comb' : null; w.from = null; w.tip = p; } const was = w.tip; w.tip = p;
-    if (w.grip !== 'comb') return w.grip && wet(p) ? [0, ...p] : null; if (!wet(p)){ w.from = null; return { rim: p }; } if (!w.from) w.from = rimAt(was, p); const x = p[0] - w.from[0], y = p[1] - w.from[1]; if (Math.hypot(x, y) < SHORT) return { rim: p }; const a = Math.atan2(y, x); return [1, a, Math.cos(a) * w.from[1] - Math.sin(a) * w.from[0]];
+    if (w.grip !== 'comb') return w.grip && wet(p) ? [0, ...p] : null; if (!wet(p)){ w.from = null; return { rim: p }; } if (!w.from) w.from = rimAt(was, p); const x = p[0] - w.from[0], y = p[1] - w.from[1]; if (Math.hypot(x, y) < SHORT) return { rim: p }; const q = TK.unit(x, y); return [1, q, q[0] * w.from[1] - q[1] * w.from[0]];
   }
   function hold(w, m, blind){
-    const h = w.held; if (h === m || Array.isArray(h) && Array.isArray(m) && h.every((v, i) => v === m[i])) return false; const sure = Array.isArray(m); w.held = m; w.moved = true; w.next = sure && !blind ? w.S.map(p => C.go(p, m)) : null; w.over = !!w.next && w.next.some(C.out);
+    const h = w.held; if (h === m || Array.isArray(h) && Array.isArray(m) && h.every((v, i) => v === m[i] || Array.isArray(v) && Array.isArray(m[i]) && v[0] === m[i][0] && v[1] === m[i][1])) return false; const sure = Array.isArray(m); w.held = m; w.moved = true; w.next = sure && !blind ? w.S.map(p => C.go(p, m)) : null; w.over = !!w.next && w.next.some(C.out);
     if (sure && !blind){ if (w.ghost){ w.ghost.m = m; w.ghost.up = 1; } else w.ghost = { m, f: 0, up: 1 }; } else if (w.ghost){ w.ghost.up = 0; if (!w.ghost.f) w.ghost = null; }
     const key = w.over ? 'over' : C.inRing(w.X, w.next || w.S).join(), other = key !== w.key || !h || !m; w.key = key; return other;   // (said to be another, and heard, only when a ring has gained or lost its fleck: a drop goes with the finger, and would tick at every pixel)
   }
@@ -71849,16 +71872,16 @@ const MARBLING_APP = (() => {
   }
   function shape(ctx, P, n, by){ const z = P.length, at = by ? i => by([P[i], P[i + 1]]) : i => [P[i], P[i + 1]]; let a = at(z - 2), b = at(0); ctx.beginPath(); ctx.moveTo(px((a[0] + b[0]) / 2, n), px((a[1] + b[1]) / 2, n)); for (let i = 2; i <= z; i += 2){ const c = at(i % z); ctx.quadraticCurveTo(px(b[0], n), px(b[1], n), px((b[0] + c[0]) / 2, n), px((b[1] + c[1]) / 2, n)); b = c; } ctx.closePath(); }
   // a fleck's own mark, by its colour: round, square on its corner, or three-cornered, so that no one need tell them by the colour alone
-  function mark(ctx, x, y, r, k){ ctx.beginPath(); if (!k) ctx.arc(x, y, r, 0, 6.2832); else { const m = k === 1 ? 4 : 3, q = r * (m === 4 ? 1.18 : 1.3); for (let i = 0; i < m; i++){ const a = -1.5708 + i * 6.2832 / m; ctx[i ? 'lineTo' : 'moveTo'](x + q * Math.cos(a), y + q * Math.sin(a) + (m === 3 ? r * 0.16 : 0)); } ctx.closePath(); } }
+  function mark(ctx, x, y, r, k){ ctx.beginPath(); if (!k) ctx.arc(x, y, r, 0, 6.2832); else { const m = k === 1 ? 4 : 3, q = r * (m === 4 ? 1.18 : 1.3); TK.ring(m).forEach(([c, s], i) => ctx[i ? 'lineTo' : 'moveTo'](x + q * s, y - q * c + (m === 3 ? r * 0.16 : 0))); ctx.closePath(); } }
   function fleckAt(ctx, n, p, k, few, dim){ const x = px(p[0], n), y = px(p[1], n), r = (few ? 0.026 : PIP) * n, K = KINDS[k]; ctx.save(); if (dim) ctx.globalAlpha = dim; ctx.lineJoin = 'round'; mark(ctx, x, y, r * 0.86, k); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = few ? r * 0.9 : r * 1.0; ctx.stroke(); ctx.strokeStyle = K.dark; ctx.lineWidth = r * 0.5; ctx.stroke(); ctx.fillStyle = K.c; ctx.fill(); if (!few){ ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(x - r * 0.25, y - r * 0.28, r * 0.2, 0, 6.2832); ctx.fill(); } ctx.restore(); }
   function hoopAt(ctx, n, q, k, few, lit){
     const x = px(q[0], n), y = px(q[1], n), r = (few ? 0.05 : HOOP + 0.004) * n, K = KINDS[k], b = (few ? 0.018 : 0.008) * n; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); if (lit){ ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fill(); } else if (!few){ ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fill(); }
     ctx.strokeStyle = lit && !few ? 'rgba(255,255,255,.95)' : K.dark; ctx.lineWidth = b * 2; ctx.stroke(); ctx.strokeStyle = K.c; ctx.lineWidth = b; ctx.stroke(); if (!lit && !few){ mark(ctx, x, y, n * PIP * 0.5, k); ctx.fillStyle = K.dark; ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1; }
   }
-  // the comb: a brass bar with five teeth, across the way it is drawn; `a` that way
-  function combAt(ctx, n, p, a, k = 1){ ctx.save(); ctx.translate(px(p[0], n), px(p[1], n)); ctx.rotate(a); ctx.scale(k * n, k * n); ctx.lineCap = 'round'; for (const [c, w] of [['#4b2e08', 0.016], ['#e9b44a', 0.009]]){ ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(-0.012, -0.06); ctx.lineTo(-0.012, 0.06); for (let i = -2; i <= 2; i++){ ctx.moveTo(-0.012, i * 0.026); ctx.lineTo(0.018, i * 0.026); } ctx.stroke(); } ctx.restore(); }
+  // the comb: a brass bar with five teeth, across the way it is drawn; `q` that way, a pair (given the pair for an angle, the canvas turns by nothing and says nothing: it was so for an hour, Dec 27)
+  function combAt(ctx, n, p, q, k = 1){ ctx.save(); TK.lay(ctx, px(p[0], n), px(p[1], n), q); ctx.scale(k * n, k * n); ctx.lineCap = 'round'; for (const [c, w] of [['#4b2e08', 0.016], ['#e9b44a', 0.009]]){ ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(-0.012, -0.06); ctx.lineTo(-0.012, 0.06); for (let i = -2; i <= 2; i++){ ctx.moveTo(-0.012, i * 0.026); ctx.lineTo(0.018, i * 0.026); } ctx.stroke(); } ctx.restore(); }
   // the ends of a stroke's line on the water: it runs from the first to the second
-  function ends([, a, s]){ const c = Math.cos(a), d = Math.sin(a), o = [-d * s, c * s]; let t0 = -9, t1 = 9; for (const [e, k] of [[o[0], c], [o[1], d]]){ if (Math.abs(k) < 1e-9) continue; const x = (-HALF - e) / k, y = (HALF - e) / k; t0 = Math.max(t0, Math.min(x, y)); t1 = Math.min(t1, Math.max(x, y)); } return [t0, t1].map(t => [o[0] + c * t, o[1] + d * t]); }
+  function ends([, [c, d], s]){ const o = [-d * s, c * s]; let t0 = -9, t1 = 9; for (const [e, k] of [[o[0], c], [o[1], d]]){ if (Math.abs(k) < 1e-9) continue; const x = (-HALF - e) / k, y = (HALF - e) / k; t0 = Math.max(t0, Math.min(x, y)); t1 = Math.min(t1, Math.max(x, y)); } return [t0, t1].map(t => [o[0] + c * t, o[1] + d * t]); }
   function paint(ctx, n, few, w, now){
     const { X } = w, I = inksOf(X.idx), color = c => c > 3 ? I.strong[c - 4] : I.pale[c], a = (0.5 - HALF) * n, side = 2 * HALF * n, act = w.act, g = act ? null : w.ghost, m = act ? act.m : g && g.m, f = act ? part(act, now) : g ? g.f : 0, by = m && f ? p => C.go(p, m, f) : null, h = w.held, sure = Array.isArray(h);
     ctx.lineCap = ctx.lineJoin = 'round'; ctx.save(); ctx.beginPath(); ctx.rect(a, a, side, side); ctx.clip(); ctx.fillStyle = I.bath; ctx.fillRect(a, a, side, side);
@@ -71872,13 +71895,13 @@ const MARBLING_APP = (() => {
     if (w.next) w.S.forEach((p, i) => { const q = w.next[i], K = KINDS[X.kind[i]], bad = C.out(q); ctx.beginPath(); ctx.moveTo(px(p[0], n), px(p[1], n)); ctx.lineTo(px(q[0], n), px(q[1], n)); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = n * 0.0105; ctx.stroke(); ctx.strokeStyle = bad ? '#e0261b' : K.dark; ctx.lineWidth = n * 0.005; ctx.stroke(); ctx.beginPath(); ctx.arc(px(p[0], n), px(p[1], n), n * 0.0075, 0, 6.2832); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = n * 0.004; ctx.stroke(); });
     show.forEach((p, i) => fleckAt(ctx, n, p, X.kind[i], few)); if (w.next && w.over) w.next.forEach(q => { if (!C.out(q)) return; const x = px(clamp(q[0], -HALF, HALF), n), y = px(clamp(q[1], -HALF, HALF), n), r = n * 0.02; for (const [c, b] of [['#fff', 0.014], ['#e0261b', 0.008]]){ ctx.strokeStyle = c; ctx.lineWidth = n * b; ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke(); } });
     // the comb: on the rim till it is wanted, in the hand, or on its way across
-    const draw = act && !act.back && act.m[0] ? act.m : sure && h[0] ? h : null; if (draw){ const [p, q] = ends(draw), k = act ? clamp((now - act.t0) / SPREAD, 0, 1) : w.tip && w.live ? null : 0.5; combAt(ctx, n, k === null ? w.tip : [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], draw[1], few ? 2 : 1); } else if (w.comb) combAt(ctx, n, h && h.rim || [0.465, 0], h && h.rim ? 0 : Math.PI, few ? 1.6 : 1);
+    const draw = act && !act.back && act.m[0] ? act.m : sure && h[0] ? h : null; if (draw){ const [p, q] = ends(draw), k = act ? clamp((now - act.t0) / SPREAD, 0, 1) : w.tip && w.live ? null : 0.5; combAt(ctx, n, k === null ? w.tip : [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], draw[1], few ? 2 : 1); } else if (w.comb) combAt(ctx, n, h && h.rim || [0.465, 0], h && h.rim ? [1, 0] : [-1, 0], few ? 1.6 : 1);
   }
   // far off a board is a paper and no puzzle (Dec 26: "you can keep it much simpler in the far horizon"): twenty of them, four of each bath, so a board has its own colours there; a few strong drops let fall in the pale ink, and on every other one a comb drawn through them
   const PAPERS = 4 * INKS.length, stillOf = idx => inkNo(idx) + INKS.length * ((Math.imul(idx + 1, 40503) >>> 5) % 4), blank = idx => ({ idx, flecks: [], rings: [], kind: [], way: [], par: 0, comb: false });
   function still(ctx, n, k){
     let idx = 100 * k; while (inkNo(idx) !== k % INKS.length) idx++; const w = worldOf(blank(idx)), G = BOARD_KIT.rng(idx), at = []; for (let z = 0; at.length < 2 + k % 3 && z < 99; z++){ const p = [(G() * 2 - 1) * 0.3, (G() * 2 - 1) * 0.3]; if (at.every(q => C.far(p, q) > 0.2)) at.push(p); }
-    at.forEach((p, i) => w.ops.push({ m: [0, ...p], f: 1, c: 4 + (i + k) % 4, own: true })); if (k >> 1 & 1) w.ops.push({ m: [1, G() * 6.28, (G() - 0.5) * 0.3], f: 1 }); paint(ctx, n, true, w, 0);
+    at.forEach((p, i) => w.ops.push({ m: [0, ...p], f: 1, c: 4 + (i + k) % 4, own: true })); if (k >> 1 & 1) w.ops.push({ m: [1, TK.part(G()), (G() - 0.5) * 0.3], f: 1 }); paint(ctx, n, true, w, 0);
   }
 
   const NAMES = ['gold', 'blue', 'red'], K = PEEK_KIT({
@@ -71889,7 +71912,7 @@ const MARBLING_APP = (() => {
     say: X => { const n = [0, 1, 2].map(k => X.kind.filter(q => q === k).length); return (n[1] ? n.flatMap((v, k) => v ? [v + ' ' + NAMES[k]] : []).join(', ') + ' flecks, each to a ring of its colour' : n[0] + ' gold flecks, each to a ring') + (X.comb ? ', and a comb to draw in from the rim once' : ''); },
     tell: w => C.lit(w.X, w.S) + ' of ' + w.X.rings.length + ' rings filled',
     icon(ctx, sz){
-      ctx.fillStyle = '#ece5d3'; ctx.fillRect(0, 0, sz, sz); const ops = [[-0.2, -0.16, 0.5, '#9ab7c4'], [0.22, 0.2, 0.5, '#d8c5a6'], [-0.2, -0.16, 0.6, '#f6f1e4'], [0.22, 0.2, 0.6, '#b4ccd6'], [-0.2, -0.16, 0.7, '#1f4e79'], [0.24, -0.3, 1, '#b5452c'], [-0.12, 0.26, 1.3, '#2f7d74']].map(([x, y, f, c]) => ({ m: [0, x, y], f, c })); ops.push({ m: [1, 0.7, 0], f: 1.1 }); for (const b of inked(ops, false)){ shape(ctx, b.P, sz); ctx.fillStyle = b.c; ctx.fill(); }
+      ctx.fillStyle = '#ece5d3'; ctx.fillRect(0, 0, sz, sz); const ops = [[-0.2, -0.16, 0.5, '#9ab7c4'], [0.22, 0.2, 0.5, '#d8c5a6'], [-0.2, -0.16, 0.6, '#f6f1e4'], [0.22, 0.2, 0.6, '#b4ccd6'], [-0.2, -0.16, 0.7, '#1f4e79'], [0.24, -0.3, 1, '#b5452c'], [-0.12, 0.26, 1.3, '#2f7d74']].map(([x, y, f, c]) => ({ m: [0, x, y], f, c })); ops.push({ m: [1, TK.half(0.365), 0], f: 1.1 }); for (const b of inked(ops, false)){ shape(ctx, b.P, sz); ctx.fillStyle = b.c; ctx.fill(); }
       ctx.lineWidth = sz * 0.11; ctx.strokeStyle = '#7a4a00'; ctx.beginPath(); ctx.arc(sz * 0.62, sz * 0.5, sz * 0.19, 0, 6.2832); ctx.stroke(); ctx.lineWidth = sz * 0.06; ctx.strokeStyle = '#ffc62e'; ctx.stroke(); ctx.beginPath(); ctx.arc(sz * 0.62, sz * 0.5, sz * 0.085, 0, 6.2832); ctx.fillStyle = '#ffc62e'; ctx.fill(); ctx.lineWidth = sz * 0.03; ctx.strokeStyle = '#7a4a00'; ctx.stroke();
     },
     debug: { LV, INKS, blank, lain, inked, inkOf, part, ends, hold, keep, back, chase, drops, consts2: { SPREAD, SHORT } },
@@ -72057,7 +72080,7 @@ const PANES_APP = (() => {
     }
     return { LV, after, meets, broken, turned, turns, can, need, hand, board };
   };
-  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, UP = 0.54, DOWN = 0.30, WIN = { x: 0.126, y: 0.046, w: 0.748, h: 0.748 * 3 * (UP + DOWN) / TAU }, MID = [0.5, 0.662], R = 0.294, THIRD = 1 / 3, TURN = 0.62, PEEK = 0.3, LAY = 0.18, FOLLOW = 0.11, TOUR = 7;
+  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, TK = BOARD_KIT.turn, TAU = 2 * Math.PI, UP = 0.54, DOWN = 0.30, WIN = { x: 0.126, y: 0.046, w: 0.748, h: 0.748 * 3 * (UP + DOWN) / TAU }, MID = [0.5, 0.662], R = 0.294, THIRD = 1 / 3, TURN = 0.62, PEEK = 0.3, LAY = 0.18, FOLLOW = 0.11, TOUR = 7;
 
   /* ─── THE GLASS ─── a drawing as a strip, `LONG` px round, with halves and quarters of it for smaller boards; and as a ring of K flat places: a height `v` above the ring's foot is as far out as leaves every shape its shape, so the ring's middle is small and its
      rim large. Both are made when first wanted and kept: a pane, wherever it lies and whichever way about, is a part of one of them. */
@@ -72071,19 +72094,20 @@ const PANES_APP = (() => {
   }
   const stripFor = (k, wide) => { const M = strips(k); let i = 0; while (i < 2 && M[i + 1].width >= wide * 0.9) i++; return M[i]; };
   // how far out a height is, for K places, as a part of the way to the middle of the rim's sides: the foot, and what lies between
-  const stretch = K => Math.tan(Math.PI / K) * K / Math.PI, foot = K => Math.exp(-stretch(K) * (UP + DOWN));
+  const stretch = K => { const [c, s] = TK.ring(2 * K)[1]; return s / c * K / Math.PI; }, foot = K => Math.exp(-stretch(K) * (UP + DOWN));
   // (a large one takes some 60 ms, a phone's four frames and more: it is made a few ms at a time, and the next smaller one worn till it is there)
   function ringFor(k, K, wide){
     const D = wide <= 150 ? 150 : wide <= 300 ? 300 : 620, key = k + '/' + K + '/' + D; let r = RINGS.get(key); if (!r) RINGS.set(key, r = { cv: sheet(D, D), rows: null }); if (!r.done){ r.rows = r.rows || ringRows(r.cv, k, K, D); r.done = r.rows(D > 300 ? 7 : 1e9); if (r.done) r.rows = null; } return r.done ? r.cv : ringFor(k, K, 300);
   }
   function ringRows(cv, k, K, D){
     const g = cv.getContext('2d'), im = g.createImageData(D, D), I = im.data, M = strips(k).map(s => [s.width, s.height, s.getContext('2d').getImageData(0, 0, s.width, s.height).data]);
-    const c = D / 2, q = TAU / K, r1 = c * Math.cos(q / 2), r0 = r1 * foot(K), t = Math.tan(q / 2), up = 1 / (stretch(K) * (UP + DOWN)), S = Array.from({ length: K }, (_, s) => Math.sin((s + 0.5) * q)), O = Array.from({ length: K }, (_, s) => Math.cos((s + 0.5) * q));
+    // (the ring's corners and the middles of its panes are the kit's ring of 2 K, by turns; which pane a pixel lies in is asked of the corners on either side of the last one's, to which side of each it lies, so no angle is taken (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."))
+    const c = D / 2, H = TK.ring(2 * K), r1 = c * H[1][0], r0 = r1 * foot(K), t = H[1][1] / H[1][0], up = 1 / (stretch(K) * (UP + DOWN)), S = Array.from({ length: K }, (_, s) => H[2 * s + 1][1]), O = Array.from({ length: K }, (_, s) => H[2 * s + 1][0]), BC = Array.from({ length: K + 1 }, (_, s) => H[2 * s % (2 * K)][0]), BS = Array.from({ length: K + 1 }, (_, s) => H[2 * s % (2 * K)][1]);
     // by how far out, a quarter of a pixel at a time: the size of the strip to read from, how much of the next smaller, and the row in each
     const N = Math.ceil(c * 4) + 8, L = new Uint8Array(N), B = new Float32Array(N), Y1 = new Float32Array(N), Y2 = new Float32Array(N); for (let i = 1; i < N; i++){ const d = i / 4, h = clamp(Math.log(r1 / d) * up, 0, 1), z = clamp(Math.log2(LONG / (TAU * d)), 0, 2); L[i] = Math.min(1, Math.floor(z)); B[i] = z - L[i]; Y1[i] = clamp(h * M[L[i]][1] - 0.5, 0, M[L[i]][1] - 1.001); Y2[i] = clamp(h * M[L[i] + 1][1] - 0.5, 0, M[L[i] + 1][1] - 1.001); }
     let o = 0; const put = ([W, , A], x, y, k) => { let X = x * W - 0.5; if (X < 0) X += W; const x0 = X | 0, y0 = y | 0, fx = X - x0, fy = y - y0, a = (y0 * W + x0 % W) * 4, b = (y0 * W + (x0 + 1) % W) * 4, e = W * 4, p = (1 - fx) * (1 - fy) * k, r = fx * (1 - fy) * k, s = (1 - fx) * fy * k, t = fx * fy * k; I[o] += A[a] * p + A[b] * r + A[a + e] * s + A[b + e] * t; I[o + 1] += A[a + 1] * p + A[b + 1] * r + A[a + e + 1] * s + A[b + e + 1] * t; I[o + 2] += A[a + 2] * p + A[b + 2] * r + A[a + e + 2] * s + A[b + e + 2] * t; };
-    const in2 = (r0 - 2) ** 2, out2 = (c + 1) ** 2; let y = 0; return ms => { for (const end = performance.now() + ms; y < D && performance.now() < end; y++) for (let x = 0; x < D; x++){
-      const a = x + 0.5 - c, b = c - y - 0.5, z = a * a + b * b; if (z < in2 || z > out2) continue; let s = Math.atan2(a, b) / q; s = Math.min(K - 1, Math.floor(s < 0 ? s + K : s)); const d = a * S[s] + b * O[s]; if (d < r0 - 2 || d > r1 + 2) continue;   // (d: how far out along the middle of the pane it is in; e: how far along the pane)
+    const in2 = (r0 - 2) ** 2, out2 = (c + 1) ** 2; let y = 0, s = 0; return ms => { for (const end = performance.now() + ms; y < D && performance.now() < end; y++) for (let x = 0; x < D; x++){
+      const a = x + 0.5 - c, b = c - y - 0.5, z = a * a + b * b; if (z < in2 || z > out2) continue; for (let g = 0; g < K && a * BC[s] - b * BS[s] < 0; g++) s = s ? s - 1 : K - 1; for (let g = 0; g < K && a * BC[s + 1] - b * BS[s + 1] >= 0; g++) s = s + 1 < K ? s + 1 : 0; const d = a * S[s] + b * O[s]; if (d < r0 - 2 || d > r1 + 2) continue;   // (d: how far out along the middle of the pane it is in; e: how far along the pane)
       const e = (s + clamp(0.5 + (a * O[s] - b * S[s]) / (2 * d * t), 0, 1)) / K, i = Math.round(d * 4), m = L[i], w = B[i]; o = (y * D + x) * 4; if (w < 1) put(M[m], e, Y1[i], 1 - w); if (w > 0) put(M[m + 1], e, Y2[i], w); I[o + 3] = 255;
     } if (y < D) return false; g.putImageData(im, 0, 0); return true; };
   }
@@ -72094,15 +72118,15 @@ const PANES_APP = (() => {
      whole. `met` the seams the last turn mended. */
   const clock = () => performance.now() / 1000, whole = w => !C.broken(w.P).length, picOf = X => (Math.imul(X.idx + 1, 2654435761) >>> 9) % ROUND_DRAWINGS.length, near = (a, b) => a + Math.round(b - a);   // (near: the place `a` of the ring by the way round that is nearest `b`)
   const worldOf = (X, was) => { const at = was ? was.look : (C.broken(X.P)[0] + 1) / X.K; return { X, pic: picOf(X), P: X.P, made: 0, held: null, next: null, grip: null, up: null, look: at, aim: at, tour: null, met: null, moved: true, at: was ? was.at : 0, live: false }; };
-  const same = (a, b) => a[0] === b[0] && a[1] === b[1], gone = (u, now) => clamp((now - u.t0) / u.T, 0, 1), angle = (u, now) => { const k = gone(u, now); return u.a + (u.to - u.a) * k * k * (3 - 2 * k); };
+  const same = (a, b) => a[0] === b[0] && a[1] === b[1], gone = (u, now) => clamp((now - u.t0) / u.T, 0, 1), angle = (u, now) => { const k = gone(u, now); return u.a + (u.to - u.a) * k * k * (3 - 2 * k); };   // (how much of its turning over a run has made, nought to one)
   const rest = w => { if (w.up && !w.up.held && w.up.to){ w.up = null; w.moved = true; } };   // (a run on its way back has changed nothing, and may be let go for good the next moment)
   function run(w, now, live){ if (w.live !== live){ w.live = live; w.moved = true; } const u = w.up; if (!u || u.held && u.still) return; w.moved = true; if (gone(u, now) >= 1){ if (u.held) u.still = true; else w.up = null; } }
   // (a run let go is laid down from where it hangs; one no hand was on is taken up and turned over whole)
   function make(w, m, now){
-    if (!Array.isArray(m)) return false; const u = w.up, P = C.turned(w.P, ...m), K = w.X.K, ends = [(m[0] + K - 1) % K, (m[0] + m[1] - 1) % K], a = u && u.P === w.P && same(u.m, m) ? angle(u, now) : 0, T = a ? LAY + PEEK * (1 - a / Math.PI) : TURN;
-    w.up = { P: w.P, m, a, to: Math.PI, t0: now, T, held: false }; w.met = { of: ends.filter(s => C.meets(P, s)), at: now + T }; w.P = P; w.made++; w.held = w.next = null; w.moved = true; return true;
+    if (!Array.isArray(m)) return false; const u = w.up, P = C.turned(w.P, ...m), K = w.X.K, ends = [(m[0] + K - 1) % K, (m[0] + m[1] - 1) % K], a = u && u.P === w.P && same(u.m, m) ? angle(u, now) : 0, T = a ? LAY + PEEK * (1 - a) : TURN;
+    w.up = { P: w.P, m, a, to: 1, t0: now, T, held: false }; w.met = { of: ends.filter(s => C.meets(P, s)), at: now + T }; w.P = P; w.made++; w.held = w.next = null; w.moved = true; return true;
   }
-  const keep = w => ({ P: w.P }), back = (w, was) => { const m = C.turns(was.P).find(t => C.turned(was.P, ...t).every((v, i) => v === w.P[i])) || C.turns(was.P).map(([i, n]) => [(i + n) % w.X.K, w.X.K - n]).find(t => C.turned(was.P, ...t).every((v, i) => v === w.P[i])); w.up = m ? { P: w.P, m, a: 0, to: Math.PI, t0: clock(), T: 0.42, held: false } : null; w.P = was.P; w.met = w.tour = null; w.aim = w.look; };
+  const keep = w => ({ P: w.P }), back = (w, was) => { const m = C.turns(was.P).find(t => C.turned(was.P, ...t).every((v, i) => v === w.P[i])) || C.turns(was.P).map(([i, n]) => [(i + n) % w.X.K, w.X.K - n]).find(t => C.turned(was.P, ...t).every((v, i) => v === w.P[i])); w.up = m ? { P: w.P, m, a: 0, to: 1, t0: clock(), T: 0.42, held: false } : null; w.P = was.P; w.met = w.tour = null; w.aim = w.look; };
   // the window brought after the hand; and round the whole of it once, on the ring you play, when it is mended
   function chase(w, now){
     const dt = clamp(now - w.at, 0, 0.2); let go = !!w.wait; w.at = now; if (w.met && now < w.met.at + 0.6) go = true; else w.met = null; if (w.live && w.made && !w.up && !w.tour && whole(w)) w.tour = { t0: now + 0.5, from: w.look };
@@ -72113,7 +72137,8 @@ const PANES_APP = (() => {
   function heard(w){ const T = w.up.T; K.puff(0.2, 0.06, 1500); K.tone(2600, 2300, 0.07, 'triangle', 0.035, T - 0.02); K.tone(3900, 3700, 0.05, 'sine', 0.025, T); w.met.of.forEach((_, i) => { const f = 988 * [1, 1.25][i]; K.tone(f, f, 0.5, 'triangle', 0.06, T + 0.05 + i * 0.1); }); }
 
   /* ─── THE RUN UNDER A FINGER ─── from the piece the finger came down on to the one it has gone round to, whichever way round it went; one piece alone, if it is still there; all but one at the most. In the ring's middle or well outside it a finger is off it. */
-  const round = ([u, v]) => { const a = Math.atan2(u - MID[0], MID[1] - v) / TAU; return [a < 0 ? a + 1 : a, Math.hypot(u - MID[0], v - MID[1])]; }, OFF = [0.45 * 0.4, 1.28];
+  const round = ([u, v]) => [TK.round(MID[1] - v, u - MID[0]), Math.hypot(u - MID[0], v - MID[1])],   // (how far round the ring a finger is: here the part of a round is the thing itself, for the window looks at a third of it)
+    OFF = [0.45 * 0.4, 1.28];
   function runOf(P, at, sweep){   // the pieces from the place `at` as far round as `sweep`
     const K = P.length, S = C.broken(P), n = S.length, g = at * K, seam = i => S[((i % n) + n) % n] + 1 + K * Math.floor(i / n); let i = 0; while (seam(i) > g) i--; while (seam(i + 1) <= g) i++;   // (the piece between the broken seams i and i + 1)
     let a = i, b = i + 1; const to = g + sweep * K; while (seam(b) <= to && b - a < n - 1) b++; while (seam(a) > to && b - a < n - 1) a--; return [((seam(a) % K) + K) % K, seam(b) - seam(a)];
@@ -72128,8 +72153,8 @@ const PANES_APP = (() => {
   function hold(w, m, blind){
     const h = w.held, now = clock(), u = w.up; if (h === m) return false; w.held = m; const other = !m || !h || begun(h) !== begun(m) || !begun(m) && !same(h, m);
     if (m && begun(m)) w.look = w.aim = m.look; else if (m) w.aim = near(m.look != null ? m.look : (m[0] + m[1] / 2) / w.X.K, w.look); if (!other) return begun(m);
-    w.next = !m || begun(m) || blind ? null : C.turned(w.P, ...m); if (w.next){ const a = u && !u.held && u.P === w.P && same(u.m, m) ? angle(u, now) : 0; w.up = { P: w.P, m, a, to: Math.PI, t0: now, T: PEEK * (1 - a / Math.PI) + 0.01, held: true, still: false }; }
-    else if (u && u.held){ const a = angle(u, now); w.up = { P: u.P, m: u.m, a, to: 0, t0: now, T: PEEK * a / Math.PI + 0.01, held: false }; } return true;
+    w.next = !m || begun(m) || blind ? null : C.turned(w.P, ...m); if (w.next){ const a = u && !u.held && u.P === w.P && same(u.m, m) ? angle(u, now) : 0; w.up = { P: w.P, m, a, to: 1, t0: now, T: PEEK * (1 - a) + 0.01, held: true, still: false }; }
+    else if (u && u.held){ const a = angle(u, now); w.up = { P: u.P, m: u.m, a, to: 0, t0: now, T: PEEK * a + 0.01, held: false }; } return true;
   }
 
   /* ─── THE GLASS AS A PICTURE ─── */
@@ -72139,24 +72164,24 @@ const PANES_APP = (() => {
     ctx.fillStyle = DARK; ctx.fillRect(WIN.x * n, WIN.y * n, WIN.w * n, WIN.h * n); ctx.fillStyle = 'rgba(12,14,20,.28)'; ctx.beginPath(); ctx.arc(MID[0] * n, MID[1] * n, (R + 0.006) * n, 0, TAU); ctx.fill();
   }
   // the corner of the ring at the seam before place `s`, on the rim or at the foot; and the line round a run of places
-  const rimPath = (ctx, K, i, n, r, foot, k = 1) => { const q = TAU / K; ctx.beginPath(); for (let s = i; s <= i + n; s++) ctx[s === i ? 'moveTo' : 'lineTo'](Math.sin(s * q) * r * k, -Math.cos(s * q) * r * k); for (let s = i + n; s >= i; s--) ctx.lineTo(Math.sin(s * q) * r * foot, -Math.cos(s * q) * r * foot); ctx.closePath(); };
+  const corner = (K, s) => TK.ring(K)[(s % K + K) % K], rimPath = (ctx, K, i, n, r, foot, k = 1) => { ctx.beginPath(); for (let s = i; s <= i + n; s++){ const [c, z] = corner(K, s); ctx[s === i ? 'moveTo' : 'lineTo'](z * r * k, -c * r * k); } for (let s = i + n; s >= i; s--){ const [c, z] = corner(K, s); ctx.lineTo(z * r * foot, -c * r * foot); } ctx.closePath(); };
   function paint(ctx, n, few, w, now){
-    const { X, pic } = w, { K } = X, q = TAU / K, r = R * n, ft = foot(K), cv = ringFor(pic, K, 2 * r), u = w.up, a = u ? angle(u, now) : 0, over = u && a > Math.PI - 1e-6, c = Math.cos(a), z = Math.sin(a), hang = !u ? 0 : u.held ? 1 : 1 - gone(u, now);
+    const { X, pic } = w, { K } = X, q = TAU / K, r = R * n, ft = foot(K), cv = ringFor(pic, K, 2 * r), u = w.up, a = u ? angle(u, now) : 0, over = u && a > 1 - 1e-6, [c, z] = TK.over(a), hang = !u ? 0 : u.held ? 1 : 1 - gone(u, now);
     const Q = u ? C.turned(u.P, ...u.m) : null, P = over ? Q : u ? u.P : w.P, h = w.held && !begun(w.held) ? w.held : null, m = u ? u.m : h, inRun = s => !!m && (s - m[0] + K) % K < m[1], ends = m ? [(m[0] + K - 1) % K, (m[0] + m[1] - 1) % K] : [], thick = n * (few ? 0.016 : 0.0105), lit = s => !few && w.met && now >= w.met.at && w.met.of.includes(s) ? 1 - (now - w.met.at) / 0.6 : 0;
     ctx.lineJoin = ctx.lineCap = 'round'; w.wait = cv.width === 300 && r > 150;
     // ─ the ring
     const pieces = (i, len, put) => { for (let s = i; s < i + len;){ let e = s + 1; while (e < i + len && C.meets(P, (e - 1 + K) % K)) e++; put(s, e - s); s = e; } };
     const glass = (i, len) => pieces(i, len, (s, z) => { const v = P[s % K]; ctx.save(); rimPath(ctx, K, s, z, r, ft); ctx.clip(); if (v > 0) ctx.rotate((s - v + 1) * q); else { ctx.rotate((s + 0.5 - v - 0.5) * q); ctx.scale(-1, 1); } ctx.drawImage(cv, -r, -r, 2 * r, 2 * r); ctx.restore(); });
-    const line = (s, style, wide, over = 0) => { const x = Math.sin((s + 1) * q), y = -Math.cos((s + 1) * q); ctx.beginPath(); ctx.moveTo(x * r * (ft - over), y * r * (ft - over)); ctx.lineTo(x * r * (1 + over), y * r * (1 + over)); ctx.strokeStyle = style; ctx.lineWidth = wide; ctx.stroke(); };
+    const line = (s, style, wide, over = 0) => { const [cc, x] = corner(K, s + 1), y = -cc; ctx.beginPath(); ctx.moveTo(x * r * (ft - over), y * r * (ft - over)); ctx.lineTo(x * r * (1 + over), y * r * (1 + over)); ctx.strokeStyle = style; ctx.lineWidth = wide; ctx.stroke(); };
     const seam = s => { if (C.meets(P, s)){ if (!few) line(s, 'rgba(15,18,28,.22)', n * 0.0016); } else { line(s, LEAD, thick); if (!few) line(s, SHINE, thick * 0.22); } };
     ctx.save(); ctx.translate(MID[0] * n, MID[1] * n);
     rimPath(ctx, K, 0, K, r, 0); ctx.fillStyle = DARK; ctx.fill();
     // the light in the middle: the third that the window shows
     { const l = w.look * TAU, e = TAU * THIRD / 2; ctx.save(); rimPath(ctx, K, 0, K, r * ft, 0); ctx.clip(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, l - e - TAU / 4, l + e - TAU / 4); ctx.closePath(); if (few) ctx.fillStyle = '#d9bf7e'; else { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * ft); g.addColorStop(0, '#fff3cf'); g.addColorStop(0.5, 'rgba(255,214,120,.72)'); g.addColorStop(1, 'rgba(255,196,84,.34)'); ctx.fillStyle = g; } ctx.fill(); ctx.restore(); if (!few){ ctx.beginPath(); ctx.arc(0, 0, n * 0.013, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = LEAD; ctx.lineWidth = n * 0.004; ctx.stroke(); } }
     if (!m) glass(0, K); else glass(m[0] + m[1], K - m[1]); for (let s = 0; s < K; s++) if (!ends.includes(s) && !inRun(s)) seam(s); if (u && !over) ends.forEach(s => line(s, LEAD, thick)); else ends.forEach(seam);
-    const hoop = (i, len) => { ctx.beginPath(); for (const e of [1, ft]) for (let s = i; s <= i + len; s++) ctx[s === i ? 'moveTo' : 'lineTo'](Math.sin(s * q) * r * e, -Math.cos(s * q) * r * e); ctx.strokeStyle = LEAD; ctx.lineWidth = thick * 0.8; ctx.stroke(); }; hoop(m ? m[0] + m[1] : 0, m ? K - m[1] : K);
+    const hoop = (i, len) => { ctx.beginPath(); for (const e of [1, ft]) for (let s = i; s <= i + len; s++) ctx[s === i ? 'moveTo' : 'lineTo'](corner(K, s)[1] * r * e, -corner(K, s)[0] * r * e); ctx.strokeStyle = LEAD; ctx.lineWidth = thick * 0.8; ctx.stroke(); }; hoop(m ? m[0] + m[1] : 0, m ? K - m[1] : K);
     if (m){   // the run, in the air: on its way over, or, under a hand, as it would come to lie
-      const mid = (m[0] + m[1] / 2) * q, up = 1 + (few ? 0 : 0.045 * hang) + (u ? 0.09 * z : 0); ctx.save(); ctx.rotate(mid); ctx.scale((!u || over ? 1 : Math.abs(c) < 0.012 ? 0.012 : c) * up, up); ctx.rotate(-mid);
+      const mid = TK.ring(2 * K)[(2 * m[0] + m[1]) % (2 * K)], up = 1 + (few ? 0 : 0.045 * hang) + (u ? 0.09 * z : 0); ctx.save(); TK.lay(ctx, 0, 0, mid); ctx.scale((!u || over ? 1 : Math.abs(c) < 0.012 ? 0.012 : c) * up, up); TK.lay(ctx, 0, 0, TK.back(mid));
       if (!few){ ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = n * (0.004 + 0.026 * hang + 0.02 * z); ctx.shadowOffsetY = n * (0.012 * hang + 0.02 * z); rimPath(ctx, K, m[0], m[1], r, ft); ctx.fillStyle = DARK; ctx.fill(); ctx.restore(); }
       glass(m[0], m[1]); for (let j = 0; j < m[1] - 1; j++) seam((m[0] + j) % K); if (z > 0.02){ rimPath(ctx, K, m[0], m[1], r, ft); ctx.fillStyle = `rgba(12,14,24,${(0.4 * z).toFixed(3)})`; ctx.fill(); }
       rimPath(ctx, K, m[0], m[1], r, ft); ctx.strokeStyle = h ? '#fff' : LEAD; ctx.lineWidth = h ? n * (few ? 0.02 : 0.0065) : thick; ctx.stroke(); if (h && over) for (const s of ends) if (C.meets(P, s)){ ctx.save(); ctx.shadowColor = GOLD; ctx.shadowBlur = n * 0.03; line(s, GOLD, n * 0.014, 0.03); ctx.restore(); } ctx.restore();
@@ -72167,7 +72192,7 @@ const PANES_APP = (() => {
     ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, W, H); ctx.clip(); const bar = (p, style, wide) => { ctx.fillStyle = style; ctx.fillRect(at(p) - wide / 2, y0, wide, H); }, each = fn => { for (const o of [base - 1, base, base + 1]) for (let s = 0; s < K; s++) if (at(o + (s + 1) / K) > x0 - thick && at(o + s / K) < x0 + W + thick) fn(s, o + s / K, o + (s + 1) / K); };
     const view = P => { each((s, p, e) => { const v = P[s], l = Math.round(at(p)), t = Math.round(at(e)) - l, sw = st.width / K, sx = (Math.abs(v) - 1) * sw; if (v > 0) ctx.drawImage(st, sx, 0, sw, st.height, l, y0, t, H); else { ctx.save(); ctx.translate(2 * l + t, 0); ctx.scale(-1, 1); ctx.drawImage(st, sx, 0, sw, st.height, l, y0, t, H); ctx.restore(); } });
       each((s, p, e) => { if (C.meets(P, s)){ if (!few) bar(e, 'rgba(15,18,28,.20)', Math.max(1, n * 0.0016)); } else { bar(e, LEAD, thick); if (!few) bar(e, SHINE, thick * 0.2); } }); };
-    view(P); if (u && !over && a > 0.02){ ctx.globalAlpha = a / Math.PI; view(Q); ctx.globalAlpha = 1; }   // (a run on its way over fades, in the window, from the one to the other: swung round there it left the window black for a moment)
+    view(P); if (u && !over && a > 0.0064){ ctx.globalAlpha = a; view(Q); ctx.globalAlpha = 1; }   // (a run on its way over fades, in the window, from the one to the other: swung round there it left the window black for a moment)
     if (h) for (const o of [base - 2, base - 1, base, base + 1]){ const p = o + m[0] / K, e = p + m[1] / K, b = n * (few ? 0.018 : 0.0065); if (at(e) < x0 || at(p) > x0 + W) continue; ctx.strokeStyle = '#fff'; ctx.lineWidth = b; ctx.strokeRect(at(p), y0 + b, at(e) - at(p), H - 2 * b); if (over) for (const [s, t] of [[ends[0], p], [ends[1], e]]) if (C.meets(P, s)){ ctx.save(); ctx.shadowColor = GOLD; ctx.shadowBlur = n * 0.03; bar(t, GOLD, n * 0.012); ctx.restore(); } }
     for (const o of [base - 1, base, base + 1]) for (let s = 0; s < K; s++){ const g = lit(s); if (g > 0) bar(o + (s + 1) / K, `rgba(255,226,120,${g.toFixed(2)})`, n * (0.006 + 0.02 * g)); } ctx.restore();
     ctx.strokeStyle = LEAD; ctx.lineWidth = n * 0.012; ctx.strokeRect(x0, y0, W, H); ctx.strokeStyle = '#b08d4c'; ctx.lineWidth = n * (few ? 0.008 : 0.005); ctx.strokeRect(x0, y0, W, H);
@@ -72179,8 +72204,8 @@ const PANES_APP = (() => {
     worldOf, rest, run, chase, find, begun, hold, make, keep, back, heard, over: w => whole(w) ? 'done' : '', ground, paint, specks: () => [], geos: {},
     ask: 'drag along the ring to take a run of panes and see it turned over, let go to turn it; drag the window to look round', spoilt: '', say: X => X.K + ' panes of one drawing that goes all the way round, ' + C.broken(X.P).length + ' seams to mend', tell: w => { const n = C.broken(w.P).length; return n + (n === 1 ? ' seam' : ' seams') + ' to mend'; },
     icon(ctx, sz){
-      ctx.fillStyle = '#2f3542'; ctx.fillRect(0, 0, sz, sz); ctx.save(); ctx.translate(sz / 2, sz / 2); const r = sz * 0.45, q = TAU / 8, sky = ['#1b2140', '#6d5f8c', '#e3b79d', '#8fc3c4', '#79b9c6', '#efc78f', '#c2607a', '#3a2f5e'], land = ['#39406b', '#8f7f98', '#cdb59f', '#5d9a86', '#5d9a86', '#cf9a72', '#8a4a66', '#2b2a4c'];
-      for (let s = 0; s < 8; s++){ const v = s === 1 ? 5 : s === 5 ? 1 : s; rimPath(ctx, 8, s, 1, r, 0.42); ctx.fillStyle = sky[v]; ctx.fill(); rimPath(ctx, 8, s, 1, r * 0.66, 0.42 / 0.66); ctx.fillStyle = land[v]; ctx.fill(); } ctx.strokeStyle = LEAD; ctx.lineWidth = sz * 0.035; ctx.lineCap = 'round'; for (const s of [1, 2, 5, 6]){ const x = Math.sin(s * q), y = -Math.cos(s * q); ctx.beginPath(); ctx.moveTo(x * r * 0.42, y * r * 0.42); ctx.lineTo(x * r, y * r); ctx.stroke(); }
+      ctx.fillStyle = '#2f3542'; ctx.fillRect(0, 0, sz, sz); ctx.save(); ctx.translate(sz / 2, sz / 2); const r = sz * 0.45, sky = ['#1b2140', '#6d5f8c', '#e3b79d', '#8fc3c4', '#79b9c6', '#efc78f', '#c2607a', '#3a2f5e'], land = ['#39406b', '#8f7f98', '#cdb59f', '#5d9a86', '#5d9a86', '#cf9a72', '#8a4a66', '#2b2a4c'];
+      for (let s = 0; s < 8; s++){ const v = s === 1 ? 5 : s === 5 ? 1 : s; rimPath(ctx, 8, s, 1, r, 0.42); ctx.fillStyle = sky[v]; ctx.fill(); rimPath(ctx, 8, s, 1, r * 0.66, 0.42 / 0.66); ctx.fillStyle = land[v]; ctx.fill(); } ctx.strokeStyle = LEAD; ctx.lineWidth = sz * 0.035; ctx.lineCap = 'round'; for (const s of [1, 2, 5, 6]){ const [cc, x] = corner(8, s), y = -cc; ctx.beginPath(); ctx.moveTo(x * r * 0.42, y * r * 0.42); ctx.lineTo(x * r, y * r); ctx.stroke(); }
       ctx.lineWidth = sz * 0.025; rimPath(ctx, 8, 0, 8, r, 0.42); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, sz * 0.055, 0, TAU); ctx.fillStyle = '#ffe9b8'; ctx.fill(); ctx.restore();
     },
     debug: { LV, rng: BOARD_KIT.rng, WIN, MID, R, TURN, PEEK, LAY, angle, foot, stripFor, ringFor, runOf, whole, picOf, hold, keep, back, chase, STRIPS, RINGS },
@@ -72251,7 +72276,7 @@ const PLAIT_APP = (() => {
     function free(n, W){ const at = Array.from({ length: n }, (_, i) => i), had = new Set(); for (const g of W){ const k = Math.abs(g) - 1; had.add(at[k]); had.add(at[k + 1]); [at[k], at[k + 1]] = [at[k + 1], at[k]]; } return at.filter(r => !had.has(r)); }
     return { LV, ROWS, mark, zero, crossed, adds, moves, layers, sorted, tall, slip, slides, tight, can, hand, free, board };
   };
-  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, TOP = 0.118, ROW = 0.80, LEAD = 0.03, DEEP = 0.55, HIGH = 0.085, THICK = 0.047, GAP = [0.655, 0.735], STEP = [0.862, 0.942], M = 108, PEEK = 0.3, HOME = 0.13, PULL = 0.75, HUM = 0.55;
+  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, { by, part, ring, sway } = BOARD_KIT.turn, TAU = 2 * Math.PI, TOP = 0.118, ROW = 0.80, LEAD = 0.03, DEEP = 0.55, HIGH = 0.085, THICK = 0.047, GAP = [0.655, 0.735], STEP = [0.862, 0.942], M = 108, PEEK = 0.3, HOME = 0.13, PULL = 0.75, HUM = 0.55;
   const place = (i, n) => 0.5 + (i - (n - 1) / 2) * [0.24, 0.2, 0.168][n - 3], same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
   /* ─── HOW A PLAIT LIES ─── each rope, by its hook, as `M` steps from hook to bead: how far across it is at each (`X`). A row of crossings is as high as leaves room for all of them, and no higher than looks well. `over`: for every two ropes, which of them is in front where they cross
@@ -72326,7 +72351,7 @@ const PLAIT_APP = (() => {
   const COLORS = [['#e2574c', '#7d2420', '#ec9089', '#c14b41'], ['#f0bd45', '#86621f', '#f5d384', '#cda13b'], ['#4cae82', '#1f5a42', '#89caac', '#43946e'], ['#5a8bd8', '#26457c', '#92b2e5', '#4f77b7'], ['#a877c9', '#593a70', '#c6a5db', '#9066aa'], ['#4b5263', '#20242e', '#888d98', '#424754']], CREAM = '#f3ead8', GOLD = '#ffd257';
   // the colours of a board's ropes, and the sign cut in hook and bead that tells them apart without
   const inks = X => { const G = BOARD_KIT.rng(X.idx * 7919 + 5), L = COLORS.map((_, i) => i); for (let i = L.length - 1; i > 0; i--){ const j = Math.floor(G() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L.slice(0, X.n); };
-  function sign(ctx, k, x, y, r){ ctx.beginPath(); if (k === 0) ctx.arc(x, y, r * 0.8, 0, TAU); else if (k === 5){ ctx.arc(x, y, r * 0.9, 0, TAU); ctx.moveTo(x + r * 0.42, y); ctx.arc(x, y, r * 0.42, 0, TAU, true); } else if (k === 4){ const a = r * 0.34, b = r; [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]].forEach(([p, q], i) => ctx[i ? 'lineTo' : 'moveTo'](x + p, y + q)); ctx.closePath(); } else { const N = [0, 4, 3, 4][k], t = k === 3 ? Math.PI / 4 : 0; for (let i = 0; i < N; i++) ctx[i ? 'lineTo' : 'moveTo'](x + Math.sin(TAU * i / N + t) * r * 1.05, y - Math.cos(TAU * i / N + t) * r * 1.05 + (k === 2 ? r * 0.15 : 0)); ctx.closePath(); } ctx.fill(); }
+  function sign(ctx, k, x, y, r){ ctx.beginPath(); if (k === 0) ctx.arc(x, y, r * 0.8, 0, TAU); else if (k === 5){ ctx.arc(x, y, r * 0.9, 0, TAU); ctx.moveTo(x + r * 0.42, y); ctx.arc(x, y, r * 0.42, 0, TAU, true); } else if (k === 4){ const a = r * 0.34, b = r; [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]].forEach(([p, q], i) => ctx[i ? 'lineTo' : 'moveTo'](x + p, y + q)); ctx.closePath(); } else { const N = [0, 4, 3, 4][k], t = k === 3 ? part(1 / 8) : [1, 0]; ring(N).forEach((q, i) => { const [c, z] = by(q, t); ctx[i ? 'lineTo' : 'moveTo'](x + z * r * 1.05, y - c * r * 1.05 + (k === 2 ? r * 0.15 : 0)); }); ctx.closePath(); } ctx.fill(); }
   const bar = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
   function ground(ctx, n){
     const g = ctx.createLinearGradient(0, 0, 0, n); g.addColorStop(0, '#f4ecdc'); g.addColorStop(1, '#dfd1b7'); ctx.fillStyle = g; ctx.fillRect(0, 0, n, n);
@@ -72338,7 +72363,7 @@ const PLAIT_APP = (() => {
   }
   function paint(ctx, n, few, w, now){
     const { X } = w, N = X.n, ink = w.inks || (w.inks = inks(X)), F = w.film, s = w.s, j = Math.floor(s), S = F && j < last(F) ? between(N, F.L[j], F.L[j + 1], s - j) : lay(N, F ? F.to : w.W), dy = FALL * n, T = S.thick * n, at = ends(w), h = w.held, taken = h ? at[begun(h) ? h.i : h[0]] : -1, f = h ? begun(h) ? h.f : h[2] : 1;
-    const hum = w.hum && now > w.hum.t0 ? 0.006 * w.hum.by * Math.sin((now - w.hum.t0) * 70) * Math.exp(-(now - w.hum.t0) * 7) : 0, xs = S.X.map(x => { const o = new Float32Array(M + 1); for (let i = 0; i <= M; i++) o[i] = (x[i] + (hum ? hum * Math.sin(3 * Math.PI * i / M) : 0)) * n; return o; }), goes = F ? lay(N, F.from).ends[F.m[0]] : -1, turn = F && s < 1 ? Math.sin(Math.PI * s) : 0, front = F ? F.m[2] : 1;
+    const hum = w.hum && now > w.hum.t0 ? 0.006 * w.hum.by * sway((now - w.hum.t0) * 11.14) * Math.exp(-(now - w.hum.t0) * 7) : 0, xs = S.X.map(x => { const o = new Float32Array(M + 1); for (let i = 0; i <= M; i++) o[i] = (x[i] + (hum ? hum * sway(1.5 * i / M) : 0)) * n; return o; }), goes = F ? lay(N, F.from).ends[F.m[0]] : -1, turn = F && s < 1 ? 4 * s * (1 - s) : 0, front = F ? F.m[2] : 1;
     // (the rope of a bead that is on its way round others is drawn out with it at the end)
     const drop = 0.075 * n * turn * (front ? 1 : -1), y = (i, x) => TOP * n + i * dy + (drop && x === xs[goes] && i > M - 18 ? drop * ((i - M + 18) / 18) ** 2 : 0);
     ctx.lineJoin = 'round'; const way = (x, a, b, ox = 0, oy = 0) => { ctx.beginPath(); ctx.moveTo(x[a] + ox, y(a, x) + oy); for (let i = a + 1; i <= b; i++) ctx.lineTo(x[i] + ox, y(i, x) + oy); }, draw = (style, wide) => { ctx.strokeStyle = style; ctx.lineWidth = wide; ctx.stroke(); };
@@ -72435,7 +72460,7 @@ const MOBILE_APP = (() => {
     }
     return { LV, KINDS, turned, ringsOf, put, weigh, level, LEAN, leaning, leans, goals, cost, near, moves, hand, board };
   };
-  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, CEIL = 0.075, SIZE = 0.0235, size = w => SIZE * Math.sqrt(w), KEEP = 0.012, STIR = 0.01, REACH = 0.12, SLACK = 0.035, FLY = 0.24;
+  const C = CORE(BOARD_KIT.rng), { LV } = C, { clamp } = BOARD_KIT, { half } = BOARD_KIT.turn, TAU = 2 * Math.PI, CEIL = 0.075, SIZE = 0.0235, size = w => SIZE * Math.sqrt(w), KEEP = 0.012, STIR = 0.01, REACH = 0.12, SLACK = 0.035, FLY = 0.24;
 
   /* ─── WHERE EVERYTHING HANGS ─── in board widths. Measured over thousands of hangings of every kind of mobile there is: nothing leaves the board, and no disc lies over another, a string or a ring by more than a hair. */
   const FRAMES = new Map();
@@ -72446,9 +72471,9 @@ const MOBILE_APP = (() => {
   }
   // the string of a disc: short on the outmost ring, long on the next, and so by turns, for the discs to clear one another
   const cord = (B, F, [b, p]) => ((Math.max(-B[b][2], B[b][3]) - Math.abs(p)) % 2 ? 0.15 : 0.036) * F.tall;
-  // with the beams leaning by `a`: `at` where each beam's string holds it, `tip(b, p)` a place on it, `rings` those of `R`. (A beam is a little bowed, and lies through its string's end)
+  // with the beams leaning by `a`: `at` where each beam's string holds it, `tip(b, p)` a place on it, `rings` those of `R`. (A beam is a little bowed, and lies through its string's end. How far it leans is a number that is never made an angle: half of it is the slope of half its turn, (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."))
   function hang({ B, R }, a){
-    const F = frame(B), at = [[F.x, CEIL + F.drop[0]]], tip = (b, p) => { const d = p * F.u[b], h = 0.016 * (p / Math.max(-B[b][2], B[b][3])) ** 2, c = Math.cos(a[b]), s = Math.sin(a[b]); return [at[b][0] + d * c - h * s, at[b][1] + d * s + h * c]; };
+    const F = frame(B), at = [[F.x, CEIL + F.drop[0]]], tip = (b, p) => { const d = p * F.u[b], h = 0.016 * (p / Math.max(-B[b][2], B[b][3])) ** 2, [c, s] = half(a[b] / 2); return [at[b][0] + d * c - h * s, at[b][1] + d * s + h * c]; };
     for (let b = 1; b < B.length; b++){ const [x, y] = tip(B[b][0], B[b][1]); at.push([x, y + F.drop[b]]); } return { F, at, tip, rings: R.map(([b, p]) => tip(b, p)) };
   }
   // the middle of disc `i` when it hangs from ring `r`
@@ -72551,8 +72576,9 @@ const CATNAP_APP = (() => {
        A post keeps the light of a lamp from all that is behind it, as seen from there: so the nearer the lamp the wider its shadow. IT IS DARK WHERE NO LAMP IS SEEN. A cat wants it dark, a flower light, be it of one lamp only. */
     const RAD = [0.034, 0.05], CLEAR = 0.022, CELLS = Array.from({ length: (N - 1) ** 2 }, (_, c) => [EDGE + (c % (N - 1) + 0.5) * STEP, EDGE + (Math.floor(c / (N - 1)) + 0.5) * STEP]);
     // (`Math.hypot` here took more than half of the time a board takes)
-    // how far inside the shadow that a post of radius `r` at `p` throws from the lamp `l` the spot `q` is; below nothing: how far outside
-    function within(l, p, r, q){ const dx = p[0] - l[0], dy = p[1] - l[1], d = Math.sqrt(dx * dx + dy * dy), u = q[0] - l[0], v = q[1] - l[1], D = Math.sqrt(u * u + v * v); return D < d ? -9 : (Math.asin(Math.min(1, r / d)) - Math.abs(Math.atan2(dx * v - dy * u, dx * u + dy * v))) * D; }
+    /* how far inside the shadow that a post of radius `r` at `p` throws from the lamp `l` the spot `q` is; below nothing: how far outside. It is how far `q` lies from the shadow's edge, straight across: the edge leaves the lamp at the slope `r` in `t`, `t` how far the light goes till it just
+       passes the post (r² + t² = d²), and `q` is `along` the way to the post and `across` it; so no angle is found (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."). (Until then: the angle the shadow opens by less the angle `q` is off, times how far `q` is; the same for a spot near the edge.) */
+    function within(l, p, r, q){ const dx = p[0] - l[0], dy = p[1] - l[1], d2 = dx * dx + dy * dy || 1e-12, u = q[0] - l[0], v = q[1] - l[1]; if (u * u + v * v < d2) return -9; const k = Math.min(r * r, d2); return (Math.sqrt(k) * (dx * u + dy * v) - Math.sqrt(d2 - k) * Math.abs(dx * v - dy * u)) / d2; }
     // a spot in square `c` that is clear of the edge of every shadow there can be, whatever post stands in whatever hole; or null
     const OFF = []; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) OFF.push([i * 0.009, j * 0.009]);
     const clearOf = (L, c, k) => { for (let i = 0; i < OFF.length; i++){ const [u, v] = OFF[(k + i * 11) % OFF.length], q = [CELLS[c][0] + u, CELLS[c][1] + v]; if (L.every(l => Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.13 && HOLES.every(p => RAD.every(r => Math.abs(within(l, p, r, q)) >= CLEAR)))) return q; } return null; };
@@ -72617,9 +72643,10 @@ const CATNAP_APP = (() => {
     for (let i = 0; i < m; i++) for (let j = -1; j < m; j++){ ctx.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '196,160,84'},${(0.05 + 0.13 * R()).toFixed(3)})`; ctx.fillRect((j + (i % 2) / 2) * s, i * s, s, s); }
     ctx.strokeStyle = 'rgba(140,112,52,.2)'; ctx.lineWidth = 0.003 * n; ctx.beginPath(); for (let i = 0; i < m; i++){ if (i){ ctx.moveTo(0, i * s); ctx.lineTo(n, i * s); } for (let j = 0; j <= m; j++){ const x = (j + (i % 2) / 2) * s; ctx.moveTo(x, i * s); ctx.lineTo(x, (i + 1) * s); } } ctx.stroke();
   }
-  // the shadows that the posts at `P` throw from the lamp `l`, as one shape (all wound the same way, so that where two lie over each other they are one). A post on its way right past a lamp throws no wider one than next to it
+  // the shadows that the posts at `P` throw from the lamp `l`, as one shape (all wound the same way, so that where two lie over each other they are one). A post on its way right past a lamp throws no wider one than next to it. An edge is the way from the lamp to the post, turned by the pair whose sine is the post's radius over how far off it is
   function shadows(X, l, P, n){
-    const path = new Path2D(); P.forEach(([x, y], i) => { const dx = x - l[0], dy = y - l[1], d = Math.max(Math.hypot(dx, dy), 1e-4), a = Math.asin(Math.min(0.75, RAD[X.K[i]] / d)), e = Math.atan2(dy, dx), t = d * Math.cos(a), at = (r, b) => [(l[0] + r * Math.cos(b)) * n, (l[1] + r * Math.sin(b)) * n]; path.moveTo(...at(t, e - a)); path.lineTo(...at(3, e - a)); path.lineTo(...at(3, e + a)); path.lineTo(...at(t, e + a)); path.closePath(); }); return path;
+    const path = new Path2D(); P.forEach(([x, y], i) => { const dx = x - l[0], dy = y - l[1], d = Math.max(Math.hypot(dx, dy), 1e-4), s = Math.min(0.75, RAD[X.K[i]] / d), c = Math.sqrt(1 - s * s), t = d * c, h = Math.hypot(dx, dy), ux = h ? dx / h : 1, uy = h ? dy / h : 0, at = (r, z) => [(l[0] + r * (ux * c - uy * z)) * n, (l[1] + r * (uy * c + ux * z)) * n];   // (a post right on a lamp lies no way from it: along x then, as an angle of nothing would have had it)
+      path.moveTo(...at(t, -s)); path.lineTo(...at(3, -s)); path.lineTo(...at(3, s)); path.lineTo(...at(t, s)); path.closePath(); }); return path;
   }
   const mix = (a, b, k) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join() + ')', FUR = [[232, 140, 58], [176, 100, 44]], EDGE = [[122, 66, 22], [58, 30, 14]], TAIL = [[244, 170, 98], [198, 124, 66]], PETAL = [[226, 84, 146], [170, 74, 128]], RIM = [[134, 30, 78], [70, 22, 52]];
   // a cat, its face at the middle: `k` nought awake, one asleep
@@ -72718,7 +72745,7 @@ const MEADOW_APP = (() => {
     }
     return { HOLES, FL, SEATS, LV, rank, nearest, wrong, ways, put, bits, cost, hand, board };
   };
-  const C = CORE(BOARD_KIT.rng, PEG_CORE()), { LV, HOLES, FL } = C, TAU = 2 * Math.PI, RAD = 0.045, PATH = 0.046;
+  const C = CORE(BOARD_KIT.rng, PEG_CORE()), { LV, HOLES, FL } = C, { lay, ring } = BOARD_KIT.turn, TAU = 2 * Math.PI, RAD = 0.045, PATH = 0.046;
   /* ─── A BOARD UNDER WAY ─── PEG_KIT's: `marks` are the butterflies whose wings are shut, and `mood` how far shut they are. */
   const shutIn = (w, S) => C.wrong(w.X.Q, w.X.K, S), P = PEG_KIT(C, { rad: () => RAD, more: () => ({}), marks: shutIn, wrong: shutIn }), { worldOf, seen, run, chase, begun, make, keep, back, over, find, hold } = P;
   // a pot set down, and two quick beats of its wings for every butterfly that this has opened, each a little higher than the last
@@ -72729,7 +72756,7 @@ const MEADOW_APP = (() => {
     // the grass among the flowers of a kind has a tint of it; and what is under the flowers in a small picture, where they are but dots, is such that a field of a kind is as light on the whole as in a large one: a board that goes from the one to the other does not blink
     TINT = ['#84533a', '#8f9835', '#46758a', '#8bab87'], UNDER = ['#894737', '#979030', '#5a7d94', '#95a47a'];
   // a flower of the kind `k` with its heart at the middle, `r` from there to a petal's tip
-  function flower(c, k, r){ const [n, long, wide, col, heart] = KIND[k]; c.fillStyle = col; c.beginPath(); for (let i = 0; i < n; i++){ const a = i * TAU / n, x = Math.cos(a) * r * (1 - long), y = Math.sin(a) * r * (1 - long); c.moveTo(x + long * r * Math.cos(a), y + long * r * Math.sin(a)); c.ellipse(x, y, long * r, wide * r, a, 0, TAU); } c.fill(); c.beginPath(); c.arc(0, 0, 0.25 * r, 0, TAU); c.fillStyle = heart; c.fill(); }
+  function flower(c, k, r){ const [n, long, wide, col, heart] = KIND[k]; c.fillStyle = col; c.beginPath(); for (const q of ring(n)){ c.save(); lay(c, 0, 0, q); c.moveTo(r, 0); c.ellipse(r * (1 - long), 0, long * r, wide * r, 0, 0, TAU); c.restore(); }   /* (a petal as it lies to the right, and the canvas turned for each of them: no angle) */ c.fill(); c.beginPath(); c.arc(0, 0, 0.25 * r, 0, TAU); c.fillStyle = heart; c.fill(); }
   // the flowers ready painted for a picture `n` across, each kind turned three ways and once more large: some two hundred are laid down every time
   const LAID = new Map(), TURNS = 3, SMALL = 0.0335, DOT = 0.023, LARGE = 0.061;
   function laid(n){
@@ -72822,7 +72849,7 @@ const SIDINGS_APP = (() => {
     }
     return { LV, flip, moved, lots, whole, moves, fewest, board };
   };
-  const C = CORE(BOARD_KIT.rng), { LV, lots, whole } = C, { clamp } = BOARD_KIT, clock = () => performance.now() / 1000, TAU = 2 * Math.PI;
+  const C = CORE(BOARD_KIT.rng), { LV, lots, whole } = C, { clamp } = BOARD_KIT, { lay, part } = BOARD_KIT.turn, clock = () => performance.now() / 1000, TAU = 2 * Math.PI;
 
   /* ─── THE YARD ─── the sidings lie across, the buffers at `END`, the open ends at `OUT`; past those a track runs from near to far at `LINE`, and each siding has a bend to it both ways. All in shares of the board's width. */
   const END = 0.955, OUT = 0.245, LINE = 0.095, HIGH = 0.12, PATH = 0.046, YARDS = new Map();
@@ -72830,12 +72857,12 @@ const SIDINGS_APP = (() => {
     const k = rows * 10 + cap; let q = YARDS.get(k); if (q) return q; const top = rows > 3 ? 0.145 : 0.19, gap = (1 - 2 * top) / (rows - 1), r = Math.min(0.15, gap / 2), out = OUT - LINE - r, bend = r * Math.PI / 2;
     YARDS.set(k, q = { rows, cap, Y: Array.from({ length: rows }, (_, i) => top + i * gap), long: (END - OUT) / cap, gap, r, out, bend }); return q;
   }
-  /* THE WAY FROM ONE SIDING TO ANOTHER, `s` along it from the open end of the siding `a`; before that, `s` is under nought, it is that siding: straight out, a bend, along the line, a bend, straight in. `spotOf` is how far along it a train's first wagon is, that stands in a siding as the `j`th: in `a`, or, given `b`, there. */
+  /* THE WAY FROM ONE SIDING TO ANOTHER, `s` along it from the open end of the siding `a`; before that, `s` is under nought, it is that siding: straight out, a bend, along the line, a bend, straight in. It gives the place and the way a wagon heads there, a pair and no angle (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."): on a bend that is how far round a quarter it has gone, which is the one thing here that is truly a part of a round (`part`). `spotOf` is how far along it a train's first wagon is, that stands in a siding as the `j`th: in `a`, or, given `b`, there. */
   const line = (q, a, b) => Math.abs(q.Y[b] - q.Y[a]) - 2 * q.r, reach = (q, a, b) => 2 * (q.out + q.bend) + line(q, a, b), spotOf = (q, a, j, b) => { const s = (j + 0.5) * q.long - (END - OUT); return b == null ? s : reach(q, a, b) - s; };
   function along(q, a, b, s){
-    const { r, out, bend } = q, up = b < a ? -1 : 1, x = LINE + r, ya = q.Y[a], yb = q.Y[b], n = line(q, a, b); if (s <= out) return [OUT - s, ya, up * Math.PI]; s -= out;
-    if (s < bend){ const t = s / r; return [x - Math.sin(t) * r, ya + up * r * (1 - Math.cos(t)), up * (Math.PI - t)]; } s -= bend; if (s < n) return [LINE, ya + up * (r + s), up * Math.PI / 2]; s -= n;
-    if (s < bend){ const t = s / r; return [x - Math.cos(t) * r, yb - up * r * (1 - Math.sin(t)), up * (Math.PI / 2 - t)]; } return [x + s - bend, yb, 0];
+    const { r, out, bend } = q, up = b < a ? -1 : 1, x = LINE + r, ya = q.Y[a], yb = q.Y[b], n = line(q, a, b); if (s <= out) return [OUT - s, ya, [-1, 0]]; s -= out;
+    if (s < bend){ const [c, z] = part(s / bend / 4); return [x - z * r, ya + up * r * (1 - c), [-c, up * z]]; } s -= bend; if (s < n) return [LINE, ya + up * (r + s), [0, up]]; s -= n;
+    if (s < bend){ const [c, z] = part(s / bend / 4); return [x - c * r, yb - up * r * (1 - z), [z, up * c]]; } return [x + s - bend, yb, [1, 0]];
   }
   // how far from `a` the ways to `b` and to `c` are one and the same
   const fork = (q, a, b, c) => b < a === c < a ? q.out + q.bend + Math.min(line(q, a, b), line(q, a, c)) : q.out;
@@ -72853,7 +72880,7 @@ const SIDINGS_APP = (() => {
   // where the train under way is: the siding it is bound for, and how far along the way there its first wagon is
   function ahead(t, now){ const k = t.T > 0 ? clamp((now - t.t0) / t.T, 0, 1) : 1; let f = t.len * k * k * (3 - 2 * k), at = null; for (const [b, s0, s1] of t.legs){ const d = Math.abs(s1 - s0), g = Math.min(f, d); at = [b, s0 + Math.sign(s1 - s0) * g]; if (f <= d) break; f -= d; } return k < 1 ? at : [at[0], t.legs[t.legs.length - 1][2]]; }
   // every wagon's place and which way it heads
-  function seen(w, now){ const q = yard(w.X), P = []; w.base.forEach((s, a) => s.forEach((i, j) => { P[i] = [END - (j + 0.5) * q.long, q.Y[a], 0]; })); if (w.trip){ const [b, s] = ahead(w.trip, now); w.trip.ids.forEach((i, j) => { P[i] = along(q, w.trip.a, b, s - j * q.long); }); } return P; }
+  function seen(w, now){ const q = yard(w.X), P = []; w.base.forEach((s, a) => s.forEach((i, j) => { P[i] = [END - (j + 0.5) * q.long, q.Y[a], [1, 0]]; })); if (w.trip){ const [b, s] = ahead(w.trip, now); w.trip.ids.forEach((i, j) => { P[i] = along(q, w.trip.a, b, s - j * q.long); }); } return P; }
   /* THE `k` WAGONS AT THE OPEN END OF `a` ON THEIR WAY to `b`, or home (null). If they are on the way to another siding already they go back as far as where the two ways part, and on from there: nothing leaps, and the train is never the wrong way round. */
   function send(w, a, b, k, now){
     let t = w.trip; if (t && (w.base !== w.S || t.a !== a || t.ids.length !== k)){ w.tape = []; t = null; } const q = yard(w.X), home = spotOf(q, a, w.S[a].length - 1), [r, s] = t ? ahead(t, now) : [b, home]; if (r == null) return;
@@ -72913,8 +72940,8 @@ const SIDINGS_APP = (() => {
     if (gone){ const [a, k] = gone, to = w.next ? w.held[1] : -1; for (let b = 0; b < q.rows; b++) if (b !== to && fits(w, w.S, a, b, k)){ const at = slots(b, w.S[b].length, k); ctx.fillStyle = 'rgba(255,255,255,.34)'; ctx.fillRect(...at); ctx.lineWidth = 0.005; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.strokeRect(...at); }
       if (w.next){ const at = slots(a, w.S[a].length - k, k); ctx.setLineDash([0.015, 0.012]); ctx.lineWidth = 0.009; ctx.strokeStyle = 'rgba(30,36,50,.55)'; ctx.strokeRect(...at); ctx.lineWidth = 0.0048; ctx.strokeStyle = '#fff'; ctx.strokeRect(...at); ctx.setLineDash([]); } }
     /* every wagon as [number, whether it is one car with the one behind it, with the one before it]: two of a colour side by side, both standing or both in the train and on the straight */
-    const cars = [], lines = w.base.map(s => s.filter(i => !out.has(i))); if (t) lines.push(t.ids.slice().reverse()); lines.forEach(s => s.forEach((i, j) => { const one = o => o != null && hue[o] === hue[i] && hand.has(o) === hand.has(i) && Math.abs(P[o][2] - P[i][2]) < 1e-3; cars.push([i, one(s[j + 1]), one(s[j - 1])]); }));
-    const each = (f, off = 0) => { for (const [i, a, b] of cars){ const [x, y, turn] = P[i], g = 0.0055; ctx.save(); ctx.translate(x + off, y + 1.6 * off); ctx.rotate(turn); const l = out.has(i) ? b : a, r = out.has(i) ? a : b; f(i, -long / 2 + (l ? -0.0004 : g), long / 2 - (r ? -0.0004 : g), l, r); ctx.restore(); } };
+    const cars = [], lines = w.base.map(s => s.filter(i => !out.has(i))); if (t) lines.push(t.ids.slice().reverse()); lines.forEach(s => s.forEach((i, j) => { const one = o => o != null && hue[o] === hue[i] && hand.has(o) === hand.has(i) && Math.abs(P[o][2][0] - P[i][2][0]) + Math.abs(P[o][2][1] - P[i][2][1]) < 1e-3; cars.push([i, one(s[j + 1]), one(s[j - 1])]); }));
+    const each = (f, off = 0) => { for (const [i, a, b] of cars){ const [x, y, turn] = P[i], g = 0.0055; ctx.save(); lay(ctx, x + off, y + 1.6 * off, turn); const l = out.has(i) ? b : a, r = out.has(i) ? a : b; f(i, -long / 2 + (l ? -0.0004 : g), long / 2 - (r ? -0.0004 : g), l, r); ctx.restore(); } };
     for (const s of lines) if (s.length > 1){ ctx.beginPath(); s.forEach((i, j) => j ? ctx.lineTo(P[i][0], P[i][1]) : ctx.moveTo(P[i][0], P[i][1])); ctx.lineWidth = 0.014; ctx.strokeStyle = '#2d3038'; ctx.stroke(); }
     each((i, x0, x1) => { ctx.fillStyle = 'rgba(24,34,18,.32)'; ctx.fillRect(x0, -HIGH / 2, x1 - x0, HIGH); }, 0.0045);
     each((i, x0, x1, l, r) => { const m = mood[hue[i]], rim = (e, col) => { ctx.fillStyle = col; ctx.fillRect(x0 - (l ? 0 : e), -HIGH / 2 - e, x1 - x0 + (l ? 0 : e) + (r ? 0 : e), HIGH + 2 * e); }; if (hand.has(i)) rim(0.0125, '#fff'); if (m > 0){ ctx.globalAlpha = m; rim(0.0075, '#ffe08a'); ctx.globalAlpha = 1; } });
@@ -72978,7 +73005,7 @@ const PINWHEELS_APP = (() => {
     }
     return { HOLES, GAP, NEAR, LV, all, ways: (S, d) => ways(all(S), d) ? W.slice() : null, wrong: (X, S) => wrong(X.Q, X.d, all(S)), put, bits, cost, board };
   };
-  const C = CORE(BOARD_KIT.rng, PEG_CORE()), { LV, HOLES, GAP, NEAR } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, RAD = GAP / 2, TEETH = 12, PITCH = TAU / TEETH, SPEED = 0.8, FAST = 1.6, PATH = 0.05;
+  const C = CORE(BOARD_KIT.rng, PEG_CORE()), { LV, HOLES, GAP, NEAR } = C, { clamp } = BOARD_KIT, TURN = BOARD_KIT.turn, TAU = 2 * Math.PI, RAD = GAP / 2, TEETH = 12, PITCH = TAU / TEETH, SPEED = 0.8, FAST = 1.6, PATH = 0.05;
 
   /* ─── A BOARD UNDER WAY ─── PEG_KIT's: `marks` are the pinwheels that do not go their way, and `mood` how dark they are. The driver and the pinwheels are pieces like any, that no finger can take (`rad`). Besides: `turn`, how far round each piece is; `v`, how fast it all goes; and `mesh`, which way each goes just now. */
   const wrongIn = (w, S) => C.wrong(w.X, S), P = PEG_KIT(C, { rad: (X, i) => i < X.loose ? RAD : -1, more: (X, u) => ({ turn: u ? u.turn.slice() : null, v: u ? u.v : SPEED, mesh: null, last: 0 }), marks: wrongIn, wrong: wrongIn }), { seen, begun, make, keep, back, over, find, hold } = P;
@@ -73008,11 +73035,13 @@ const PINWHEELS_APP = (() => {
   const FELT = '#5f8f8b', WOOD = '#e6d3a8', PEG = '#3f6663', BRASS = ['#f0b73a', '#8d6010', '#c78c1d'], IRON = ['#454d5b', '#20252e'], TIN = ['#c7c3b6', '#75705f'], WAYS = [['#e2353b', '#8a1216'], ['#3a66f2', '#152e80']];
   const ring = (c, r) => { c.beginPath(); c.arc(0, 0, r, 0, TAU); };
   // a cog's outline round the middle, a tooth to the right: from the root of its teeth to their tips it is as deep as two that mesh go into each other. `more`: so much larger all round
-  function cog(c, more = 0){ const r0 = GAP * 0.425 + more, r1 = GAP * 0.563 + more, m = more / r0; c.beginPath(); for (let i = 0; i < TEETH; i++){ const t = i * PITCH; c.arc(0, 0, r0, t - PITCH / 2, t - 0.26 * PITCH - m); c.lineTo(r1 * Math.cos(t - 0.13 * PITCH - m), r1 * Math.sin(t - 0.13 * PITCH - m)); c.lineTo(r1 * Math.cos(t + 0.13 * PITCH + m), r1 * Math.sin(t + 0.13 * PITCH + m)); c.lineTo(r0 * Math.cos(t + 0.26 * PITCH + m), r0 * Math.sin(t + 0.26 * PITCH + m)); } c.closePath(); }
+  // (one tooth as it stands to the right, and the canvas turned for each of them; how far round a cog is stays a number, which is what a wheel's turning is, and is made a pair only to draw it (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."))
+  const JAM = TURN.part(0.0318);   // (how the star on a jam is turned)
+  function cog(c, more = 0){ const r0 = GAP * 0.425 + more, r1 = GAP * 0.563 + more, m = more / r0, [tc, ts] = TURN.part((0.13 * PITCH + m) / TAU), [fc, fs] = TURN.part((0.26 * PITCH + m) / TAU); c.beginPath(); for (const q of TURN.ring(TEETH)){ c.save(); TURN.lay(c, 0, 0, q); c.arc(0, 0, r0, -PITCH / 2, -0.26 * PITCH - m); c.lineTo(r1 * tc, -r1 * ts); c.lineTo(r1 * tc, r1 * ts); c.lineTo(r0 * fc, r0 * fs); c.restore(); } c.closePath(); }
   // an arrow round the middle at `r`, with the clock, from the thin end at `a` to its point at `b`; half as thick as `t` where the head begins, `h` back from the point
-  function sweep(c, r, a, b, t, h){ const e = b - h, N = 14; c.beginPath(); for (let i = 0; i <= N; i++){ const k = i / N, q = r + t * k ** 0.7, g = a + (e - a) * k; c.lineTo(q * Math.cos(g), q * Math.sin(g)); } c.lineTo((r + 2.1 * t) * Math.cos(e - 0.06), (r + 2.1 * t) * Math.sin(e - 0.06)); c.lineTo((r - 0.1 * t) * Math.cos(b), (r - 0.1 * t) * Math.sin(b)); c.lineTo((r - 2.1 * t) * Math.cos(e - 0.06), (r - 2.1 * t) * Math.sin(e - 0.06)); for (let i = N; i >= 0; i--){ const k = i / N, q = r - t * k ** 0.7, g = a + (e - a) * k; c.lineTo(q * Math.cos(g), q * Math.sin(g)); } c.closePath(); }
+  function sweep(c, r, a, b, t, h){ const e = b - h, N = 14, st = TURN.part((e - a) / N / TAU), P = [TURN.part(a / TAU)], [hc, hs] = TURN.part((e - 0.06) / TAU), [bc, bs] = TURN.part(b / TAU); for (let i = 0; i < N; i++) P.push(TURN.by(P[i], st)); c.beginPath(); for (let i = 0; i <= N; i++){ const q = r + t * (i / N) ** 0.7; c.lineTo(q * P[i][0], q * P[i][1]); } c.lineTo((r + 2.1 * t) * hc, (r + 2.1 * t) * hs); c.lineTo((r - 0.1 * t) * bc, (r - 0.1 * t) * bs); c.lineTo((r - 2.1 * t) * hc, (r - 2.1 * t) * hs); for (let i = N; i >= 0; i--){ const q = r - t * (i / N) ** 0.7; c.lineTo(q * P[i][0], q * P[i][1]); } c.closePath(); }
   const fill = (c, col, edge, wide) => { c.fillStyle = col; c.fill(); if (edge){ c.lineJoin = 'round'; c.lineWidth = wide; c.strokeStyle = edge; c.stroke(); } };
-  function brass(c){ cog(c); fill(c, BRASS[0], BRASS[1], 0.0035); ring(c, GAP * 0.35); c.lineWidth = 0.003; c.strokeStyle = BRASS[2]; c.stroke(); for (let i = 0; i < 6; i++){ c.beginPath(); c.arc(GAP * 0.225 * Math.cos(i * TAU / 6), GAP * 0.225 * Math.sin(i * TAU / 6), GAP * 0.073, 0, TAU); fill(c, BRASS[2], BRASS[1], 0.002); } ring(c, GAP * 0.07); fill(c, BRASS[1]); }
+  function brass(c){ cog(c); fill(c, BRASS[0], BRASS[1], 0.0035); ring(c, GAP * 0.35); c.lineWidth = 0.003; c.strokeStyle = BRASS[2]; c.stroke(); for (const [x, y] of TURN.ring(6)){ c.beginPath(); c.arc(GAP * 0.225 * x, GAP * 0.225 * y, GAP * 0.073, 0, TAU); fill(c, BRASS[2], BRASS[1], 0.002); } ring(c, GAP * 0.07); fill(c, BRASS[1]); }
   function iron(c){ cog(c); fill(c, IRON[0], IRON[1], 0.0035); sweep(c, GAP * 0.235, -2.5, 2.75, GAP * 0.05, 0.75); fill(c, '#fff'); ring(c, GAP * 0.07); fill(c, '#fff'); }
   function sails(c, k, lit){ c.save(); if (k) c.scale(1, -1); cog(c); fill(c, TIN[0], TIN[1], 0.0035); ring(c, GAP * 0.425); fill(c, lit ? '#fffbe6' : '#c3c8bf', lit ? '#ffbe0a' : '#8b9189', lit ? 0.0075 : 0.004); if (!lit) c.globalAlpha = 0.72; for (let i = 0; i < 3; i++){ c.save(); c.rotate(i * TAU / 3); sweep(c, GAP * 0.245, -0.95, 0.98, GAP * 0.066, 0.62); fill(c, WAYS[k][0], WAYS[k][1], 0.003); c.restore(); } c.globalAlpha = 1; ring(c, GAP * 0.065); fill(c, WAYS[k][1]); c.restore(); }
   // the pieces ready painted for a picture `n` across: they are laid down turned, which is quicker than drawing them
@@ -73023,11 +73052,11 @@ const PINWHEELS_APP = (() => {
   }
   function ground(ctx, n){ ctx.fillStyle = WOOD; ctx.fillRect(0, 0, n, n); ctx.fillStyle = FELT; ctx.fillRect(0, PATH * n, n, (1 - 2 * PATH) * n); for (const [x, y] of HOLES){ ctx.beginPath(); ctx.arc(x * n, y * n, 0.0125 * n, 0, TAU); ctx.fillStyle = PEG; ctx.fill(); } }
   function paint(ctx, n, few, w, now){
-    const { X } = w, at = seen(w, now), L = laid(n), D = X.loose, hand = P.taken(w), lay = (cv, [x, y], a) => { const c = Math.cos(a), s = Math.sin(a); ctx.setTransform(c, s, -s, c, x * n, y * n); ctx.drawImage(cv, -L.h, -L.h); }, plain = () => ctx.setTransform(1, 0, 0, 1, 0, 0); P.holes(ctx, n, w, PEG, '#fff');
+    const { X } = w, at = seen(w, now), L = laid(n), D = X.loose, hand = P.taken(w), lay = (cv, [x, y], a) => { const [c, s] = TURN.part(a / TAU); ctx.setTransform(c, s, -s, c, x * n, y * n); ctx.drawImage(cv, -L.h, -L.h); }, plain = () => ctx.setTransform(1, 0, 0, 1, 0, 0); P.holes(ctx, n, w, PEG, '#fff');
     // (stuck, the driver strains at it: a little this way and that)
-    const strain = w.mesh.jam.length && !w.still ? 0.035 * Math.sin(now * 7) : 0, turned = i => w.turn[i] + (i === D ? strain : 0), one = i => { const p = at[i], a = turned(i); if (i === hand) lay(L.rim, p, a); if (i < D) lay(L.brass, p, a); else if (i === D) lay(L.iron, p, a); else { const k = X.Q[i - D - 1][1], m = w.mood[i - D - 1]; if (m > 0) lay(L.dark[k], p, a); if (m < 1){ ctx.globalAlpha = 1 - m; lay(L.lit[k], p, a); ctx.globalAlpha = 1; } } };
+    const strain = w.mesh.jam.length && !w.still ? 0.035 * TURN.sway(now * 1.114) : 0, turned = i => w.turn[i] + (i === D ? strain : 0), one = i => { const p = at[i], a = turned(i); if (i === hand) lay(L.rim, p, a); if (i < D) lay(L.brass, p, a); else if (i === D) lay(L.iron, p, a); else { const k = X.Q[i - D - 1][1], m = w.mood[i - D - 1]; if (m > 0) lay(L.dark[k], p, a); if (m < 1){ ctx.globalAlpha = 1 - m; lay(L.lit[k], p, a); ctx.globalAlpha = 1; } } };
     at.forEach((_, i) => { if (i !== hand) one(i); }); if (hand >= 0) one(hand); plain();
-    for (const [x, y] of w.mesh.jam){ ctx.beginPath(); for (let i = 0; i < 16; i++){ const r = (i & 1 ? 0.013 : 0.03) * n, a = i * TAU / 16 + 0.2; ctx.lineTo(x * n + r * Math.cos(a), y * n + r * Math.sin(a)); } ctx.closePath(); ctx.fillStyle = '#ff3b1f'; ctx.fill(); ctx.lineJoin = 'round'; ctx.lineWidth = 0.005 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+    for (const [x, y] of w.mesh.jam){ ctx.beginPath(); TURN.ring(16).forEach((q, i) => { const r = (i & 1 ? 0.013 : 0.03) * n, [c, s] = TURN.by(q, JAM); ctx.lineTo(x * n + r * c, y * n + r * s); }); ctx.closePath(); ctx.fillStyle = '#ff3b1f'; ctx.fill(); ctx.lineJoin = 'round'; ctx.lineWidth = 0.005 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); }
   }
 
   const K = PEEK_KIT({
@@ -73035,7 +73064,7 @@ const PINWHEELS_APP = (() => {
     levels: 'Every board has its own pinwheels, harder the farther it is from the corner: more of them, more cogs, and more to move. Easy, Normal and Hard move every board a level up.', sounds: 'A cog set down, a whirr for every pinwheel that starts to go its way, a grating when it all jams.',
     worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
     ask: 'drag a brass cog to any free peg: two that touch turn opposite ways, three that all touch jam, and each pinwheel wants to go the way its arrows point', spoilt: '', say: X => X.Q.length + (X.Q.length === 1 ? ' pinwheel, ' : ' pinwheels, ') + X.loose + ' loose cogs', tell: w => { const n = C.bits(wrongIn(w, w.S)); return n + (n === 1 ? ' pinwheel' : ' pinwheels') + ' still to go' + (C.ways(w.S, w.X.d) ? '' : ', jammed'); },
-    icon(ctx, sz){ ctx.save(); ctx.fillStyle = FELT; ctx.fillRect(0, 0, sz, sz); ctx.scale(sz * 3.3, sz * 3.3); ctx.translate(0.098, 0.118); ctx.rotate(0.12); sails(ctx, 0, true); ctx.restore(); ctx.save(); ctx.scale(sz * 3.3, sz * 3.3); ctx.translate(0.098 + GAP * Math.cos(Math.PI / 3), 0.118 + GAP * Math.sin(Math.PI / 3)); ctx.rotate(PITCH / 2 - 0.12); brass(ctx); ctx.restore(); },
+    icon(ctx, sz){ ctx.save(); ctx.fillStyle = FELT; ctx.fillRect(0, 0, sz, sz); ctx.scale(sz * 3.3, sz * 3.3); ctx.translate(0.098, 0.118); ctx.rotate(0.12); sails(ctx, 0, true); ctx.restore(); ctx.save(); ctx.scale(sz * 3.3, sz * 3.3); ctx.translate(0.098 + GAP * 0.5, 0.118 + GAP * Math.sqrt(0.75)); ctx.rotate(PITCH / 2 - 0.12); brass(ctx); ctx.restore(); },
     debug: { ...P, worldOf, run, chase, LV, NEAR, rng: BOARD_KIT.rng, wrongIn, meshOf, turn, laid, GEAR: { TEETH, PITCH, SPEED, FAST } },
   });
   return K.app;
@@ -73118,7 +73147,7 @@ const PAINTCUBE_APP = (() => {
   function heard(w, was, [d, k]){ const s = w.path[w.path.length - 1]; let W = C.wrong(w.X, was.S), n = 0; for (let j = 1; j <= k; j++){ const V = C.wrong(w.X, C.rolled(w.X, was.S, [d, j])), t = Math.max(0, (j - (s ? s.a : j)) / PACE); if (W & ~V){ const f = 494 * 2 ** (n++ / 4); K.tone(f, f, 0.22, 'triangle', 0.08, t); K.tone(f * 1.5, f * 1.5, 0.3, 'sine', 0.04, t + 0.05); } else if (V & ~W) K.tone(150, 105, 0.14, 'square', 0.035, t); W = V; } }
 
   /* ─── THE CUBE ─── one solid piece, its middle where the field puts it. Each face is cut out in one plane (the rim, the colour, the mark), so that no two parts lie over one another and flicker far off. */
-  const INK = [0xe0372f, 0x2b68dd, 0xf5b916], CASE = 0x272c38, hex = c => '#' + c.toString(16).padStart(6, '0'), ring = (n, r, t = 0) => Array.from({ length: n }, (_, i) => [r * Math.cos(t + i * 2 * Math.PI / n), r * Math.sin(t + i * 2 * Math.PI / n)]);
+  const INK = [0xe0372f, 0x2b68dd, 0xf5b916], CASE = 0x272c38, hex = c => '#' + c.toString(16).padStart(6, '0'), ring = (n, r) => BOARD_KIT.turn.ring(n).map(([c, s]) => [r * c, r * s]);
   const MARK = [ring(28, 0.19), ring(4, 0.27), [[-0.075, -0.24], [0.075, -0.24], [0.075, -0.075], [0.24, -0.075], [0.24, 0.075], [0.075, 0.075], [0.075, 0.24], [-0.075, 0.24], [-0.075, 0.075], [-0.24, 0.075], [-0.24, -0.075], [-0.075, -0.075]]];   // a disc, a diamond, a plus: red, blue, yellow
   const PAD = 0.415, RIM = 0.445, box = r => [[-r, -r], [r, -r], [r, r], [-r, r]];
   function solid(T, marks){
@@ -73133,11 +73162,11 @@ const PAINTCUBE_APP = (() => {
   // how it lies as a turn, for each of the six ways: its own colours are 0 up and down, 1 across, 2 to and fro. (Two of them changed about is a quarter turn round the third, all three a third of a turn round the corner)
   const H = Math.SQRT1_2, TURNS = LIES.map(o => { const k = o.findIndex((c, i) => c === i), id = o.every((c, i) => c === i); return id ? [0, 0, 0, 1] : k === 0 ? [0, H, 0, H] : k === 1 ? [H, 0, 0, H] : k === 2 ? [0, 0, H, H] : o[0] === 1 ? [0.5, 0.5, 0.5, 0.5] : [-0.5, -0.5, -0.5, 0.5]; });
   const mul = ([a, b, c, d], [x, y, z, w]) => [d * x + a * w + b * z - c * y, d * y - a * z + b * w + c * x, d * z + a * y - b * x + c * w, d * w - a * x - b * y - c * z];
-  /* WHERE IT IS on its way, `a` squares along: it tips over its lower edge, a quarter turn a square, and lies flat for a moment on each (`FLAT`), so that the hand can feel for one. A cube is smaller than its square, and what it wants of one it slides. */
+  /* WHERE IT IS on its way, `a` squares along: it tips over its lower edge, a quarter turn a square, and lies flat for a moment on each (`FLAT`), so that the hand can feel for one. How far it has tipped is the part `g` of a quarter round, which goes evenly with its time: here how far round is the thing itself, so the pair comes of the kit's `part`, and the quaternion of half of it (`halve`); no angle is kept and none of `Math`'s is asked (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."). A cube is smaller than its square, and what it wants of one it slides. */
   function pose(w){
     const X = w.X, q = side(X), e = FULL * q, s = w.path[0]; if (!s || !(s.a > 0)){ const S = s ? s.base : w.at, [u, v] = mid(X, S.q); return { u, v, up: e / 2, rot: TURNS[S.o], e, wide: 1, d: 0 }; }
-    const k = Math.floor(s.a), S = C.rolled(X, s.base, [s.d, k]), f = clamp((s.a - k - FLAT) / (1 - 2 * FLAT), 0, 1), th = f * f * (3 - 2 * f) * Math.PI / 2, r = e * H, go = e / 2 - r * Math.cos(Math.PI / 4 + th) + (q - e) * th * 2 / Math.PI, [u, v] = mid(X, S.q), h = th / 2, t = Math.sin(h);
-    return { u: u + DX[s.d] * go, v: v + DY[s.d] * go, up: r * Math.sin(Math.PI / 4 + th), rot: mul([[0, 0, -t], [0, 0, t], [t, 0, 0], [-t, 0, 0]][s.d].concat(Math.cos(h)), TURNS[S.o]), e, wide: Math.cos(th) + Math.sin(th), d: s.d };
+    const k = Math.floor(s.a), S = C.rolled(X, s.base, [s.d, k]), f = clamp((s.a - k - FLAT) / (1 - 2 * FLAT), 0, 1), g = f * f * (3 - 2 * f), [ct, st] = BOARD_KIT.turn.part(g / 4), go = e / 2 * (1 - ct + st) + (q - e) * g, [u, v] = mid(X, S.q), [hc, t] = BOARD_KIT.turn.halve([ct, st]);
+    return { u: u + DX[s.d] * go, v: v + DY[s.d] * go, up: e / 2 * (ct + st), rot: mul([[0, 0, -t], [0, 0, t], [t, 0, 0], [-t, 0, 0]][s.d].concat(hc), TURNS[S.o]), e, wide: ct + st, d: s.d };
   }
   // the cube, and near by the shadow under it, a little to one side
   function specks(X, w, small){ const { u, v, up, rot, e, wide, d } = pose(w), out = [{ kind: small ? 'pcFar' : 'pcCube', u, v, lift: up, scale: e, rot, color: 0xffffff }]; if (!small) out.push({ kind: 'pcShade', u: u + 0.1 * e, v: v + 0.08 * e, lift: 0.002, scale: e * 1.12, sx: d < 2 ? wide : 1, sz: d < 2 ? 1 : wide, color: 0x1a1410 }); return out; }
@@ -73224,7 +73253,7 @@ const QUICKSILVER_APP = (() => {
     }
     return { DX, DY, NONE, POST, drops, leaned, over, key, reach, alive, LV, board };
   };
-  const C = CORE(BOARD_KIT.rng), { LV, DX, DY, POST } = C, { clamp } = BOARD_KIT, U0 = 0.069, V0 = 0.064, SIDE = 0.862, TIP = 0.07, STRAIN = 0.16, TAIL = 0.8, SPEED = { from: 3, gain: 34, live: 13, idle: 8, tail: 3.2 };
+  const C = CORE(BOARD_KIT.rng), { LV, DX, DY, POST } = C, { clamp } = BOARD_KIT, { half } = BOARD_KIT.turn, U0 = 0.069, V0 = 0.064, SIDE = 0.862, TIP = 0.07, STRAIN = 0.16, TAIL = 0.8, SPEED = { from: 3, gain: 34, live: 13, idle: 8, tail: 3.2 };
   const side = X => SIDE / X.n, mid = (X, q) => [U0 + (q % X.n + 0.5) * side(X), V0 + (Math.floor(q / X.n) + 0.5) * side(X)];
 
   /* ─── A LEAN, STEP BY STEP ─── what is seen of it: at each step the squares `c`, which drop each is of (`id`) and which of those have stopped, `h` and `v`, for each square the step at which it ran together with the one to its right and the one below, and `hit`, the step at which it came to rest (-9: before the lean).
@@ -73292,7 +73321,7 @@ const QUICKSILVER_APP = (() => {
   // the outline of all of a colour, `r` of its full size, moved by (x0, y0): parts that lie over one another, each drawn round the same way so that none cuts a hole in another. (A neck just forming is dark first and bright last: the smaller the outline, the later it is in it)
   function outline(c, V, k, r, x0, y0){
     const { q, R } = V, Q = R * r, late = 0.6 * Math.max(0, 1 - r), so = e => Math.max(0, (e - late) / (1 - late)); c.beginPath(); for (const o of V.cells) if (o.k === k){ c.moveTo(o.x + x0 + o.rx * r, o.y + y0); c.ellipse(o.x + x0, o.y + y0, o.rx * r, o.ry * r, 0, 0, 2 * Math.PI); }
-    for (const o of V.necks){ const e = so(o.e); if (o.k !== k || !(e > 0)) continue; const f = 0.35 + e, p = Q * Math.sin(f), l = Q * Math.cos(f), m = 2 * Q * 0.82 * e - p, x = o.x + x0, y = o.y + y0; if (o.up){ c.moveTo(x + p, y + l); c.quadraticCurveTo(x + m, y + q / 2, x + p, y + q - l); c.lineTo(x - p, y + q - l); c.quadraticCurveTo(x - m, y + q / 2, x - p, y + l); } else { c.moveTo(x + l, y - p); c.quadraticCurveTo(x + q / 2, y - m, x + q - l, y - p); c.lineTo(x + q - l, y + p); c.quadraticCurveTo(x + q / 2, y + m, x + l, y + p); } c.closePath(); }
+    for (const o of V.necks){ const e = so(o.e); if (o.k !== k || !(e > 0)) continue; const [lc, ps] = half(0.177 + 0.623 * e), p = Q * ps, l = Q * lc, m = 2 * Q * 0.82 * e - p, x = o.x + x0, y = o.y + y0; if (o.up){ c.moveTo(x + p, y + l); c.quadraticCurveTo(x + m, y + q / 2, x + p, y + q - l); c.lineTo(x - p, y + q - l); c.quadraticCurveTo(x - m, y + q / 2, x - p, y + l); } else { c.moveTo(x + l, y - p); c.quadraticCurveTo(x + q / 2, y - m, x + q - l, y - p); c.lineTo(x + q - l, y + p); c.quadraticCurveTo(x + q / 2, y + m, x + l, y + p); } c.closePath(); }
     for (const o of V.bends) if (o.k === k && so(o.e) > 0){ const m = 0.82 * Q * so(o.e), x = o.x + x0, y = o.y + y0, A = [x + o.sx * q / 2, y + o.sy * m], B = [x + o.sx * m, y + o.sy * q / 2], [S, E] = o.sx * o.sy > 0 ? [A, B] : [B, A]; c.moveTo(x, y); c.lineTo(...S); c.quadraticCurveTo(x + o.sx * m * 1.12, y + o.sy * m * 1.12, ...E); c.closePath(); }
     if (r > 0.18) for (const o of V.fills) if (o.k === k && so(o.e) > 0.5) c.rect(o.x + x0, o.y + y0, q, q);
   }
@@ -73436,7 +73465,7 @@ const FAIRY_APP = (() => {
    - NOTHING MOVES BY ITSELF: no drifting, no twinkling (Dec 26: "turnoff motion in the far field"). */
 const STARGAZER_APP = (() => {
   /* ─── THE CLOUDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
-  const CORE = rngOf => {
+  const CORE = (rngOf, _, turn) => {
     /* THE PICTURES, each in lines on a hundred by a hundred: M, L, C and Q as in any drawing; O, a ring (its middle, its half width); D, a single star; what stands after | is there again on the other side, turned over, up to a ~. */
     const PICS = {
       heart: '|M50 30 C44 8 8 6 8 36 C8 62 36 78 50 96',
@@ -73478,7 +73507,7 @@ const STARGAZER_APP = (() => {
     function lines(d){
       const out = [], tok = d.match(/[|~MLCQOD]|-?[\d.]+/g); let twice = false, L = null, i = 0; const num = () => +tok[i++], put = P => { out.push(P); if (twice){ const m = P.map(([x, y]) => [100 - x, y]); if (P.length > 1 || P[0][0] !== 50) out.push(m); } }, shut = () => { if (L && L.length > 1) put(L); L = null; };
       while (i < tok.length){ const c = tok[i++], p = L && L[L.length - 1]; if (c === '|' || c === '~'){ shut(); twice = c === '|'; } else if (c === 'M'){ shut(); L = [[num(), num()]]; } else if (c === 'D'){ shut(); put([[num(), num()]]); }
-        else if (c === 'O'){ shut(); const x = num(), y = num(), r = num(), P = Array.from({ length: 37 }, (_, k) => [x + r * Math.cos(k * Math.PI / 18), y + r * Math.sin(k * Math.PI / 18)]); out.push(P); if (twice && x !== 50) out.push(P.map(([x, y]) => [100 - x, y])); }
+        else if (c === 'O'){ shut(); const x = num(), y = num(), r = num(), P = Array.from({ length: 37 }, (_, k) => { const [c, s] = turn.ring(36)[k % 36]; return [x + r * c, y + r * s]; }); out.push(P); if (twice && x !== 50) out.push(P.map(([x, y]) => [100 - x, y])); }
         else { i--; const n = c === 'C' ? 3 : c === 'Q' ? 2 : 1; if (/[A-Z]/.test(c)) i++; const Q = [p]; for (let k = 0; k < n; k++) Q.push([num(), num()]); if (n === 1) L.push(Q[1]); else for (let k = 1; k <= 14; k++){ const t = k / 14, u = 1 - t, w = n === 3 ? [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t] : [u * u, 2 * u * t, t * t]; L.push([0, 1].map(j => w.reduce((s, v, m) => s + v * Q[m][j], 0))); } } }
       shut(); return out;
     }
@@ -73497,15 +73526,18 @@ const STARGAZER_APP = (() => {
       for (const q of new Set([...A.keys(), ...B.keys()])){ let u = A.get(q) || none, v = B.get(q) || none; const near = (m, e) => e === none ? m.get(q - 1) || m.get(q + 1) || none : e; u = near(A, u); v = near(B, v); const n = Math.max(A.has(q) ? u.must.length : 0, B.has(q) ? v.must.length : 0), U = few(u, n), V = few(v, n); if (U.length < n || V.length < n) continue; for (let i = 0; i < n; i++) out.push([U[i][0], A.has(q) && B.has(q) ? (U[i][1] + V[i][1]) / 2 : (A.has(q) ? U : V)[i][1], V[i][0]]); }
       return out;
     }
-    /* TURNING: a cloud is seen turned about its upright axis by `yaw`, tipped by `pitch`, and last, in the picture itself, by `roll`. `seen(P)`: three rows, for the star's place across, down, and towards you. Before all that it lies tilted in its frame (`T`), by so much and to such a side, so that neither picture lies level. */
-    const seen = ({ yaw, pitch, roll = 0 }) => { const c = Math.cos(yaw), s = Math.sin(yaw), C = Math.cos(pitch), D = Math.sin(pitch), e = Math.cos(roll), f = Math.sin(roll), a = [c, 0, s], b = [s * D, C, -c * D]; return [a.map((v, i) => v * e - b[i] * f), a.map((v, i) => v * f + b[i] * e), [-s * C, D, c * C]]; };
+    /* TURNING: a cloud is seen turned about its upright axis by `yaw`, tipped by `pitch`, and last, in the picture itself, by `roll`. `seen(P)`: three rows, for the star's place across, down, and towards you. Before all that it lies tilted in its frame (`T`), by so much and to such a side, so that neither picture lies level.
+       HOW FAR ROUND AND HOW FAR TIPPED ARE THE THING ITSELF HERE: a finger turns the cloud as far as it goes across the lens, and tips it no farther than upright, so `yaw`, `pitch` and `roll` stay three numbers. What is made of them is
+       the kit's (`turn.part`, and back with `turn.round`), none of `Math`'s (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."); and how far off a picture is, is no longer an angle. */
+    const ROUND = 2 * Math.PI, arc = (x, y) => { const f = turn.round(x, y); return (f > 0.5 ? f - 1 : f) * ROUND; };   // (how far round (x, y) lies, half a round either way)
+    const seen = ({ yaw, pitch, roll = 0 }) => { const [c, s] = turn.part(yaw / ROUND), [C, D] = turn.part(pitch / ROUND), [e, f] = roll ? turn.part(roll / ROUND) : [1, 0], a = [c, 0, s], b = [s * D, C, -c * D]; return [a.map((v, i) => v * e - b[i] * f), a.map((v, i) => v * f + b[i] * e), [-s * C, D, c * C]]; };
     const times = (M, N) => M.map(r => [0, 1, 2].map(j => r[0] * N[0][j] + r[1] * N[1][j] + r[2] * N[2][j])), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    const tilted = (a, b) => { const x = Math.cos(b), z = Math.sin(b), c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [[c + x * x * t, -z * s, x * z * t], [z * s, c, -x * s], [x * z * t, x * s, c + z * z * t]]; };
+    const tilted = (a, b) => { const [x, z] = turn.part(b / ROUND), [c, s] = turn.part(a / ROUND), t = 1 - c; return [[c + x * x * t, -z * s, x * z * t], [z * s, c, -x * s], [x * z * t, x * s, c + z * z * t]]; };
     // the four ways to look that show a picture: each from in front and, turned over, from behind. `k`: which of the two; and how the cloud stands then, the picture upright
     const FACES = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[0, 0, 1], [0, 1, 0], [-1, 0, 0]], [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]]];
-    function facesOf(tilt){ const T = tilted(...tilt), I = [0, 1, 2].map(i => T.map(r => r[i])); return FACES.map((F, i) => { const D = times(F, I), pitch = Math.asin(Math.max(-1, Math.min(1, D[2][1]))), yaw = Math.atan2(-D[2][0], D[2][2]), S = seen({ yaw, pitch }); return { k: i % 2, yaw, pitch, roll: Math.atan2(-dot(D[0], S[1]), dot(D[0], S[0])), d: D[2] }; }); }
-    // how far, as an angle, it is turned from the nearest of them, and which that is
-    function nearest(F, at){ const d = seen(at)[2]; let b = -2, f = null; for (const g of F){ const c = dot(d, g.d); if (c > b){ b = c; f = g; } } return { f, a: Math.acos(Math.min(1, b)) }; }
+    function facesOf(tilt){ const T = tilted(...tilt), I = [0, 1, 2].map(i => T.map(r => r[i])); return FACES.map((F, i) => { const D = times(F, I), up = Math.max(-1, Math.min(1, D[2][1])), pitch = arc(Math.sqrt(1 - up * up), up), yaw = arc(D[2][2], -D[2][0]), S = seen({ yaw, pitch }); return { k: i % 2, yaw, pitch, roll: arc(dot(D[0], S[0]), -dot(D[0], S[1])), d: D[2] }; }); }
+    // how far it is turned from the nearest of them, and which that is: `a`, how far apart the two look on a ball of radius one, straight across (for the few degrees that are asked about, as good as the angle, and it needs none)
+    function nearest(F, at){ const d = seen(at)[2]; let b = -2, f = null; for (const g of F){ const c = dot(d, g.d); if (c > b){ b = c; f = g; } } return { f, a: Math.sqrt(Math.max(0, 2 - 2 * b)) }; }
     /* A BOARD: `pics`, its two pictures; `way`, what a board no one plays shows of itself: one of the two (to see both next door would be to be told them; that the other is still to be found is seen); `stars`, [x, y, z] in the cloud's own frame, the last `stray` of them in neither; `tilt`; `size`, how large a picture is drawn; and how it stands at first, a good way from any picture.
        `of`: how many of the pictures to choose from, those with the fewest stars first; the tilt, from and to, in degrees; strays, to a hundred of its own; how far from a picture it is at first, at the least. */
     const LV = [[16, 0, 8, 0, 34], [24, 8, 18, 10, 40], [28, 16, 28, 25, 40], [34, 26, 38, 45, 40], [34, 34, 46, 70, 40]];
@@ -73515,15 +73547,16 @@ const STARGAZER_APP = (() => {
     function board(idx, lv){
       const R = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x5e11), [many, from, to, stray, far] = LV[lv - 1], q = Math.PI / 180, [c, r] = placeOf(idx), i = (5 * c + 7 * r) % many, j = (i + 1 + Math.floor(R() * (many - 1))) % many, show = R() < 0.5 ? 0 : 1, pics = show ? [ORDER[j], ORDER[i]] : [ORDER[i], ORDER[j]], stars = cloud(...pics, R), n = stars.length, reach = Math.max(...pics.map(k => ready(k).r)), W = pics.map(k => Math.max(...ready(k).L.flat().map(p => Math.abs(p[0]))));
       const extra = Math.round(n * stray / 100); for (let k = 0; k < extra; k++) stars.push([(2 * R() - 1) * W[0], R() - 0.5, (2 * R() - 1) * W[1]]);
-      const tilt = [(from + (to - from) * R()) * q, 2 * Math.PI * R()], F = facesOf(tilt); let at = null, best = -1; for (let t = 0; t < 40; t++){ const p = { yaw: 2 * Math.PI * R() - Math.PI, pitch: (2 * R() - 1) * 50 * q, roll: 0 }, a = nearest(F, p).a; if (a > best){ best = a; at = p; } if (a > far * q) break; }
+      const tilt = [(from + (to - from) * R()) * q, 2 * Math.PI * R()], F = facesOf(tilt); let at = null, best = -1; for (let t = 0; t < 40; t++){ const p = { yaw: 2 * Math.PI * R() - Math.PI, pitch: (2 * R() - 1) * 50 * q, roll: 0 }, a = nearest(F, p).a; if (a > best){ best = a; at = p; } if (a > 2 * turn.part(far / 720)[1]) break; }
       const cut = v => Math.round(v * 1e4) / 1e4; return { idx, lv, par: 2, way: [[show]], pics, stars: stars.map(p => p.map(cut)), stray: extra, tilt: tilt.map(cut), size: cut(0.42 / reach), at: { yaw: cut(at.yaw), pitch: cut(at.pitch), roll: 0 } };
     }
     return { PICS, NAMES, ORDER, LV, lines, ready, cloud, seen, times, tilted, facesOf, nearest, board };
   };
-  const C = CORE(BOARD_KIT.rng), { seen, times, nearest, ready } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, DEG = Math.PI / 180, LENS = 0.44;
+  const C = CORE(BOARD_KIT.rng, null, BOARD_KIT.turn), { seen, times, nearest, ready } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, DEG = Math.PI / 180, LENS = 0.44;
 
   /* ─── A CLOUD UNDER WAY ─── `S`: how it stands (`yaw`, `pitch`, `roll`), the face it has settled on or -1 (`on`), and which pictures are found, a bit for each. `at`: how it is drawn, on its way there (`path`) or in the hand. `lit`: how far the picture it is on is lit; `fresh`: one just found, which comes into its small lens with that light. */
-  const HAND = 2.4, NEAR = 8 * DEG, GLOW = 14 * DEG, STIR = 0.012, TIP = 85 * DEG, SETTLE_T = 0.5, TURN_T = 1.7, LIGHT_T = 0.45, ease = k => k * k * (3 - 2 * k);
+  const HAND = 2.4, NEAR = 0.13951, GLOW = 0.24374,   // (`NEAR` and `GLOW`: 8° and 14° off a picture, as `nearest` tells it: straight across on a ball of radius one)
+     STIR = 0.012, TIP = 85 * DEG, SETTLE_T = 0.5, TURN_T = 1.7, LIGHT_T = 0.45, ease = k => k * k * (3 - 2 * k);
   function worldOf(X, u){
     const w = { X, T: C.tilted(...X.tilt), F: C.facesOf(X.tilt), S: { ...X.at, on: -1, found: 0 }, at: { ...X.at }, path: null, lit: 0, face: -1, fresh: -1, t: 0, made: 0, held: null, grip: null, moved: true };
     if (u){ w.at = u.at; w.lit = u.lit; w.face = u.face; aim(w, w.S, 1.2); } return w;
@@ -73587,7 +73620,7 @@ const STARGAZER_APP = (() => {
     levels: 'Every board has its own cloud and two pictures of its own, harder to see the farther it is from the corner: strange stars among them, and pictures that lie aslant. Easy, Normal and Hard move every board a level up.', sounds: 'A few notes when a picture is found.',
     worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
     ask: 'turn the stars till they are a picture, and let go: there are two in every cloud', spoilt: '', say: X => (X.stars.length) + ' stars, two pictures', tell: w => w.S.found === 3 ? 'both found' : w.S.found ? 'one found, one still to find' : 'none found yet',
-    icon(ctx, sz){ ctx.save(); ctx.scale(sz, sz); ctx.fillStyle = WOOD; ctx.fillRect(0, 0, 1, 1); lens(ctx, 0.5, 0.5, 0.43, 0.035); ctx.lineCap = 'round'; ctx.lineWidth = 0.028; ctx.strokeStyle = 'rgba(255,214,128,.75)'; const X = { pics: ['star', 'star'] }; drawn(ctx, X, 0, FLAT[0], 0.5, 0.5, 0.58); ctx.fillStyle = '#fff'; for (let i = 0; i < 10; i++){ const a = i * TAU / 10 - TAU / 4, r = i & 1 ? 0.118 : 0.302; disc(ctx, 0.5 + r * Math.cos(a), 0.513 + r * Math.sin(a), i & 1 ? 0.024 : 0.034, '#fff'); } ctx.restore(); },
+    icon(ctx, sz){ ctx.save(); ctx.scale(sz, sz); ctx.fillStyle = WOOD; ctx.fillRect(0, 0, 1, 1); lens(ctx, 0.5, 0.5, 0.43, 0.035); ctx.lineCap = 'round'; ctx.lineWidth = 0.028; ctx.strokeStyle = 'rgba(255,214,128,.75)'; const X = { pics: ['star', 'star'] }; drawn(ctx, X, 0, FLAT[0], 0.5, 0.5, 0.58); ctx.fillStyle = '#fff'; BOARD_KIT.turn.ring(10).forEach(([c, s], i) => { const r = i & 1 ? 0.118 : 0.302; disc(ctx, 0.5 + r * s, 0.513 - r * c, i & 1 ? 0.024 : 0.034, '#fff'); }); ctx.restore(); },
     debug: { LV: C.LV, hold, begun, turning, laid, drawn, STAR: { HAND, NEAR, GLOW, STIR, TIP, LENS, BADGE } },
   });
   return K.app;
@@ -73783,30 +73816,34 @@ const SHARE_APP = (() => {
    - A MAGNET IN THE HAND GOES WITH THE FINGER, and the needles swing and the iron filings turn as it goes by; near a hole it is in it, so what a hole would do is seen before letting go. Let go of anywhere else, it is back where it was. A magnet cannot be turned, so which one goes where is all there is to find.
    - A COMPASS LIGHTS UP WHEN ITS NEEDLE IS ON ITS MARK, and not as it only swings by. There is nothing to read.
    - THERE IS ONE ANSWER, and nothing else comes near it (`only`): what is nearly right to the eye is right.
+   - NO ANGLE IS KEPT (Dec 27, to making the puzzle games so as the pool engine is: "yes.   use this as an opportunity to do a fair comparison."): a magnet's lie, a needle and a mark are each a pair, the way it points; how far a needle is off its mark is how much of it goes across the mark over how much goes along it; and a needle is pulled round by how far its tip is from where it should be. (Until then: angles, `atan2` and a `wrap`.)
    - THE PAR IS EACH MAGNET ONCE. Past level 2 a board is one that a hand does not get so by always putting down the magnet that puts most needles right (`hand`): one that was right goes off its mark again as the next is put down. */
 const NORTH_APP = (() => {
   /* ─── THE PULL AND THE BOARDS ─── one function with nothing from outside but the seeded generator and what PEG_CORE returns, for its text is also what the workers run. */
   const CORE = (rngOf, { corners, put, bits }) => {
-    const TAU = 2 * Math.PI, WAYS = 8, wrap = a => a - TAU * Math.round(a / TAU);
+    const WAYS = 8, R2 = Math.SQRT1_2, WAY = [[1, 0], [R2, R2], [0, 1], [-R2, R2], [-1, 0], [-R2, -R2], [0, -1], [R2, -R2]];   // (the eight ways a magnet can lie, each a pair one long: no angle is kept anywhere)
     /* THE PLACES a hole or a compass can be, three-cornered (PEG_CORE's), `GAP` apart and a little up from the middle, for there is a tray at the near edge; and after them the places in that, a row of their own for two magnets, three and four. `HOLES` is them all, `N` how many are on the board. */
     const GAP = 0.18, TRAY = 0.83, HOLES = corners(GAP).map(([x, y]) => [x, y - 0.075]), N = HOLES.length, slots = {}; for (const m of [2, 3, 4]){ slots[m] = Array.from({ length: m }, (_, i) => HOLES.length + i); for (let i = 0; i < m; i++) HOLES.push([0.5 + (i - (m - 1) / 2) * 0.22, (1 + TRAY) / 2]); }
     /* A MAGNET has two poles, `POLE` from its middle, each pulling by the square of how far it is; and over all the board there is the earth's own pull, away from you, `EARTH`. A needle lies along the sum, its red end the way that goes. */
-    const POLE = 0.055, EARTH = 1.5, pull = (x, y, a, u, v) => { const c = POLE * Math.cos(a), s = POLE * Math.sin(a), p = u - x - c, q = v - y - s, r = u - x + c, t = v - y + s, d = (p * p + q * q + 1e-6) ** -1.5, e = (r * r + t * t + 1e-6) ** -1.5; return [p * d - r * e, q * d - t * e]; };
-    // where the needles of compasses at the places `Q` point, with the magnets, each lying the way `A` has it, in the holes `S`; one in the tray pulls at nothing
-    const T = new Map(), of = (h, a, q) => { const k = (h * WAYS + a) * N + q; let f = T.get(k); if (!f) T.set(k, f = pull(...HOLES[h], a * TAU / WAYS, ...HOLES[q])); return f; };
-    const sums = (A, S, Q) => Q.map(q => { let x = 0, y = -EARTH; for (let i = 0; i < S.length; i++) if (S[i] < N){ const f = of(S[i], A[i], q); x += f[0]; y += f[1]; } return [x, y]; }), needles = (A, S, Q) => sums(A, S, Q).map(([x, y]) => Math.atan2(y, x));
-    /* A BOARD: `A`, which way each magnet lies, in eighths of a turn; `S`, where it is at first, in the tray; `H`, the holes; `Q`, the compasses, each [its place, the angle its mark is at]; `par`, each magnet once; and `way`, the answer. `wrong`: which needles are not within `NEAR` of their marks, a bit for each. */
-    const NEAR = 10 / 360 * TAU, FAR = 26 / 360 * TAU, wrong = (X, S) => { const D = needles(X.A, S, X.Q.map(q => q[0])); let m = 0; D.forEach((a, i) => { if (Math.abs(wrap(a - X.Q[i][1])) > NEAR) m |= 1 << i; }); return m; };
+    const POLE = 0.055, EARTH = 1.5, pull = (x, y, [i, j], u, v) => { const c = POLE * i, s = POLE * j, p = u - x - c, q = v - y - s, r = u - x + c, t = v - y + s, d = (p * p + q * q + 1e-6) ** -1.5, e = (r * r + t * t + 1e-6) ** -1.5; return [p * d - r * e, q * d - t * e]; };
+    // which way the needles of compasses at the places `Q` are pulled (`sums`: not made one long, for nothing asks it), with the magnets, each lying the way `A` has it, in the holes `S`; one in the tray pulls at nothing
+    const T = new Map(), of = (h, a, q) => { const k = (h * WAYS + a) * N + q; let f = T.get(k); if (!f) T.set(k, f = pull(...HOLES[h], WAY[a], ...HOLES[q])); return f; };
+    const sums = (A, S, Q) => Q.map(q => { let x = 0, y = -EARTH; for (let i = 0; i < S.length; i++) if (S[i] < N){ const f = of(S[i], A[i], q); x += f[0]; y += f[1]; } return [x, y]; });
+    /* HOW FAR A NEEDLE IS OFF ITS MARK: the needle lies along (x, y) and the mark along (c, s). `x·c + y·s` is how much of the needle goes the mark's way and `x·s − y·c` how much goes across it; across over along is the slope between the two. `within`: that slope is `t` at the most, and the needle
+       points forwards; it needs no root, and neither need be one long. `gap`: how far apart their tips would be on a rim of one, nought to two, where how far off some are is added up. */
+    const within = (x, y, [c, s], t) => { const l = x * c + y * s; return l > 0 && Math.abs(x * s - y * c) <= t * l; }, gap = (x, y, [c, s]) => { const m = Math.sqrt(x * x + y * y) || 1, n = Math.sqrt(c * c + s * s), p = x / m - c / n, q = y / m - s / n; return Math.sqrt(p * p + q * q); };   // (a plain root, not `Math.hypot`: that one is some five times as slow here, and what it gives to the last bit is not laid down for every browser, where a root's is)
+    /* A BOARD: `A`, which way each magnet lies, in eighths of a turn; `S`, where it is at first, in the tray; `H`, the holes; `Q`, the compasses, each [its place, the way its mark lies, a pair]; `par`, each magnet once; and `way`, the answer. `wrong`: which needles are not within `NEAR` of their marks, a bit for each. `NEAR` and `FAR` are slopes: a needle 10° off its mark is 0.176 across for one along, and one 26° off 0.488. */
+    const NEAR = 0.17632698070846498, FAR = 0.4877325885658614, wrong = (X, S) => { const D = sums(X.A, S, X.Q.map(q => q[0])); let m = 0; D.forEach(([x, y], i) => { if (!within(x, y, X.Q[i][1], NEAR)) m |= 1 << i; }); return m; };
     /* IS THERE ONE ANSWER ONLY? Every way the magnets can stand, some of them still in the tray or all: none but the answer may have every needle within `FAR` of its mark; so what is nearly right to the eye is right. (Two that lie alike can take each other's places: that is the same.) */
     function only(A, S, H, Q, M){
-      const m = A.length, n = Q.length, F = H.map(h => A.map(a => Q.map(q => of(h, a, q)))), X = Q.map(() => 0), Y = Q.map(() => -EARTH), is = new Set(S.map((h, i) => h * WAYS + A[i])), used = new Uint8Array(H.length), cos = Math.cos(FAR), C = M.map(a => [Math.cos(a), Math.sin(a)]); let ok = true;
-      const go = (i, same, k) => { if (!ok) return; if (i === m){ if (same && k === m) return; for (let q = 0; q < n; q++) if (X[q] * C[q][0] + Y[q] * C[q][1] < cos * Math.hypot(X[q], Y[q])) return; ok = false; return; }
+      const m = A.length, n = Q.length, F = H.map(h => A.map(a => Q.map(q => of(h, a, q)))), X = Q.map(() => 0), Y = Q.map(() => -EARTH), is = new Set(S.map((h, i) => h * WAYS + A[i])), used = new Uint8Array(H.length); let ok = true;
+      const go = (i, same, k) => { if (!ok) return; if (i === m){ if (same && k === m) return; for (let q = 0; q < n; q++) if (!within(X[q], Y[q], M[q], FAR)) return; ok = false; return; }
         go(i + 1, false, k); for (let h = 0; h < H.length && ok; h++) if (!used[h]){ used[h] = 1; const f = F[h][i]; for (let q = 0; q < n; q++){ X[q] += f[q][0]; Y[q] += f[q][1]; } go(i + 1, same && is.has(H[h] * WAYS + A[i]), k + 1); for (let q = 0; q < n; q++){ X[q] -= f[q][0]; Y[q] -= f[q][1]; } used[h] = 0; } };
       go(0, true, 0); return ok;
     }
     // A TRIAL HAND that puts down one magnet after another, each time that one there where most needles come right, or if as many do, where they are least off in all: whether that is the answer. (`G`: it takes them in any order instead, one drawn after another)
     function hand(X, G){
-      let S = X.S, L = S.map((_, i) => i); const P = X.Q.map(q => q[0]), off = S => { const D = needles(X.A, S, P); let s = 0; D.forEach((a, i) => { const d = Math.abs(wrap(a - X.Q[i][1])); s += d > NEAR ? 10 + d : 0; }); return s; };
+      let S = X.S, L = S.map((_, i) => i); const P = X.Q.map(q => q[0]), off = S => { const D = sums(X.A, S, P); let s = 0; D.forEach(([x, y], i) => { if (!within(x, y, X.Q[i][1], NEAR)) s += 10 + gap(x, y, X.Q[i][1]); }); return s; };
       while (L.length){ let b = 1e9, to = null, k = 0; for (const i of G ? [L[Math.floor(G() * L.length)]] : L) for (const h of X.H) if (!S.includes(h)){ const Z = put(S, i, h), v = off(Z); if (v < b){ b = v; to = Z; k = i; } } S = to; L = L.filter(i => i !== k); } return !wrong(X, S);
     }
     /* THE LEVELS, `of`: magnets, holes, compasses; `hands`: how many trial hands, taking the magnets in any order, must all fail, and so must the one that chooses the best of them all (-1: neither is asked).
@@ -73816,27 +73853,29 @@ const NORTH_APP = (() => {
       const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x51c3), any = n => Math.floor(G() * n), mix = L => { for (let i = L.length - 1; i > 0; i--){ const j = any(i + 1); [L[i], L[j]] = [L[j], L[i]]; } return L; }, { of: [m, holes, dials], hands } = LV[lv - 1], all = Array.from({ length: N }, (_, h) => h), by = (a, b) => Math.hypot(HOLES[a][0] - HOLES[b][0], HOLES[a][1] - HOLES[b][1]) < GAP * 1.01; let P = null, spare = null, tried = 0;
       while (!P && (++tried <= TRIES || !spare)){
         const L = mix(all.slice()), H = L.slice(0, holes), Q = L.slice(holes, holes + dials); if (!H.every(h => Q.some(q => by(h, q))) || !Q.every(q => H.some(h => by(h, q)))) continue;
-        const A = Array.from({ length: m }, () => any(WAYS)); if (new Set(A).size < Math.min(m, 3)) continue; const S = H.slice(0, m), V = sums(A, S, Q); if (V.some(([x, y]) => Math.hypot(x, y) < LEAST)) continue; const M = V.map(([x, y]) => Math.atan2(y, x)); if (M.filter(a => Math.abs(wrap(a + TAU / 4)) > FAR).length < dials * 2 / 3 || !only(A, S, H, Q, M)) continue;
-        const B = { idx, lv, par: m, A, S: slots[m], H: H.slice().sort((a, b) => a - b), Q: Q.map((q, i) => [q, Math.round(M[i] * 1e4) / 1e4]), way: mix(S.map((h, i) => [i, h])) }; spare = spare || B; let easy = hands >= 0 && hand(B); for (let i = 0; i < hands && !easy; i++) easy = hand(B, G); if (!easy) P = B;
+        const A = Array.from({ length: m }, () => any(WAYS)); if (new Set(A).size < Math.min(m, 3)) continue; const S = H.slice(0, m), V = sums(A, S, Q); if (V.some(([x, y]) => x * x + y * y < LEAST * LEAST)) continue; if (V.filter(([x, y]) => !within(x, y, [0, -1], FAR)).length < dials * 2 / 3 || !only(A, S, H, Q, V)) continue;
+        const B = { idx, lv, par: m, A, S: slots[m], H: H.slice().sort((a, b) => a - b), Q: Q.map((q, i) => { const [x, y] = V[i], l = Math.sqrt(x * x + y * y); return [q, [Math.round(x / l * 1e5) / 1e5, Math.round(y / l * 1e5) / 1e5]]; }), way: mix(S.map((h, i) => [i, h])) }; spare = spare || B; let easy = hands >= 0 && hand(B); for (let i = 0; i < hands && !easy; i++) easy = hand(B, G); if (!easy) P = B;
       }
       return { ...(P || spare), easy: !P, tried };
     }
-    return { HOLES, N, GAP, TRAY, POLE, EARTH, WAYS, NEAR, FAR, LV, LEAST, slots, put, bits, pull, sums, needles, wrong, only, hand, board };
+    return { HOLES, N, GAP, TRAY, POLE, EARTH, WAYS, NEAR, FAR, LV, LEAST, slots, put, bits, pull, sums, WAY, within, gap, wrong, only, hand, board };
   };
-  const C = CORE(BOARD_KIT.rng, PEG_CORE()), { HOLES, N, TRAY, EARTH, WAYS, NEAR, pull, bits } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, wrap = a => a - TAU * Math.round(a / TAU), LONG = 0.15, WIDE = 0.05, DIAL = 0.066;
+  const C = CORE(BOARD_KIT.rng, PEG_CORE()), { HOLES, N, TRAY, EARTH, WAY, pull, bits } = C, { clamp } = BOARD_KIT, { half, by, lay, unit, ring } = BOARD_KIT.turn, TAU = 2 * Math.PI, LONG = 0.15, WIDE = 0.05, DIAL = 0.066;
 
-  /* ─── A BOARD UNDER WAY ─── PEG_KIT's: `marks` are the needles that are true, and `mood` how far each compass has lit up. Besides: `dial`, where each needle is, [its angle, how fast it turns], for it swings to where it is pulled; and `swing` while any does. */
-  const trueIn = (w, S) => ~C.wrong(w.X, S) & (1 << w.X.Q.length) - 1, P = PEG_KIT(C, { rad: () => 0.055, loose: 0.085, open: (X, h) => h < N ? X.H.includes(h) : X.S.includes(h), more: (X, u) => ({ dial: u ? u.dial.map(d => d.slice()) : X.Q.map(() => [-TAU / 4, 0]), swing: false, t: 0 }), marks: trueIn, wrong: (w, S) => C.wrong(w.X, S) }), { seen, begun, make, keep, back, over, find, hold, worldOf } = P;
+  /* ─── A BOARD UNDER WAY ─── PEG_KIT's: `marks` are the needles that are true, and `mood` how far each compass has lit up. Besides: `dial`, where each needle is, [the way it points, a pair, and how fast it turns], for it swings to where it is pulled; and `swing` while any does. */
+  const trueIn = (w, S) => ~C.wrong(w.X, S) & (1 << w.X.Q.length) - 1, P = PEG_KIT(C, { rad: () => 0.055, loose: 0.085, open: (X, h) => h < N ? X.H.includes(h) : X.S.includes(h), more: (X, u) => ({ dial: u ? u.dial.map(d => d.slice()) : X.Q.map(() => [0, -1, 0]), swing: false, t: 0 }), marks: trueIn, wrong: (w, S) => C.wrong(w.X, S) }), { seen, begun, make, keep, back, over, find, hold, worldOf } = P;
   // the pull at (u, v) of the magnets where they are now, on their way too: each as strong as it is out of the tray
-  function felt(w, at){ const L = at.map(([x, y], i) => [x, y, w.X.A[i] * TAU / WAYS, clamp((TRAY + 0.04 - y) / 0.08, 0, 1)]).filter(m => m[3] > 0); return (u, v) => { let x = 0, y = -EARTH; for (const [a, b, r, k] of L){ const f = pull(a, b, r, u, v); x += k * f[0]; y += k * f[1]; } return [x, y]; }; }
-  const STIFF = 190, DRAG = 13;   // (so that a needle goes a little past where it is pulled, once, and is at rest within a second)
+  function felt(w, at){ const L = at.map(([x, y], i) => [x, y, WAY[w.X.A[i]], clamp((TRAY + 0.04 - y) / 0.08, 0, 1)]).filter(m => m[3] > 0); return (u, v) => { let x = 0, y = -EARTH; for (const [a, b, r, k] of L){ const f = pull(a, b, r, u, v); x += k * f[0]; y += k * f[1]; } return [x, y]; }; }
+  const STIFF = 190, DRAG = 13;   // (so that a needle goes a little past where it is pulled, once, and is at rest in a second and a fifth at the most)
+  // how far a needle `d` is from where it is pulled, `to`: from its tip straight to that one, and to which side. (An angle's difference would need the short way round found; the tips are simply so far apart.)
+  const off = (d, to) => (d[0] * to[1] - d[1] * to[0] < 0 ? -1 : 1) * Math.hypot(to[0] - d[0], to[1] - d[1]);
   function run(w, now){
-    if (w.still && w.on) P.settle(w); P.run(w, now); if (!w.on && !w.swing && !w.moved) { w.t = now; return; } const f = felt(w, seen(w, now)), to = w.X.Q.map(([q]) => { const [x, y] = f(...HOLES[q]); return Math.atan2(y, x); }), dt = clamp(now - (w.t || now), 0, 0.25), n = Math.ceil(dt * 120); w.t = now; let any = false;
-    w.dial.forEach((d, i) => { for (let k = 0; k < n; k++){ d[1] += (STIFF * wrap(to[i] - d[0]) - DRAG * d[1]) * dt / n; d[0] += d[1] * dt / n; } if (w.still || Math.abs(wrap(to[i] - d[0])) < 0.003 && Math.abs(d[1]) < 0.03){ d[0] = to[i]; d[1] = 0; } else any = true; }); if (any || w.swing) w.moved = true; w.swing = any;
+    if (w.still && w.on) P.settle(w); P.run(w, now); if (!w.on && !w.swing && !w.moved) { w.t = now; return; } const f = felt(w, seen(w, now)), to = w.X.Q.map(([q]) => unit(...f(...HOLES[q]))), dt = clamp(now - (w.t || now), 0, 0.25), n = Math.ceil(dt * 120); w.t = now; let any = false;
+    w.dial.forEach((d, i) => { for (let k = 0; k < n; k++){ d[2] += (STIFF * off(d, to[i]) - DRAG * d[2]) * dt / n; [d[0], d[1]] = by(d, half(d[2] * dt / n / 2)); } if (w.still || Math.abs(off(d, to[i])) < 0.003 && Math.abs(d[2]) < 0.03){ d[0] = to[i][0]; d[1] = to[i][1]; d[2] = 0; } else any = true; }); if (any || w.swing) w.moved = true; w.swing = any;
   }
   const chase = w => w.on || w.swing;
   // how far compass `i` is lit: its needle true, and there
-  const lit = (w, i) => w.mood[i] * clamp((0.45 - Math.abs(wrap(w.dial[i][0] - w.X.Q[i][1]))) / 0.25, 0, 1);
+  const lit = (w, i) => w.mood[i] * clamp((0.45 - Math.abs(off(w.dial[i], unit(...w.X.Q[i][1])))) / 0.25, 0, 1);
   // a magnet set down on wood; and the bells
   function heard(w, was){ K.tone(240, 150, 0.05, 'triangle', 0.09); K.puff(0.03, 0.05, 1900); P.bells(K.tone, bits(w.marks & ~trueIn(w, was.S)), 0.18); }
 
@@ -73850,22 +73889,23 @@ const NORTH_APP = (() => {
     const by = Array.from({ length: SHADES }, () => []); for (const [x, y] of STREWN){ const [p, q] = f(x, y), m = Math.hypot(p, q) || 1, k = Math.min(1, Math.log(1 + m / EARTH) / 4.2), l = (0.0072 + 0.0098 * k) / m; by[Math.min(SHADES - 1, Math.floor(k * SHADES))].push(x - p * l, y - q * l, x + p * l, y + q * l); }
     c.lineCap = 'butt'; by.forEach((L, i) => { const k = (i + 0.5) / SHADES; c.lineWidth = 0.0019 + 0.0017 * k; c.strokeStyle = `rgba(190,212,228,${(0.1 + 0.62 * k).toFixed(3)})`; for (let j = 0; j < L.length; j += 4){ c.beginPath(); c.moveTo(L[j], L[j + 1]); c.lineTo(L[j + 2], L[j + 3]); c.stroke(); } });
   }
-  function magnet(c, x, y, a, up){
+  function magnet(c, x, y, q, up){
     const bar = (col, i = 0, h = WIDE) => { c.beginPath(); c.roundRect(-LONG / 2 + i, -WIDE / 2 + i, LONG - 2 * i, h - 2 * i, 0.011); c.fillStyle = col; c.fill(); }, half = s => { c.beginPath(); c.rect(s > 0 ? 0 : -LONG, -WIDE, LONG, 2 * WIDE); c.clip(); };
-    c.save(); c.translate(x + (up ? 0.011 : 0.004), y + (up ? 0.022 : 0.009)); c.rotate(a); bar('rgba(0,0,0,.38)'); c.restore(); c.save(); c.translate(x, y); c.rotate(a); if (up) bar('#fff', -0.008);
+    c.save(); lay(c, x + (up ? 0.011 : 0.004), y + (up ? 0.022 : 0.009), q); bar('rgba(0,0,0,.38)'); c.restore(); c.save(); lay(c, x, y, q); if (up) bar('#fff', -0.008);
     for (const [s, [col, hi]] of [[1, RED], [-1, IRON]]){ c.save(); half(s); bar(col); bar(hi, 0.006, 0.021); c.restore(); } c.beginPath(); c.roundRect(-LONG / 2, -WIDE / 2, LONG, WIDE, 0.011); c.lineWidth = 0.003; c.strokeStyle = 'rgba(40,20,20,.6)'; c.stroke(); c.restore();
   }
-  // a compass: its mark at `t`, its needle at `a`, lit by `k`
+  // a compass: its mark lying as `t`, its needle as `a` (pairs), lit by `k`
+  const TICKS = ring(16);
   function compass(c, x, y, t, a, k, few){
     const r = DIAL; disc(c, x + 0.004, y + 0.009, r + 0.004, 'rgba(0,0,0,.38)'); if (k > 0){ const R = r * 1.75, g = c.createRadialGradient(x, y, r * 0.8, x, y, R); g.addColorStop(0, `rgba(255,214,110,${0.75 * k})`); g.addColorStop(1, 'rgba(255,214,110,0)'); disc(c, x, y, R, g); }
-    disc(c, x, y, r + 0.002, BRASS[0]); disc(c, x, y, r, BRASS[1]); disc(c, x, y, r * 0.82, FACE); if (k > 0) disc(c, x, y, r * 0.82, `rgba(255,226,140,${0.55 * k})`); if (!few) for (let i = 0; i < 16; i++){ const b = i * TAU / 16, e = i % 4 ? 0.74 : 0.68; c.beginPath(); c.moveTo(x + r * e * Math.cos(b), y + r * e * Math.sin(b)); c.lineTo(x + r * 0.79 * Math.cos(b), y + r * 0.79 * Math.sin(b)); c.lineWidth = 0.0016; c.strokeStyle = '#a89a78'; c.stroke(); }
-    c.save(); c.translate(x, y); c.lineJoin = 'round'; c.save(); c.rotate(t); c.beginPath(); c.moveTo(r * 0.66, 0); c.lineTo(r * 1.34, -r * 0.36); c.lineTo(r * 1.34, r * 0.36); c.closePath(); c.fillStyle = MARK[0]; c.fill(); if (k > 0){ c.globalAlpha = k; c.fillStyle = MARK[1]; c.fill(); c.globalAlpha = 1; } c.lineWidth = few ? 0.006 : 0.0035; c.strokeStyle = '#4a2413'; c.stroke(); c.restore();
-    c.rotate(a); const w = r * (few ? 0.24 : 0.18); for (const [s, col] of [[-1, BLUE], [1, RED[0]]]){ c.beginPath(); c.moveTo(0, -w); c.lineTo(s * r * 0.72, 0); c.lineTo(0, w); c.closePath(); c.fillStyle = col; c.fill(); } c.restore(); disc(c, x, y, r * 0.1, BRASS[0]);
+    disc(c, x, y, r + 0.002, BRASS[0]); disc(c, x, y, r, BRASS[1]); disc(c, x, y, r * 0.82, FACE); if (k > 0) disc(c, x, y, r * 0.82, `rgba(255,226,140,${0.55 * k})`); if (!few) TICKS.forEach(([p, q], i) => { const e = i % 4 ? 0.74 : 0.68; c.beginPath(); c.moveTo(x + r * e * p, y + r * e * q); c.lineTo(x + r * 0.79 * p, y + r * 0.79 * q); c.lineWidth = 0.0016; c.strokeStyle = '#a89a78'; c.stroke(); });
+    c.save(); c.translate(x, y); c.lineJoin = 'round'; c.save(); lay(c, 0, 0, t); c.beginPath(); c.moveTo(r * 0.66, 0); c.lineTo(r * 1.34, -r * 0.36); c.lineTo(r * 1.34, r * 0.36); c.closePath(); c.fillStyle = MARK[0]; c.fill(); if (k > 0){ c.globalAlpha = k; c.fillStyle = MARK[1]; c.fill(); c.globalAlpha = 1; } c.lineWidth = few ? 0.006 : 0.0035; c.strokeStyle = '#4a2413'; c.stroke(); c.restore();
+    lay(c, 0, 0, a); const w = r * (few ? 0.24 : 0.18); for (const [s, col] of [[-1, BLUE], [1, RED[0]]]){ c.beginPath(); c.moveTo(0, -w); c.lineTo(s * r * 0.72, 0); c.lineTo(0, w); c.closePath(); c.fillStyle = col; c.fill(); } c.restore(); disc(c, x, y, r * 0.1, BRASS[0]);
   }
   function paint(ctx, n, few, w, now){
     const { X } = w, at = seen(w, now), hand = P.taken(w); ctx.save(); ctx.scale(n, n); if (!few) filings(ctx, felt(w, at));
     for (const h of X.H){ const [x, y] = HOLES[h]; disc(ctx, x, y, 0.021, '#122230'); ctx.lineWidth = 0.0035; ctx.strokeStyle = '#7f98ab'; ctx.stroke(); } ctx.restore(); P.holes(ctx, n, w, PIT, '#ffd98a'); ctx.save(); ctx.scale(n, n);
-    X.Q.forEach(([q, t], i) => compass(ctx, ...HOLES[q], t, w.dial[i][0], lit(w, i), few)); at.forEach(([x, y], i) => { if (i !== hand) magnet(ctx, x, y, X.A[i] * TAU / WAYS); }); if (hand >= 0) magnet(ctx, ...at[hand], X.A[hand] * TAU / WAYS, true); ctx.restore();
+    X.Q.forEach(([q, t], i) => compass(ctx, ...HOLES[q], t, w.dial[i], lit(w, i), few)); at.forEach(([x, y], i) => { if (i !== hand) magnet(ctx, x, y, WAY[X.A[i]]); }); if (hand >= 0) magnet(ctx, ...at[hand], WAY[X.A[hand]], true); ctx.restore();
   }
 
   const many = (n, s) => n + ' ' + s + (n === 1 ? '' : s === 'compass' ? 'es' : 's');
@@ -73874,7 +73914,7 @@ const NORTH_APP = (() => {
     levels: 'Every board has its own compasses, harder the farther it is from the corner: from two magnets to four, and more holes to choose from. Easy, Normal and Hard move every board a level up.', sounds: 'A magnet set down, and a small bell for every needle it brings to its mark.',
     worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
     ask: 'drag the magnets into holes so that the red end of every needle points to its mark', spoilt: '', say: X => many(X.par, 'magnet') + ', ' + many(X.Q.length, 'compass'), tell: w => bits(trueIn(w, w.S)) + ' of ' + many(w.X.Q.length, 'needle') + ' true',
-    icon(ctx, sz){ ctx.save(); ctx.scale(sz, sz); ctx.fillStyle = CLOTH[0]; ctx.fillRect(0, 0, 1, 1); ctx.scale(5.6, 5.6); compass(ctx, 0.078, 0.082, -0.9, -0.9, 1, true); ctx.scale(0.85, 0.85); magnet(ctx, 0.145, 0.165, -0.55); ctx.restore(); },
+    icon(ctx, sz){ ctx.save(); ctx.scale(sz, sz); ctx.fillStyle = CLOTH[0]; ctx.fillRect(0, 0, 1, 1); ctx.scale(5.6, 5.6); compass(ctx, 0.078, 0.082, half(-0.483), half(-0.483), 1, true); ctx.scale(0.85, 0.85); magnet(ctx, 0.145, 0.165, half(-0.282)); ctx.restore(); },
     debug: { ...P, run, chase, LV: C.LV, trueIn, felt, lit, STREWN, CONST: { LONG, WIDE, DIAL } },
   });
   return K.app;
@@ -73911,7 +73951,7 @@ const CAKES_APP = (() => {
     }
     return { LV, flip, neat, placed, gaps, least, plain, board };
   };
-  const C = CORE(BOARD_KIT.rng), { flip, neat } = C, { clamp } = BOARD_KIT, { half, over, by } = BOARD_KIT.turn, ROUND = 2 * Math.PI, clock = () => performance.now() / 1000, ease = t => t * t * (3 - 2 * t), sum = (a, b) => [a[0] + b[0], a[1] + b[1]];
+  const C = CORE(BOARD_KIT.rng), { flip, neat } = C, { clamp } = BOARD_KIT, { half, over, by, lay } = BOARD_KIT.turn, ROUND = 2 * Math.PI, clock = () => performance.now() / 1000, ease = t => t * t * (3 - 2 * t), sum = (a, b) => [a[0] + b[0], a[1] + b[1]];
 
   /* ─── A PILE UNDER WAY ─── `S`, as it is by the moves; `shown`, as it lies, which comes after: `todo`, the flips it has yet to do, the first of them under way, `t` of it done, nought to one. `tip`: how far each is lifted with what lies on it, as a half-slope, by the spatula, which is at `at` (between two as it goes from one to the other) and in by `inn`.
      `jig`: how much the pile gives, as one that comes down makes it, and how fast that goes, a damped spring; `sweet`, how much of the butter and syrup is on; `was`, where each lay before the board began again, with `back`, how far they have come from there. */
@@ -73955,7 +73995,7 @@ const CAKES_APP = (() => {
   function heard(w, was, j){ const k = w.S.length - j; K.puff(0.16, 0.035, 900 + 200 * j); K.tone(150 - 9 * k, 60, 0.1, 'sine', 0.1 + 0.012 * k, FLIP_T); K.tone(420 - 30 * k, 120, 0.04, 'triangle', 0.05, FLIP_T); }
 
   /* ─── THE PILE AS A PICTURE ─── from the side */
-  const GOLD = ['#dd8427', '#eba94a'], BURNT = ['#2b1811', '#4b2b1b'], CRUMB = '#f4dba4', DISH = ['#4f86b8', '#c65b4e', '#5d9a68', '#c99a2c', '#8a6bb0'], lay = (c, x, y, [p, q]) => c.transform(p, q, -q, p, x, y), line = (c, P, w, col) => { c.beginPath(); P.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
+  const GOLD = ['#dd8427', '#eba94a'], BURNT = ['#2b1811', '#4b2b1b'], CRUMB = '#f4dba4', DISH = ['#4f86b8', '#c65b4e', '#5d9a68', '#c99a2c', '#8a6bb0'], line = (c, P, w, col) => { c.beginPath(); P.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
   function ground(ctx, n){ ctx.save(); ctx.scale(n, n); const g = ctx.createLinearGradient(0, 0, 0, 1); g.addColorStop(0, '#c3e2e0'); g.addColorStop(1, '#9ecac8'); ctx.fillStyle = g; ctx.fillRect(0, 0, 1, 1); ctx.fillStyle = 'rgba(255,255,255,.13)'; for (let i = 0; i < 32; i++) ctx.fillRect((2 * (i % 4) + (i >> 2) % 2) / 8, (i >> 2) / 8, 1 / 8, 1 / 8); ctx.restore(); }
   // (golden side up: one that is not is turned round by whoever lays it)
   function cake(c, W, H, few){
