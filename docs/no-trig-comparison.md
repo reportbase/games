@@ -241,7 +241,9 @@ share's geared end with the finger's turn held as a relation (the finger now aga
 half-slope `across / (1 + along)` by `slow(2t) / 2`) against as it is (two `round`, a number geared, a `part`). How far the end turns for a finger
 gone so far round, as it is and as a relation: 3° gives 0.39° and 0.39°; 10° gives 3.33° and 3.34°; 23° gives 12.29° and 12.48°; 45° gives 31.13° and
 32.47°; 60° gives 44.97° and 47.79°; 90° gives 73.60° and 80.80°; 150° gives 132.31° and 148.66°. Apart by at most 0.43° up to 30°, 2.82° up to 60°,
-7.2° up to 90°. Reckoned in a scratch file, not put in the game, not tried under a finger.
+7.2° up to 90°. Reckoned in a scratch file first. **Put in the game the same day** ("yes, put the relational drag into Fair share"): Fair share's check passes
+unchanged, with a real mouse bringing each end to its place, and fails on four copies with a fault in the new line (not geared, geared backwards, the
+grab not turned back, the half-slope not halved). Fair share now asks for `round` three times where it asked five. Not tried under a finger.
 
 ## The texts the readers were given
 

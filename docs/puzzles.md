@@ -1225,6 +1225,9 @@ write an essay on what you learned.      Im particularly interested if it easier
   sits, how the knife lies and how far the finger has gone round stay numbers, in parts of a round. Its cheeses and its answers are the same (100 of 100
   boards), it is no faster and no slower, and 1.1% longer. Its check keeps reckoning in angles and turns what it gives and takes at the door (24 places);
   it now also looks at where the first mouse sits and which way each piece goes, which two of twelve copies with a fault put in had got past.
+- **Fair share's geared end reads the finger as a relation** ("yes, put the relational drag into Fair share"): where the finger is now against where
+  it was at the grab is a pair, and its half-slope is what `slow` gears. A small turn moves the end as it did (within 0.4° up to 30° round); a large one
+  moves it a little farther (7° more at 90°). `no-trig-comparison.md`, "Read again through the tower and TVF".
 - **What a game keeps**: a way something points is a pair one long, and how two of them lie to each other is how much of the one goes along the other
   and how much across (`BOARD_KIT.turn`: `unit`, `along`, `across`, `within`, `by`, `back`, `lay`). How far something has turned, where that is the thing
   itself (Pinwheels' cogs, Stargazer's turntable, Paint cube's roll, Panes' look), stays a number and is made a pair where it is drawn (`part`, and

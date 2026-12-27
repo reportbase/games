@@ -171,7 +171,8 @@ I had counted all three as "trigonometry by another name". Only the third is.
 gear the number and make a pair of it again. But where the finger is now against where it was at the grab is a relation, a pair with no `round` at all,
 and it can be geared in its half-slope. Tried beside the present line: for a finger gone up to 30° round the two move the end within 0.4° of each
 other; at 60° they are 2.8° apart and at 90° 7.2°. No `round`, no `part`, no `TAU`. So one of my two cases for the angle goes: I had written an amount
-where there was a relation and then blamed the pair for the join. It is not in the game; how it feels under a finger past a quarter turn is not known.
+where there was a relation and then blamed the pair for the join. It is in the game now (Tom: "yes, put the relational drag into Fair share"), and its check passes as it stood, a real mouse included; how it feels
+under a finger past a quarter turn is still not known.
 
 **Crackle's line with no arrow has a name too.** Squaring both directions so that opposite ones agree is the papers' two arcs: a line lives on the
 reader's arc, whose total is half a round, and squaring carries it to the whole round. I wrote that one has to know trigonometry to see why it works.
