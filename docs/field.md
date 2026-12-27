@@ -1057,3 +1057,6 @@ the upper left put it away till the page was next loaded. Now the page begins wi
 - In full page the dots and the menu are away, so the bar is as it was when the page was filled.
 - **What only the bar can do** in the other four: nothing. ↶ is Z and the menu's Undo, ↻ the menu's Reset.
 - **Checked**: part 7's block builder (up at first, the dots, kept, the menu), its Marbling (away, though other games' are up), and the checks that press a chip ask for the bar first (`barUp`, tests/harness.mjs).
+
+**Dec 27: a piece may keep some of its own colour in the shade** (`geometry.userData.fill`, 0 to 1; for Paint cube, `docs/puzzles.md`). Beside `unlit` (all of it) there was nothing between: a side turned from the light is at a quarter of what the lit side is, and where the colours are what a game is about that is too dark. It is one line in the shader of a
+piece that asks (`mix(outgoingLight, diffuseColor.rgb, fill)`); every other piece has the material it had. Checked on the screen by part 7's "paintcube".
