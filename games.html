@@ -70908,6 +70908,7 @@ const BAND_APP = (() => {
    - if the game has them: `stills`, how many still pictures it has for boards far off, `still(ctx, n, k)`, the `k`th of them, and `stillOf(idx)`, which a board wears (without them, a dozen of its own boards, finished); `blank(idx)`: a board as it is before there is a puzzle on it,
      by its number alone, worn by the one you play while it is being made (without it, the empty board); `ended(X)`: a board under way with its answer played, for a game that need not play it to know
    - `atFirst`: far off, and before it first plays itself, a board lies as it is at first and not as its answer leaves it (Dec 26, Plait: "the board are not being tied into knots at the horizon": done, its ropes hang straight, and so they did on every board far off)
+   - `tall`: something tall stands on the board (Paint cube). So the beads and the stars are on the near edge, the one to the left and the other to the right, for in the far row it would stand before them; and the still pictures have the board's pieces with them
    - `specks(X, w, small)`: what lies on it, as the field's pieces; `geos`; `say(X)`, `tell(w)`, `spoilt`: its title's words; `icon(ctx, size)`; `debug`
    THE FAR FIELD HOLDS STILL (Dec 26, Marbling: "you can keep it much simpler in the far horizon", then "the far field in marbling is flashing.  turnoff motion in the far field"; and to whether Suds, Crackle and Crease should too, "yes, hold still in those three too"). By how
    wide a board truly is on the screen (`FIELD_WORLD.itemWide`): under FAR_PX one no one plays is neither made nor asked for, and wears one of the still pictures all of them share; under REST_PX it is its own board as its answer leaves it, and holds still; from there up it plays
@@ -70982,18 +70983,18 @@ const PEEK_KIT = G => {
   function blankOn(key, idx, px, bp, now){ const S = slotFor(key, px, true); if (!S.w || !S.w.blank){ const w = G.blank ? G.worldOf(G.blank(idx)) : {}; w.blank = true; render(S, w, now, bp); } return white(S); }
   /* THE STILL PICTURES that boards far off, and those waiting to be made, share: the game's own (`still`), or its boards 0, 1, 2 … at level STILL_LV, finished (`atFirst`: as they are at first): made by the workers as any other is, and empty till they come. (There was one, made on the page, and with the view
      drawn right back 110 to 137 of 323 boards wore it) */
-  const stillKind = k => pre + 'S' + (k || ''), STILLS = Array.from({ length: G.stills || 12 }, () => ({ S: null, o: null, done: !!G.still })), stillSlot = k => STILLS[k].S || (STILLS[k].S = Object.assign(slotNew(stillKind(k), 'c'), { still: k }));   // (no canvas till it is seen)
+  const stillKind = k => pre + 'S' + (k || ''), STILLS = Array.from({ length: G.stills || 12 }, () => ({ S: null, o: null, on: null, done: !!G.still })), stillSlot = k => STILLS[k].S || (STILLS[k].S = Object.assign(slotNew(stillKind(k), 'c'), { still: k }));   // (no canvas till it is seen)
   function stillOf(idx, px, now){
     const k = G.stillOf ? G.stillOf(idx) : (Math.imul(idx + 1, 40503) >>> 5) % STILLS.length, P = STILLS[k], S = stillSlot(k);
-    if (!P.done){ const X = P.o ? P.o.X : boardOf(k, STILL_LV, px, false), o = P.o = P.o || X && idle(X); if (o && lying(o, now)){ render(S, o.w, now, 0); P.done = true; P.o = null; } } return white(S);
+    if (!P.done){ const X = P.o ? P.o.X : boardOf(k, STILL_LV, px, false), o = P.o = P.o || X && idle(X); if (o && lying(o, now)){ render(S, o.w, now, 0); if (G.tall) P.on = G.specks(o.X, o.w, true); P.done = true; P.o = null; } } return P.on ? { ...white(S), on: P.on } : white(S);
   }
 
   /* ─── THE PIECES ─── */
   function piecesOf(X, w, g, now, square, small){
-    const out = [square]; if (!X) return out; out.push(...G.specks(X, w, small));
+    const out = [square]; if (!X) return square.on ? out.concat(square.on) : out; out.push(...G.specks(X, w, small));
     // the moves as beads along the far edge: as many as the par gold, those past it red, and a dark one for each still to be had
-    const used = w ? w.made : 0, n = Math.max(X.par, used); for (let k = 0; k < n; k++) out.push({ kind: pre + 'Bead', u: 0.5 + (k - (n - 1) / 2) * 0.036, v: 0.021, scale: 0.022, color: k >= X.par ? 0xd8402a : k < used ? 0xf2b632 : 0x6f8296 });
-    if (g && g.state !== 'play' && now > g.doneAt + 0.7) BOARD_KIT.type.put(out, BOARD_KIT.stars(g.state === 'done' ? starsOf(w.made, X.par) : 0), { u: 0.5, v: 0.979, h: 0.05, color: g.state === 'done' ? 0xd07a00 : 0x6b5a5a, lift: 0.02 });
+    const used = w ? w.made : 0, n = Math.max(X.par, used); for (let k = 0; k < n; k++) out.push({ kind: pre + 'Bead', u: G.tall ? 0.07 + k * 0.036 : 0.5 + (k - (n - 1) / 2) * 0.036, v: G.tall ? 0.963 : 0.021, scale: 0.022, color: k >= X.par ? 0xd8402a : k < used ? 0xf2b632 : 0x6f8296 });
+    if (g && g.state !== 'play' && now > g.doneAt + 0.7) BOARD_KIT.type.put(out, BOARD_KIT.stars(g.state === 'done' ? starsOf(w.made, X.par) : 0), { u: G.tall ? 0.94 : 0.5, v: G.tall ? 0.963 : 0.979, align: G.tall ? 'right' : 'center', h: 0.05, color: g.state === 'done' ? 0xd07a00 : 0x6b5a5a, lift: 0.02 });
     return out;
   }
   const GEOS = { ...Object.fromEntries(STILLS.map((_, k) => [stillKind(k), T => squareGeo(T, stillSlot(k))])), [pre + 'Bead']: T => PEEK_KIT.at(new T.SphereGeometry(0.5, 14, 8), 0, 0.4, 0), ...G.geos, ...Object.fromEntries(BOARD_KIT.type.kinds('★☆')) }; Object.assign(GEOS, kinds(squareGeo));
@@ -73023,6 +73024,134 @@ const PINWHEELS_APP = (() => {
     ask: 'drag a brass cog to any free peg: two that touch turn opposite ways, three that all touch jam, and each pinwheel wants to go the way its arrows point', spoilt: '', say: X => X.Q.length + (X.Q.length === 1 ? ' pinwheel, ' : ' pinwheels, ') + X.loose + ' loose cogs', tell: w => { const n = C.bits(wrongIn(w, w.S)); return n + (n === 1 ? ' pinwheel' : ' pinwheels') + ' still to go' + (C.ways(w.S, w.X.d) ? '' : ', jammed'); },
     icon(ctx, sz){ ctx.save(); ctx.fillStyle = FELT; ctx.fillRect(0, 0, sz, sz); ctx.scale(sz * 3.3, sz * 3.3); ctx.translate(0.098, 0.118); ctx.rotate(0.12); sails(ctx, 0, true); ctx.restore(); ctx.save(); ctx.scale(sz * 3.3, sz * 3.3); ctx.translate(0.098 + GAP * Math.cos(Math.PI / 3), 0.118 + GAP * Math.sin(Math.PI / 3)); ctx.rotate(PITCH / 2 - 0.12); brass(ctx); ctx.restore(); },
     debug: { ...P, worldOf, run, chase, LV, NEAR, rng: BOARD_KIT.rng, wrongIn, meshOf, turn, laid, GEAR: { TEETH, PITCH, SPEED, FAST } },
+  });
+  return K.app;
+})();
+
+/* ═══ PAINT CUBE (Dec 27: "suggest another new game we could create", and to the one put forward, "yes, build Paint cube") ═════════════════════════════════
+   A wet cube in three colours on a board of squares, some of them framed in a colour. Drag it and it rolls, as far as you like in one line, and prints what it lands on; go on till every frame has its own colour in it, in as few rolls as you can. Played as Suds, Crackle, Crease, Marbling, Panes, Plait, Mobile, Catnap, Meadow, Sidings and Pinwheels
+   are (PEEK_KIT, above).
+   - IT IS A SOLID THING, a piece of the field that tips over its edge; only the prints are painted. It goes with the finger, and what it prints on the way is there to be seen before it is let go; taken back, it rolls back and takes its prints with it.
+   - A FRAME KEEPS THE LAST PRINT, whatever it had. All there is to work out comes from that.
+   - OPPOSITE FACES ARE ALIKE, so there is nothing to remember: two of the three colours can always be seen, and what cannot is the third. Each has a mark of its own besides, which looks the same whichever way round it is.
+   - THE PAR IS THE FEWEST THERE IS (`reach`). Past level 1 a board is one that rolling over every frame would not settle; and from level 3 one that is not made in par by seeing to one frame after another, each in the fewest rolls.
+   - THE BEADS AND THE STARS ARE ON THE NEAR EDGE (`tall` of PEEK_KIT): in the far row the cube would stand before them. */
+const PAINTCUBE_APP = (() => {
+  /* ─── THE CUBE AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    /* HOW THE CUBE LIES: opposite faces are alike, so there are but three colours and six ways, each [the colour under it and on top, the one to its left and right, the one before and behind it]. Rolled a square, the colour on top changes places with the one on the side it goes to (`TIP`: across, and up or down). WAYS OFF: 0 right, 1 left, 2 down, 3 up. */
+    const LIES = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]], is = o => LIES.findIndex(q => q.join() === o.join()), TIP = LIES.map(([a, b, c]) => [is([b, a, c]), is([c, b, a])]), DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
+    /* A BOARD: `n` squares a side; the cube on square `at`, lying as `lie` says; and the framed squares `M`, each [its square, the colour it wants]. AS IT STANDS (`S`): the cube's square `q`, how it lies `o`, and the `ink` on each frame, -1 for none. A move is a roll of any length in one line, [which way, how many squares]; a frame takes the colour that lands on it, whatever it had. */
+    const room = (n, q, d) => d === 0 ? n - 1 - q % n : d === 1 ? q % n : d === 2 ? n - 1 - Math.floor(q / n) : Math.floor(q / n);
+    function rolled(X, S, [d, k]){ let { q, o } = S; const ink = S.ink.slice(); for (; k > 0; k--){ q += DX[d] + X.n * DY[d]; o = TIP[o][d >> 1]; const i = X.M.findIndex(m => m[0] === q); if (i >= 0) ink[i] = LIES[o][0]; } return { q, o, ink }; }
+    const wrong = (X, S) => S.ink.reduce((m, c, i) => c === X.M[i][1] ? m : m | 1 << i, 0), bits = m => { let k = 0; for (; m; m &= m - 1) k++; return k; };
+    /* EVERY WAY IT COULD STAND, for what makes the par the fewest there is: the square, how the cube lies, and which frames are right, a number for each (`q + n² (o + 6 m)`: 4,800 at the most). `reach` goes out from one a move at a time till `end` says of one that it will do, and gives how many moves that took, those found at that distance, and where each was come to from.
+       `any`: a frame is right whatever is printed on it. */
+    function reach(X, from, end, any){
+      const n = X.n, nn = n * n, on = new Int8Array(nn).fill(-1), was = new Int32Array(nn * 6 << X.M.length).fill(-1); X.M.forEach((m, i) => { on[m[0]] = i; }); was[from] = from; let F = [from];
+      for (let k = 0; F.length; k++){ const hit = F.filter(s => end(Math.floor(s / nn / 6))); if (hit.length) return { k, hit, was }; const G = [];
+        for (const s of F) for (let d = 0; d < 4; d++){ let q = s % nn, o = Math.floor(s / nn) % 6, m = Math.floor(s / nn / 6); for (let r = room(n, q, d); r > 0; r--){ q += DX[d] + n * DY[d]; o = TIP[o][d >> 1]; const i = on[q]; if (i >= 0) m = any || LIES[o][0] === X.M[i][1] ? m | 1 << i : m & ~(1 << i); const t = q + nn * (o + 6 * m); if (was[t] < 0){ was[t] = s; G.push(t); } } } F = G; }
+      return null;
+    }
+    /* A BOARD is made anyhow, and kept if its par is the one wanted; past level 1, if rolling over every frame, whatever that printed, would take fewer moves (the colours are to count); and if `hands` trial hands fail, that see to one frame more after another, each time in the fewest moves there are.
+       `of`: squares a side, frames, par, and hands. Any board can be finished from anywhere: rolled back the way it came the cube lies as it did at first, and the answer prints every frame anew. */
+    const LV = [
+      { of: [[4, 2, 2, 0]] }, { of: [[4, 2, 3, 0], [4, 3, 4, 0]] }, { of: [[4, 3, 4, 2], [4, 3, 5, 4], [4, 4, 5, 4]] }, { of: [[4, 4, 5, 4], [5, 4, 5, 4], [5, 4, 6, 4]] }, { of: [[4, 5, 6, 4], [5, 5, 6, 4], [5, 5, 7, 4]] },
+    ], TRIES = 1500;
+    function board(idx, lv){
+      const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x37c9), some = k => Math.floor(G() * k), [n, frames, par, hands] = LV[lv - 1].of[some(LV[lv - 1].of.length)], nn = n * n, all = (1 << frames) - 1; let P = null, spare = null, tried = 0;
+      while (!P && (++tried <= TRIES || !spare)){
+        const L = Array.from({ length: nn }, (_, q) => q), take = () => L.splice(some(L.length), 1)[0], at = take(), M = Array.from({ length: frames }, () => [take(), some(3)]); if (new Set(M.map(m => m[1])).size < Math.min(3, frames)) continue;
+        const X = { n, at, lie: some(6), M }, s0 = at + nn * X.lie, done = m => m === all, A = reach(X, s0, done, false); if (!A || A.k !== par) continue; spare = spare || [X, A]; if (lv > 1 && reach(X, s0, done, true).k >= par) continue;
+        let easy = false; for (let h = 0; h < hands && !easy; h++){ let s = s0, k = 0; while (k < par && !easy){ const now = bits(Math.floor(s / nn / 6)), B = reach(X, s, m => bits(m) > now, false); if (!B) break; k += B.k; s = B.hit[some(B.hit.length)]; easy = k <= par && done(Math.floor(s / nn / 6)); } } if (!easy) P = [X, A];
+      }
+      // the answer, read back from its end
+      const [X, A] = P || spare, way = []; for (let s = A.hit[some(A.hit.length)]; A.was[s] !== s; s = A.was[s]){ const a = A.was[s] % nn, b = s % nn, x = b % n - a % n, y = Math.floor(b / n) - Math.floor(a / n); way.unshift(x ? [x > 0 ? 0 : 1, Math.abs(x)] : [y > 0 ? 2 : 3, Math.abs(y)]); }
+      return { idx, lv, ...X, S: { q: X.at, o: X.lie, ink: X.M.map(() => -1) }, par, way, easy: !P, tried };
+    }
+    return { LIES, TIP, DX, DY, LV, room, rolled, wrong, bits, reach, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { LV, LIES, DX, DY } = C, { clamp } = BOARD_KIT, U0 = 0.06, V0 = 0.045, SIDE = 0.88, FULL = 0.8, PACE = 7, HAND = 16, BACK = 12, SLOW = 4.5, FLAT = 0.12;
+  const side = X => SIDE / X.n, mid = (X, q) => [U0 + (q % X.n + 0.5) * side(X), V0 + (Math.floor(q / X.n) + 0.5) * side(X)];
+
+  /* ─── A BOARD UNDER WAY ─── `S`, as it stands (each with the move it came by, `by`, and the one before it, `prev`). What is seen comes after: `at`, where the cube last lay with nothing under way, and `path`, the rolls it has yet to do: each from `base` the way `d`, `a` squares of it done, and on or back till `to` are. `hand`, the one a finger is on.
+     So nothing on it ever jumps: a move is the finger's own roll gone on with, a move taken back is the same roll the other way, and a board begun again rolls all of them back. */
+  function worldOf(X, was){ const w = { X, S: X.S, at: X.S, path: [], hand: null, held: null, lean: null, grab: null, made: 0, seen: '', last: 0, moved: true }; if (was) for (let S = was.S; S.prev; S = S.prev) w.path.push({ base: S.prev, d: S.by[0], a: S.by[1], to: 0 }); return w; }
+  const lands = a => Math.floor(a + FLAT), inkOf = w => { const s = w.path[0]; return s ? C.rolled(w.X, s.base, [s.d, lands(s.a)]) : w.at; };
+  function roll(w, far){ const P = w.path; while (P.length){ const s = P[0], gap = s.to - s.a; if (Math.abs(gap) > far){ s.a += Math.sign(gap) * far; return; } far -= Math.abs(gap); s.a = s.to; if (s === w.hand) return; w.at = s.to ? C.rolled(w.X, s.base, [s.d, s.to]) : s.base; P.shift(); } }
+  // on by the clock: as quick as the finger in the hand, slower taken back and let go, and slower still on a board no one plays; quicker the more there is to do
+  function run(w, now, live){
+    const dt = clamp(now - (w.last || now), 0, 0.1), s = w.path[0]; w.last = now; if (!s) return; roll(w, w.still ? 1e9 : dt * (s === w.hand && w.lean != null ? HAND : !s.to ? BACK : live ? PACE : SLOW) * (1 + 0.12 * (w.path.length - 1)));
+    const S = inkOf(w), k = S.q + '/' + S.ink.join(); if (k !== w.seen){ if (live && w.seen) K.tone(190, 120, 0.045, 'triangle', 0.07); w.seen = k; w.moved = true; }
+  }
+  // (the picture is painted again only when there is another print to be seen: `moved`; the cube is no part of it)
+  const chase = () => false;
+
+  /* ─── A FINGER ─── anywhere on the cube as it is seen, which reaches up over the square behind. From there it is how far the finger has gone that counts, in squares, along the line it has gone the farther in; `lean`, that; and the roll meant is to the nearest whole square. */
+  function find(w, [u, v], first){
+    const { X, S } = w, q = side(X); if (first){ if (![S.q, inkOf(w).q].some(c => { const [x, y] = mid(X, c), dx = (u - x) / q, dy = (v - y) / q; return Math.abs(dx) < 0.66 && dy < 0.62 && dy > -1.3; })) return null; w.grab = [u, v]; w.lean = 0; return [0, 0]; }
+    if (!w.grab) return null; const x = (u - w.grab[0]) / q, y = (v - w.grab[1]) / q, along = w.held && w.held[0] > 1 ? Math.abs(y) * 1.25 < Math.abs(x) : Math.abs(x) * 1.25 >= Math.abs(y), d = along ? x < 0 ? 1 : 0 : y < 0 ? 3 : 2; w.lean = Math.min(C.room(X.n, S.q, d), Math.abs(along ? x : y)); return [d, Math.round(w.lean)];
+  }
+  const begun = m => !m[1];
+  function hold(w, m){
+    const was = w.held; if (!m){ if (w.hand) w.hand.to = 0; w.hand = w.held = w.lean = w.grab = null; if (was) w.moved = true; return !!was; }
+    if (!w.hand || w.hand.d !== m[0]){ if (w.hand) w.hand.to = 0; w.path.push(w.hand = { base: w.S, d: m[0], a: 0, to: 0 }); } w.hand.to = w.lean == null ? m[1] : w.lean; w.held = m; if (!was) w.moved = true; return !was || was[1] !== m[1] || m[1] > 0 && was[0] !== m[0];
+  }
+  function make(w, [d, k]){ if (!(k > 0) || k > C.room(w.X.n, w.S.q, d)) return false; const s = w.path[w.path.length - 1]; if (s && s.base === w.S && s.d === d) s.to = k; else w.path.push({ base: w.S, d, a: 0, to: k }); w.S = { ...C.rolled(w.X, w.S, [d, k]), by: [d, k], prev: w.S }; w.made++; return true; }
+  const keep = w => ({ S: w.S }), over = w => C.wrong(w.X, w.S) ? '' : 'done';
+  function back(w, was){ const [d, k] = w.S.by, s = w.path[w.path.length - 1]; if (s && s.base === was.S && s.to) s.to = 0; else w.path.push({ base: was.S, d, a: k, to: 0 }); w.S = was.S; }
+  // the frames it comes to on the way, each as the cube lands on it: a rising note for one that is right now, a dull one for one that no longer is
+  function heard(w, was, [d, k]){ const s = w.path[w.path.length - 1]; let W = C.wrong(w.X, was.S), n = 0; for (let j = 1; j <= k; j++){ const V = C.wrong(w.X, C.rolled(w.X, was.S, [d, j])), t = Math.max(0, (j - (s ? s.a : j)) / PACE); if (W & ~V){ const f = 494 * 2 ** (n++ / 4); K.tone(f, f, 0.22, 'triangle', 0.08, t); K.tone(f * 1.5, f * 1.5, 0.3, 'sine', 0.04, t + 0.05); } else if (V & ~W) K.tone(150, 105, 0.14, 'square', 0.035, t); W = V; } }
+
+  /* ─── THE CUBE ─── one solid piece, its middle where the field puts it. Each face is cut out in one plane (the rim, the colour, the mark), so that no two parts lie over one another and flicker far off. */
+  const INK = [0xe0372f, 0x2b68dd, 0xf5b916], CASE = 0x272c38, hex = c => '#' + c.toString(16).padStart(6, '0'), ring = (n, r, t = 0) => Array.from({ length: n }, (_, i) => [r * Math.cos(t + i * 2 * Math.PI / n), r * Math.sin(t + i * 2 * Math.PI / n)]);
+  const MARK = [ring(28, 0.19), ring(4, 0.27), [[-0.075, -0.24], [0.075, -0.24], [0.075, -0.075], [0.24, -0.075], [0.24, 0.075], [0.075, 0.075], [0.075, 0.24], [-0.075, 0.24], [-0.075, 0.075], [-0.24, 0.075], [-0.24, -0.075], [-0.075, -0.075]]];   // a disc, a diamond, a plus: red, blue, yellow
+  const PAD = 0.415, RIM = 0.445, box = r => [[-r, -r], [r, -r], [r, r], [-r, r]];
+  function solid(T, marks){
+    const cut = (P, hole) => { const s = new T.Shape(P.map(p => new T.Vector2(...p))); if (hole) s.holes.push(new T.Path(hole.map(p => new T.Vector2(...p)))); return s; }, parts = [];
+    for (const [k, f] of [[0, g => g.rotateX(-Math.PI / 2)], [0, g => g.rotateX(Math.PI / 2)], [1, g => g.rotateY(Math.PI / 2)], [1, g => g.rotateY(-Math.PI / 2)], [2, g => g], [2, g => g.rotateY(Math.PI)]]) for (const [P, hole, c] of [[box(RIM), box(PAD), CASE], [box(PAD), marks ? MARK[k] : null, INK[k]], ...(marks ? [[MARK[k], null, 0xffffff]] : [])]){ const g = new T.ShapeGeometry(cut(P, hole)); g.translate(0, 0, 0.5); f(g); parts.push([g, c]); }
+    // its edges and corners, taken off
+    const pos = [], nrm = [], tri = (...p) => { const [a, b, c] = p, u = b.map((x, i) => x - a[i]), v = c.map((x, i) => x - a[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n), out = n[0] * a[0] + n[1] * a[1] + n[2] * a[2] > 0; for (const q of out ? [a, b, c] : [a, c, b]){ pos.push(...q); nrm.push(...n.map(x => x / l * (out ? 1 : -1))); } }, at = (s, k) => s.map((x, i) => x * (i === k ? 0.5 : RIM));
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) tri(at([x, y, z], 0), at([x, y, z], 1), at([x, y, z], 2));
+    for (let l = 0; l < 3; l++) for (const x of [-1, 1]) for (const y of [-1, 1]){ const i = (l + 1) % 3, j = (l + 2) % 3, p = (z, k) => { const s = []; s[i] = x; s[j] = y; s[l] = z; return at(s, k); }; tri(p(-1, i), p(1, i), p(1, j)); tri(p(-1, i), p(1, j), p(-1, j)); }
+    const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); e.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); parts.push([e, CASE]); const g = PEEK_KIT.joined(T, parts); g.userData.fill = 0.6; return g;
+  }
+  // how it lies as a turn, for each of the six ways: its own colours are 0 up and down, 1 across, 2 to and fro. (Two of them changed about is a quarter turn round the third, all three a third of a turn round the corner)
+  const H = Math.SQRT1_2, TURNS = LIES.map(o => { const k = o.findIndex((c, i) => c === i), id = o.every((c, i) => c === i); return id ? [0, 0, 0, 1] : k === 0 ? [0, H, 0, H] : k === 1 ? [H, 0, 0, H] : k === 2 ? [0, 0, H, H] : o[0] === 1 ? [0.5, 0.5, 0.5, 0.5] : [-0.5, -0.5, -0.5, 0.5]; });
+  const mul = ([a, b, c, d], [x, y, z, w]) => [d * x + a * w + b * z - c * y, d * y - a * z + b * w + c * x, d * z + a * y - b * x + c * w, d * w - a * x - b * y - c * z];
+  /* WHERE IT IS on its way, `a` squares along: it tips over its lower edge, a quarter turn a square, and lies flat for a moment on each (`FLAT`), so that the hand can feel for one. A cube is smaller than its square, and what it wants of one it slides. */
+  function pose(w){
+    const X = w.X, q = side(X), e = FULL * q, s = w.path[0]; if (!s || !(s.a > 0)){ const S = s ? s.base : w.at, [u, v] = mid(X, S.q); return { u, v, up: e / 2, rot: TURNS[S.o], e, wide: 1, d: 0 }; }
+    const k = Math.floor(s.a), S = C.rolled(X, s.base, [s.d, k]), f = clamp((s.a - k - FLAT) / (1 - 2 * FLAT), 0, 1), th = f * f * (3 - 2 * f) * Math.PI / 2, r = e * H, go = e / 2 - r * Math.cos(Math.PI / 4 + th) + (q - e) * th * 2 / Math.PI, [u, v] = mid(X, S.q), h = th / 2, t = Math.sin(h);
+    return { u: u + DX[s.d] * go, v: v + DY[s.d] * go, up: r * Math.sin(Math.PI / 4 + th), rot: mul([[0, 0, -t], [0, 0, t], [t, 0, 0], [-t, 0, 0]][s.d].concat(Math.cos(h)), TURNS[S.o]), e, wide: Math.cos(th) + Math.sin(th), d: s.d };
+  }
+  // the cube, and near by the shadow under it, a little to one side
+  function specks(X, w, small){ const { u, v, up, rot, e, wide, d } = pose(w), out = [{ kind: small ? 'pcFar' : 'pcCube', u, v, lift: up, scale: e, rot, color: 0xffffff }]; if (!small) out.push({ kind: 'pcShade', u: u + 0.1 * e, v: v + 0.08 * e, lift: 0.002, scale: e * 1.12, sx: d < 2 ? wide : 1, sz: d < 2 ? 1 : wide, color: 0x1a1410 }); return out; }
+
+  /* ─── THE BOARD AS A PICTURE ─── */
+  const EDGE = V0 + SIDE + 0.015, WOOD = '#6b5542', TILE = ['#f1e8d5', '#e6dbc4'], PAPER = '#fffdf6';
+  const shape = (c, P, x, y, r) => { c.beginPath(); P.forEach(([a, b], i) => i ? c.lineTo(x + a * r, y + b * r) : c.moveTo(x + a * r, y + b * r)); c.closePath(); }, sq = (c, x, y, r, bend, col) => { c.beginPath(); c.roundRect(x - r, y - r, 2 * r, 2 * r, bend); c.fillStyle = col; c.fill(); };
+  // a framed square, its colour round it: paper with its mark faint on it; or the last print there, with that print's own mark; and right, it is all one colour with a white line round it
+  function frame(c, x, y, s, want, ink){ const col = hex(INK[want]); if (ink === want) sq(c, x, y, 0.475 * s, 0.1 * s, '#fff'); sq(c, x, y, 0.43 * s, 0.07 * s, col); if (ink !== want) sq(c, x, y, 0.32 * s, 0.03 * s, ink < 0 ? PAPER : hex(INK[ink])); shape(c, MARK[ink < 0 ? want : ink], x, y, s * (ink === want ? 0.95 : 0.78)); c.fillStyle = ink < 0 ? col : '#fff'; c.globalAlpha = ink < 0 ? 0.3 : 1; c.fill(); c.globalAlpha = 1; }
+  function ground(ctx, n){ ctx.fillStyle = WOOD; ctx.fillRect(0, 0, n, n); ctx.fillStyle = '#e6d3a8'; ctx.fillRect(0, EDGE * n, n, n); }   // (the near edge pale, as on the other boards of this kind, for the beads and the stars)
+  function paint(ctx, n, few, w){
+    const { X } = w, s = side(X), S = inkOf(w); ctx.save(); ctx.scale(n, n); for (let q = 0; q < X.n * X.n; q++) sq(ctx, ...mid(X, q), 0.485 * s, 0.03 * s, TILE[(q % X.n + Math.floor(q / X.n)) & 1]); X.M.forEach(([q, c], i) => frame(ctx, ...mid(X, q), s, c, S.ink[i]));
+    // in the hand: where it stands, and on every square it can roll to the colour that would land there
+    if (w.held){ const [x, y] = mid(X, w.S.q); ctx.beginPath(); ctx.roundRect(x - 0.45 * s, y - 0.45 * s, 0.9 * s, 0.9 * s, 0.08 * s); ctx.lineWidth = 0.035 * s; ctx.strokeStyle = '#fff'; ctx.stroke(); for (let d = 0; d < 4; d++) for (let k = C.room(X.n, w.S.q, d); k > 0; k--){ const T = C.rolled(X, w.S, [d, k]), [a, b] = mid(X, T.q); ctx.beginPath(); ctx.arc(a, b, 0.115 * s, 0, 7); ctx.fillStyle = hex(INK[LIES[T.o][0]]); ctx.fill(); ctx.lineWidth = 0.035 * s; ctx.strokeStyle = '#fff'; ctx.stroke(); } }
+    ctx.restore();
+  }
+
+  const K = PEEK_KIT({
+    id: 'paintcube', name: 'Paint cube', pre: 'pc', CORE, C, MOVE_T: 2.2, LEAD: 2.4, atFirst: true, tall: true, count: ['roll', 'rolls'], far: { light: 0xcbbfa9, dark: 0xb9ac95 },
+    levels: 'Every board has its own frames, harder the farther it is from the corner: more of them, more squares, and more rolls. Easy, Normal and Hard move every board a level up.', sounds: 'The cube as it lands, a note for every frame that gets its colour, a dull one for one that loses it.',
+    worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks,
+    geos: { pcCube: T => solid(T, true), pcFar: T => solid(T, false), pcShade: T => { const s = new T.Shape(ring(24, 0.5).map(([x, y]) => new T.Vector2(clamp(x * 1.3, -0.5, 0.5), clamp(y * 1.3, -0.5, 0.5)))), g = new T.ShapeGeometry(s); g.rotateX(-Math.PI / 2); g.userData.unlit = true; g.userData.opacity = 0.3; return g; } },
+    ask: 'drag the cube to roll it, as far as you like in one line: each frame wants its own colour printed in it, and keeps the last', spoilt: '', say: X => X.M.length + ' frames, ' + X.n + ' by ' + X.n, tell: w => { const n = C.bits(C.wrong(w.X, w.S)); return n + (n === 1 ? ' frame' : ' frames') + ' to go'; },
+    icon(ctx, sz){
+      ctx.save(); ctx.fillStyle = TILE[0]; ctx.fillRect(0, 0, sz, sz); ctx.scale(sz, sz); const A = [0.5, 0.5], P = [[0, -0.42], [0.37, -0.22], [0, -0.02], [-0.37, -0.22], [-0.37, 0.2], [0, 0.42], [0.37, 0.2]].map(([x, y]) => [x + A[0], y + A[1]]);
+      for (const [q, k, o, i, j] of [[[3, 0, 1, 2], 2, P[2], P[1], P[3]], [[3, 2, 5, 4], 0, P[2], P[3], P[5]], [[2, 1, 6, 5], 1, P[2], P[1], P[5]]]){ shape(ctx, q.map(z => P[z]), 0, 0, 1); ctx.fillStyle = hex(INK[k]); ctx.fill(); ctx.lineWidth = 0.035; ctx.lineJoin = 'round'; ctx.strokeStyle = hex(CASE); ctx.stroke(); const a = [i[0] - o[0], i[1] - o[1]], b = [j[0] - o[0], j[1] - o[1]]; shape(ctx, MARK[k].map(([x, y]) => [o[0] + (0.5 + x) * a[0] + (0.5 + y) * b[0], o[1] + (0.5 + x) * a[1] + (0.5 + y) * b[1]]), 0, 0, 1); ctx.fillStyle = '#fff'; ctx.fill(); } ctx.restore();
+    },
+    debug: { LV, LIES, TURNS, INK, MARK, rng: BOARD_KIT.rng, pose, inkOf, roll, hold, keep, back, begun, frame, mid, side, CUBE: { FULL, FLAT, PACE, HAND, BACK, SLOW } },
   });
   return K.app;
 })();
@@ -75972,7 +76101,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -75981,7 +76110,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
@@ -76983,6 +77112,14 @@ function _itemRec(app, kind){
           .replace('vColor *= color;', 'vColor *= mix(color, col2, instMorph);');
       };
       mat.customProgramCacheKey = () => 'morph';
+    }
+    /* …and a kind may keep some of its OWN COLOUR IN THE SHADE (geometry.userData.fill, 0 to 1; Dec 27, Paint cube): so much of it is its colour as it is, the
+       rest as the light falls on it. A side turned from the light is at a quarter of what the lit side is, and on a cube whose colours are what the game
+       is about, yellow was brown there and the white marks grey. */
+    const fill = geo.userData && geo.userData.fill;
+    if (fill && !morph){
+      mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_fragment>', 'outgoingLight = mix(outgoingLight, diffuseColor.rgb, ' + (+fill).toFixed(3) + ');\n#include <envmap_fragment>'); };
+      mat.customProgramCacheKey = () => 'fill' + fill;
     }
     /* …and a kind may be drawn ON TOP of everything (geometry.userData.onTop, a number; Oct 23, trick shots: "the cue stick should
        always be on top and should extend on to the the adjacent boards if needed"): no depth test, in the transparent pass, drawn
