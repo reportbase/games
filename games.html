@@ -73157,6 +73157,159 @@ const PAINTCUBE_APP = (() => {
   return K.app;
 })();
 
+/* ═══ QUICKSILVER (Dec 27: "Suggest another game", and to the one put forward, "Build Quicksilver") ═══════════════════════════════════════════════════════
+   Drops of liquid metal on a tray, with a few posts in their way. Take hold of a drop and pull: the tray leans that way and all of them slide, till something stops them; drops of one colour that touch run together, and stay so. Get each colour into one drop, in as few leans as you can. Played as Suds, Crackle, Crease,
+   Marbling, Panes, Plait, Mobile, Catnap, Meadow, Sidings, Pinwheels and Paint cube are (PEEK_KIT, above).
+   - THERE ARE BUT FOUR THINGS TO DO, and none wants aiming: the drop taken hold of says nothing, only which way it is pulled.
+   - PULLED FAR ENOUGH THE TRAY TIPS, and what would come of it is there to be seen, the drops run together and all; pulled back, they run back and part again; let go, it is made. So nine drops need not be followed in the head.
+   - WHAT HAS RUN TOGETHER NEVER PARTS, so a tray can be spoilt. The metal goes dull as it slides into a place there is no way on from, in the hand already (`alive`). Small trays, the first two levels, are ones that the first few leans cannot spoil.
+   - THE PAR IS THE FEWEST THERE IS (`reach`), over every way the tray could stand. */
+const QUICKSILVER_APP = (() => {
+  /* ─── THE TRAY AND THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. */
+  const CORE = rngOf => {
+    /* A TRAY of `n` squares a side: on each square a drop's colour 0, 1, 2, a post (POST), or nothing (NONE). THE WAYS TO LEAN IT: 0 right, 1 left, 2 down, 3 up. Drops of one colour side by side are one drop: `drops` numbers them, `id` for each square and `k` how many. */
+    const DX = [1, -1, 0, 0], DY = [0, 0, 1, -1], NONE = 9, POST = 8, id = new Int8Array(64), stop = new Uint8Array(64), todo = new Int8Array(64);
+    function drops(n, c, id){
+      let k = 0; for (let q = n * n; q-- > 0;) id[q] = -1;
+      for (let q = 0; q < n * n; q++){ if (c[q] > 2 || id[q] >= 0) continue; let m = 0; todo[m++] = q; id[q] = k; while (m){ const a = todo[--m], x = a % n; if (x + 1 < n && id[a + 1] < 0 && c[a + 1] === c[a]){ id[a + 1] = k; todo[m++] = a + 1; } if (x && id[a - 1] < 0 && c[a - 1] === c[a]){ id[a - 1] = k; todo[m++] = a - 1; } if (a + n < n * n && id[a + n] < 0 && c[a + n] === c[a]){ id[a + n] = k; todo[m++] = a + n; } if (a >= n && id[a - n] < 0 && c[a - n] === c[a]){ id[a - n] = k; todo[m++] = a - n; } } k++; }
+      return k;
+    }
+    /* LEANED: every drop goes a square at a time, all together, till the rim, a post or a drop that has stopped is before any part of it; and the moment two of one colour touch they are one, so that a drop at rest can hold back one going by. `see`, if it is given, is told of every step: the squares, the drops, and which of them have stopped. Null if nothing goes. */
+    function leaned(n, c0, d, see){
+      const nn = n * n, s = DX[d] + n * DY[d], from = d === 0 || d === 2 ? nn - 1 : 0, on = from ? -1 : 1, edge = q => d === 0 ? q % n === n - 1 : d === 1 ? q % n === 0 : d === 2 ? q >= nn - n : q < n; let c = c0, far = 0;
+      for (let k = drops(n, c, id);; k = drops(n, c, id)){
+        stop.fill(0, 0, k); let left = k; for (let more = true; more;){ more = false; for (let i = 0, q = from; i < nn; i++, q += on){ const b = id[q]; if (b < 0 || stop[b]) continue; if (edge(q) || c[q + s] === POST || (id[q + s] >= 0 && id[q + s] !== b && stop[id[q + s]])){ stop[b] = 1; left--; more = true; } } }
+        if (see) see(c, id, stop, k); if (!left) return far ? c : null; const t = c.slice(); for (let i = 0, q = from; i < nn; i++, q += on) if (id[q] >= 0 && !stop[id[q]]){ t[q] = NONE; t[q + s] = c[q]; } c = t; far++;
+      }
+    }
+    // how many drops there are more than colours: none left over, and it is done
+    const over = (n, c, cols) => drops(n, c, id) - cols;
+    /* THE FEWEST LEANS THERE ARE from a tray to one that is done: out from it a lean at a time, over every way it could stand. `k`, how many; `hit`, those done at that distance; `was`, where each was come to from, by which lean. Null if it takes more than `most`. */
+    const key = c => String.fromCharCode(...c);
+    function reach(n, c, cols, most){
+      const was = new Map([[key(c), null]]); let L = [c];
+      for (let k = 0; L.length; k++){ const hit = L.filter(t => !over(n, t, cols)); if (hit.length) return { k, hit, was }; if (k === most) return null; const N = []; for (const a of L) for (let d = 0; d < 4; d++){ const t = leaned(n, a, d); if (!t) continue; const s = key(t); if (!was.has(s)){ was.set(s, [a, d]); N.push(t); } } L = N; }
+      return null;
+    }
+    /* CAN IT STILL BE DONE? Drops that have run together never part, so a tray can be spoilt. Looked for from the one with the fewest drops first, a way on is found after some twenty trays as a rule, and that there is none is known as soon; past `LOOK` of them it is taken to be so. */
+    const LOOK = 1500;
+    function alive(n, c, cols){ const B = [], was = new Set([key(c)]), put = t => { const k = over(n, t, cols); (B[k] = B[k] || []).push(t); return !k; }; if (put(c)) return true; for (let i = 0; i < LOOK; i++){ const L = B.find(L => L && L.length); if (!L) return false; const a = L.shift(); for (let d = 0; d < 4; d++){ const t = leaned(n, a, d); if (!t) continue; const k = key(t); if (was.has(k)) continue; was.add(k); if (put(t)) return true; } } return true; }
+    /* A BOARD is laid anyhow, no two drops of a colour side by side, and kept if its par is the one wanted, and if no lean spoils it as long as there are fewer than `safe` made. (That is all: always making the lean that brings the most together, the hand to beat, misses par on most of them as they come.)
+       `of`: squares a side, colours, drops of each, posts, par, safe. */
+    const LV = [
+      { of: [[5, 2, 2, 3, 2, 3]] }, { of: [[5, 2, 3, 3, 3, 3], [5, 2, 3, 3, 4, 3]] }, { of: [[6, 3, 2, 5, 4, 2], [6, 2, 3, 4, 5, 2]] }, { of: [[6, 3, 3, 5, 5, 1], [6, 3, 3, 5, 6, 1]] }, { of: [[7, 3, 3, 8, 7, 1], [6, 3, 4, 4, 7, 1]] },
+    ], TRIES = 1500;
+    function board(idx, lv){
+      const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x5a17), some = k => Math.floor(G() * k), [n, cols, each, posts, par, safe] = LV[lv - 1].of[some(LV[lv - 1].of.length)]; let P = null, spare = null, tried = 0;
+      while (!P && (++tried <= TRIES || !spare)){
+        const c = Array(n * n).fill(NONE), put = v => { let q; do q = some(n * n); while (c[q] !== NONE); c[q] = v; }; for (let i = 0; i < posts; i++) put(POST); for (let i = 0; i < cols * each; i++) put(i % cols); if (over(n, c, cols) !== cols * (each - 1)) continue; const A = reach(n, c, cols, par); if (!A || A.k !== par) continue; spare = spare || [c, A];
+        let L = [c], bad = false; for (let k = 0; k < safe && !bad; k++){ const N = new Map(); for (const a of L) for (let d = 0; d < 4; d++){ const t = leaned(n, a, d); if (t) N.set(key(t), t); } L = [...N.values()]; bad = L.some(t => !alive(n, t, cols)); } if (!bad) P = [c, A];
+      }
+      // the answer, read back from its end
+      const [c, A] = P || spare, way = []; for (let s = A.was.get(key(A.hit[some(A.hit.length)])); s; s = A.was.get(key(s[0]))) way.unshift([s[1], 1]);
+      return { idx, lv, n, cols, S: { c }, par, way, risky: !P, tried };
+    }
+    return { DX, DY, NONE, POST, drops, leaned, over, key, reach, alive, LV, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { LV, DX, DY, POST } = C, { clamp } = BOARD_KIT, U0 = 0.069, V0 = 0.064, SIDE = 0.862, TIP = 0.07, STRAIN = 0.16, TAIL = 0.8, SPEED = { from: 3, gain: 34, live: 13, idle: 8, tail: 3.2 };
+  const side = X => SIDE / X.n, mid = (X, q) => [U0 + (q % X.n + 0.5) * side(X), V0 + (Math.floor(q / X.n) + 0.5) * side(X)];
+
+  /* ─── A LEAN, STEP BY STEP ─── what is seen of it: at each step the squares `c`, which drop each is of (`id`) and which of those have stopped, `h` and `v`, for each square the step at which it ran together with the one to its right and the one below, and `hit`, the step at which it came to rest (-9: before the lean).
+     `far` steps, and then `TAIL` of one more, in which what has met last runs together and what has struck last comes to rest. */
+  function film(X, c, d){
+    const n = X.n, nn = n * n, s = DX[d] + n * DY[d], F = []; C.leaned(n, c, d, (c, id, stop, k) => F.push({ c, id: id.slice(0, nn), stop: stop.slice(0, k), h: Array(nn), v: Array(nn), hit: Array(nn), met: 0, struck: 0 }));
+    F.forEach((A, k) => { const B = F[k - 1], came = q => { const p = q - s; return B && p >= 0 && p < nn && B.id[p] >= 0 && !B.stop[B.id[p]] && (d > 1 || Math.floor(p / n) === Math.floor(q / n)) ? p : q; };
+      for (let q = 0; q < nn; q++){ if (A.id[q] < 0) continue; const p = came(q); for (const [L, t, ok] of [['h', 1, q % n < n - 1], ['v', n, q < nn - n]]) if (ok && A.c[q + t] === A.c[q]){ const was = B && came(q + t) === p + t ? B[L][p] : undefined; A[L][q] = !B ? -9 : was === undefined ? k : was; if (A[L][q] === k) A.met++; } A.hit[q] = !A.stop[A.id[q]] ? null : !B ? -9 : B.hit[p] == null ? k : B.hit[p]; if (A.hit[q] === k) A.struck++; } });
+    return { F, far: F.length - 1 };
+  }
+  // (a tray at rest is a lean not begun)
+  const RESTS = new WeakMap(), rested = (X, S) => { let f = RESTS.get(S.c); if (!f){ f = film(X, S.c, 0); f = { F: [{ ...f.F[0], stop: f.F[0].stop.map(() => 1), hit: f.F[0].hit.map(() => -9) }], far: 0 }; RESTS.set(S.c, f); } return f; };
+  const DOOM = new WeakMap(), doomed = (X, S) => { if (!S.prev) return false; let v = DOOM.get(S.c); if (v === undefined) DOOM.set(S.c, v = !C.alive(X.n, S.c, X.cols)); return v; };
+
+  /* ─── A BOARD UNDER WAY ─── `S`, as it stands (each with the lean it came by, `by`, and the one before it, `prev`). What is seen comes after: `at`, as the drops last lay with nothing under way, and `path`, the leans they have yet to do: each from `base` the way `d`, `a` steps of it done, and on or back till `to` are.
+     `hand`, the one a finger is on; `lean`, how near that is to tipping the tray. So nothing on it ever jumps: a move is the finger's own lean gone on with, a move taken back is the same lean the other way, and a board begun again takes all of them back. */
+  function stroke(X, base, d, a, to){ const s = { base, d, a: 0, to: 0, ...film(X, base.c, d) }; s.end = s.far ? s.far + TAIL : 0; s.then = { c: s.F[s.far].c, by: [d, 1], prev: base }; s.a = a ? s.end : 0; s.to = to ? s.end : 0; return s; }
+  function worldOf(X, was){ const w = { X, S: X.S, at: X.S, path: [], hand: null, held: null, lean: null, grab: null, made: 0, tilt: [0, 0], speed: 0, going: null, last: 0, moved: true }; if (was) for (let S = was.S; S.prev; S = S.prev) w.path.push(stroke(X, S.prev, S.by[0], true, false)); return w; }
+  // on by `t` seconds: they gather speed as they slide, and what is left when the last has struck, the running together, takes its time (parting again, half of it)
+  function slide(w, t, top, heard){
+    while (w.path.length){
+      const s = w.path[0], gap = s.to - s.a, way = Math.sign(gap); if (Math.abs(gap) < 1e-9){ s.a = s.to; if (s === w.hand) return; w.at = s.to ? s.then : s.base; w.path.shift(); w.moved = true; continue; }
+      if (!(t > 0)) return; if (w.going !== s || w.way !== way){ w.going = s; w.way = way; w.speed = SPEED.from; } const tail = way > 0 ? s.a >= s.far : s.a > s.far, v = tail ? SPEED.tail * (way < 0 ? 2 : 1) * Math.max(1, top / SPEED.live) : w.speed, edge = way > 0 ? (tail ? s.to : Math.min(s.to, Math.floor(s.a + 1e-9) + 1)) : tail ? Math.max(s.to, s.far) : Math.max(s.to, Math.ceil(s.a - 1e-9) - 1), dt = Math.min(t, Math.abs(edge - s.a) / v, 0.02);
+      const k = Math.floor(s.a + 1e-9); s.a += way * v * dt; if (Math.abs(edge - s.a) < 1e-9) s.a = edge; t -= dt; w.speed = Math.min(top, w.speed + SPEED.gain * dt); w.moved = true; const j = Math.floor(s.a + 1e-9); if (heard && way > 0 && j > k && j <= s.far) heard(s.F[j]);
+    }
+  }
+  function run(w, now, live){   // (the quicker the more there is to do: a round's leans all taken back are three seconds at the most)
+    const dt = clamp(now - (w.last || now), 0, 0.1); w.last = now; if (w.still){ slide(w, 1e9, 1e9); if (w.tilt[0] || w.tilt[1]){ w.tilt = [0, 0]; w.moved = true; } return; }
+    slide(w, dt * (1 + 0.32 * Math.max(0, w.path.length - 1)), live ? SPEED.live : SPEED.idle, live ? A => { if (A.met) K.tone(420, 760, 0.09, 'sine', 0.06); if (A.struck) K.tone(180, 105, 0.045, 'triangle', 0.06); } : null);
+    // the tray itself, after the hand and the drops: it leans the way they go
+    const s = w.path[0], f = s ? s === w.hand && w.held[1] === 0 ? 0.6 * (w.lean == null ? 1 : w.lean) : Math.sign(s.to - s.a) || (s === w.hand ? 1 : 0) : 0, to = s ? [DX[s.d] * f, DY[s.d] * f] : [0, 0], e = 1 - Math.exp(-dt * 14); for (const i of [0, 1]){ const g = to[i] - w.tilt[i]; if (g){ w.tilt[i] = Math.abs(g) < 0.004 ? to[i] : w.tilt[i] + g * e; w.moved = true; } }
+  }
+  // (`moved` says it all: whatever goes on is in `run`)
+  const chase = () => false;
+
+  /* WHAT IS SEEN: every square of metal with where it is, how large and its colour; where two run together (`necks`), a corner between two of those (`bends`), and four in a square (`fills`); which colours are all in one drop; and how dull it is. A drop is a little drawn out as it goes and gives a little as it strikes. */
+  function look(w){
+    const X = w.X, n = X.n, q = side(X), R = 0.405 * q, s = w.path[0], P = s || rested(X, w.at), a = s ? s.a : 0, k = Math.min(P.far, Math.floor(a + 1e-9)), A = P.F[k], f = a - k, d = s ? s.d : 0, cells = [], necks = [], bends = [], fills = [], ease = t => t * t * (3 - 2 * t), at = [];
+    for (let i = 0; i < n * n; i++){ if (A.id[i] < 0) continue; const go = k < P.far && !A.stop[A.id[i]], t = a - A.hit[i], z = go ? 0.07 * Math.min(1, a) : t < TAIL ? (0.07 * Math.exp(-12 * t) - 2 * t * Math.exp(-6 * t)) * (1 - t / TAIL) : 0, m = (go ? f * q : 0) - Math.min(0, z) * R, [x, y] = mid(X, i), l = 1 + z, b = 1 - 0.6 * z; cells.push(at[i] = { q: i, k: A.c[i], x: x + DX[d] * m, y: y + DY[d] * m, rx: R * (d < 2 ? l : b), ry: R * (d < 2 ? b : l), one: A.id[i] }); }
+    const grown = t => t == null ? 0 : ease(clamp((a - t) / TAIL, 0, 1)); for (const o of cells){ const i = o.q; o.h = grown(A.h[i]); o.v = grown(A.v[i]); if (A.h[i] != null) necks.push({ x: o.x, y: o.y, k: o.k, up: false, e: o.h }); if (A.v[i] != null) necks.push({ x: o.x, y: o.y, k: o.k, up: true, e: o.v }); }
+    for (const o of cells){ const i = o.q, x = i % n, L = x && at[i - 1] ? at[i - 1].h : 0, T = i >= n && at[i - n] ? at[i - n].v : 0; for (const [e, sx, g, sy] of [[o.h, 1, o.v, 1], [o.h, 1, T, -1], [L, -1, o.v, 1], [L, -1, T, -1]]) if (Math.min(e, g) > 0.3 && A.c[i + sx + sy * n] !== o.k) bends.push({ x: o.x, y: o.y, k: o.k, sx, sy, e: Math.min(e, g) }); if (x < n - 1 && A.h[i] != null && A.v[i] != null && A.h[i + n] != null && A.v[i + 1] != null) fills.push({ x: o.x, y: o.y, k: o.k, e: Math.min(o.h, o.v, at[i + n].h, at[i + 1].v) }); }
+    const one = [0, 1, 2].map(k => new Set(cells.filter(o => o.k === k).map(o => o.one)).size === 1), dull = s ? doomed(X, s.then) ? ease(clamp(s.a / Math.max(1, s.far), 0, 1)) : 0 : doomed(X, w.at) ? 1 : 0; return { q, R, cells, necks, bends, fills, one, dull };
+  }
+
+  /* ─── A FINGER ─── on any drop, as it is seen or as it will lie; in full page, where the view stands still and a drag beside them has nothing else to do, anywhere on the board. From there it is only which way it has gone the farther that counts, and how far, in board widths: at `TIP` the tray tips, and it is level again a little before it is back. */
+  function find(w, [u, v], first){
+    if (first){ const near = L => L.some(([x, y]) => Math.max(Math.abs(u - x), Math.abs(v - y)) < 0.6 * side(w.X)); if (!fieldFocus.on && !near(look(w).cells.map(o => [o.x, o.y])) && !near([...w.S.c.keys()].filter(q => w.S.c[q] < 3).map(q => mid(w.X, q)))) return null; w.grab = [u, v]; w.lean = 0; return [0, 0]; }
+    if (!w.grab) return null; const x = u - w.grab[0], y = v - w.grab[1], had = w.held && w.held[1], across = had && w.held[0] > 1 ? Math.abs(x) > 1.3 * Math.abs(y) : had ? 1.3 * Math.abs(x) >= Math.abs(y) : Math.abs(x) >= Math.abs(y), d = across ? x < 0 ? 1 : 0 : y < 0 ? 3 : 2, far = Math.abs(across ? x : y) / TIP; w.lean = Math.min(1, far); return [d, far >= (had && w.held[0] === d ? 0.65 : 1) ? 1 : 0];
+  }
+  const begun = m => !m[1];
+  function hold(w, m){
+    const was = w.held; if (!m){ if (w.hand) w.hand.to = 0; w.hand = w.held = w.lean = w.grab = null; if (was) w.moved = true; return !!was; }
+    if (!w.hand || w.hand.d !== m[0]){ if (w.hand) w.hand.to = 0; w.path.push(w.hand = stroke(w.X, w.S, m[0])); } const s = w.hand; s.to = !s.far ? 0 : m[1] && w.lean != null ? s.end : STRAIN * (w.lean == null ? 1 : w.lean); w.held = m; return !was || was[1] !== m[1] || m[1] > 0 && was[0] !== m[0];
+  }
+  function make(w, [d]){ let s = w.path[w.path.length - 1]; if (!s || s.base !== w.S || s.d !== d) s = stroke(w.X, w.S, d); if (!s.far) return false; if (!w.path.includes(s)) w.path.push(s); s.to = s.end; w.hand = null; w.S = s.then; w.made++; return true; }   // (one that is made is no longer the hand's, which on a board no one plays lets go only afterwards)
+  const keep = w => ({ S: w.S }), left = w => C.over(w.X.n, w.S.c, w.X.cols), over = w => !left(w) ? 'done' : doomed(w.X, w.S) ? 'spoilt' : '';
+  function back(w, was){ const s = w.path[w.path.length - 1]; if (s && s.then === w.S && s.to) s.to = 0; else w.path.push(stroke(w.X, was.S, w.S.by[0], true, false)); w.S = was.S; }
+  // a rising note for every colour that is now all in one drop, as the last of it comes in
+  const whole = (X, c) => { const o = new Int8Array(64), k = C.drops(X.n, c, o), n = [0, 0, 0], had = new Set(); c.forEach((v, q) => { if (v < 3 && !had.has(o[q])){ had.add(o[q]); n[v]++; } }); return k ? n.map(v => v === 1) : n; };
+  function heard(w, was){ const s = w.path[w.path.length - 1], a = whole(w.X, was.S.c), b = whole(w.X, w.S.c), t = s ? Math.max(0, s.far - s.a) / 9 : 0; let n = 0; b.forEach((v, k) => { if (v && !a[k]){ const f = 587 * 2 ** (n++ / 4); K.tone(f, f, 0.24, 'triangle', 0.08, t + n * 0.05); K.tone(f * 1.5, f * 1.5, 0.32, 'sine', 0.04, t + n * 0.05 + 0.05); } }); }
+
+  /* ─── THE BOARD AS A PICTURE ─── the metal is the same outline laid over itself, smaller each time and nearer the light, from a dull rim over a dark edge to nearly white. */
+  const METAL = [[0xa8740e, 0x7b5006, 0xe2a51a, 0xffd34c, 0xfff4c0], [0x2f73b2, 0x103b68, 0x1f7dcc, 0x63b8f4, 0xdcf2ff], [0xaa323a, 0x6c1119, 0xd53541, 0xf67c78, 0xffe2dc]], AT = [0, 0.1, 0.42, 0.78, 1], RAMPS = new Map(), rgb = c => [c >> 16 & 255, c >> 8 & 255, c & 255], mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+  function ramp(k, n, dull){ const D = Math.round(dull * 6), id = k + ' ' + n + ' ' + D; let L = RAMPS.get(id); if (!L){ L = Array.from({ length: n }, (_, i) => { const t = i / (n - 1) * (1 - 0.35 * D / 6), j = Math.min(3, AT.findIndex((a, z) => t <= AT[z + 1])), c = mix(rgb(METAL[k][j]), rgb(METAL[k][j + 1]), (t - AT[j]) / (AT[j + 1] - AT[j])), g = 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]; return 'rgb(' + mix(c, [g * 0.86, g * 0.84, g * 0.8], 0.62 * D / 6).map(Math.round).join() + ')'; }); RAMPS.set(id, L); } return L; }
+  // the outline of all of a colour, `r` of its full size, moved by (x0, y0): parts that lie over one another, each drawn round the same way so that none cuts a hole in another. (A neck just forming is dark first and bright last: the smaller the outline, the later it is in it)
+  function outline(c, V, k, r, x0, y0){
+    const { q, R } = V, Q = R * r, late = 0.6 * Math.max(0, 1 - r), so = e => Math.max(0, (e - late) / (1 - late)); c.beginPath(); for (const o of V.cells) if (o.k === k){ c.moveTo(o.x + x0 + o.rx * r, o.y + y0); c.ellipse(o.x + x0, o.y + y0, o.rx * r, o.ry * r, 0, 0, 2 * Math.PI); }
+    for (const o of V.necks){ const e = so(o.e); if (o.k !== k || !(e > 0)) continue; const f = 0.35 + e, p = Q * Math.sin(f), l = Q * Math.cos(f), m = 2 * Q * 0.82 * e - p, x = o.x + x0, y = o.y + y0; if (o.up){ c.moveTo(x + p, y + l); c.quadraticCurveTo(x + m, y + q / 2, x + p, y + q - l); c.lineTo(x - p, y + q - l); c.quadraticCurveTo(x - m, y + q / 2, x - p, y + l); } else { c.moveTo(x + l, y - p); c.quadraticCurveTo(x + q / 2, y - m, x + q - l, y - p); c.lineTo(x + q - l, y + p); c.quadraticCurveTo(x + q / 2, y + m, x + l, y + p); } c.closePath(); }
+    for (const o of V.bends) if (o.k === k && so(o.e) > 0){ const m = 0.82 * Q * so(o.e), x = o.x + x0, y = o.y + y0, A = [x + o.sx * q / 2, y + o.sy * m], B = [x + o.sx * m, y + o.sy * q / 2], [S, E] = o.sx * o.sy > 0 ? [A, B] : [B, A]; c.moveTo(x, y); c.lineTo(...S); c.quadraticCurveTo(x + o.sx * m * 1.12, y + o.sy * m * 1.12, ...E); c.closePath(); }
+    if (r > 0.18) for (const o of V.fills) if (o.k === k && so(o.e) > 0.5) c.rect(o.x + x0, o.y + y0, q, q);
+  }
+  // (as many as will not show as rings: `px`, how many points across the board is painted)
+  function metal(c, V, few, px){
+    const { R, q } = V, n = few ? 5 : clamp(Math.round(0.3 * R * px), 10, 22), on = [0, 1, 2].filter(k => V.cells.some(o => o.k === k)); c.fillStyle = 'rgba(58,40,24,.17)'; for (const k of on) for (const r of few ? [1.02] : [1.08, 0.98]){ outline(c, V, k, r, 0.05 * q, 0.09 * q); c.fill(); }
+    for (const k of on){ if (V.one[k]){ outline(c, V, k, 1.15, 0, 0); c.fillStyle = '#fff'; c.fill(); } const L = ramp(k, n, V.dull); L.forEach((col, i) => { const t = i / (L.length - 1); outline(c, V, k, 1 - 0.8 * t, -0.17 * R * t, -0.27 * R * t); c.fillStyle = col; c.fill(); }); if (V.dull < 0.5){ outline(c, V, k, 0.17, -0.34 * R, -0.46 * R); c.fillStyle = 'rgba(255,255,255,' + 0.85 * (1 - 2 * V.dull) + ')'; c.fill(); } }
+  }
+  const WOOD = '#e6d3a8', RIM = '#5d4635', LIP = '#7b604a', FLOOR = '#ece7dc', box = (c, u, v, s, r, col) => { c.beginPath(); c.roundRect(u, v, s, s, r); c.fillStyle = col; c.fill(); }, disc = (c, x, y, r, col) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = col; c.fill(); };
+  function ground(ctx, n){ ctx.save(); ctx.scale(n, n); ctx.fillStyle = WOOD; ctx.fillRect(0, 0, 1, 1); box(ctx, U0 - 0.022, V0 - 0.022, SIDE + 0.044, 0.045, RIM); box(ctx, U0 - 0.014, V0 - 0.014, SIDE + 0.028, 0.038, LIP); box(ctx, U0 - 0.004, V0 - 0.004, SIDE + 0.008, 0.03, FLOOR); ctx.restore(); }
+  function paint(ctx, n, few, w){
+    const { X } = w, q = side(X), V = look(w), [a, b] = w.tilt; ctx.save(); ctx.scale(n, n);
+    // the tray leaning: light on the side that is up, and shade on the one that is down (fainter on a small board, where it would be a flicker)
+    if (a || b){ const m = [U0 + SIDE / 2, V0 + SIDE / 2], h = SIDE / 2, g = ctx.createLinearGradient(m[0] - a * h, m[1] - b * h, m[0] + a * h, m[1] + b * h), t = Math.min(1, Math.hypot(a, b)) * (few ? 0.45 : 0.8); g.addColorStop(0, `rgba(255,255,255,${0.65 * t})`); g.addColorStop(0.45, 'rgba(255,255,255,0)'); g.addColorStop(0.55, 'rgba(80,56,34,0)'); g.addColorStop(1, `rgba(80,56,34,${0.42 * t})`); ctx.beginPath(); ctx.roundRect(U0 - 0.004, V0 - 0.004, SIDE + 0.008, SIDE + 0.008, 0.03); ctx.fillStyle = g; ctx.fill(); }
+    if (!few) for (let i = 0; i < X.n * X.n; i++) if (X.S.c[i] !== POST) disc(ctx, ...mid(X, i), 0.035 * q, 'rgba(90,72,50,.16)');
+    for (let i = 0; i < X.n * X.n; i++) if (X.S.c[i] === POST){ const [x, y] = mid(X, i), r = 0.36 * q; disc(ctx, x + 0.07 * q, y + 0.1 * q, r, 'rgba(58,40,24,.25)'); disc(ctx, x, y, r, '#46342a'); disc(ctx, x, y - 0.03 * q, 0.82 * r, '#7a5f4a'); if (!few) disc(ctx, x - 0.07 * q, y - 0.1 * q, 0.4 * r, '#957861'); }
+    metal(ctx, V, few, n); ctx.restore();
+  }
+
+  const K = PEEK_KIT({
+    id: 'quicksilver', name: 'Quicksilver', pre: 'qs', CORE, C, MOVE_T: 2.1, LEAD: 3, atFirst: true, count: ['lean', 'leans'], far: { light: 0xe0d3b8, dark: 0xcdbfa2 },
+    levels: 'Every board has its own drops and posts, harder the farther it is from the corner: more drops, more colours, and more leans. Easy, Normal and Hard move every board a level up.', sounds: 'The drops as they strike and as they run together, and a note for every colour that is all in one.',
+    worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
+    ask: 'take hold of a drop and pull: the tray leans that way and all of them slide. Get each colour into one drop', spoilt: 'it can no longer be done', say: X => X.S.c.filter(v => v < 3).length + ' drops of ' + X.cols + ' colours, ' + X.n + ' by ' + X.n, tell: w => { const n = left(w) + w.X.cols; return n + ' drops, ' + w.X.cols + ' wanted'; },
+    icon(ctx, sz){ const X = { n: 3, cols: 3, S: { c: [0, 9, 2, 0, 0, 9, 9, 1, 1] } }, w = worldOf(X); ctx.save(); ctx.fillStyle = FLOOR; ctx.fillRect(0, 0, sz, sz); ctx.scale(sz / 0.9, sz / 0.9); ctx.translate(-0.05, -0.045); const V = look(w); V.one = []; metal(ctx, V, false, sz); ctx.restore(); },
+    debug: { LV, METAL, rng: BOARD_KIT.rng, look, film, slide, hold, keep, back, begun, whole, doomed, mid, side, TRAY: { TIP, STRAIN, TAIL, SPEED } },
+  });
+  return K.app;
+})();
+
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -76102,7 +76255,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -76111,7 +76264,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
