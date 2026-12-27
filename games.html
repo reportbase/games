@@ -71097,41 +71097,45 @@ const PEG_CORE = () => {
 };
 /* A BOARD OF THEM UNDER WAY, the same for the one you play and the ones that play themselves. The game brings `rad(X, i)`, how big a piece is (below nought: no finger can take it); `more(X, was)`, what a board under way has besides; `marks(w, S)`, which of its things show the second of their two ways, a bit for each; and `wrong(w, S)`, which are not as they would be. A `w` has
    `S`, the hole each piece is in; `held`, what a hand is on, or null: a move, [piece, hole] as in a board's `way`, or { i }, a piece taken and not yet over another hole, which moves nothing; `next`, the holes that move would leave; `shown`, what is seen, `next` or `S`; `fly`, pieces on their way to the hole they are shown in;
-   `mood`, how far each thing has gone over to its second way, nought to one; and `on` while anything moves. */
-const PEG_KIT = ({ HOLES, put }, { rad, more, marks, wrong }) => {
+   `mood`, how far each thing has gone over to its second way, nought to one; and `on` while anything moves.
+   And if the game brings them (Dec 27, True north): `open(X, h)`, whether `h` is a hole on this board, where not every place is one; and `loose`, how near a hole a piece must come to be in it, where between them it goes with the finger: such a one is `drift`, { i, p where it is, to where the finger is }, and its move is { i, to }. */
+const PEG_KIT = ({ HOLES, put }, { rad, more, marks, wrong, open = () => true, loose = 0 }) => {
   const KEEP = 0.02, REACH = 0.135, SLACK = 0.04, FLY = 0.2, TURN = 0.28, TAU = 2 * Math.PI, { clamp } = BOARD_KIT, clock = () => performance.now() / 1000;
   function worldOf(X, u){
     const w = { X, S: X.S, ...more(X, u), made: 0, held: null, next: null, grip: null, shown: X.S, marks: 0, mood: null, fly: new Map(), on: false, at: 0, moved: true }; w.marks = marks(w, X.S); w.mood = X.Q.map((_, i) => w.marks >> i & 1);
     if (u){ w.shown = u.shown; w.marks = u.marks; w.mood = u.mood.slice(); aim(w, X.S, clock()); } return w;   // (one that begins its round again: from where it is, all its pieces at once)
   }
-  function seen(w, now){ return w.shown.map((h, i) => { const p = HOLES[h], f = w.fly.get(i); if (!f) return p; const k = clamp((now - f.t0) / FLY, 0, 1), s = k * k * (3 - 2 * k); return [f.from[0] + (p[0] - f.from[0]) * s, f.from[1] + (p[1] - f.from[1]) * s]; }); }
+  function seen(w, now){ return w.shown.map((h, i) => { if (w.drift && w.drift.i === i) return w.drift.p; const p = HOLES[h], f = w.fly.get(i); if (!f) return p; const k = clamp((now - f.t0) / FLY, 0, 1), s = k * k * (3 - 2 * k); return [f.from[0] + (p[0] - f.from[0]) * s, f.from[1] + (p[1] - f.from[1]) * s]; }); }
   function aim(w, S, now){
-    if (w.on) run(w, now); if (S !== w.shown){ const P = seen(w, now), old = w.shown; S.forEach((h, i) => { if (h !== old[i]) w.fly.set(i, { from: P[i], t0: now }); }); } w.shown = S; w.marks = marks(w, S); w.at = now; w.on = w.moved = true;
+    if (w.on) run(w, now); const d = w.drift; if (S !== w.shown || d){ const P = seen(w, now), old = w.shown; w.drift = null; S.forEach((h, i) => { if (h !== old[i] || d && d.i === i) w.fly.set(i, { from: P[i], t0: now }); }); } w.shown = S; w.marks = marks(w, S); w.at = now; w.on = w.moved = true;
   }
   function run(w, now){
-    if (!w.on) return; const step = clamp(now - w.at, 0, 0.25) / TURN; w.at = now; w.moved = true; let busy = false; w.mood.forEach((m, i) => { const to = w.marks >> i & 1; w.mood[i] = m < to ? Math.min(to, m + step) : Math.max(to, m - step); if (w.mood[i] !== to) busy = true; });
+    if (!w.on) return; const dt = clamp(now - w.at, 0, 0.25), step = dt / TURN, d = w.drift; w.at = now; w.moved = true; let busy = false; if (d){ const k = 1 - Math.exp(-dt / 0.035), x = d.to[0] - d.p[0], y = d.to[1] - d.p[1]; d.p = Math.hypot(x, y) < 0.0005 ? d.to : [d.p[0] + k * x, d.p[1] + k * y]; busy = d.p !== d.to; } w.mood.forEach((m, i) => { const to = w.marks >> i & 1; w.mood[i] = m < to ? Math.min(to, m + step) : Math.max(to, m - step); if (w.mood[i] !== to) busy = true; });
     for (const [i, f] of w.fly) if (now - f.t0 >= FLY) w.fly.delete(i); if (!busy && !w.fly.size) w.on = false;
   }
-  const settle = w => { w.mood = w.mood.map((_, i) => w.marks >> i & 1); w.fly.clear(); w.on = false; w.moved = true; };
+  const settle = w => { w.mood = w.mood.map((_, i) => w.marks >> i & 1); w.fly.clear(); w.drift = null; w.on = false; w.moved = true; };
   const chase = w => w.on, begun = m => !Array.isArray(m), over = w => wrong(w, w.S) ? '' : 'done';
-  function make(w, m, now){ if (begun(m) || w.S.includes(m[1])) return false; w.S = w.next && w.held && !begun(w.held) && w.held[0] === m[0] && w.held[1] === m[1] ? w.next : put(w.S, ...m); w.made++; w.held = w.next = null; aim(w, w.S, now); return true; }
+  function make(w, m, now){ if (begun(m) || w.S.includes(m[1]) || !open(w.X, m[1])) return false; w.S = w.next && w.held && !begun(w.held) && w.held[0] === m[0] && w.held[1] === m[1] ? w.next : put(w.S, ...m); w.made++; w.held = w.next = null; aim(w, w.S, now); return true; }
   const keep = w => ({ S: w.S }), back = (w, was) => { w.S = was.S; w.next = null; aim(w, w.S, clock()); };
 
-  /* A PIECE UNDER A FINGER: it goes to the free hole nearest to the finger, and stays there till another is plainly nearer; over a hole that is taken, or off the holes, it is back in its own. */
+  /* A PIECE UNDER A FINGER: it goes to the free hole nearest to the finger, and stays there till another is plainly nearer; over a hole that is taken, or off the holes, it is back in its own (`loose`: it goes with the finger). */
   function find(w, p, first){
     const { X, S } = w, d = h => Math.hypot(p[0] - HOLES[h][0], p[1] - HOLES[h][1]); if (first){ w.grip = null; if (!wrong(w, S)) return null; let b = SLACK, i = -1; S.forEach((h, j) => { const q = d(h) - rad(X, j); if (q < b){ b = q; i = j; } }); if (i < 0) return null; w.grip = { i, h: S[i] }; return { i }; }
-    const g = w.grip; if (!g) return null; const home = S[g.i]; let b = REACH, to = home; for (let h = 0; h < HOLES.length; h++) if (h === home || !S.includes(h)){ const q = d(h); if (q < b){ b = q; to = h; } } if (to !== g.h && b < d(g.h) - KEEP) g.h = to; return g.h === home ? { i: g.i } : [g.i, g.h];
+    const g = w.grip; if (!g) return null; const home = S[g.i]; let b = loose || REACH, to = loose ? -1 : home; for (let h = 0; h < HOLES.length; h++) if (h === home || !S.includes(h) && open(X, h)){ const q = d(h); if (q < b){ b = q; to = h; } }
+    if (loose){ if (to >= 0 || g.h >= 0 && d(g.h) > loose + KEEP) g.h = to; if (g.h < 0) return { i: g.i, to: [clamp(p[0], 0.05, 0.95), clamp(p[1], 0.05, 0.95)] }; } else if (to !== g.h && b < d(g.h) - KEEP) g.h = to; return g.h === home ? { i: g.i } : [g.i, g.h];
   }
   function hold(w, m, blind){
-    const h = w.held; if (h === m || h && m && begun(h) === begun(m) && (begun(h) ? h.i === m.i : h[0] === m[0] && h[1] === m[1])) return false; w.held = m; w.next = m && !begun(m) && !blind ? put(w.S, ...m) : null; w.moved = true; const S = w.next || w.S; if (S !== w.shown) aim(w, S, clock()); return true;
+    const h = w.held; if (h === m || h && m && begun(h) === begun(m) && (begun(h) ? h.i === m.i && String(h.to) === String(m.to) : h[0] === m[0] && h[1] === m[1])) return false; w.held = m; if (m && m.to){ const now = clock(); if (!w.drift){ const p = seen(w, now)[m.i]; if (w.shown !== w.S) aim(w, w.S, now); w.fly.delete(m.i); w.drift = { i: m.i, p }; w.next = null; } if (!w.on) w.at = now; w.drift.to = m.to; w.on = w.moved = true; return true; } w.next = m && !begun(m) && !blind ? put(w.S, ...m) : null; w.moved = true; const S = w.next || w.S; if (S !== w.shown || w.drift) aim(w, S, clock()); return true;
   }
   // which piece is in hand, or -1; the holes, those it can go to lit; and where it came from, a broken ring
   const taken = w => w.held ? begun(w.held) ? w.held.i : w.held[0] : -1;
   function holes(ctx, n, w, pit, lit){
-    const t = taken(w), disc = (x, y, r) => { ctx.beginPath(); ctx.arc(x * n, y * n, r * n, 0, TAU); }; for (let i = 0; i < HOLES.length; i++) if (!w.shown.includes(i)){ const [x, y] = HOLES[i]; if (t >= 0 && !w.S.includes(i)){ disc(x, y, 0.0165); ctx.fillStyle = lit; ctx.fill(); } disc(x, y, 0.0105); ctx.fillStyle = pit; ctx.fill(); }
-    if (t >= 0 && !begun(w.held)){ const [x, y] = HOLES[w.S[t]]; disc(x, y, rad(w.X, t)); ctx.setLineDash([0.013 * n, 0.013 * n]); ctx.lineWidth = 0.009 * n; ctx.strokeStyle = 'rgba(30,36,50,.6)'; ctx.stroke(); ctx.lineWidth = 0.0045 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.setLineDash([]); }
+    const t = taken(w), disc = (x, y, r) => { ctx.beginPath(); ctx.arc(x * n, y * n, r * n, 0, TAU); }; for (let i = 0; i < HOLES.length; i++) if (!w.shown.includes(i) && open(w.X, i)){ const [x, y] = HOLES[i]; if (t >= 0 && !w.S.includes(i)){ disc(x, y, 0.0165); ctx.fillStyle = lit; ctx.fill(); } disc(x, y, 0.0105); ctx.fillStyle = pit; ctx.fill(); }
+    if (t >= 0 && (!begun(w.held) || w.drift)){ const [x, y] = HOLES[w.S[t]]; disc(x, y, rad(w.X, t)); ctx.setLineDash([0.013 * n, 0.013 * n]); ctx.lineWidth = 0.009 * n; ctx.strokeStyle = 'rgba(30,36,50,.6)'; ctx.stroke(); ctx.lineWidth = 0.0045 * n; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.setLineDash([]); }
   }
-  return { clock, worldOf, seen, aim, run, settle, chase, begun, over, make, keep, back, find, hold, taken, holes, PEG: { KEEP, REACH, SLACK, FLY, TURN } };
+  // a small bell for each of `n` things a move has put right, each higher, the first after `t` seconds
+  const bells = (tone, n, t) => { for (let i = 0; i < n; i++){ const f = 784 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, i)] / 12), at = t + 0.07 * i; tone(f, f, 0.32, 'sine', 0.06, at); tone(f * 2.01, f * 2.01, 0.2, 'sine', 0.025, at); } };
+  return { clock, worldOf, seen, aim, run, settle, chase, begun, over, make, keep, back, find, hold, taken, holes, bells, PEG: { KEEP, REACH, SLACK, FLY, TURN } };
 };
 
 /* ═══ SUDS (Dec 25: "suggest another new game we could create", and to the one put forward, "Build Suds") ══════════════════════════════════════════════
@@ -73376,7 +73380,7 @@ const FAIRY_APP = (() => {
   /* ─── A BOARD UNDER WAY ─── PEG_KIT's: `marks` are the strings that are dark, and `mood` how dark they are. The nailed pegs are pieces like any, that no finger can take (`rad`). */
   const darkIn = (w, S) => C.dark(w.X.Q, S), P = PEG_KIT(C, { rad: (X, i) => i < X.loose ? RAD : -1, more: () => ({}), marks: darkIn, wrong: darkIn }), { seen, begun, make, keep, back, over, find, hold, run, chase, worldOf } = P;
   // a peg set down; a small bell for every string that this has lit, each higher; and a dull tick if it has put any out
-  function heard(w, was){ K.tone(420, 260, 0.05, 'triangle', 0.06); const a = darkIn(w, was.S), b = w.marks; let n = 0; w.X.Q.forEach((_, i) => { if (a >> i & 1 && !(b >> i & 1)){ const t = 0.12 + 0.07 * n, f = 784 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, n++)] / 12); K.tone(f, f, 0.32, 'sine', 0.06, t); K.tone(f * 2.01, f * 2.01, 0.2, 'sine', 0.025, t); } }); if (b & ~a) K.tone(190, 150, 0.06, 'square', 0.025, 0.08); }
+  function heard(w, was){ K.tone(420, 260, 0.05, 'triangle', 0.06); const a = darkIn(w, was.S), b = w.marks; P.bells(K.tone, C.bits(a & ~b), 0.12); if (b & ~a) K.tone(190, 150, 0.06, 'square', 0.025, 0.08); }
 
   /* ─── THE BOARD AS A PICTURE ─── */
   const NIGHT = ['#1d2b50', '#131c38'], WOOD = '#e6d3a8', RIM = '#5d4635', PIT = '#0b1126', HUES = ['#ffd257', '#ff6f61', '#5ad1ff', '#7be07b', '#ff9df0', '#ffa94a'], OFF = '#77829f', WIRE = ['#4f8a5c', '#5a6583'];
@@ -73765,6 +73769,109 @@ const SHARE_APP = (() => {
     ask: 'draw a line across the cheese, slide its ends till it is right, then pull the knife along it', spoilt: '', say: X => many(X.mice, 'mouse', 'mice') + ', ' + many(X.cuts, 'cut', 'cuts'), tell: w => w.tries ? 'somebody went short' : 'not shared out yet',
     icon(ctx, sz){ ctx.save(); ctx.scale(sz, sz); ctx.fillStyle = CLOTH[0]; ctx.fillRect(0, 0, 1, 1); ctx.fillStyle = CLOTH[1]; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) ctx.fillRect(i / 4, j / 4, 0.25, 0.25); const wedge = (dy, col) => { ctx.beginPath(); ctx.moveTo(0.08, 0.36 + dy); ctx.quadraticCurveTo(0.38, 0.02 + dy, 0.84, 0.16 + dy); ctx.lineTo(0.92, 0.5 + dy); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); }; for (let z = 0.12; z > 0; z -= 0.01) wedge(z, CHEESE.side); wedge(0, CHEESE.face); for (const [x, y, r] of [[0.4, 0.25, 0.065], [0.63, 0.32, 0.05], [0.73, 0.2, 0.03]]){ disc(ctx, x, y, r, CHEESE.side); disc(ctx, x, y + r * 0.35, r * 0.8, CHEESE.foot); } mouse(ctx, 0.42, 0.72, 0.2, 1, true, 0); ctx.restore(); },
     debug: { LV: C.LV, hold, begun, lines, knifeAt, heal, share, seatOf, slow, CONST: { RIM, SEAT, HEAD, GRAB, STIR, LAY, SLOW, TIP, SHOW_T, APART } },
+  });
+  return K.app;
+})();
+
+/* ═══ TRUE NORTH (Dec 27: "suggest another new game we could create", and to the one put forward, "yes, build True north") ═════════════════════════════════════
+   Compasses on a board, and two to four bar magnets in a tray. Every compass has a mark on its rim: put each magnet in one of the holes so that every needle's red end points to its mark. A needle feels all the magnets at once, the nearest the most, and the earth besides, which has them all point away from you at first.
+   Played as Suds and the rest are (PEEK_KIT, above); a magnet is taken from hole to hole as Meadow's pots are (PEG_KIT), and the places stand as Pinwheels' pegs do.
+   - A MAGNET IN THE HAND GOES WITH THE FINGER, and the needles swing and the iron filings turn as it goes by; near a hole it is in it, so what a hole would do is seen before letting go. Let go of anywhere else, it is back where it was. A magnet cannot be turned, so which one goes where is all there is to find.
+   - A COMPASS LIGHTS UP WHEN ITS NEEDLE IS ON ITS MARK, and not as it only swings by. There is nothing to read.
+   - THERE IS ONE ANSWER, and nothing else comes near it (`only`): what is nearly right to the eye is right.
+   - THE PAR IS EACH MAGNET ONCE. Past level 2 a board is one that a hand does not get so by always putting down the magnet that puts most needles right (`hand`): one that was right goes off its mark again as the next is put down. */
+const NORTH_APP = (() => {
+  /* ─── THE PULL AND THE BOARDS ─── one function with nothing from outside but the seeded generator and what PEG_CORE returns, for its text is also what the workers run. */
+  const CORE = (rngOf, { corners, put, bits }) => {
+    const TAU = 2 * Math.PI, WAYS = 8, wrap = a => a - TAU * Math.round(a / TAU);
+    /* THE PLACES a hole or a compass can be, three-cornered (PEG_CORE's), `GAP` apart and a little up from the middle, for there is a tray at the near edge; and after them the places in that, a row of their own for two magnets, three and four. `HOLES` is them all, `N` how many are on the board. */
+    const GAP = 0.18, TRAY = 0.83, HOLES = corners(GAP).map(([x, y]) => [x, y - 0.075]), N = HOLES.length, slots = {}; for (const m of [2, 3, 4]){ slots[m] = Array.from({ length: m }, (_, i) => HOLES.length + i); for (let i = 0; i < m; i++) HOLES.push([0.5 + (i - (m - 1) / 2) * 0.22, (1 + TRAY) / 2]); }
+    /* A MAGNET has two poles, `POLE` from its middle, each pulling by the square of how far it is; and over all the board there is the earth's own pull, away from you, `EARTH`. A needle lies along the sum, its red end the way that goes. */
+    const POLE = 0.055, EARTH = 1.5, pull = (x, y, a, u, v) => { const c = POLE * Math.cos(a), s = POLE * Math.sin(a), p = u - x - c, q = v - y - s, r = u - x + c, t = v - y + s, d = (p * p + q * q + 1e-6) ** -1.5, e = (r * r + t * t + 1e-6) ** -1.5; return [p * d - r * e, q * d - t * e]; };
+    // where the needles of compasses at the places `Q` point, with the magnets, each lying the way `A` has it, in the holes `S`; one in the tray pulls at nothing
+    const T = new Map(), of = (h, a, q) => { const k = (h * WAYS + a) * N + q; let f = T.get(k); if (!f) T.set(k, f = pull(...HOLES[h], a * TAU / WAYS, ...HOLES[q])); return f; };
+    const sums = (A, S, Q) => Q.map(q => { let x = 0, y = -EARTH; for (let i = 0; i < S.length; i++) if (S[i] < N){ const f = of(S[i], A[i], q); x += f[0]; y += f[1]; } return [x, y]; }), needles = (A, S, Q) => sums(A, S, Q).map(([x, y]) => Math.atan2(y, x));
+    /* A BOARD: `A`, which way each magnet lies, in eighths of a turn; `S`, where it is at first, in the tray; `H`, the holes; `Q`, the compasses, each [its place, the angle its mark is at]; `par`, each magnet once; and `way`, the answer. `wrong`: which needles are not within `NEAR` of their marks, a bit for each. */
+    const NEAR = 10 / 360 * TAU, FAR = 26 / 360 * TAU, wrong = (X, S) => { const D = needles(X.A, S, X.Q.map(q => q[0])); let m = 0; D.forEach((a, i) => { if (Math.abs(wrap(a - X.Q[i][1])) > NEAR) m |= 1 << i; }); return m; };
+    /* IS THERE ONE ANSWER ONLY? Every way the magnets can stand, some of them still in the tray or all: none but the answer may have every needle within `FAR` of its mark; so what is nearly right to the eye is right. (Two that lie alike can take each other's places: that is the same.) */
+    function only(A, S, H, Q, M){
+      const m = A.length, n = Q.length, F = H.map(h => A.map(a => Q.map(q => of(h, a, q)))), X = Q.map(() => 0), Y = Q.map(() => -EARTH), is = new Set(S.map((h, i) => h * WAYS + A[i])), used = new Uint8Array(H.length), cos = Math.cos(FAR), C = M.map(a => [Math.cos(a), Math.sin(a)]); let ok = true;
+      const go = (i, same, k) => { if (!ok) return; if (i === m){ if (same && k === m) return; for (let q = 0; q < n; q++) if (X[q] * C[q][0] + Y[q] * C[q][1] < cos * Math.hypot(X[q], Y[q])) return; ok = false; return; }
+        go(i + 1, false, k); for (let h = 0; h < H.length && ok; h++) if (!used[h]){ used[h] = 1; const f = F[h][i]; for (let q = 0; q < n; q++){ X[q] += f[q][0]; Y[q] += f[q][1]; } go(i + 1, same && is.has(H[h] * WAYS + A[i]), k + 1); for (let q = 0; q < n; q++){ X[q] -= f[q][0]; Y[q] -= f[q][1]; } used[h] = 0; } };
+      go(0, true, 0); return ok;
+    }
+    // A TRIAL HAND that puts down one magnet after another, each time that one there where most needles come right, or if as many do, where they are least off in all: whether that is the answer. (`G`: it takes them in any order instead, one drawn after another)
+    function hand(X, G){
+      let S = X.S, L = S.map((_, i) => i); const P = X.Q.map(q => q[0]), off = S => { const D = needles(X.A, S, P); let s = 0; D.forEach((a, i) => { const d = Math.abs(wrap(a - X.Q[i][1])); s += d > NEAR ? 10 + d : 0; }); return s; };
+      while (L.length){ let b = 1e9, to = null, k = 0; for (const i of G ? [L[Math.floor(G() * L.length)]] : L) for (const h of X.H) if (!S.includes(h)){ const Z = put(S, i, h), v = off(Z); if (v < b){ b = v; to = Z; k = i; } } S = to; L = L.filter(i => i !== k); } return !wrong(X, S);
+    }
+    /* THE LEVELS, `of`: magnets, holes, compasses; `hands`: how many trial hands, taking the magnets in any order, must all fail, and so must the one that chooses the best of them all (-1: neither is asked).
+       No needle lies where the pulls all but cancel (`LEAST`), or a hair would turn it; every hole has a compass beside it, and every compass a hole; and two of three needles at the least do not point to their marks at first. */
+    const LEAST = 3, TRIES = 8000, LV = [{ of: [2, 5, 3], hands: -1 }, { of: [3, 6, 4], hands: -1 }, { of: [3, 7, 5], hands: 0 }, { of: [4, 8, 5], hands: 2 }, { of: [4, 9, 6], hands: 6 }];
+    function board(idx, lv){
+      const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x51c3), any = n => Math.floor(G() * n), mix = L => { for (let i = L.length - 1; i > 0; i--){ const j = any(i + 1); [L[i], L[j]] = [L[j], L[i]]; } return L; }, { of: [m, holes, dials], hands } = LV[lv - 1], all = Array.from({ length: N }, (_, h) => h), by = (a, b) => Math.hypot(HOLES[a][0] - HOLES[b][0], HOLES[a][1] - HOLES[b][1]) < GAP * 1.01; let P = null, spare = null, tried = 0;
+      while (!P && (++tried <= TRIES || !spare)){
+        const L = mix(all.slice()), H = L.slice(0, holes), Q = L.slice(holes, holes + dials); if (!H.every(h => Q.some(q => by(h, q))) || !Q.every(q => H.some(h => by(h, q)))) continue;
+        const A = Array.from({ length: m }, () => any(WAYS)); if (new Set(A).size < Math.min(m, 3)) continue; const S = H.slice(0, m), V = sums(A, S, Q); if (V.some(([x, y]) => Math.hypot(x, y) < LEAST)) continue; const M = V.map(([x, y]) => Math.atan2(y, x)); if (M.filter(a => Math.abs(wrap(a + TAU / 4)) > FAR).length < dials * 2 / 3 || !only(A, S, H, Q, M)) continue;
+        const B = { idx, lv, par: m, A, S: slots[m], H: H.slice().sort((a, b) => a - b), Q: Q.map((q, i) => [q, Math.round(M[i] * 1e4) / 1e4]), way: mix(S.map((h, i) => [i, h])) }; spare = spare || B; let easy = hands >= 0 && hand(B); for (let i = 0; i < hands && !easy; i++) easy = hand(B, G); if (!easy) P = B;
+      }
+      return { ...(P || spare), easy: !P, tried };
+    }
+    return { HOLES, N, GAP, TRAY, POLE, EARTH, WAYS, NEAR, FAR, LV, LEAST, slots, put, bits, pull, sums, needles, wrong, only, hand, board };
+  };
+  const C = CORE(BOARD_KIT.rng, PEG_CORE()), { HOLES, N, TRAY, EARTH, WAYS, NEAR, pull, bits } = C, { clamp } = BOARD_KIT, TAU = 2 * Math.PI, wrap = a => a - TAU * Math.round(a / TAU), LONG = 0.15, WIDE = 0.05, DIAL = 0.066;
+
+  /* ─── A BOARD UNDER WAY ─── PEG_KIT's: `marks` are the needles that are true, and `mood` how far each compass has lit up. Besides: `dial`, where each needle is, [its angle, how fast it turns], for it swings to where it is pulled; and `swing` while any does. */
+  const trueIn = (w, S) => ~C.wrong(w.X, S) & (1 << w.X.Q.length) - 1, P = PEG_KIT(C, { rad: () => 0.055, loose: 0.085, open: (X, h) => h < N ? X.H.includes(h) : X.S.includes(h), more: (X, u) => ({ dial: u ? u.dial.map(d => d.slice()) : X.Q.map(() => [-TAU / 4, 0]), swing: false, t: 0 }), marks: trueIn, wrong: (w, S) => C.wrong(w.X, S) }), { seen, begun, make, keep, back, over, find, hold, worldOf } = P;
+  // the pull at (u, v) of the magnets where they are now, on their way too: each as strong as it is out of the tray
+  function felt(w, at){ const L = at.map(([x, y], i) => [x, y, w.X.A[i] * TAU / WAYS, clamp((TRAY + 0.04 - y) / 0.08, 0, 1)]).filter(m => m[3] > 0); return (u, v) => { let x = 0, y = -EARTH; for (const [a, b, r, k] of L){ const f = pull(a, b, r, u, v); x += k * f[0]; y += k * f[1]; } return [x, y]; }; }
+  const STIFF = 190, DRAG = 13;   // (so that a needle goes a little past where it is pulled, once, and is at rest within a second)
+  function run(w, now){
+    if (w.still && w.on) P.settle(w); P.run(w, now); if (!w.on && !w.swing && !w.moved) { w.t = now; return; } const f = felt(w, seen(w, now)), to = w.X.Q.map(([q]) => { const [x, y] = f(...HOLES[q]); return Math.atan2(y, x); }), dt = clamp(now - (w.t || now), 0, 0.25), n = Math.ceil(dt * 120); w.t = now; let any = false;
+    w.dial.forEach((d, i) => { for (let k = 0; k < n; k++){ d[1] += (STIFF * wrap(to[i] - d[0]) - DRAG * d[1]) * dt / n; d[0] += d[1] * dt / n; } if (w.still || Math.abs(wrap(to[i] - d[0])) < 0.003 && Math.abs(d[1]) < 0.03){ d[0] = to[i]; d[1] = 0; } else any = true; }); if (any || w.swing) w.moved = true; w.swing = any;
+  }
+  const chase = w => w.on || w.swing;
+  // how far compass `i` is lit: its needle true, and there
+  const lit = (w, i) => w.mood[i] * clamp((0.45 - Math.abs(wrap(w.dial[i][0] - w.X.Q[i][1]))) / 0.25, 0, 1);
+  // a magnet set down on wood; and the bells
+  function heard(w, was){ K.tone(240, 150, 0.05, 'triangle', 0.09); K.puff(0.03, 0.05, 1900); P.bells(K.tone, bits(w.marks & ~trueIn(w, was.S)), 0.18); }
+
+  /* ─── THE BOARD AS A PICTURE ─── */
+  const CLOTH = ['#25404f', '#1a2f3d'], WOOD = ['#5a3d28', '#6d4b32', '#4a3120'], PIT = '#101e29', BRASS = ['#8f6a22', '#dcb255', '#f6dc93'], FACE = '#fbf6e8', RED = ['#d8412f', '#f0705c'], IRON = ['#e9edf2', '#ffffff'], BLUE = '#5c6b7a', MARK = ['#ff8a6b', '#ffd45e'];
+  const disc = (c, x, y, r, col) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = col; c.fill(); };
+  function ground(ctx, n){ ctx.save(); ctx.scale(n, n); const g = ctx.createLinearGradient(0, 0, 0, TRAY); g.addColorStop(0, CLOTH[0]); g.addColorStop(1, CLOTH[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, 1, 1); ctx.fillStyle = WOOD[0]; ctx.fillRect(0, TRAY, 1, 1 - TRAY); ctx.fillStyle = WOOD[2]; ctx.fillRect(0.02, TRAY + 0.02, 0.96, 1 - TRAY - 0.035); ctx.fillStyle = WOOD[1]; ctx.fillRect(0, TRAY, 1, 0.008); ctx.restore(); }
+  /* THE FILINGS: strewn once, each lying along the pull where it is, the stronger that is the brighter; in a few shades, laid shade by shade, and each a stroke of its own (all of a shade in one took nearly twice as long). None on a small picture, where so many fine lines would only shimmer */
+  const SHADES = 7, STREWN = (() => { const R = BOARD_KIT.rng(9), M = 38, L = []; for (let i = 0; i < M; i++) for (let j = 0; j < M; j++){ const x = (i + R()) / M, y = (j + R()) / M; if (y < TRAY - 0.012) L.push([x, y]); } return L; })();
+  function filings(c, f){
+    const by = Array.from({ length: SHADES }, () => []); for (const [x, y] of STREWN){ const [p, q] = f(x, y), m = Math.hypot(p, q) || 1, k = Math.min(1, Math.log(1 + m / EARTH) / 4.2), l = (0.0072 + 0.0098 * k) / m; by[Math.min(SHADES - 1, Math.floor(k * SHADES))].push(x - p * l, y - q * l, x + p * l, y + q * l); }
+    c.lineCap = 'butt'; by.forEach((L, i) => { const k = (i + 0.5) / SHADES; c.lineWidth = 0.0019 + 0.0017 * k; c.strokeStyle = `rgba(190,212,228,${(0.1 + 0.62 * k).toFixed(3)})`; for (let j = 0; j < L.length; j += 4){ c.beginPath(); c.moveTo(L[j], L[j + 1]); c.lineTo(L[j + 2], L[j + 3]); c.stroke(); } });
+  }
+  function magnet(c, x, y, a, up){
+    const bar = (col, i = 0, h = WIDE) => { c.beginPath(); c.roundRect(-LONG / 2 + i, -WIDE / 2 + i, LONG - 2 * i, h - 2 * i, 0.011); c.fillStyle = col; c.fill(); }, half = s => { c.beginPath(); c.rect(s > 0 ? 0 : -LONG, -WIDE, LONG, 2 * WIDE); c.clip(); };
+    c.save(); c.translate(x + (up ? 0.011 : 0.004), y + (up ? 0.022 : 0.009)); c.rotate(a); bar('rgba(0,0,0,.38)'); c.restore(); c.save(); c.translate(x, y); c.rotate(a); if (up) bar('#fff', -0.008);
+    for (const [s, [col, hi]] of [[1, RED], [-1, IRON]]){ c.save(); half(s); bar(col); bar(hi, 0.006, 0.021); c.restore(); } c.beginPath(); c.roundRect(-LONG / 2, -WIDE / 2, LONG, WIDE, 0.011); c.lineWidth = 0.003; c.strokeStyle = 'rgba(40,20,20,.6)'; c.stroke(); c.restore();
+  }
+  // a compass: its mark at `t`, its needle at `a`, lit by `k`
+  function compass(c, x, y, t, a, k, few){
+    const r = DIAL; disc(c, x + 0.004, y + 0.009, r + 0.004, 'rgba(0,0,0,.38)'); if (k > 0){ const R = r * 1.75, g = c.createRadialGradient(x, y, r * 0.8, x, y, R); g.addColorStop(0, `rgba(255,214,110,${0.75 * k})`); g.addColorStop(1, 'rgba(255,214,110,0)'); disc(c, x, y, R, g); }
+    disc(c, x, y, r + 0.002, BRASS[0]); disc(c, x, y, r, BRASS[1]); disc(c, x, y, r * 0.82, FACE); if (k > 0) disc(c, x, y, r * 0.82, `rgba(255,226,140,${0.55 * k})`); if (!few) for (let i = 0; i < 16; i++){ const b = i * TAU / 16, e = i % 4 ? 0.74 : 0.68; c.beginPath(); c.moveTo(x + r * e * Math.cos(b), y + r * e * Math.sin(b)); c.lineTo(x + r * 0.79 * Math.cos(b), y + r * 0.79 * Math.sin(b)); c.lineWidth = 0.0016; c.strokeStyle = '#a89a78'; c.stroke(); }
+    c.save(); c.translate(x, y); c.lineJoin = 'round'; c.save(); c.rotate(t); c.beginPath(); c.moveTo(r * 0.66, 0); c.lineTo(r * 1.34, -r * 0.36); c.lineTo(r * 1.34, r * 0.36); c.closePath(); c.fillStyle = MARK[0]; c.fill(); if (k > 0){ c.globalAlpha = k; c.fillStyle = MARK[1]; c.fill(); c.globalAlpha = 1; } c.lineWidth = few ? 0.006 : 0.0035; c.strokeStyle = '#4a2413'; c.stroke(); c.restore();
+    c.rotate(a); const w = r * (few ? 0.24 : 0.18); for (const [s, col] of [[-1, BLUE], [1, RED[0]]]){ c.beginPath(); c.moveTo(0, -w); c.lineTo(s * r * 0.72, 0); c.lineTo(0, w); c.closePath(); c.fillStyle = col; c.fill(); } c.restore(); disc(c, x, y, r * 0.1, BRASS[0]);
+  }
+  function paint(ctx, n, few, w, now){
+    const { X } = w, at = seen(w, now), hand = P.taken(w); ctx.save(); ctx.scale(n, n); if (!few) filings(ctx, felt(w, at));
+    for (const h of X.H){ const [x, y] = HOLES[h]; disc(ctx, x, y, 0.021, '#122230'); ctx.lineWidth = 0.0035; ctx.strokeStyle = '#7f98ab'; ctx.stroke(); } ctx.restore(); P.holes(ctx, n, w, PIT, '#ffd98a'); ctx.save(); ctx.scale(n, n);
+    X.Q.forEach(([q, t], i) => compass(ctx, ...HOLES[q], t, w.dial[i][0], lit(w, i), few)); at.forEach(([x, y], i) => { if (i !== hand) magnet(ctx, x, y, X.A[i] * TAU / WAYS); }); if (hand >= 0) magnet(ctx, ...at[hand], X.A[hand] * TAU / WAYS, true); ctx.restore();
+  }
+
+  const many = (n, s) => n + ' ' + s + (n === 1 ? '' : s === 'compass' ? 'es' : 's');
+  const K = PEEK_KIT({
+    id: 'truenorth', name: 'True north', pre: 'tn', CORE, C, part: PEG_CORE, MOVE_T: 2.4, LEAD: 1.6, atFirst: true, count: ['move', 'moves'], far: { light: 0x3d5160, dark: 0x33444f },
+    levels: 'Every board has its own compasses, harder the farther it is from the corner: from two magnets to four, and more holes to choose from. Easy, Normal and Hard move every board a level up.', sounds: 'A magnet set down, and a small bell for every needle it brings to its mark.',
+    worldOf, rest: () => {}, run, chase, find, begun, hold, make, keep, back, heard, over, ground, paint, specks: () => [], geos: {},
+    ask: 'drag the magnets into holes so that the red end of every needle points to its mark', spoilt: '', say: X => many(X.par, 'magnet') + ', ' + many(X.Q.length, 'compass'), tell: w => bits(trueIn(w, w.S)) + ' of ' + many(w.X.Q.length, 'needle') + ' true',
+    icon(ctx, sz){ ctx.save(); ctx.scale(sz, sz); ctx.fillStyle = CLOTH[0]; ctx.fillRect(0, 0, 1, 1); ctx.scale(5.6, 5.6); compass(ctx, 0.078, 0.082, -0.9, -0.9, 1, true); ctx.scale(0.85, 0.85); magnet(ctx, 0.145, 0.165, -0.55); ctx.restore(); },
+    debug: { ...P, run, chase, LV: C.LV, trueIn, felt, lit, STREWN, CONST: { LONG, WIDE, DIAL } },
   });
   return K.app;
 })();
@@ -76714,7 +76821,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -76723,7 +76830,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
