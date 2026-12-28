@@ -1246,6 +1246,22 @@ those of a colour that touch are one from then on. `QUICKSILVER_APP`, id `quicks
 - **Checked** (part 7, "stencils"): what the check's own comment lists, with a real mouse at the end; the edges it reckons in angles (within 2e-15).  It fails on each of 12 copies of the page with one fault put in (no gear; geared the same way; not the fewest; an idle stencil let by; a leaf a notch; the light the farthest out; turned the wrong way in the picture; the finger not against where it took the rim; the rims in the wrong order; the file not turned; no glow; a sine).
 - **Not done**: nobody played it by hand, on a phone or otherwise; the sounds not listened to; the saved file not opened in draw itself.
 
+### Halfway: find the shares that make the blend (Dec 28)
+
+"TVf is good for morphing", and to the game put forward on that, "yes": two to four shapes at the corners and in the middle a blend of them, so many parts of each. A dashed line shows the blend wanted; pull the middle towards a corner and it takes on more of that shape.
+`HALFWAY_APP`, id `halfway`, after Stencils, on `PEEK_KIT`. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+- **A blend is the leaves' blend**, leaf with leaf, by the shares: 24 leaves a shape, each so far out, a whole number of the shapes' own measure, and draw's kernel between them (`LEAF_KIT`). The check reckons the corners' edges, the blend's and the blend wanted in angles, with the kernel as a sine over a tangent: within 2e-15 of a board.
+- **Shares are whole parts** (4, 5, 6, 6 and 8 by level). A move gives one shape so many more, a part at a time from whichever of the others has the most then, the first round from it of two with as much: a pull towards one corner is paid for by the richest.
+- **Two puzzles in one.** *Reading the recipe*: the wanted shares are not shown, only the dashed line. And *paying for it*: a hand that knows the shares and gives each shape what it lacks takes more than par on 116 of 205 boards (none at level 1, nearly all with four shapes), for what it gives one it takes from another that was right.
+- **Never more moves than shapes but one.** A move can set one share right and no more; going through every sharing shows nothing is farther than that (two shapes: 1; three: 2; four: 3). The levels ask for just so many, so a guess that is wrong costs a move and a star. (The first draft asked for three and four moves with three shapes, which no board has, and its maker never came back.)
+- **Can a near miss be told?** This was to be looked into before it was made. The maker goes through every sharing and throws a board away if any other blend is within 9 of the shapes' measure of the one wanted, summed over the 24 leaves: at the least 0.003 of the board a leaf in the mean, about a pixel on a phone, and more where the shapes differ. The shapes themselves must be 74 to 90 apart. That is the maker's promise; no eye has judged it.
+- **The finger is a relation**: from where it took the middle to where it is, how much lies along the way to each corner; a part for each 0.05 of the board.
+- **The colour is a hint**: the blend is painted in the corners' colours blended by the shares. The dashed line has no colour.
+- **Save as .tvf** (the menu): the corners where they lie, the blend as it is and the blend wanted, 48 leaves each; draw's reader and `reconstruct` give the game's edges within 8e-4 of a thousand.
+- **No trigonometry**: 19 games now ask `Math` for none. A board takes 0.1 to 4 ms to make, 20 at the most seen.
+- **Checked** (part 7, "halfway"): what the check's own comment lists, with a real mouse at the end.
+- **Not done**: nobody played it by hand, on a phone or otherwise; the sounds not listened to; the saved file not opened in draw itself.
+
 ## No trigonometry in the games on boards (Dec 27 2026)
 
 Tom, to "Shall I make the other puzzle games trig-free too, starting with True north?": "yes.   use this as an opportunity to do a fair comparison.

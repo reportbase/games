@@ -74321,6 +74321,113 @@ const STENCIL_APP = (() => {
   return K.app;
 })();
 
+/* ═══ HALFWAY (Dec 28: "TVf is good for morphing", and to the game put forward on that, "yes") ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   Two, three or four shapes at the corners, and in the middle a blend of them: so many parts of this one, so many of that. A dashed line shows the blend wanted. Pull the middle towards a corner and it takes on more of that shape; find the shares that make the
+   blend the dashed line, in as few moves as the board's par.
+   - A SHAPE IS A TVF CURVE about its middle: 24 leaves evenly round, each so far out, and between them draw's kernel (`LEAF_KIT`). A BLEND IS THE LEAVES' BLEND, leaf with leaf, by the shares: what TVF makes of two curves with as many leaves, and the kernel keeps
+     every blend as smooth as the shapes are.
+   - THE SHARES ARE WHOLE PARTS of so many (four on the first boards, eight on the last). A MOVE gives one shape so many parts more, a part at a time from whichever of the others has the most then: so a pull towards one corner is paid for by the richest.
+   - THE FINGER IS READ AS A RELATION: from where it took the middle to where it is, how much lies along the way to each corner; the corner most along is the one pulled towards, and by a part for so much of the way.
+   - WHAT IS TO BE SEEN: a shape as a recipe. The wanted shares are not shown; the beads by each corner show what it has now. A move can set one share right and no more, so the fewest moves are as many as the shapes but one, and a guess costs one.
+   - IT IS A .TVF FILE: the menu's "Save as .tvf" writes the corners, the blend as it is and the blend wanted, which draw opens.
+   No trigonometry is asked of `Math`. */
+const HALFWAY_APP = (() => {
+  /* ─── THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. Whole numbers only. */
+  const CORE = rngOf => {
+    const S = 24, LOW = 8, HIGH = 24, NEAR = 9;   // the leaves of a shape; how far out a leaf may be, in the shapes' own measure, from and to; and how unlike two blends must be, a leaf with another, not to be taken for one: so many of that measure over all the leaves
+    const mod = (a, n) => ((a % n) + n) % n, same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]), apart = (a, b) => a.reduce((s, v, j) => s + Math.abs(v - b[j]), 0);
+    /* A SHAPE is S whole numbers, how far out each leaf is. `shape(G)`: round, with one or two risings laid on it, each so many times in a round, so high and so broad, and maybe a dent. */
+    function shape(G){ const any = n => Math.floor(G() * n), R = Array.from({ length: S }, () => 11 + any(3)), base = R[0]; R.fill(base);
+      for (let n = 1 + any(2); n > 0; n--){ const k = [1, 2, 3, 4, 6][any(5)], p = S / k, c = any(p), amp = (G() < 0.25 ? -1 : 1) * (4 + any(6)), fall = 1 + any(3); for (let j = 0; j < S; j++){ const d = mod(j - c, p), e = Math.min(d, p - d); R[j] += Math.sign(amp) * Math.max(0, Math.abs(amp) - fall * e); } }
+      return R.map(v => Math.max(LOW, Math.min(HIGH, v))); }
+    /* THE BLEND of the shapes `H` by the shares `a`, which add up to `T`: at each leaf the shares' worth of each, T times too big, so that it stays whole. */
+    const blend = (H, a) => Array.from({ length: S }, (_, j) => a.reduce((s, v, c) => s + v * H[c][j], 0));
+    /* A MOVE: the shape `c` gets `m` parts more, a part at a time, each from whichever of the others has the most then; of two with as much, from the one that comes first round from `c`. null if the others have not so many. */
+    function give(a, c, m){ a = a.slice(); for (; m > 0; m--){ let d = -1; for (let i = 1; i < a.length; i++){ const e = (c + i) % a.length; if (a[e] > 0 && (d < 0 || a[e] > a[d])) d = e; } if (d < 0) return null; a[d]--; a[c]++; } return a; }
+    /* THE FEWEST MOVES from `a`: to every way the parts can be shared, how few moves it is and the last of them, one move farther at a time. */
+    function reach(a){ const far = new Map([[String(a), { n: 0 }]]); let L = [a]; while (L.length){ const N = []; for (const s of L){ const n = far.get(String(s)).n; for (let c = 0; c < s.length; c++) for (let m = 1; ; m++){ const z = give(s, c, m); if (!z) break; const k = String(z); if (!far.has(k)){ far.set(k, { n: n + 1, from: s, c, m }); N.push(z); } } } L = N; } return far; }
+    /* THE LEVELS (a move can set one shape's share right and no more, so a board never takes more moves than it has shapes but one; the levels ask for just so many): `K` shapes; `T` parts to share among them; from how many moves to how many; `pair`, how unlike any two of the shapes must be at the least. */
+    const LV = [{ K: 2, T: 4, par: [1, 1], pair: 90 }, { K: 3, T: 5, par: [2, 2], pair: 90 }, { K: 3, T: 6, par: [2, 2], pair: 80 }, { K: 4, T: 6, par: [3, 3], pair: 80 }, { K: 4, T: 8, par: [3, 3], pair: 74 }];
+    /* A BOARD: `H`, the shapes; `T`; `s`, the shares as it comes; `t`, the shares wanted; `par`, the fewest moves; `way`, an answer with as many, each { c the shape, m how many parts }. No other way of sharing may make a blend that could be taken for the one wanted. */
+    function board(idx, lv){
+      const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x6b29), any = n => Math.floor(G() * n), { K, T, par: [lo, hi], pair } = LV[lv - 1], share = () => { const a = Array.from({ length: K }, () => 0); for (let i = 0; i < T; i++) a[any(K)]++; return a; }; let tried = 0;
+      for (;;){ tried++; const H = Array.from({ length: K }, () => shape(G)); if (H.some((h, c) => H.some((g, d) => d < c && apart(h, g) < pair))) continue;
+        const t = share(); if (t.filter(v => v).length < Math.min(K, 3)) continue; const s = share(), far = reach(s), goal = far.get(String(t)); if (!goal || goal.n < lo || goal.n > hi) continue;
+        const B = blend(H, t); let ok = true; for (const k of far.keys()){ const a = k.split(',').map(Number); if (!same(a, t) && apart(blend(H, a), B) < NEAR * T){ ok = false; break; } } if (!ok || far.size < 2) continue;
+        const way = []; for (let e = goal, a = t; e.from; a = e.from, e = far.get(String(a))) way.unshift({ c: e.c, m: e.m }); return { idx, lv, par: way.length, way, K, T, H, s, t, tried }; }
+    }
+    return { S, LV, mod, same, apart, shape, blend, give, reach, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { S, mod, same, give } = C, { clamp } = BOARD_KIT, TK = BOARD_KIT.turn, { weigh } = LEAF_KIT, ROUND = 2 * Math.PI, clock = () => performance.now() / 1000;
+
+  /* ─── THE SHAPES AS CURVES ─── `UNIT`: one of the shapes' own measure is so much of the board, for the blend in the middle; a corner's shape is `SMALL` of that. `OUT`: how far from the middle the corners lie, and `spot(X, c)`: where the corner `c` is and the way to
+     it, a pair one long: two to the left and right, three with one at the top, four on the slants. `SEEN`: at so many ways evenly round an edge is worked out. `edge(R)`: how far out it is at each, for leaves `R` far out, by draw's kernel. `STEP`: a part is so much of a pull. */
+  const MID = [0.5, 0.5], UNIT = 0.0078, SMALL = 0.5, OUT = 0.335, SEEN = 96, STEP = 0.05, GRAB = 0.215, OFF = { 2: 0.5, 3: 0.75, 4: 0.125 }, RING = () => TK.ring(SEEN);
+  const way = (X, c) => TK.part(c / X.K + OFF[X.K]), spot = (X, c) => { const q = way(X, c); return [MID[0] + OUT * q[0], MID[1] + OUT * q[1]]; }, edge = R => weigh(S, SEEN, 0).map(row => row.reduce((a, v, k) => a + v * R[k], 0) * UNIT);
+  const EDGES = new WeakMap(), edges = X => { if (!EDGES.has(X)) EDGES.set(X, { H: X.H.map(edge), t: edge(X.t.reduce((a, v, c) => a.map((u, j) => u + v * X.H[c][j] / X.T), X.H[0].map(() => 0))) }); return EDGES.get(X); };
+  // the blend's edge for shares that need not be whole (on their way)
+  const mixed = (X, a) => { const E = edges(X).H; return Array.from({ length: SEEN }, (_, j) => a.reduce((s, v, c) => s + v * E[c][j], 0) / X.T); };
+
+  /* ─── A BOARD UNDER WAY ─── `n`: the shares, by the moves made; `shown`: as the blend is, which comes after (to where a hand would have them while it is on it); `glow`: how far the blend has set, which it does when it is the one wanted; `grip`: where a finger took the middle. */
+  const whole = w => same(w.n, w.X.t), want = w => { const h = w.held; return (h && h.m && give(w.n, h.c, h.m)) || w.n; };
+  const worldOf = (X, u) => ({ X, n: X.s.slice(), shown: u ? u.shown.slice() : X.s.slice(), glow: u ? u.glow : 0, grip: null, made: 0, held: null, on: !!u, when: null, moved: true });
+  function settle(w){ w.shown = w.n.slice(); w.glow = whole(w) ? 1 : 0; w.on = false; w.moved = true; }
+  const wake = (w, now) => { if (!w.on) w.when = now; w.on = w.moved = true; }, SOFT = 9, GLOW_T = 0.8;
+  function run(w, now){
+    if (w.still && w.on) settle(w); if (!w.on) return; const dt = clamp(now - (w.when == null ? now : w.when), 0, 0.25), to = want(w); w.when = now; w.moved = true; let busy = false;
+    w.shown = w.shown.map((v, c) => { const g = to[c] - v; if (Math.abs(g) < 0.004) return to[c]; busy = true; return v + g * Math.min(1, dt * SOFT); });
+    const done = whole(w) && !w.held && !busy ? 1 : 0; w.glow = done ? Math.min(1, w.glow + dt / GLOW_T) : Math.max(0, w.glow - dt / 0.2); if (w.glow !== done) busy = true; w.on = busy;
+  }
+  const chase = w => w.on;
+  function make(w, m, now){ const z = m && m.m > 0 ? give(w.n, m.c, m.m) : null; if (!z) return false; w.n = z; w.made++; w.held = null; wake(w, now); return true; }
+  const keep = w => ({ n: w.n.slice() }), back = (w, was) => { w.n = was.n.slice(); w.held = null; wake(w, clock()); };
+
+  /* ─── A FINGER ─── It takes the blend in the middle. From there to where it is now, how much lies along the way to each corner: the corner most along is pulled towards, a part for each `STEP` of the way, and no more than the others have. Not yet half a step, and
+     nothing is begun. */
+  function find(w, [u, v], first){
+    if (whole(w)) return null; if (first){ const x = u - MID[0], y = v - MID[1]; w.grip = x * x + y * y > GRAB * GRAB ? null : [u, v]; } const g = w.grip; if (!g) return null;
+    const { X } = w, x = u - g[0], y = v - g[1]; let c = 0, most = -9; for (let i = 0; i < X.K; i++){ const q = way(X, i), along = x * q[0] + y * q[1]; if (along > most){ most = along; c = i; } }
+    return { c, m: clamp(Math.round(most / STEP), 0, X.T - w.n[c]) };
+  }
+  const begun = m => !m.m, alike = (a, b) => a === b || !!a && !!b && a.c === b.c && a.m === b.m;
+  function hold(w, m){ if (alike(m, w.held)) return false; const was = w.held; w.held = m; wake(w, clock()); return !!m && !!m.m && !(was && was.m === m.m && was.c === m.c); }
+  function heard(w, was, m){ K.tone(260 + 70 * m.c, 300 + 70 * m.c, 0.14, 'sine', 0.1); if (whole(w)) [0, 4, 7, 11].forEach((s, i) => K.tone(349 * 2 ** (s / 12), 349 * 2 ** (s / 12), 0.25, 'triangle', 0.07, 0.2 + 0.08 * i)); }
+
+  /* ─── THE BOARD AS A PICTURE ─── paper; the corners' shapes, each in its colour, with a bead for every part there is and those it has filled; the blend in the middle, in the colours' blend by the shares; and the line it is to be. */
+  const INK = [[214, 84, 104], [62, 140, 208], [84, 170, 104], [226, 162, 52]], rgb = (c, k = 1) => 'rgb(' + c.map(v => Math.round(v * k)).join(',') + ')', disc = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, ROUND); };
+  const trace = (c, E, at = MID, k = 1) => { const W = RING(); c.beginPath(); E.forEach((r, j) => { const x = at[0] + k * r * W[j][0], y = at[1] + k * r * W[j][1]; if (j) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); };
+  function ground(ctx, n){ const c = ctx; c.save(); c.scale(n, n); c.fillStyle = '#efe6d2'; c.fillRect(0, 0, 1, 1); c.strokeStyle = 'rgba(120,100,70,.12)'; c.lineWidth = 0.003; for (let i = 1; i < 8; i++){ c.beginPath(); c.moveTo(i / 8, 0); c.lineTo(i / 8, 1); c.moveTo(0, i / 8); c.lineTo(1, i / 8); c.stroke(); } c.restore(); }
+  function paint(ctx, n, few, w){
+    const c = ctx, { X } = w, E = edges(X), g = w.glow, a = w.shown, h = w.held; c.save(); c.scale(n, n); c.lineJoin = 'round';
+    for (let i = 0; i < X.K; i++){ const p = spot(X, i), q = way(X, i), mine = h && h.c === i && h.m;
+      if (!few){ c.beginPath(); c.moveTo(...MID); c.lineTo(...p); c.lineWidth = 0.004 + 0.012 * a[i] / X.T; c.strokeStyle = rgb(INK[i]); c.globalAlpha = 0.35; c.stroke(); c.globalAlpha = 1; }
+      trace(c, E.H[i], p, SMALL); c.fillStyle = rgb(INK[i]); c.fill(); c.lineWidth = mine ? 0.009 : 0.005; c.strokeStyle = rgb(INK[i], 0.6); c.stroke();
+      // (its beads: across the way to it, beyond it)
+      if (!few) for (let k = 0; k < X.T; k++){ const o = (k - (X.T - 1) / 2) * 0.026, x = MID[0] + 0.452 * q[0] - o * q[1], y = MID[1] + 0.452 * q[1] + o * q[0]; disc(c, x, y, 0.0095); c.fillStyle = k < Math.round(a[i]) ? rgb(INK[i]) : 'rgba(255,255,255,.7)'; c.fill(); c.lineWidth = 0.003; c.strokeStyle = rgb(INK[i], 0.6); c.stroke(); } }
+    const B = mixed(X, a), col = [0, 1, 2].map(k => a.reduce((s, v, i) => s + v * INK[i][k], 0) / X.T);
+    c.save(); c.translate(0.005, 0.009); trace(c, B); c.fillStyle = 'rgba(60,40,20,.22)'; c.fill(); c.restore(); trace(c, B); c.fillStyle = rgb(col); c.fill(); if (!few){ trace(c, B, MID, 0.6); c.fillStyle = 'rgba(255,255,255,.22)'; c.fill(); } trace(c, B); c.lineWidth = 0.006; c.strokeStyle = rgb(col, 0.6); c.stroke();
+    if (g < 1){ c.globalAlpha = 1 - g; trace(c, E.t); c.setLineDash([0.017, 0.012]); c.lineWidth = few ? 0.01 : 0.006; c.strokeStyle = '#2a2520'; c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+    if (g > 0){ c.globalAlpha = g; trace(c, B); c.lineWidth = 0.012; c.strokeStyle = '#ffffff'; c.stroke(); c.lineWidth = 0.004; c.strokeStyle = '#2a2520'; c.stroke(); c.globalAlpha = 1; }
+    c.restore();
+  }
+  /* AS A .TVF FILE: each corner's shape where it lies, the blend as it is and the blend wanted, each a curve of 48 leaves, a thousand to the board's side (twice the leaves a shape is held by: as Stencils has it, and why). */
+  function tvfOf(w){ const { X } = w, W = weigh(S, 2 * S, 0.5), ways = Array.from({ length: 2 * S }, (_, k) => TK.part((k + 0.5) / (2 * S))), mix = a => X.H[0].map((_, j) => a.reduce((s, v, c) => s + v * X.H[c][j], 0) / X.T);
+    const one = (R, at, k, tags) => { const P = W.map((row, j) => { const r = row.reduce((s, v, i) => s + v * R[i], 0) * UNIT * k; return [at[0] + r * ways[j][0], at[1] + r * ways[j][1]]; }); return 'TVF ' + P.length + ' 1 2\n' + tags.map(t => '#meta ' + t + '\n').join('') + [0, 1].map(j => '0 ' + P.map(p => (1000 * p[j]).toFixed(3)).join(' ')).join('\n') + '\n'; };
+    return X.H.map((R, c) => one(R, spot(X, c), SMALL, ['name:shape ' + (c + 1), 'fill:' + rgb(INK[c])])).join('') + one(mix(w.n), MID, 1, ['name:the blend']) + one(mix(X.t), MID, 1, ['name:the blend wanted', 'stroke:#333333']); }
+  function save(g){ if (!g || !g.W) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([tvfOf(g.W)], { type: 'text/plain' })); a.download = 'halfway-' + g.W.X.idx + '.tvf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+
+  const K = PEEK_KIT({
+    id: 'halfway', name: 'Halfway', pre: 'hw', CORE, C, MOVE_T: 1.7, atFirst: true, count: ['move', 'moves'], far: { light: 0xefe6d2, dark: 0xd9cfb8 },
+    levels: 'Every board has its own shapes, harder the farther it is from the corner: two shapes and four parts, then three, then four shapes and eight parts. Easy, Normal and Hard move every board a level up.', sounds: 'A blend taking more of a shape, and setting.',
+    worldOf, rest: settle, run, chase, find, hold, begun, make, keep, back, heard, over: w => whole(w) ? 'done' : '', ground, paint, specks: () => [], geos: {},
+    ask: 'pull the middle towards a corner and it takes on more of that shape, from whichever of the others has the most: make it the dashed line', spoilt: '', say: X => X.K + ' shapes, ' + X.T + ' parts', tell: w => w.n.filter((v, c) => v === w.X.t[c]).length + ' of ' + w.X.K + ' shapes with their share',
+    items: live => [{ label: 'Save as .tvf', title: 'The corners\' shapes, the blend as it is and the blend wanted, as a .tvf file of a curve each, which draw opens (Dec 28).', on(){ save(live()); } }],
+    icon(ctx, sz){ const X = { K: 2, T: 4, H: [[20,16,12,8,8,8,12,16,20,16,12,8,8,8,12,16,20,16,12,8,8,8,12,16], [13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13]], s: [2, 2], t: [2, 2] }, w = { X, n: X.s, shown: X.s, glow: 1, held: null }; ctx.save(); ground(ctx, sz); paint(ctx, sz, true, w); ctx.restore(); },
+    debug: { settle, hold, keep, back, begun, edges, mixed, spot, way, whole, want, tvfOf, CONST: { MID, UNIT, SMALL, OUT, SEEN, STEP, GRAB } },
+  });
+  return K.app;
+})();
+
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -77266,7 +77373,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -77275,7 +77382,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [HALFWAY_APP, 'halfway'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
