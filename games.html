@@ -74090,6 +74090,14 @@ const CAKES_APP = (() => {
   return K.app;
 })();
 
+/* ═══ LEAF_KIT: a TVF curve by its leaves, as a game on boards holds it (Dec 28, for Stencils; Clay's own lines, moved here so the two share one copy: "I want to reuse resources and code between games as much as possible") ═══════
+   N leaves stand at the middles of N equal parts of a round (as draw has them: `leafPositions`). `ways(N)`: the way to each, a pair one long. `weigh(N, M, off)`: for each of M places evenly round, the first `off` of a part on from the beginning, how much of each leaf is in what
+   lies there: draw's kernel, held in the slope (`TVF_CURVE.core.kernelSlope`): half of what lies between the place and the leaf as a pair, and its sine over its cosine is the slope the kernel takes. The weights hang on the counts alone, so each set is made once. */
+const LEAF_KIT = (() => {
+  const TK = BOARD_KIT.turn, WAYS = new Map(), ways = N => { if (!WAYS.has(N)) WAYS.set(N, Array.from({ length: N }, (_, k) => TK.part((k + 0.5) / N))); return WAYS.get(N); };
+  const WEIGH = new Map(), weigh = (N, M, off) => { const key = N + ':' + M + ':' + off; if (!WEIGH.has(key)){ const K = TVF_CURVE.core.kernelSlope; WEIGH.set(key, Array.from({ length: M }, (_, j) => Array.from({ length: N }, (_, k) => { const [c, s] = TK.part(((j + off) / M - (k + 0.5) / N) / 2); return K(Math.abs(c) < 1e-12 ? Infinity : s / c, N); }))); } return WEIGH.get(key); };
+  return { ways, weigh };
+})();
 /* ═══ CLAY (Dec 28: "let's create a game that brings this all together with tvf.", and to the one put forward, "yes"; before it, of the puzzle games with no trigonometry, "to me, I want a mental image of what is going on.   that's why we developed the tvf format." and "your mixed results comparison I think needs to consider the tower and tvf.") ═══════════════════════════════════════
    A lump of clay on a wheel, and a faint line round it: the pot it is to be. The clay's outline is a TVF curve: so many LEAVES, places set evenly round it, and between them the curve draw's own kernel gives (`TVF_CURVE.core.kernelSlope`, the kernel as the paper
    says a reader holds it, in the slope and with no sine). Take a leaf and pull it out or press it in, and the clay comes from its two neighbours or goes to them: none is made and none lost. Bring every leaf to its mark in as few pulls as the board's par.
@@ -74131,8 +74139,7 @@ const CLAY_APP = (() => {
   /* ─── THE CURVE ─── A floor of N leaves has them at the middles of N equal parts of a round (as draw has them: `leafPositions`), each a way from the middle, a pair one long. What lies between the leaves is theirs weighted by draw's kernel, held in the slope:
      for a place so far round and a leaf, half of what lies between them as a pair, and its sine over its cosine is the slope the kernel takes. The weights hang on the counts alone, so each set is made once. `Q`: one rung of the ladder is so much again, on the first floor and on those above, where the steps are finer as the leaves are; `RUNG`: the ladders. */
   const MID = [0.5, 0.5], R0 = 0.175, Q = [1.15, 1.085], SEEN = 96, RUNG = Q.map(q => { const o = [1]; for (let i = 0; i < LIM + 2 * REACH; i++) o.push(o[i] * q); return o; }), rung = (v, f = 0) => { const L = RUNG[f ? 1 : 0], a = Math.abs(v), i = Math.min(L.length - 2, Math.floor(a)), r = L[i] + (L[i + 1] - L[i]) * (a - i); return v < 0 ? 1 / r : r; };
-  const WAYS = new Map(), ways = N => { if (!WAYS.has(N)) WAYS.set(N, Array.from({ length: N }, (_, k) => TK.part((k + 0.5) / N))); return WAYS.get(N); };
-  const WEIGH = new Map(), weigh = (N, M, off) => { const key = N + ':' + M + ':' + off; if (!WEIGH.has(key)){ const K = TVF_CURVE.core.kernelSlope; WEIGH.set(key, Array.from({ length: M }, (_, j) => Array.from({ length: N }, (_, k) => { const [c, s] = TK.part(((j + off) / M - (k + 0.5) / N) / 2); return K(Math.abs(c) < 1e-12 ? Infinity : s / c, N); }))); } return WEIGH.get(key); };
+  const { ways, weigh } = LEAF_KIT;   // (the leaves' ways and the kernel's weights: shared with Stencils)
   const through = (P, W) => W.map(row => { let x = 0, y = 0; row.forEach((v, k) => { x += v * P[k][0]; y += v * P[k][1]; }); return [x, y]; });
   /* WHERE THE LEAVES ARE, for the rungs `V` of each floor that is open (rungs between two are a board on its way): the first floor's leaves stand on their own ways, so many rungs out; each leaf of a floor above stands on the ray through the place the floor below gives
      it, so many rungs out from there. `rays`: for each leaf of the uppermost floor, the way its ray goes, a pair one long, and how long it is with no rung at all. */
@@ -74200,6 +74207,116 @@ const CLAY_APP = (() => {
     items: live => [{ label: 'Save as .tvf', title: 'The clay as it lies and the line it is to meet, as a .tvf file of two curves, which draw opens (Dec 28).', on(){ save(live()); } }],
     icon(ctx, sz){ const c = ctx, X = { floors: [{ N: 8, t: [2, -1, 0, 1, -2, 1, 0, -1] }], hue: 0 }, P = leaves(X, [X.floors[0].t]).P; c.save(); c.scale(sz, sz); ground(c, 1); c.translate(0.5, 0.5); c.scale(1.7, 1.7); c.translate(-0.5, -0.5); trace(c, outline(P)); c.fillStyle = RAW[0]; c.fill(); trace(c, outline(P), 0.7); c.fillStyle = RAW[1]; c.fill(); trace(c, outline(P)); c.lineWidth = 0.012; c.strokeStyle = RAW[2]; c.stroke(); for (const [x, y] of P){ disc(c, x, y, 0.02); c.fillStyle = '#fffbe6'; c.fill(); } c.restore(); },
     debug: { settle, hold, keep, back, begun, leaves, outline, weigh, ways, rung, top, whole, want, tvfOf, CONST: { MID, R0, Q, SEEN, GRAB, LIM, REACH } },
+  });
+  return K.app;
+})();
+
+/* ═══ STENCILS (Dec 28: "Suggest a new game", and to the one put forward, "Yes") ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   Paper stencils one on another over a lamp, each with a hole cut in it. Only where every hole is open does the light come through. Turn the stencils till the light is the shape of the dashed line, in as few turns as the board's par.
+   - A STENCIL IS TURNED BY ITS RIM, the outermost the lowest. They are geared: the one turned takes the next one in round the other way by as much; the innermost turns alone. So any board is done in a turn for each stencil, from the outside in; fewer take seeing
+     which of the places a hole is right in (one that looks the same three times in a round is right in three) spares a turn.
+   - A HOLE IS A TVF CURVE about the middle: 24 leaves evenly round, each so many rungs out on a ladder of ratios, and between them draw's kernel (`LEAF_KIT`, Clay's own). A TURN IS A COUNT, so many of twelve notches, two leaves to a notch: so the light at each leaf is
+     the lowest rung of all the holes there, whole numbers, and the board is done when those are the ones wanted.
+   - THE FINGER IS READ AS A RELATION: where it is now about the middle against where it took the rim, a pair; the notch that lies nearest along it is how far the stencil would be turned, and the stencils go there under the finger before anything is made.
+   - IT IS A .TVF FILE: the menu's "Save as .tvf" writes every hole as it lies, a curve by its leaves, which draw opens.
+   No trigonometry is asked of `Math`. (What was said of it before it was made, that the order of the turns matters, is not so: they may be made in any order. And its holes are not from draw's library of shapes, which the workers that make the boards cannot reach.) */
+const STENCIL_APP = (() => {
+  /* ─── THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. Whole numbers only. */
+  const CORE = rngOf => {
+    const M = 12, S = 24, TOP = 6, NEAR = 3;   // the notches of a round; the leaves of a hole, two to a notch; the highest rung a leaf may be on; and how unlike two lights must be, in rungs, not to be taken for one
+    const mod = (a, n) => ((a % n) + n) % n, same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+    /* A HOLE is S rungs, one a leaf, round its middle. `hole(G, k)`: one that looks the same k times in a round: low all round but for a rise in each part, up one side by so much a leaf and down the other by so much. */
+    function hole(G, k){ const p = S / k, lo = 1 + Math.floor(G() * 2), hi = Math.min(TOP, lo + 3 + Math.floor(G() * 2)), c = Math.floor(G() * p), up = 1 + Math.floor(G() * 2), down = 1 + Math.floor(G() * 2); return Array.from({ length: S }, (_, j) => { const d = mod(j - c, p); return Math.max(lo, hi - Math.min(up * d, down * (p - d))); }); }
+    // after how many leaves a hole is the same again
+    const again = h => { for (let q = 1; q <= S; q++) if (S % q === 0 && h.every((v, j) => v === h[(j + q) % S])) return q; };
+    /* THE LIGHT that gets through the holes `H` with each stencil turned by so many notches, `s`: at each leaf the lowest rung of them all. */
+    const light = (H, s) => Array.from({ length: S }, (_, j) => { let v = TOP + 1; for (let d = 0; d < H.length; d++){ const u = H[d][mod(j - 2 * s[d], S)]; if (u < v) v = u; } return v; });
+    /* A TURN: the stencil `i` by `m` notches, and the next one in by as many the other way, for they are geared; the innermost turns alone. */
+    const turn = (s, i, m) => s.map((v, d) => mod(v + (d === i ? m : d === i + 1 ? -m : 0), M));
+    /* THE FEWEST TURNS from `a` to `b`: each stencil once at the most, and by how much is settled from the outermost in, for only it and the one outside it turn it. */
+    function fewest(a, b){ const way = []; let p = 0; for (let i = 0; i < a.length; i++){ p = mod(b[i] - a[i] + p, M); if (p) way.push({ i, m: p > M / 2 ? p - M : p }); } return way; }
+    /* THE LEVELS: `D` stencils; `ks`, how many times in a round a hole may look the same; and from how many turns to how many. */
+    const LV = [{ D: 2, ks: [1, 1, 2], par: [1, 2] }, { D: 3, ks: [1, 1, 2, 3], par: [2, 3] }, { D: 3, ks: [1, 2, 3, 4, 6], par: [2, 3] }, { D: 4, ks: [1, 2, 3, 4], par: [3, 4] }, { D: 4, ks: [2, 3, 4, 6], par: [3, 4] }];
+    /* A BOARD: `H`, the holes, the outermost stencil's first; `s`, how each is turned as it comes; `t`, a way they may be turned for the light wanted, and `T` that light; `par`, the fewest turns; `way`, an answer with as many. Every way the stencils can be turned is gone
+       through: those with the same light must be just the ones that look the same (a hole that looks the same three times in a round is right in three places), so that no stencil is idle; and none may be taken for it that is not. `hue`, for the eye: which colours. */
+    function board(idx, lv){
+      const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x3e7b), any = n => Math.floor(G() * n), { D, ks, par: [lo, hi] } = LV[lv - 1]; let tried = 0;
+      for (;;){ tried++; const K = Array.from({ length: D }, () => ks[any(ks.length)]), H = K.map(k => hole(G, k)); if (H.some((h, d) => again(h) !== S / K[d])) continue; const t = K.map(() => any(M)), T = light(H, t), alike = [], x = K.map(() => 0); let ok = true;
+        // (first, and soon seen: every stencil alone shapes the light at two leaves or more)
+        if (H.some((h, d) => T.filter((v, j) => h[mod(j - 2 * t[d], S)] === v && H.every((g, e) => e === d || g[mod(j - 2 * t[e], S)] > v)).length < 2)) continue;
+        for (let c = 0, all = M ** D; c < all && ok; c++){ let off = 0; for (let j = 0; j < S && off < NEAR; j++){ let v = TOP + 1; for (let d = 0; d < D; d++){ const u = H[d][mod(j - 2 * x[d], S)]; if (u < v) v = u; } off += Math.abs(v - T[j]); } if (!off) alike.push(x.slice()); else if (off < NEAR) ok = false; for (let d = 0; d < D && ++x[d] === M; d++) x[d] = 0; }
+        if (!ok || alike.length !== K.reduce((a, k) => a * k, 1)) continue;
+        for (let n = 0; n < 40; n++){ const s = K.map(() => any(M)); if (light(H, s).reduce((a, v, j) => a + Math.abs(v - T[j]), 0) < 2 * NEAR) continue; let way = null; for (const e of alike){ const f = fewest(s, e); if (!way || f.length < way.length) way = f; } if (way.length >= lo && way.length <= hi) return { idx, lv, par: way.length, way, D, H, s, t, T, hue: any(4), tried }; } }
+    }
+    return { M, S, TOP, LV, mod, same, hole, again, light, turn, fewest, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { M, S, mod, same, light, turn } = C, { clamp } = BOARD_KIT, TK = BOARD_KIT.turn, { weigh } = LEAF_KIT, ROUND = 2 * Math.PI, clock = () => performance.now() / 1000;
+
+  /* ─── THE HOLES AS CURVES ─── `R0` and `Q`: the lowest rung is so far out, and each rung so much again. `SEEN`: at so many ways evenly round a hole's edge is worked out, eight to a notch, once for each board (`edges`): how far out it is there, by draw's kernel through
+     its leaves. `at(E, x)`: how far out the edge `E` is at the way `x`, which may lie between two (a stencil on its way from notch to notch). `RIN`, `ROUT`: between these the rims lie, each as broad as the others. */
+  const MID = [0.5, 0.5], R0 = 0.125, Q = 1.135, SEEN = 96, PER = SEEN / M, RIN = 0.305, ROUT = 0.475, RUNG = Array.from({ length: C.TOP + 2 }, (_, i) => R0 * Q ** i), EDGES = new WeakMap();
+  const edges = X => { if (!EDGES.has(X)){ const W = weigh(S, SEEN, 0); EDGES.set(X, X.H.map(h => W.map(row => row.reduce((a, v, k) => a + v * RUNG[h[k]], 0)))); } return EDGES.get(X); };
+  const at = (E, x) => { const i = Math.floor(x), f = x - i, a = E[mod(i, SEEN)]; return a + (E[mod(i + 1, SEEN)] - a) * f; }, broad = X => (ROUT - RIN) / X.D;
+  // the light's edge with the stencils turned by `a` (not whole notches, on their way): at each way the nearest in of all the holes' edges
+  const lit = (X, a) => { const E = edges(X); return Array.from({ length: SEEN }, (_, j) => { let r = 9; for (let d = 0; d < X.D; d++) r = Math.min(r, at(E[d], j - PER * a[d])); return r; }); };
+
+  /* ─── A BOARD UNDER WAY ─── `n`: by how many notches each stencil is turned, by the turns made; `shown`: as they lie, which comes after (to where a hand would have them while it is on one), not kept within a round, so that each goes the short way; `glow`: how far the
+     light has come up, which it does when it is the shape wanted; `grip`: the stencil a finger has by the rim, and where it took it. */
+  const whole = w => same(light(w.X.H, w.n), w.X.T), want = w => { const h = w.held; return h && h.m ? turn(w.n, h.i, h.m) : w.n; }, short = d => d - M * Math.round(d / M);
+  const worldOf = (X, u) => ({ X, n: X.s.slice(), shown: u ? u.shown.slice() : X.s.slice(), glow: u ? u.glow : 0, grip: null, made: 0, held: null, on: !!u, when: null, moved: true });
+  function settle(w){ w.shown = w.n.slice(); w.glow = whole(w) ? 1 : 0; w.on = false; w.moved = true; }
+  const wake = (w, now) => { if (!w.on) w.when = now; w.on = w.moved = true; }, SOFT = 11, GLOW_T = 0.8;
+  function run(w, now){
+    if (w.still && w.on) settle(w); if (!w.on) return; const dt = clamp(now - (w.when == null ? now : w.when), 0, 0.25), to = want(w); w.when = now; w.moved = true; let busy = false;
+    w.shown = w.shown.map((v, d) => { const g = short(to[d] - v); if (Math.abs(g) < 0.004) return v + g; busy = true; return v + g * Math.min(1, dt * SOFT); });
+    const done = whole(w) && !w.held && !busy ? 1 : 0, g = w.glow; w.glow = done ? Math.min(1, g + dt / GLOW_T) : Math.max(0, g - dt / 0.2); if (w.glow !== done) busy = true; w.on = busy;
+  }
+  const chase = w => w.on;
+  function make(w, m, now){ if (!m || !m.m || !(m.i >= 0 && m.i < w.X.D)) return false; w.n = turn(w.n, m.i, m.m); w.made++; w.held = null; wake(w, now); return true; }
+  const keep = w => ({ n: w.n.slice() }), back = (w, was) => { w.n = was.n.slice(); w.held = null; wake(w, clock()); };
+
+  /* ─── A FINGER ─── It takes the stencil whose rim it comes down on. From then on where it is about the middle against where it came down is a turn, a pair; of the twelve notches the one that lies most along it is by how much the stencil is turned. Too near the middle
+     to say which way it lies, it stays as it was. A stencil left where it is is a move only begun. */
+  function find(w, [u, v], first){
+    if (whole(w)) return null; const x = u - MID[0], y = v - MID[1], r = Math.sqrt(x * x + y * y);
+    if (first){ w.grip = r < RIN - 0.012 || r > ROUT + 0.02 ? null : { i: clamp(Math.floor((ROUT - r) / broad(w.X)), 0, w.X.D - 1), q: TK.unit(x, y) }; }
+    const g = w.grip; if (!g) return null; if (r < 0.07) return w.held && w.held.i === g.i ? w.held : { i: g.i, m: 0 };
+    const [c, s] = TK.by(TK.unit(x, y), TK.back(g.q)); let best = 0, most = -2; TK.ring(M).forEach(([a, b], k) => { const along = a * c + b * s; if (along > most){ most = along; best = k; } }); return { i: g.i, m: best > M / 2 ? best - M : best };
+  }
+  const begun = m => !m.m, alike = (a, b) => a === b || !!a && !!b && a.i === b.i && a.m === b.m;
+  function hold(w, m){ if (alike(m, w.held)) return false; const was = w.held; w.held = m; wake(w, clock()); return !!m && !!m.m && !(was && was.m === m.m && was.i === m.i); }
+  function heard(w, was, m){ K.tone(520 - 60 * m.i, 500 - 60 * m.i, 0.05, 'square', 0.03); K.puff(0.07, 0.03, 1500); if (whole(w)) [0, 7, 12, 16].forEach((s, i) => K.tone(330 * 2 ** (s / 12), 330 * 2 ** (s / 12), 0.25, 'sine', 0.08, 0.2 + 0.08 * i)); }
+
+  /* ─── THE BOARD AS A PICTURE ─── from above: the rims, the outermost the lowest stencil's, each with its notches and a bead where it is turned to; in the middle the dark, every hole's edge in its stencil's colour, the light, and the line it is to be. */
+  const INK = [['#d9566a', '#f29aa6'], ['#3f8fd2', '#96c6ee'], ['#4fa864', '#a3d8ae'], ['#a271cc', '#d2b3ea']], DARK = '#1b1e2c', LAMP = ['#ffd45e', '#fff4c4'], RING96 = () => TK.ring(SEEN), disc = (c, r) => { c.beginPath(); c.arc(MID[0], MID[1], r, 0, ROUND); };
+  const trace = (c, R) => { const W = RING96(); c.beginPath(); R.forEach((r, j) => { const x = MID[0] + r * W[j][0], y = MID[1] + r * W[j][1]; if (j) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); }, ink = (X, d) => INK[(d + X.hue) % INK.length];
+  function ground(ctx, n){ const c = ctx; c.save(); c.scale(n, n); c.fillStyle = '#39404f'; c.fillRect(0, 0, 1, 1); disc(c, ROUT + 0.018); c.fillStyle = 'rgba(0,0,0,.3)'; c.fill(); c.restore(); }
+  function paint(ctx, n, few, w){
+    const c = ctx, { X } = w, B = broad(X), E = edges(X), g = w.glow, h = w.held; c.save(); c.scale(n, n); c.lineJoin = 'round';
+    for (let d = 0; d < X.D; d++){ const ro = ROUT - d * B, [a, b] = ink(X, d), q = TK.part(w.shown[d] / M), mine = h && h.i === d; disc(c, ro); c.fillStyle = mine ? b : a; c.fill(); c.lineWidth = 0.003; c.strokeStyle = 'rgba(0,0,0,.35)'; c.stroke();
+      if (!few) TK.ring(M).forEach((p, k) => { const [x, y] = TK.by(p, q); c.beginPath(); c.moveTo(MID[0] + (ro - 0.006) * x, MID[1] + (ro - 0.006) * y); c.lineTo(MID[0] + (ro - B + 0.008) * x, MID[1] + (ro - B + 0.008) * y); c.lineWidth = 0.003; c.strokeStyle = 'rgba(255,255,255,.35)'; c.stroke(); });
+      c.beginPath(); c.arc(MID[0] + (ro - B / 2) * q[0], MID[1] + (ro - B / 2) * q[1], Math.min(0.016, B * 0.36), 0, ROUND); c.fillStyle = '#fffbe6'; c.fill(); c.lineWidth = 0.003; c.strokeStyle = 'rgba(0,0,0,.5)'; c.stroke(); }
+    disc(c, RIN); c.fillStyle = DARK; c.fill(); const L = lit(X, w.shown);
+    trace(c, L); c.fillStyle = LAMP[0]; c.globalAlpha = 0.8 + 0.2 * g; c.fill(); c.globalAlpha = 1; if (!few || g > 0){ trace(c, L.map(r => r * 0.62)); c.fillStyle = LAMP[1]; c.globalAlpha = 0.5 + 0.5 * g; c.fill(); c.globalAlpha = 1; }
+    if (!few) for (let d = 0; d < X.D; d++){ trace(c, Array.from({ length: SEEN }, (_, j) => at(E[d], j - PER * w.shown[d]))); c.lineWidth = h && h.i === d ? 0.008 : 0.005; c.strokeStyle = ink(X, d)[1]; c.globalAlpha = 1 - 0.8 * g; c.stroke(); c.globalAlpha = 1; }
+    if (g < 1){ c.globalAlpha = 1 - g; trace(c, lit(X, X.t)); c.setLineDash([0.016, 0.012]); c.lineWidth = few ? 0.009 : 0.005; c.strokeStyle = '#ffffff'; c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+    else { trace(c, L); c.lineWidth = 0.006; c.strokeStyle = '#ffffff'; c.stroke(); }
+    c.restore();
+  }
+  /* AS A .TVF FILE: every hole as it lies, the outermost stencil's first, each a curve of 48 leaves, a thousand to the board's side. Twice the leaves the game holds a hole by, for a way out that is a curve of 24 makes, as a place across and a place down, a curve one
+     wave finer; with 48 draw gives the same edge to the last place. */
+  function tvfOf(w){ const W = weigh(S, 2 * S, 0.5), ways = Array.from({ length: 2 * S }, (_, k) => TK.part((k + 0.5) / (2 * S)));
+    return w.X.H.map((h, d) => { const R = W.map(row => row.reduce((a, v, k) => a + v * RUNG[h[k]], 0)), P = ways.map((q, k) => { const r = R[mod(k - 4 * w.n[d], 2 * S)]; return [MID[0] + r * q[0], MID[1] + r * q[1]]; }); return 'TVF ' + P.length + ' 1 2\n#meta name:stencil ' + (d + 1) + '\n#meta stroke:' + ink(w.X, d)[0] + '\n' + [0, 1].map(j => '0 ' + P.map(p => (1000 * p[j]).toFixed(3)).join(' ')).join('\n') + '\n'; }).join(''); }
+  function save(g){ if (!g || !g.W) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([tvfOf(g.W)], { type: 'text/plain' })); a.download = 'stencils-' + g.W.X.idx + '.tvf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+
+  const K = PEEK_KIT({
+    id: 'stencils', name: 'Stencils', pre: 'sn', CORE, C, MOVE_T: 1.6, atFirst: true, count: ['turn', 'turns'], far: { light: 0x4a5263, dark: 0x39404f },
+    levels: 'Every board has its own stencils, harder the farther it is from the corner: two, then three, then four, and holes that look the same several times in a round. Easy, Normal and Hard move every board a level up.', sounds: 'A stencil clicking round, and the light coming up.',
+    worldOf, rest: settle, run, chase, find, hold, begun, make, keep, back, heard, over: w => whole(w) ? 'done' : '', ground, paint, specks: () => [], geos: {},
+    ask: 'turn a stencil by its rim, and the next one in goes the other way: make the light the shape of the dashed line', spoilt: '', say: X => X.D + ' stencils', tell: w => { const L = light(w.X.H, w.n); return L.filter((v, j) => v === w.X.T[j]).length + ' of ' + S + ' parts of the light as they should be'; },
+    items: live => [{ label: 'Save as .tvf', title: 'Every hole as it lies, as a .tvf file of a curve each, which draw opens (Dec 28).', on(){ save(live()); } }],
+    icon(ctx, sz){ const X = { D: 3, hue: 0, H: [[2,2,3,4,5,6,5,4,3,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2], [4,3,2,3,4,5,4,3,2,3,4,5,4,3,2,3,4,5,4,3,2,3,4,5], [5,4,3,3,5,4,3,3,5,4,3,3,5,4,3,3,5,4,3,3,5,4,3,3]], s: [2, 5, 1], t: [2, 5, 1], T: [] }, w = { X, n: X.s, shown: X.s, glow: 0.6, held: null }; ctx.save(); ground(ctx, sz); ctx.translate(sz / 2, sz / 2); ctx.scale(1.08, 1.08); ctx.translate(-sz / 2, -sz / 2); paint(ctx, sz, true, w); ctx.restore(); },
+    debug: { settle, hold, keep, back, begun, edges, at, lit, whole, want, tvfOf, CONST: { MID, R0, Q, SEEN, RIN, ROUT, RUNG } },
   });
   return K.app;
 })();
@@ -77149,7 +77266,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -77158,7 +77275,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
