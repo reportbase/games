@@ -1259,7 +1259,7 @@ those of a colour that touch are one from then on. `QUICKSILVER_APP`, id `quicks
 - **The colour is a hint**: the blend is painted in the corners' colours blended by the shares. The dashed line has no colour.
 - **Save as .tvf** (the menu): the corners where they lie, the blend as it is and the blend wanted, 48 leaves each; draw's reader and `reconstruct` give the game's edges within 8e-4 of a thousand.
 - **No trigonometry**: 19 games now ask `Math` for none. A board takes 0.1 to 4 ms to make, 20 at the most seen.
-- **Checked** (part 7, "halfway"): what the check's own comment lists, with a real mouse at the end.
+- **Checked** (part 7, "halfway"): what the check's own comment lists, with a real mouse at the end. It fails on each of 11 copies of the page with one fault put in (parts from the poorest; the last of two with as much; a near blend let by; a blend not by the shares; the corners the other way round; across the way counting, which got by at first: the check now pulls to the side as well; a part for half a step; more than the others have; the saved blend small; never setting; a sine).
 - **Not done**: nobody played it by hand, on a phone or otherwise; the sounds not listened to; the saved file not opened in draw itself.
 
 ## No trigonometry in the games on boards (Dec 27 2026)
