@@ -74662,6 +74662,128 @@ const STROKES_APP = (() => {
   return K.app;
 })();
 
+/* ═══ POTATO PRINT (Dec 28: "suggest another new game we could create", and to the one put forward, "yes, build Potato print") ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   One stamp, shown in the corner, and a sheet of paper with a dashed line on it: the picture wanted, which is the stamp pressed a few times, the presses lying over one another. Press the stamp at a dot of the paper, turned the way the finger slides from it.
+   Make the picture in as few presses as the board's par.
+   - THE LINE DOES NOT SAY where one press ends and the next begins: the stamp is to be seen in the picture, this bump its corner, that bay where two presses meet.
+   - INK DOES NOT COME OFF: a press that goes over the line spoils the board, and ↶ takes it back. A press that inks nothing new is no move.
+   - THE SAME PICTURE IS THE SAME however it was pressed: what is inked is kept as small squares of the board (96 a side), and the picture is made when the squares inked are the squares wanted, so another way to the same ink counts as well. Par is the fewest
+     presses that can ink them, found by trying.
+   - A TURN IS A PAIR and where the finger slides picks it: of the ways the stamp can be turned, the one most along the slide (no angle is taken).
+   - THE STAMP IS A SHAPE SAID ONCE: its corners, given to draw's own reader (`TVF_CURVE.parse`), which rounds them and makes its leaves; every press is that shape again, moved and turned by a pair. "Save as .tvf" writes it so: the shape once (`original`)
+     and the presses (`copies`). The squares are reckoned from the corners unrounded, so a corner's very tip counts as inked a hair beyond what is drawn.
+   No trigonometry is asked of `Math`. */
+const PRINT_APP = (() => {
+  /* ─── THE BOARDS ─── one function with nothing from outside but the seeded generator and the kit's pairs, which it is given, for its text is also what the workers run. */
+  const CORE = (rngOf, _, TK) => {
+    /* THE PAPER: `G` by `G` places where the stamp can be pressed, `GAP` apart about `MID`; the stamp is `SIZE` out at its farthest. Whether ink lies somewhere is asked at the middles of `CELLS` by `CELLS` squares of the board, and what a press inks is kept as
+       those squares, 32 to a number: so two pictures are the same when their squares are, however they were pressed. */
+    const G = 5, GAP = 0.12, MID = [0.54, 0.54], SIZE = 0.18, CELLS = 96, WORDS = CELLS * CELLS / 32, POINTS = G * G;
+    const point = p => [MID[0] + GAP * (p % G - (G - 1) / 2), MID[1] + GAP * (Math.floor(p / G) - (G - 1) / 2)];
+    // the corners of the stamp `rad` (how far out each of its corners is, in quarters of SIZE) pressed at the place p, turned t parts of T of a round
+    const corners = (rad, T, p, t) => { const [x, y] = point(p), q = TK.part(t / T); return rad.map((r, i) => { const [a, b] = TK.by(TK.part(i / rad.length), q); return [x + SIZE * r / 4 * a, y + SIZE * r / 4 * b]; }); };
+    // the squares whose middles lie within the corners `P` (a line from the middle to the right crosses its sides an odd number of times)
+    function mask(P){
+      const M = new Array(WORDS).fill(0); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, y] of P){ x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      for (let j = Math.max(0, Math.floor(y0 * CELLS)); j <= Math.min(CELLS - 1, Math.floor(y1 * CELLS)); j++) for (let i = Math.max(0, Math.floor(x0 * CELLS)); i <= Math.min(CELLS - 1, Math.floor(x1 * CELLS)); i++){
+        const x = (i + 0.5) / CELLS, y = (j + 0.5) / CELLS; let inside = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++){ const [ax, ay] = P[a], [bx, by] = P[b]; if ((ay > y) !== (by > y) && x < ax + (y - ay) * (bx - ax) / (by - ay)) inside = !inside; }
+        if (inside){ const c = j * CELLS + i; M[c >> 5] |= 1 << (c & 31); } }
+      return M;
+    }
+    const join = (A, B) => A.map((v, i) => v | B[i]), within = (A, B) => A.every((v, i) => (v & ~B[i]) === 0), same = (A, B) => A.every((v, i) => v === B[i]), bits = v => { v = v - ((v >>> 1) & 0x55555555); v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; };
+    const count = A => A.reduce((n, v) => n + bits(v), 0), less = (A, B) => A.reduce((n, v, i) => n + bits(v & ~B[i]), 0), none = () => new Array(WORDS).fill(0);
+    // every press of a stamp: masks[p * T + t]
+    const presses = (rad, T) => Array.from({ length: POINTS * T }, (_, m) => mask(corners(rad, T, Math.floor(m / T), m % T)));
+    /* THE FEWEST PRESSES that ink `want` and nothing else, of the presses `all`: only those within it are of use (`fit`); then, a square not yet inked must be inked by one of them, so each is tried for the first such square, one press more at a time. null if they cannot. */
+    function fewest(all, want, most){
+      const fit = []; all.forEach((M, m) => { if (count(M) && within(M, want)) fit.push(m); });
+      const first = A => { for (let i = 0; i < WORDS; i++){ const v = want[i] & ~A[i]; if (v) return i * 32 + 31 - Math.clz32(v & -v); } return -1; };
+      const go = (A, left, pick) => { const c = first(A); if (c < 0) return pick.slice(); if (!left) return null; for (const m of fit){ if (!(all[m][c >> 5] >>> (c & 31) & 1)) continue; pick.push(m); const got = go(join(A, all[m]), left - 1, pick); pick.pop(); if (got) return got; } return null; };
+      for (let n = 0; n <= most; n++){ const got = go(none(), n, []); if (got) return { way: got, fit: fit.length }; } return null;
+    }
+    /* THE LEVELS: `n`, how many corners the stamp has, from and to; `T`, how many ways it can be turned; `par`, how many presses. A BOARD: `rad`, the stamp; `want`, the squares to be inked; `way`, an answer of par presses, each { p the place, t the turn }: no fewer
+       ink the picture. Each press of the answer lies over another (the picture is one piece) and inks `OWN` squares at the least that no other of them does; and `spare` presses more than par lie within the picture, to choose among. */
+    const LV = [{ n: [4, 5], T: 4, par: 2, spare: 0 }, { n: [5, 6], T: 4, par: 3, spare: 1 }, { n: [5, 6], T: 6, par: 3, spare: 2 }, { n: [5, 7], T: 6, par: 4, spare: 2 }, { n: [6, 7], T: 8, par: 5, spare: 3 }], OWN = 40, UNLIKE = 40;
+    function board(idx, lv){
+      const R = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x9072), any = n => Math.floor(R() * n), { n: [n0, n1], T, par, spare } = LV[lv - 1]; let tried = 0;
+      for (;;){ tried++; const n = n0 + any(n1 - n0 + 1), rad = Array.from({ length: n }, () => 2 + any(3)); if (!rad.includes(4) || !rad.includes(2)) continue;
+        const all = presses(rad, T); let unlike = true; for (let t = 1; t < T && unlike; t++) if (less(all[12 * T], all[12 * T + t]) < UNLIKE) unlike = false; if (!unlike) continue;   // (turned, the stamp is to be another shape on the paper)
+        for (let go = 0; go < 40; go++){ tried++; const picks = [], seen = () => picks.reduce((A, m) => join(A, all[m]), none());
+          for (let k = 0; k < 60 && picks.length < par; k++){ const m = T + any((POINTS - 1) * T), A = seen(); if (picks.includes(m)) continue;   /* (not at the first place, by the corner where the stamp is shown) */ if (picks.length && (less(all[m], A) === count(all[m]) || less(all[m], A) < OWN)) continue; picks.push(m); } if (picks.length < par) continue;
+          if (picks.some(m => less(all[m], picks.filter(o => o !== m).reduce((A, o) => join(A, all[o]), none())) < OWN)) continue;
+          const want = seen(), got = fewest(all, want, par - 1); if (got) continue; const f = fewest(all, want, par); if (!f || f.fit < par + spare) continue;
+          return { idx, lv, rad, T, par, want, way: picks.map(m => ({ p: Math.floor(m / T), t: m % T })), fit: f.fit, tried }; } }
+    }
+    return { G, GAP, MID, SIZE, CELLS, WORDS, POINTS, LV, point, corners, mask, join, within, same, count, less, none, presses, fewest, board };
+  };
+  const TK = BOARD_KIT.turn, C = CORE(BOARD_KIT.rng, null, TK), { SIZE, POINTS, point, corners, mask, join, within, same, count, less, none } = C, { clamp } = BOARD_KIT, ROUND = 2 * Math.PI, clock = () => performance.now() / 1000;
+
+  /* ─── WHERE THINGS ARE ─── `GRAB`: how near a dot a finger must come down; `SLIDE`: how far it must slide for the stamp to be turned its way (less, and nothing is pressed); `SHOW`: where the stamp is shown, and how big, of its size on the paper. */
+  const GRAB = 0.056, SLIDE = 0.03, SHOW = [0.1, 0.1, 0.55], PAPER = '#f3ead8', INK = '#6b3fa0', BAD = '#b5443a', DESK = '#8a6f52';
+  /* THE STAMP'S SHAPE, said once: its corners in a measure of its own (the farthest is 1 out), rounded by draw's reader, which gives its leaves; every fourth is kept. `said`: as the file says it. */
+  const SHAPES = new Map(), said = rad => [rad.map((r, i) => { const q = TK.part(i / rad.length); return +(r / 4 * q[0]).toFixed(6) + ' ' + +(r / 4 * q[1]).toFixed(6); }).join(' '), rad.map(() => '0.1').join(' ')];
+  const shape = rad => { const key = rad.join(''); if (!SHAPES.has(key)){ const [cs, rs] = said(rad), c = TVF_CURVE.parse('TVF 0 1 2\n#meta exact:polygon\n#meta corners:' + cs + '\n#meta radii:' + rs + '\n').subpaths[0]; SHAPES.set(key, Array.from({ length: c.leafX.length / 4 }, (_, i) => [c.leafX[4 * i], c.leafY[4 * i]])); } return SHAPES.get(key); };
+  // the pair that sizes and turns the press { p, t } of the board X, and the stamp's edge there
+  const pairOf = (X, t) => { const q = TK.part(t / X.T); return [SIZE * q[0], SIZE * q[1]]; }, edgeOf = (X, m) => { const [x, y] = point(m.p), q = pairOf(X, m.t); return shape(X.rad).map(s => { const [a, b] = TK.by(s, q); return [x + a, y + b]; }); };
+  const inkOf = (X, m) => mask(corners(X.rad, X.T, m.p, m.t));
+
+  /* ─── A BOARD UNDER WAY ─── `set`: the presses made, in order; `ink`: the squares they have inked; `shown`: how far each press has come up, which comes after; `glow`: how far the picture has lit, which it does when it is the one wanted; `grip`: the dot a finger
+     has, and where it took it. */
+  const state = w => !within(w.ink, w.X.want) ? 'spoilt' : same(w.ink, w.X.want) ? 'done' : '';
+  const worldOf = (X, u) => ({ X, set: [], ink: none(), shown: [], glow: u ? u.glow : 0, grip: null, made: 0, held: null, on: !!u, when: null, moved: true });
+  function settle(w){ w.shown = w.set.map(() => 1); w.glow = state(w) === 'done' ? 1 : 0; w.on = false; w.moved = true; }
+  const wake = (w, now) => { if (!w.on) w.when = now; w.on = w.moved = true; }, RISE = 0.25, GLOW_T = 0.8;
+  function run(w, now){
+    if (w.still && w.on) settle(w); if (!w.on) return; const dt = clamp(now - (w.when == null ? now : w.when), 0, 0.25); w.when = now; w.moved = true; let busy = false;
+    w.shown = w.set.map((_, i) => { const v = Math.min(1, (w.shown[i] || 0) + dt / RISE); if (v < 1) busy = true; return v; });
+    const done = state(w) === 'done' && !w.held && !busy ? 1 : 0; w.glow = done ? Math.min(1, w.glow + dt / GLOW_T) : Math.max(0, w.glow - dt / 0.2); if (w.glow !== done) busy = true; w.on = busy;
+  }
+  const chase = w => w.on;
+  function make(w, m, now){ if (!m || m.none || !(m.p >= 0 && m.p < POINTS) || !(m.t >= 0 && m.t < w.X.T) || !Number.isInteger(m.t)) return false; const M = inkOf(w.X, m); if (!less(M, w.ink)) return false; w.set = [...w.set, { p: m.p, t: m.t }]; w.ink = join(w.ink, M); w.made++; w.held = null; wake(w, now); return true; }
+  const keep = w => ({ set: w.set.slice(), ink: w.ink.slice() }), back = (w, was) => { w.set = was.set.slice(); w.ink = was.ink.slice(); w.shown = w.shown.slice(0, w.set.length); w.held = null; wake(w, clock()); };
+
+  /* ─── A FINGER ─── It takes the dot it comes down nearest to. Slid from where it came down, the stamp is turned the way of its turns that lies most along the slide; not slid far enough, nothing is pressed. */
+  function find(w, [u, v], first){
+    if (state(w)) return null; const { X } = w;
+    if (first){ let b = GRAB; w.grip = null; for (let p = 0; p < POINTS; p++){ const [x, y] = point(p), d = Math.sqrt((x - u) ** 2 + (y - v) ** 2); if (d < b){ b = d; w.grip = { p, from: [u, v] }; } } }
+    const g = w.grip; if (!g) return null; const x = u - g.from[0], y = v - g.from[1]; if (x * x + y * y < SLIDE * SLIDE) return { p: g.p, t: -1, none: true };
+    let t = 0, most = -9; for (let i = 0; i < X.T; i++){ const q = TK.part(i / X.T), a = x * q[0] + y * q[1]; if (a > most){ most = a; t = i; } } const m = { p: g.p, t }; if (!less(inkOf(X, m), w.ink)) m.none = true; return m;
+  }
+  const begun = m => !!m.none, alike = (a, b) => a === b || !!a && !!b && a.p === b.p && a.t === b.t;
+  function hold(w, m){ if (alike(m, w.held)) return false; w.held = m; wake(w, clock()); return !!m && !m.none; }
+  function heard(w, was, m){ K.tone(150, 70, 0.12, 'sine', 0.09); K.puff(0.06, 0.05, 700); if (state(w) === 'done') [0, 5, 9, 12].forEach((s, i) => K.tone(440 * 2 ** (s / 12), 440 * 2 ** (s / 12), 0.28, 'triangle', 0.05, 0.2 + 0.08 * i)); }
+
+  /* ─── THE BOARD AS A PICTURE ─── a desk; the paper; the line of the picture wanted (every press of an answer drawn dashed and then filled with paper, which leaves the line round them all); the ink; the stamp under the finger; the dots; and in the corner the stamp. */
+  const path = (c, P) => { c.beginPath(); P.forEach(([x, y], i) => { if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); };
+  function ground(ctx, n){ const c = ctx; c.save(); c.scale(n, n); c.fillStyle = DESK; c.fillRect(0, 0, 1, 1); c.fillStyle = PAPER; c.fillRect(0.035, 0.035, 0.93, 0.93); c.restore(); }
+  function paint(ctx, n, few, w){
+    const c = ctx, { X } = w, g = w.glow, m = w.held, bad = state(w) === 'spoilt'; c.save(); c.scale(n, n); c.lineJoin = 'round';
+    if (g < 1){ c.globalAlpha = 1 - g; c.setLineDash([0.014, 0.011]); c.lineWidth = few ? 0.016 : 0.01; c.strokeStyle = '#3a3a3a'; for (const o of X.way){ path(c, edgeOf(X, o)); c.stroke(); } c.setLineDash([]); c.globalAlpha = 1; c.fillStyle = PAPER; for (const o of X.way){ path(c, edgeOf(X, o)); c.fill(); } }
+    if (g > 0){ c.globalAlpha = g; c.lineWidth = 0.02; c.strokeStyle = '#f0b429'; for (const o of w.set){ path(c, edgeOf(X, o)); c.stroke(); } c.globalAlpha = 1; }
+    w.set.forEach((o, i) => { c.globalAlpha = w.shown[i] == null ? 1 : w.shown[i]; path(c, edgeOf(X, o)); c.fillStyle = bad ? BAD : INK; c.fill(); }); c.globalAlpha = 1;
+    if (m && !m.none && m.t >= 0){ path(c, edgeOf(X, m)); c.globalAlpha = 0.45; c.fillStyle = within(inkOf(X, m), X.want) ? INK : BAD; c.fill(); c.globalAlpha = 1; c.lineWidth = 0.004; c.strokeStyle = INK; c.stroke(); }
+    if (!few && g < 1){ c.globalAlpha = 1 - g; for (let p = 0; p < POINTS; p++){ const [x, y] = point(p), mine = m && m.p === p; c.beginPath(); c.arc(x, y, mine ? 0.011 : 0.006, 0, ROUND); c.fillStyle = mine ? '#f0b429' : 'rgba(120,110,95,.75)'; c.fill(); } c.globalAlpha = 1; }
+    // the stamp in the corner, as it is with no turn, on a block of its own
+    { const [x, y, z] = SHOW, P = shape(X.rad).map(s => [x + z * SIZE * s[0], y + z * SIZE * s[1]]); c.beginPath(); c.arc(x, y, z * SIZE * 1.18, 0, ROUND); c.fillStyle = '#d9c7a3'; c.fill(); c.lineWidth = 0.004; c.strokeStyle = 'rgba(60,40,20,.5)'; c.stroke(); path(c, P); c.fillStyle = INK; c.fill(); }
+    c.restore();
+  }
+  /* AS A .TVF FILE, as draw's reader takes a shape said once: the stamp's corners (`original`), and each press where it is and the pair that sizes and turns it (`copies`), a thousand to the board's side. Nothing pressed, and the file is the stamp alone, where it is shown. */
+  function tvfOf(w){ const { X } = w, [cs, rs] = said(X.rad), n3 = v => (1000 * v).toFixed(3), L = w.set.length ? w.set.map(o => [...point(o.p), ...pairOf(X, o.t)]) : [[SHOW[0], SHOW[1], SHOW[2] * SIZE, 0]];
+    return 'TVF 0 1 2\n#meta original:1\n#meta exact:polygon\n#meta corners:' + cs + '\n#meta radii:' + rs + '\nTVF 0 1 2\n#meta name:potato print\n#meta fill:' + INK + '\n#meta copies:' + L.map(o => o.map(n3).join(' ') + ': 1 0 0').join(' | ') + '\n'; }
+  function save(g){ if (!g || !g.W) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([tvfOf(g.W)], { type: 'text/plain' })); a.download = 'potato-print-' + g.W.X.idx + '.tvf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+
+  const K = PEEK_KIT({
+    id: 'print', name: 'Potato print', pre: 'pp', CORE, C, MOVE_T: 1.5, atFirst: true, count: ['press', 'presses'], far: { light: 0x9a7f62, dark: 0x8a6f52 },
+    levels: 'Every board has its own stamp and picture, harder the farther it is from the corner: from two presses of a stamp that turns four ways to five of one that turns eight. Easy, Normal and Hard move every board a level up.', sounds: 'A thump for each press, and a chord when the picture is made.',
+    worldOf, rest: settle, run, chase, find, hold, begun, make, keep, back, heard, over: state, ground, paint, specks: () => [], geos: {},
+    ask: 'press the stamp at a dot, turned the way you slide from it: ink the whole of the dashed picture and nothing outside it', spoilt: 'ink over the line: ↶ takes it back', say: X => 'a stamp of ' + X.rad.length + ' corners, ' + X.T + ' turns', tell: w => Math.round(100 * count(w.ink) / count(w.X.want)) + ' in a hundred inked',
+    items: live => [{ label: 'Save as .tvf', title: 'The picture as it is printed, as a .tvf file: the stamp\'s shape once and where each press lies, which draw opens (Dec 28).', on(){ save(live()); } }],
+    icon(ctx, sz){ const c = ctx, X = { rad: [4, 2, 3, 2, 4], T: 4 }; c.save(); c.scale(sz, sz); c.fillStyle = PAPER; c.fillRect(0, 0, 1, 1); c.translate(0.5, 0.5); c.scale(2.1, 2.1); c.translate(-C.MID[0], -C.MID[1]); c.fillStyle = INK; for (const o of [{ p: 12, t: 0 }, { p: 13, t: 1 }, { p: 7, t: 3 }]){ path(c, edgeOf(X, o)); c.fill(); } c.restore(); },
+    debug: { settle, hold, keep, back, begun, state, edgeOf, inkOf, pairOf, shape, said, tvfOf, CONST: { GRAB, SLIDE, SHOW } },
+  });
+  return K.app;
+})();
+
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -77607,7 +77729,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, FLAKE_APP, STROKES_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, FLAKE_APP, STROKES_APP, PRINT_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -77616,7 +77738,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [HALFWAY_APP, 'halfway'], [FLAKE_APP, 'snowflake'], [STROKES_APP, 'strokes'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [HALFWAY_APP, 'halfway'], [FLAKE_APP, 'snowflake'], [STROKES_APP, 'strokes'], [PRINT_APP, 'print'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
