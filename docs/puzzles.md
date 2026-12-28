@@ -1243,7 +1243,7 @@ those of a colour that touch are one from then on. `QUICKSILVER_APP`, id `quicks
 - **`LEAF_KIT`**: Clay's leaves' ways and kernel weights, moved out so that both games share one copy. Clay's check passes as before.
 - **Save as .tvf** (the menu): every hole as it lies, 48 leaves each. Twice the game's 24, for the way out as a curve of 24 makes, as places across and down, a curve a wave finer; with 48 draw's reader and `reconstruct` give the game's edge within 7e-4 of a thousand.
 - **No trigonometry**: 18 games now ask `Math` for none.
-- **Checked** (part 7, "stencils"): what the check's own comment lists, with a real mouse at the end; the edges it reckons in angles (within 2e-15).
+- **Checked** (part 7, "stencils"): what the check's own comment lists, with a real mouse at the end; the edges it reckons in angles (within 2e-15).  It fails on each of 12 copies of the page with one fault put in (no gear; geared the same way; not the fewest; an idle stencil let by; a leaf a notch; the light the farthest out; turned the wrong way in the picture; the finger not against where it took the rim; the rims in the wrong order; the file not turned; no glow; a sine).
 - **Not done**: nobody played it by hand, on a phone or otherwise; the sounds not listened to; the saved file not opened in draw itself.
 
 ## No trigonometry in the games on boards (Dec 27 2026)
