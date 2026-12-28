@@ -1341,6 +1341,23 @@ those of a colour that touch are one from then on. `QUICKSILVER_APP`, id `quicks
 - **Checked** (part 7, "bakersfold"): what the check's own comment lists, with a real mouse at the end. It fails on each of 12 copies of the page with one fault put in (the bit that comes back lost; the half not carried; folded over but not upside down; folded over but not end for end; a fold up the slab the same as along it; a par that is not the fewest; a raisin home at first; the fold over drawn as cut and laid on; a held pad making the fold; a fold let go that never goes back; pads everywhere; never done), and the no-trigonometry check on a thirteenth, with a sine.
 - **Not done**: nobody played it by hand, on a phone or otherwise; the sounds not listened to. Whether the pads' small pictures say enough is not known; the held fold is what shows it.
 
+### Odometer: turn the rings till every hand is on its mark (Dec 28)
+
+"suggest games from the read write claims paper such as bakers fold", and of the third put forward, "build Odometer next": a row of two to four rings, each a dial with three to six places and a hand, and on each a place ringed where its hand is to stand. A turn moves one ring on by one or back by one; a ring that crosses its notch moves the ring after it one the same way, and so down the row. Bring every hand to its mark in as few turns as par.
+`ODO_APP`, id `odometer`, after Baker's fold, on `PEEK_KIT`. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+- **From the paper** (wander's `papers/reads-and-writes.md` §5: "A row of rings, each moved on by one when the one before it crosses, is one bigger ring, whose own crossings none in the row holds; so there is no last keeper"). The game is that row and no more of the paper: the last ring's crossings move nothing, so the row is one ring of as many places as the rings' counts multiplied (12 to 360), and a turn of ring i is a step of the counts before it multiplied.
+- **Whole numbers**: the game carries ring by ring; the check reckons the row as one number and a turn as an addition round the whole count, and the two agree on all 5,496 turns of every row of every level.
+- **Carrying is the puzzle**: past the first level a board is only kept if its par beats turning each ring by itself the shorter way round, by 1 turn at levels 2 and 3 and by 2 at levels 4 and 5. On the 105 boards the check tries, carrying saves 131 turns in all.
+- **The rings' counts differ** (3 and 4; 4, 3, 4; 4, 5, 3; 5, 4, 3, 4; 5, 6, 4, 3), so a ring's worth is not a power of one number and has to be seen on the dials.
+- **How far apart rows can be**: the farthest two rows of a level are 3, 4, 5, 6 and 7 turns apart; pars are 2, 3, 3, 4, 5.
+- **Boards are slow to find at levels 4 and 5**: about 70 tries and 11 to 14 ms each, since most pairs of rows are not exactly par apart or save too little. Level 1 has only some 50 different boards.
+- **The pads**, as in Baker's fold: two under each ring, the right one on and the left one back. A finger held on a pad leans the hand; let go on it and the turn is made. A carry is drawn going down the row a ring at a time, each hand the way it was turned.
+- **Where it differs from what was put forward**: nothing but the pads; "you may turn any ring but its carries still fall on the ones after it" is as built.
+- **No .tvf**: there is no curve in it to save.
+- **No trigonometry**: 25 games now ask `Math` for none. The hands and dots are placed with the kit's pairs; the check places them by an angle and finds them there.
+- **Checked** (part 7, "odometer"): what the check's own comment lists, with a real mouse at the end. It fails on each of 11 copies of the page with one fault put in (a carry that stops after one ring; a ring turned back through its notch left at 0; the carry going the other way; a par that is not the fewest; boards where carrying saves nothing; a held pad making the turn; a held pad not leaning the hand; hands coming back round the long way; every carried ring drawn moving at once; pads everywhere; never done), and the no-trigonometry check on a twelfth, with a cosine. A thirteenth copy, with no carrying at all, makes no board, since none then beats turning ring by ring: its page hangs and the check does not finish.
+- **Not done**: nobody played it by hand, on a phone or otherwise; the sounds not listened to.
+
 ## No trigonometry in the games on boards (Dec 27 2026)
 
 Tom, to "Shall I make the other puzzle games trig-free too, starting with True north?": "yes.   use this as an opportunity to do a fair comparison.
