@@ -74890,6 +74890,105 @@ const RULE_APP = (() => {
   return K.app;
 })();
 
+/* ═══ BAKER'S FOLD (Dec 28: "suggest games from the read write claims paper such as bakers fold", and to the one put forward, "yes, build Baker's fold") ═══════════════════════════════════════════════════════════════════════════════════════════════════════════
+   A slab of dough seen from the side, with two or three raisins in it, each of its own colour, and a ring of that colour where each is to come. A fold stretches the slab to twice as long and half as high and lays the far half on the near one: the slab is a slab
+   again, and every raisin is somewhere else. Bring every raisin to its ring in as few folds as the board's par.
+   - FOUR FOLDS, a pad for each under the slab: along the slab or up it; the far half cut and laid on as it is, or folded over (turned end for end, upside down). A finger held on a pad shows the fold; let go on it and the fold is made.
+   - IT IS THE PAPER'S HANDOVER (wander's papers/reads-and-writes.md §5: "This is the baker's fold: stretch, fold, and the slab is a slab again, even, ready for the next"; "the step is the baker's map, spreading one number and drawing in the other"): which half a
+     raisin is in is the bit that leaves one number and heads the other, and where it lay in its row is the bit that comes back. Nothing is lost, so a fold up the slab undoes a fold along it.
+   - TO SEE AHEAD is the game: which half a raisin will be in after this fold is the next bit of where it is, so the folds that bring it home are read off its place, two and three ahead.
+   - WHOLE NUMBERS: the slab is 8 squares by 8 and a raisin is in one of them; a fold moves the 64 squares one onto another. Only the picture of the stretch and the turn is drawn with the kit's pairs.
+   No trigonometry is asked of `Math`. */
+const FOLD_APP = (() => {
+  /* ─── THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. Whole numbers only. */
+  const CORE = rngOf => {
+    /* THE SLAB: `N` by `N` squares, N a power of two (`BITS`), a square being [i, j], so many across and so many up. THE FOLD along the slab: every square is stretched to twice as long and half as high, so that what was the upper or the lower of two rows
+       lies now in one row, the lower in the square to the left and the upper in the one to the right; and the far half of the stretched slab is laid on the near half: as it is (cut and laid on, `k` 0) or turned over (folded over, k 1). In whole numbers: the
+       first bit of i (which half) goes to the head of j, and the last bit of j comes to the tail of i: one number is spread and the other drawn in, and no bit is lost. Folded over, the half that is laid on is turned end for end and upside down: both numbers taken from
+       N − 1. The fold up the slab (k 2 and 3) is the same with i and j changed about, and undoes the fold along it. */
+    const BITS = 3, N = 1 << BITS, TOP = N >> 1;
+    const along = ([i, j], over) => { const far = i >= TOP, a = ((i << 1) & (N - 1)) | (j & 1), b = (j >> 1) | (far ? TOP : 0); return far && over ? [N - 1 - a, N - 1 - (j >> 1)] : [a, b]; };
+    const fold = (q, k) => { if (k < 2) return along(q, k === 1); const [j, i] = along([q[1], q[0]], k === 3); return [i, j]; };
+    const all = (cells, k) => cells.map(q => fold(q, k)), same = (A, B) => A.every((q, n) => q[0] === B[n][0] && q[1] === B[n][1]);
+    /* THE FEWEST FOLDS that bring the raisins `cells` each to its own mark of `marks`: every row of `n` folds is tried, for n from none up to `most`. The folds, or null. */
+    function fewest(cells, marks, most){ const go = (C, left, done) => { if (same(C, marks)) return done; if (!left) return null; for (let k = 0; k < 4; k++){ const got = go(all(C, k), left - 1, [...done, k]); if (got) return got; } return null; }; for (let n = 0; n <= most; n++){ const got = go(cells, n, []); if (got) return got; } return null; }
+    /* THE LEVELS: how many raisins, and `par`, how many folds. A BOARD: `cells`, where the raisins are at first; `marks`, where each is to come; `way`, an answer of par folds, each { k which }: no fewer bring them there. No raisin is on its mark at first. */
+    const LV = [{ n: 2, par: 2 }, { n: 2, par: 3 }, { n: 3, par: 3 }, { n: 3, par: 4 }, { n: 3, par: 5 }];
+    function board(idx, lv){
+      const R = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0xba4e), any = n => Math.floor(R() * n), { n, par } = LV[lv - 1]; let tried = 0;
+      for (;;){ tried++; const cells = []; while (cells.length < n){ const q = [any(N), any(N)]; if (!cells.some(o => o[0] === q[0] && o[1] === q[1])) cells.push(q); }
+        const way = Array.from({ length: par }, () => any(4)); let C = cells; for (const k of way) C = all(C, k); if (C.some((q, i) => q[0] === cells[i][0] && q[1] === cells[i][1])) continue; if (fewest(cells, C, par - 1)) continue;
+        return { idx, lv, par, cells, marks: C, way: way.map(k => ({ k })), tried }; }
+    }
+    return { BITS, N, LV, fold, all, same, fewest, board };
+  };
+  const TK = BOARD_KIT.turn, C = CORE(BOARD_KIT.rng), { N, fold, all, same } = C, { clamp } = BOARD_KIT, ROUND = 2 * Math.PI, clock = () => performance.now() / 1000;
+
+  /* ─── WHERE THINGS ARE ─── The slab at rest is a square `SIDE` long with its middle at `MID`; a place in it is told in the slab's own measure, 0 to 1 across and 0 to 1 up. The four pads lie in a row under it, `PAD` their middles' height and half their size. */
+  const MID = [0.5, 0.44], SIDE = 0.4, PAD = [0.93, 0.085, 0.045], PADX = [0.2, 0.4, 0.6, 0.8], DOUGH = ['#ecd0a6', '#dcb888'], TABLE = '#5f4634', INK = ['#6a2c91', '#c0392b', '#1e7a5a'], DUR = 0.9;
+  const at = ([x, y]) => [MID[0] + SIDE * (x - 0.5), MID[1] - SIDE * (y - 0.5)], mid = ([i, j]) => [(i + 0.5) / N, (j + 0.5) / N];
+  /* A FOLD AS IT GOES, `t` from 0 to 1, for a place [x, y] of the slab before it, of the near half or the far (`far`): the first half of the time the slab is stretched about its middle; the second, the near half slides to the bottom and the far half comes onto
+     it, slid as it is (cut and laid on) or turned half round about its own middle as it goes (folded over), the turn a pair. A fold up the slab is the same with across and up changed about. */
+  function moved(k, [x, y], far, t){
+    if (k >= 2){ const [b, a] = moved(k - 2, [y, x], far, t); return [a, b]; }
+    const u = clamp(2 * t, 0, 1), v = clamp(2 * t - 1, 0, 1), xs = 0.5 + (1 + u) * (x - 0.5), ys = 0.5 + (y - 0.5) / (1 + u); if (!far) return [xs + 0.5 * v, ys - 0.25 * v];
+    if (k === 0) return [xs - 0.5 * v, ys + 0.25 * v]; const [a, b] = TK.by([xs - 1, ys - 0.5], TK.part(v / 2)); return [1 - 0.5 * v + a, 0.5 + 0.25 * v + b];   // (about the far half's own middle, which goes from [1, ½] to [½, ¾])
+  }
+  // a raisin of the square q, as the fold k goes: carried by its half, and drawn the half square sideways that lays the two layers of a square side by side
+  const raisin = (k, q, t) => { const far = (k < 2 ? q[0] : q[1]) >= N / 2, p = moved(k, mid(q), far, t), e0 = moved(k, mid(q), far, 1), e1 = mid(fold(q, k)), s = clamp(2 * t - 1, 0, 1); return [p[0] + s * (e1[0] - e0[0]), p[1] + s * (e1[1] - e0[1])]; };
+
+  /* ─── A BOARD UNDER WAY ─── `cells`: where the raisins are; `view`: a fold that is being shown, { k which, base the raisins before it, t how far it has gone, dir going on or back, kept whether it has been made }; `glow`: how far the rings have lit, which they do
+     when every raisin is on its own. */
+  const whole = w => same(w.cells, w.X.marks);
+  const worldOf = (X, u) => ({ X, cells: X.cells.map(q => q.slice()), view: null, glow: u ? u.glow : 0, made: 0, held: null, on: !!u, when: null, moved: true });
+  function settle(w){ w.view = null; w.glow = whole(w) ? 1 : 0; w.on = false; w.moved = true; }
+  const wake = (w, now) => { if (!w.on) w.when = now; w.on = w.moved = true; }, GLOW_T = 0.8;
+  function run(w, now){
+    if (w.still && w.on) settle(w); if (!w.on) return; const dt = clamp(now - (w.when == null ? now : w.when), 0, 0.25), V = w.view; w.when = now; w.moved = true; let busy = false;
+    if (V){ V.t = clamp(V.t + V.dir * dt / DUR, 0, 1); if (V.t >= 1 && V.kept || V.t <= 0 && V.dir < 0) w.view = null; else if (V.t < 1 || V.dir < 0) busy = true; }
+    const done = whole(w) && !w.view ? 1 : 0; w.glow = done ? Math.min(1, w.glow + dt / GLOW_T) : Math.max(0, w.glow - dt / 0.2); if (w.glow !== done) busy = true; w.on = busy;
+  }
+  const chase = w => w.on, isFold = m => !!m && Number.isInteger(m.k) && m.k >= 0 && m.k < 4;
+  function make(w, m, now){ if (!isFold(m)) return false; const V = w.view, t = V && !V.kept && V.k === m.k ? V.t : 0; w.view = { k: m.k, base: w.cells, t, dir: 1, kept: true }; w.cells = all(w.cells, m.k); w.made++; w.held = null; wake(w, now); return true; }
+  const keep = w => ({ cells: w.cells.map(q => q.slice()) }), back = (w, was) => { w.cells = was.cells.map(q => q.slice()); w.view = null; w.held = null; wake(w, clock()); };
+
+  /* ─── A FINGER ─── on a pad is that pad's fold; anywhere else it is nothing. Held, the fold is shown going; taken off the pad, it goes back. */
+  function find(w, [u, v]){ if (whole(w)) return null; if (Math.abs(v - PAD[0]) > PAD[2]) return null; for (let k = 0; k < 4; k++) if (Math.abs(u - PADX[k]) <= PAD[1]) return { k }; return null; }
+  const begun = () => false, alike = (a, b) => a === b || !!a && !!b && a.k === b.k;
+  function hold(w, m){ if (alike(m, w.held)) return false; w.held = m; const V = w.view; if (V && V.kept){ wake(w, clock()); return !!m; }
+    if (isFold(m)) w.view = { k: m.k, base: w.cells, t: V && V.k === m.k ? V.t : 0, dir: 1, kept: false }; else if (V) V.dir = -1; wake(w, clock()); return !!m; }
+  function heard(w, was, m){ K.tone(m.k < 2 ? 200 : 260, m.k % 2 ? 110 : 150, 0.22, 'sine', 0.07); K.puff(0.12, 0.04, 400); if (whole(w)) [0, 4, 7, 12].forEach((s, i) => K.tone(294 * 2 ** (s / 12), 294 * 2 ** (s / 12), 0.3, 'triangle', 0.05, 0.9 + 0.08 * i)); }
+
+  /* ─── THE BOARD AS A PICTURE ─── a table; the slab, its near half the lighter, in two pieces while a fold goes; the rings; the raisins; and the four pads, each a small picture of its fold: the two halves as they will lie, the far one marked at the corner that was its
+     near bottom one. */
+  const path = (c, P) => { c.beginPath(); P.forEach(([x, y], i) => { if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); }, HALF = [[[0, 0], [0.5, 0], [0.5, 1], [0, 1]], [[0.5, 0], [1, 0], [1, 1], [0.5, 1]]], swap = P => P.map(([x, y]) => [y, x]);
+  function ground(ctx, n){ const c = ctx; c.save(); c.scale(n, n); c.fillStyle = TABLE; c.fillRect(0, 0, 1, 1); c.restore(); }
+  function pad(c, k, x, y, lit){ const w = PAD[1], h = PAD[2], up = k >= 2, s = up ? 0.019 : 0.03, put = (a, b) => up ? [x + b, y - a] : [x + a, y - b];
+    c.beginPath(); c.rect(x - w, y - h, 2 * w, 2 * h); c.fillStyle = lit ? '#fff3c4' : '#d8c3a5'; c.fill(); c.lineWidth = 0.004; c.strokeStyle = 'rgba(40,25,10,.7)'; c.stroke();
+    [0, 1].forEach(f => { path(c, [[-2 * s, f ? 0 : -s], [2 * s, f ? 0 : -s], [2 * s, f ? s : 0], [-2 * s, f ? s : 0]].map(p => put(...p))); c.fillStyle = DOUGH[f]; c.fill(); c.lineWidth = 0.003; c.strokeStyle = 'rgba(60,40,10,.7)'; c.stroke(); });
+    const d = k % 2 ? put(2 * s - 0.011, s - 0.011) : put(-2 * s + 0.011, 0.011); c.beginPath(); c.arc(d[0], d[1], 0.007, 0, ROUND); c.fillStyle = '#4a2f12'; c.fill(); }
+  function paint(ctx, n, few, w){
+    const c = ctx, { X } = w, g = w.glow, V = w.view, m = w.held; c.save(); c.scale(n, n); c.lineJoin = 'round';
+    if (V) [0, 1].forEach(f => { path(c, (V.k >= 2 ? swap(HALF[f]) : HALF[f]).map(p => at(moved(V.k, p, !!f, V.t)))); c.fillStyle = DOUGH[f]; c.fill(); c.lineWidth = 0.004; c.strokeStyle = 'rgba(60,40,10,.6)'; c.stroke(); });
+    else { path(c, [[0, 0], [1, 0], [1, 1], [0, 1]].map(at)); c.fillStyle = DOUGH[0]; c.fill(); c.lineWidth = 0.004; c.strokeStyle = 'rgba(60,40,10,.6)'; c.stroke();
+      if (!few){ c.lineWidth = 0.0015; c.strokeStyle = 'rgba(60,40,10,.16)'; for (let i = 1; i < N; i++){ c.beginPath(); c.moveTo(...at([i / N, 0])); c.lineTo(...at([i / N, 1])); c.moveTo(...at([0, i / N])); c.lineTo(...at([1, i / N])); c.stroke(); } } }
+    const r = SIDE / N * (few ? 0.5 : 0.36); X.marks.forEach((q, i) => { const [x, y] = at(mid(q)); c.beginPath(); c.arc(x, y, r * 1.25, 0, ROUND); c.lineWidth = few ? 0.008 : 0.005; c.setLineDash(g >= 1 ? [] : [0.011, 0.008]); c.strokeStyle = g > 0 ? '#ffffff' : INK[i]; c.stroke(); c.setLineDash([]); });
+    (V ? V.base : w.cells).forEach((q, i) => { const [x, y] = at(V ? raisin(V.k, q, V.t) : mid(q)); c.beginPath(); c.arc(x, y, r, 0, ROUND); c.fillStyle = INK[i]; c.fill(); c.lineWidth = 0.003; c.strokeStyle = 'rgba(0,0,0,.5)'; c.stroke(); });
+    if (!few && g < 1){ c.globalAlpha = 1 - g; for (let k = 0; k < 4; k++) pad(c, k, PADX[k], PAD[0], !!m && m.k === k); c.globalAlpha = 1; }
+    c.restore();
+  }
+
+  const K = PEEK_KIT({
+    id: 'bakersfold', name: 'Baker\'s fold', pre: 'bf', CORE, C, MOVE_T: 1.8, atFirst: true, count: ['fold', 'folds'], far: { light: 0x6f5440, dark: 0x5f4634 },
+    levels: 'Every board has its own raisins and rings, harder the farther it is from the corner: from two raisins and two folds to three raisins and five. Easy, Normal and Hard move every board a level up.', sounds: 'A soft thud for each fold, and a chord when every raisin is home.',
+    worldOf, rest: settle, run, chase, find, hold, begun, make, keep, back, heard, over: w => whole(w) ? 'done' : '', ground, paint, specks: () => [], geos: {},
+    ask: 'hold a pad to see its fold, let go to make it: bring every raisin to the ring of its colour', spoilt: '', say: X => X.cells.length + ' raisins', tell: w => w.cells.filter((q, i) => q[0] === w.X.marks[i][0] && q[1] === w.X.marks[i][1]).length + ' of ' + w.cells.length + ' raisins home',
+    icon(ctx, sz){ const c = ctx; c.save(); ground(c, sz); c.scale(sz, sz); c.translate(0.5, 0.5); c.scale(1.9, 1.9); c.translate(-MID[0], -MID[1]); [0, 1].forEach(f => { path(c, HALF[f].map(p => at(moved(1, p, !!f, 0.78)))); c.fillStyle = DOUGH[f]; c.fill(); }); c.restore(); },
+    debug: { settle, hold, keep, back, begun, whole, moved, raisin, at, mid, CONST: { MID, SIDE, PAD, PADX, DUR } },
+  });
+  return K.app;
+})();
+
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -77835,7 +77934,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, FLAKE_APP, STROKES_APP, PRINT_APP, RULE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, FLAKE_APP, STROKES_APP, PRINT_APP, RULE_APP, FOLD_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -77844,7 +77943,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [HALFWAY_APP, 'halfway'], [FLAKE_APP, 'snowflake'], [STROKES_APP, 'strokes'], [PRINT_APP, 'print'], [RULE_APP, 'rule'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [HALFWAY_APP, 'halfway'], [FLAKE_APP, 'snowflake'], [STROKES_APP, 'strokes'], [PRINT_APP, 'print'], [RULE_APP, 'rule'], [FOLD_APP, 'bakersfold'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
