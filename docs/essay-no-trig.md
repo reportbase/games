@@ -229,3 +229,17 @@ arithmetic, which should favour the old form, and the readers did equally well o
 3. **An amount is for meeting what is outside**: a time, a number tuned by hand. Keep it in parts of a round and make it a pair once, at the border.
 4. **Before writing `Math.cos`, say which of these it is**, by what is done with it and not by how it is kept. That question did more than either
    answer.
+
+## A game made that way from the start (Dec 28)
+
+"let's create a game that brings this all together with tvf." Clay is the first of these games written with the four rules in hand and never in angles
+at all. Its board is a TVF curve: leaves that are counts round a ring, each so many rungs out on a ladder of ratios, the curve between them draw's
+kernel in the slope; a finger read as how much lies along a leaf's ray; a second floor of leaves said against the first. It saves itself as a `.tvf`
+file that draw's reader reads back.
+
+What I can say from making it, which the sixteen could not show because each was a translation: I did not once want an angle. There was no seam to
+find, for nothing came in as an amount: the leaves are counts, the pulls whole numbers of rungs, and the only border is the screen. The picture I held
+while writing was the one on the board, leaves on rays, and the code has those words. The check is where the angles are: it reckons every leaf with a
+sine and a cosine, on purpose, as a second language to be wrong in separately, and the two agree to fifteen places.
+
+It is one game, and I chose it to fit. A game about a spinning thing met from outside by a clock would still have an amount in it, and rule 3 says so.
