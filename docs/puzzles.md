@@ -1229,6 +1229,23 @@ those of a colour that touch are one from then on. `QUICKSILVER_APP`, id `quicks
 - **Checked** (part 7, "clay"): what the check's own comment lists, with a real mouse at the end. It fails on each of 11 copies of the page with one fault put in (a neighbour not pressed in; not the fewest; leaves at the parts' beginnings; the kernel given the whole of what lies between and not half; upper leaves off their rays; across the ray counting; the floor above worked too soon; a rung where two; the file's rows changed over; no glaze; a sine).
 - **Not done**: nobody played it by hand, on a phone or otherwise; the sounds not listened to; the saved file not opened in draw itself, only by draw's reader as the games carry it. Whether a rung of 1.15 is plain enough to the eye at a phone's size is not measured.
 
+### Stencils: turn the holes till the light is the shape (Dec 28)
+
+"Suggest a new game", and to the one put forward, "Yes": paper stencils one on another over a lamp, each with a hole. The light comes through only where every hole is open; turn the stencils till it is the shape of the dashed line.
+`STENCIL_APP`, id `stencils`, after Clay, on `PEEK_KIT`. The game's own comment, over the app, says how it goes; this is what was measured and what to mind.
+- **Two things said before it was made are not so**, and the game's comment says it too. *The order of the turns does not matter*: they may be made in any order. And *the holes are not from draw's library of shapes*: the workers that make the boards cannot reach it, so a hole is 24 leaves on a ladder of ratios (1.135 a rung), with draw's kernel between them, as Clay's outline is.
+- **Geared**: a stencil turned takes the next one in the other way by as much; the innermost turns alone. So any board is done in a turn a stencil, from the outside in. To do it in fewer one must see which of a hole's look-alike places (one that looks the same three times in a round is right in three) spares a turn: 18 in 100 boards of level 1 are so, 71 of level 2, 90 and more from level 3.
+- **Whole numbers**: a turn is so many of twelve notches, two leaves to a notch, so the light at each leaf is the lowest rung of all the holes there. Done is when those are the ones wanted. The maker goes through every way the stencils can lie (1728 with three, 20736 with four): the light wanted must come just where the look-alikes make it, so that no stencil is idle, and no other light may be within three rungs of it. That takes 0.5 to 30 ms a board in the middle, 185 at the most seen, on a worker.
+- **The par is exact**: each stencil once at the most, and by how much follows from the outermost in. The check finds the same by its own going through of every way, a turn farther at a time, on 129 boards.
+- **The levels** (`LV`): 2 stencils, 1 to 2 turns; 3, 2 to 3; 3 with more look-alikes; 4, 3 to 4; 4 with only look-alikes.
+- **The finger is a relation**: where it is about the middle against where it took the rim; the notch most along that. How far from the middle it is counts for nothing. The rims are 0.085, 0.057 or 0.043 of the board broad with two, three or four stencils: 17 px on a phone 390 wide with four, which is not much.
+- **The light under the finger** is 96 places round, each the nearest in of up to four edges read between two places: nothing to wait for.
+- **`LEAF_KIT`**: Clay's leaves' ways and kernel weights, moved out so that both games share one copy. Clay's check passes as before.
+- **Save as .tvf** (the menu): every hole as it lies, 48 leaves each. Twice the game's 24, for the way out as a curve of 24 makes, as places across and down, a curve a wave finer; with 48 draw's reader and `reconstruct` give the game's edge within 7e-4 of a thousand.
+- **No trigonometry**: 18 games now ask `Math` for none.
+- **Checked** (part 7, "stencils"): what the check's own comment lists, with a real mouse at the end; the edges it reckons in angles (within 2e-15).  It fails on each of 12 copies of the page with one fault put in (no gear; geared the same way; not the fewest; an idle stencil let by; a leaf a notch; the light the farthest out; turned the wrong way in the picture; the finger not against where it took the rim; the rims in the wrong order; the file not turned; no glow; a sine).
+- **Not done**: nobody played it by hand, on a phone or otherwise; the sounds not listened to; the saved file not opened in draw itself.
+
 ## No trigonometry in the games on boards (Dec 27 2026)
 
 Tom, to "Shall I make the other puzzle games trig-free too, starting with True north?": "yes.   use this as an opportunity to do a fair comparison.
