@@ -74784,6 +74784,112 @@ const PRINT_APP = (() => {
   return K.app;
 })();
 
+/* ═══ FOLDING RULE (Dec 28: "suggest another new game we could create", and to the one put forward, "yes, build Folding rule") ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   A carpenter's folding rule, six to ten sticks hinged end to end, lying straight across the board from its fixed end; and a few pins. Bend a joint and all the rule beyond it swings round with it. Lay the rule over every pin in as few bends as the board's par.
+   - A MOVE ACTS ON ALL THAT FOLLOWS IT: a bend near the fixed end sweeps the whole rule, one near the far end moves the tip alone. The pins do not say which joints to bend; a bend far back can swing the rule onto two pins at once.
+   - BEND A JOINT by taking it and sliding the way the stick beyond it should point: of the ways it can be bent (a quarter round either way, or a sixth or two sixths), the one most along the slide. While the finger is held the rule shows where it would lie.
+   - A BEND IS ONE MOVE however far; bent straight again is a move too, and ↶ takes one back for nothing. Swung off the board, the board is spoilt, and ↶ mends it.
+   - OVER A PIN IS EXACT: joints lie on the points of a lattice, counted in whole numbers, and the rule is over a pin when a joint or its far end is that very point.
+   - THE RULE IS ONE STICK SAID ONCE: a stick's corners, given to draw's own reader (`TVF_CURVE.parse`), which makes its leaves; every stick is that shape again at its joint, sized and turned by a pair, and a stick's pair is the one before it multiplied by its
+     joint's. "Save as .tvf" writes it so: the stick once (`original`) and the sticks (`copies`).
+   No trigonometry is asked of `Math`. */
+const RULE_APP = (() => {
+  /* ─── THE BOARDS ─── one function with nothing from outside but the seeded generator and the kit's pairs, which it is given, for its text is also what the workers run. Whole numbers but for where a point is on the board. */
+  const CORE = (rngOf, _, TK) => {
+    /* THE RULE: N sticks end to end from `START`, the first lying to the right, `SPAN` long in all. A joint is bent a whole number of parts of a round, of T parts (4 or 6): so every joint lies on a point of a lattice, counted in two whole numbers [a, b], so many sticks
+       along the first way and so many along the way one part round from it. A pin is such a point, and the rule is over a pin when a joint or its far end is that very point: whole numbers, with no near or far about it. */
+    const START = [0.12, 0.5], SPAN = 0.76, EDGE = 0.045;
+    const WAYS = { 4: [[1, 0], [0, 1], [-1, 0], [0, -1]], 6: [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]] }, BENDS = { 4: [-1, 1], 6: [-2, -1, 1, 2] };
+    // the points of the rule whose joints are bent `b` (b[j]: the joint before the stick j, b[0] being nothing): N + 1 of them, the first [0, 0]
+    const points = (N, T, b) => { const P = [[0, 0]]; let h = 0, a = 0, c = 0; for (let j = 0; j < N; j++){ h = ((h + (b[j] || 0)) % T + T) % T; a += WAYS[T][h][0]; c += WAYS[T][h][1]; P.push([a, c]); } return P; };
+    // where the point [a, b] is on the board
+    const place = (N, T, [a, b]) => { const e = TK.part(1 / T), L = SPAN / N; return [START[0] + L * (a + b * e[0]), START[1] + L * b * e[1]]; };
+    const inside = (N, T, P) => P.every(q => { const [x, y] = place(N, T, q); return x > EDGE && x < 1 - EDGE && y > EDGE && y < 1 - EDGE; });
+    const over = (P, pins) => pins.every(([a, b]) => P.some(q => q[0] === a && q[1] === b));
+    /* THE FEWEST BENDS that lay the rule over every pin and keep it on the board: every setting of `n` joints or fewer is gone through, joint by joint from the first, for n from none up to `most`. The bends, or null. */
+    function fewest(N, T, pins, most){
+      const b = new Array(N).fill(0), go = (j, left) => { if (j === N){ const P = points(N, T, b); return over(P, pins) && inside(N, T, P); } if (go(j + 1, left)) return true; if (left) for (const v of BENDS[T]){ b[j] = v; const ok = go(j + 1, left - 1); if (ok) return true; b[j] = 0; } return false; };
+      for (let n = 0; n <= most; n++) if (go(1, n)) return b.map((v, j) => ({ j, v })).filter(m => m.v); return null;
+    }
+    // an order of the bends `way` in which the rule is on the board after each of them (a board that plays itself bends them so), the joints nearest the far end first if that will do; or null
+    function order(N, T, way){ const b = new Array(N).fill(0), go = (left, done) => { if (!left.length) return done; for (let i = left.length - 1; i >= 0; i--){ const m = left[i]; b[m.j] = m.v; const got = inside(N, T, points(N, T, b)) && go(left.filter(o => o !== m), [...done, m]); b[m.j] = 0; if (got) return got; } return null; }; return go(way, []); }
+    /* THE LEVELS: `N` sticks; `T`, the parts of a round a joint is bent by; `P` pins; `par` bends. A BOARD: `pins`; `way`, an answer of par bends, each { j the joint, v how far }, in an order that keeps the rule on the board: no fewer lay the rule over the pins. No pin is where the rule lies at first. */
+    const LV = [{ N: 6, T: 4, P: 2, par: 2 }, { N: 7, T: 6, P: 2, par: 2 }, { N: 8, T: 6, P: 3, par: 3 }, { N: 9, T: 6, P: 3, par: 3 }, { N: 10, T: 6, P: 4, par: 4 }];
+    function board(idx, lv){
+      const R = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x4f1d), any = n => Math.floor(R() * n), { N, T, P, par } = LV[lv - 1]; let tried = 0;
+      for (;;){ tried++; const b = new Array(N).fill(0); for (let k = 0; k < par; ){ const j = 1 + any(N - 1); if (!b[j]){ b[j] = BENDS[T][any(BENDS[T].length)]; k++; } }
+        const pts = points(N, T, b); if (!inside(N, T, pts) || new Set(pts.map(q => q.join())).size < N + 1) continue;   // (on the board, and not over itself)
+        const free = pts.filter(q => !(q[1] === 0 && q[0] >= 0 && q[0] <= N)), pins = []; while (pins.length < P && free.length) pins.push(free.splice(any(free.length), 1)[0]); if (pins.length < P) continue;
+        if (fewest(N, T, pins, par - 1)) continue; const way = order(N, T, b.map((v, j) => ({ j, v })).filter(m => m.v)); if (!way) continue; return { idx, lv, N, T, par, pins, way, tried }; }
+    }
+    return { START, SPAN, EDGE, WAYS, BENDS, LV, points, place, inside, over, fewest, order, board };
+  };
+  const TK = BOARD_KIT.turn, C = CORE(BOARD_KIT.rng, null, TK), { START, SPAN, BENDS, points, place, inside, over } = C, { clamp } = BOARD_KIT, ROUND = 2 * Math.PI, clock = () => performance.now() / 1000;
+
+  /* ─── WHERE THINGS ARE ─── `GRAB`: how near a joint a finger must come down, of a stick's length, and no farther than `REACH`; `SLIDE`: how far it must slide for a bend to be read (less, and nothing is bent); `WIDE`: half a stick's breadth, of its length. */
+  const GRAB = 0.45, REACH = 0.05, SLIDE = 0.03, WIDE = 0.16, WOOD = ['#e9c46a', '#dcb255'], BRASS = '#8d6b2f', BAIZE = '#2f5d50', PIN = '#e63946', BAD = '#c98b7a';
+  /* THE STICK, said once: its corners in a measure of its own (one long, from its joint), rounded by draw's reader, which gives its leaves; every fourth is kept. */
+  const SAID = ['0 ' + -WIDE + ' 1 ' + -WIDE + ' 1 ' + WIDE + ' 0 ' + WIDE, '0.08 0.08 0.08 0.08']; let STICK = null;
+  const stick = () => { if (!STICK){ const c = TVF_CURVE.parse('TVF 0 1 2\n#meta exact:polygon\n#meta corners:' + SAID[0] + '\n#meta radii:' + SAID[1] + '\n').subpaths[0]; STICK = Array.from({ length: c.leafX.length / 4 }, (_, i) => [c.leafX[4 * i], c.leafY[4 * i]]); } return STICK; };
+  /* THE RULE AS IT LIES with its joints bent `b` (not whole, as it swings): for each stick, the joint it starts from and the pair that sizes and turns it, the pair of the stick before multiplied by its joint's; and the far end of the last. */
+  function lie(X, b){ const L = SPAN / X.N, out = []; let q = [1, 0], at = START.slice(); for (let j = 0; j < X.N; j++){ q = TK.by(q, TK.part((b[j] || 0) / X.T)); out.push({ at, q: [L * q[0], L * q[1]] }); at = [at[0] + L * q[0], at[1] + L * q[1]]; } return { sticks: out, end: at }; }
+  const edgeOf = o => stick().map(s => { const [a, b] = TK.by(s, o.q); return [o.at[0] + a, o.at[1] + b]; });
+
+  /* ─── A BOARD UNDER WAY ─── `b`: how far each joint is bent (b[j], the joint before the stick j); `shown`: as the rule lies, which comes after (to where a hand would have it while it is on a joint); `glow`: how far the rule has lit, which it does when it is
+     over every pin; `grip`: the joint a finger has, and where it took it. */
+  const state = w => { const P = points(w.X.N, w.X.T, w.b); return !inside(w.X.N, w.X.T, P) ? 'spoilt' : over(P, w.X.pins) ? 'done' : ''; };
+  const want = w => { const m = w.held; if (!m || m.none) return w.b; const b = w.b.slice(); b[m.j] = m.v; return b; };
+  const worldOf = (X, u) => ({ X, b: new Array(X.N).fill(0), shown: u ? u.shown.slice() : new Array(X.N).fill(0), glow: u ? u.glow : 0, grip: null, made: 0, held: null, on: !!u, when: null, moved: true });
+  function settle(w){ w.shown = w.b.slice(); w.glow = state(w) === 'done' ? 1 : 0; w.on = false; w.moved = true; }
+  const wake = (w, now) => { if (!w.on) w.when = now; w.on = w.moved = true; }, SOFT = 10, GLOW_T = 0.8;
+  function run(w, now){
+    if (w.still && w.on) settle(w); if (!w.on) return; const dt = clamp(now - (w.when == null ? now : w.when), 0, 0.25), to = want(w); w.when = now; w.moved = true; let busy = false;
+    w.shown = w.shown.map((v, j) => { const g = to[j] - v; if (Math.abs(g) < 0.004) return to[j]; busy = true; return v + g * Math.min(1, dt * SOFT); });
+    const done = state(w) === 'done' && !w.held && !busy ? 1 : 0; w.glow = done ? Math.min(1, w.glow + dt / GLOW_T) : Math.max(0, w.glow - dt / 0.2); if (w.glow !== done) busy = true; w.on = busy;
+  }
+  const chase = w => w.on, may = (X, v) => v === 0 || BENDS[X.T].includes(v);
+  function make(w, m, now){ if (!m || m.none || !Number.isInteger(m.j) || !(m.j >= 1 && m.j < w.X.N) || !may(w.X, m.v) || m.v === w.b[m.j]) return false; w.b = w.b.slice(); w.b[m.j] = m.v; w.made++; w.held = null; wake(w, now); return true; }
+  const keep = w => ({ b: w.b.slice() }), back = (w, was) => { w.b = was.b.slice(); w.held = null; wake(w, clock()); };
+
+  /* ─── A FINGER ─── It takes the joint it comes down nearest to, as the rule lies. Slid from where it came down, the joint is bent so that the stick beyond it points the way, of the ways it can, that lies most along the slide; not slid far enough, nothing is bent. */
+  function find(w, [u, v], first){
+    if (state(w)) return null; const { X } = w, P = points(X.N, X.T, w.b);
+    if (first){ let b = Math.min(REACH, GRAB * SPAN / X.N); w.grip = null; for (let j = 1; j < X.N; j++){ const [x, y] = place(X.N, X.T, P[j]), d = Math.sqrt((x - u) ** 2 + (y - v) ** 2); if (d < b){ b = d; w.grip = { j, from: [u, v] }; } } }
+    const g = w.grip; if (!g) return null; const x = u - g.from[0], y = v - g.from[1]; if (x * x + y * y < SLIDE * SLIDE) return { j: g.j, v: w.b[g.j], none: true };
+    let h = 0; for (let j = 0; j < g.j; j++) h += w.b[j]; let to = 0, most = -9; for (const c of [0, ...BENDS[X.T]]){ const q = TK.part((h + c) / X.T), a = x * q[0] + y * q[1]; if (a > most){ most = a; to = c; } } const m = { j: g.j, v: to }; if (to === w.b[g.j]) m.none = true; return m;
+  }
+  const begun = m => !!m.none, alike = (a, b) => a === b || !!a && !!b && a.j === b.j && a.v === b.v;
+  function hold(w, m){ if (alike(m, w.held)) return false; w.held = m; wake(w, clock()); return !!m && !m.none; }
+  function heard(w, was, m){ K.tone(700, 300, 0.05, 'square', 0.03); K.tone(220, 180, 0.08, 'triangle', 0.05, 0.03); if (state(w) === 'done') [0, 4, 7, 12].forEach((s, i) => K.tone(330 * 2 ** (s / 12), 330 * 2 ** (s / 12), 0.28, 'triangle', 0.05, 0.2 + 0.08 * i)); }
+
+  /* ─── THE BOARD AS A PICTURE ─── baize; the pins; the rule, stick over stick from its fixed end, a brass rivet at every joint; and a pin the rule is over shows through its joint, white. */
+  const path = (c, P) => { c.beginPath(); P.forEach(([x, y], i) => { if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); };
+  function ground(ctx, n){ const c = ctx; c.save(); c.scale(n, n); c.fillStyle = BAIZE; c.fillRect(0, 0, 1, 1); c.restore(); }
+  function paint(ctx, n, few, w){
+    const c = ctx, { X } = w, g = w.glow, m = w.held, bad = state(w) === 'spoilt', L = SPAN / X.N, { sticks, end } = lie(X, w.shown), P = points(X.N, X.T, w.b), still = w.shown.every((v, j) => v === w.b[j]); c.save(); c.scale(n, n); c.lineJoin = 'round';
+    const r = Math.min(0.02, 0.2 * L) * (few ? 1.5 : 1); for (const q of X.pins){ const [x, y] = place(X.N, X.T, q); c.beginPath(); c.arc(x, y, r * 1.5, 0, ROUND); c.fillStyle = 'rgba(0,0,0,.25)'; c.fill(); c.beginPath(); c.arc(x, y, r, 0, ROUND); c.fillStyle = PIN; c.fill(); }
+    sticks.forEach((o, j) => { path(c, edgeOf(o)); c.fillStyle = bad ? BAD : WOOD[j % 2]; c.fill(); c.lineWidth = 0.003; c.strokeStyle = g > 0 ? 'rgba(255,255,255,' + (0.4 + 0.6 * g) + ')' : 'rgba(60,40,10,.6)'; c.stroke();
+      if (!few) for (let k = 1; k < 4; k++){ const a = [o.at[0] + o.q[0] * k / 4, o.at[1] + o.q[1] * k / 4], s = WIDE * (k === 2 ? 0.9 : 0.5); c.beginPath(); c.moveTo(a[0] - o.q[1] * WIDE, a[1] + o.q[0] * WIDE); c.lineTo(a[0] - o.q[1] * (WIDE - s), a[1] + o.q[0] * (WIDE - s)); c.lineWidth = 0.002; c.strokeStyle = 'rgba(60,40,10,.55)'; c.stroke(); } });
+    [...sticks.map(o => o.at), end].forEach((q, j) => { const mine = m && m.j === j, on = still && X.pins.some(p => p[0] === P[j][0] && p[1] === P[j][1]); c.beginPath(); c.arc(q[0], q[1], (j === 0 ? 0.75 : 0.5) * WIDE * L * (mine ? 1.5 : 1), 0, ROUND); c.fillStyle = on ? '#ffffff' : j === 0 ? '#3a2a10' : mine ? '#fff3c4' : BRASS; c.fill(); if (on){ c.lineWidth = 0.004; c.strokeStyle = PIN; c.stroke(); } });
+    c.restore();
+  }
+  /* AS A .TVF FILE, as draw's reader takes a shape said once: the stick's corners (`original`), and each stick at its joint with the pair that sizes and turns it (`copies`), a thousand to the board's side. */
+  function tvfOf(w){ const n3 = v => (1000 * v).toFixed(3), { sticks } = lie(w.X, w.b);
+    return 'TVF 0 1 2\n#meta original:1\n#meta exact:polygon\n#meta corners:' + SAID[0] + '\n#meta radii:' + SAID[1] + '\nTVF 0 1 2\n#meta name:folding rule\n#meta fill:' + WOOD[0] + '\n#meta copies:' + sticks.map(o => [...o.at, ...o.q].map(n3).join(' ') + ': 1 0 0').join(' | ') + '\n'; }
+  function save(g){ if (!g || !g.W) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([tvfOf(g.W)], { type: 'text/plain' })); a.download = 'folding-rule-' + g.W.X.idx + '.tvf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+
+  const K = PEEK_KIT({
+    id: 'rule', name: 'Folding rule', pre: 'fr', CORE, C, MOVE_T: 1.5, atFirst: true, count: ['bend', 'bends'], far: { light: 0x3b6d5f, dark: 0x2f5d50 },
+    levels: 'Every board has its own pins, harder the farther it is from the corner: from a rule of six sticks, bent by quarters, over two pins, to one of ten, bent by sixths, over four. Easy, Normal and Hard move every board a level up.', sounds: 'A click for each bend, and a chord when the rule is over every pin.',
+    worldOf, rest: settle, run, chase, find, hold, begun, make, keep, back, heard, over: state, ground, paint, specks: () => [], geos: {},
+    ask: 'take a joint and slide the way the rule beyond it should point: lay the rule over every pin', spoilt: 'the rule is off the board: ↶ takes it back', say: X => X.N + ' sticks', tell: w => { const P = points(w.X.N, w.X.T, w.b); return w.X.pins.filter(p => P.some(q => q[0] === p[0] && q[1] === p[1])).length + ' of ' + w.X.pins.length + ' pins under the rule'; },
+    items: live => [{ label: 'Save as .tvf', title: 'The rule as it lies, as a .tvf file: one stick\'s shape once and where each stick lies, which draw opens (Dec 28).', on(){ save(live()); } }],
+    icon(ctx, sz){ const c = ctx, X = { N: 5, T: 6 }; c.save(); ground(c, sz); c.scale(sz, sz); c.translate(0.5, 0.5); c.scale(1.05, 1.05); c.translate(-0.5, -0.62); lie(X, [0, -1, 2, -2, 1]).sticks.forEach((o, j) => { path(c, edgeOf(o)); c.fillStyle = WOOD[j % 2]; c.fill(); }); c.restore(); },
+    debug: { settle, hold, keep, back, begun, state, want, lie, edgeOf, tvfOf, CONST: { GRAB, REACH, SLIDE, WIDE } },
+  });
+  return K.app;
+})();
+
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -77729,7 +77835,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, FLAKE_APP, STROKES_APP, PRINT_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, FLAKE_APP, STROKES_APP, PRINT_APP, RULE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -77738,7 +77844,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [HALFWAY_APP, 'halfway'], [FLAKE_APP, 'snowflake'], [STROKES_APP, 'strokes'], [PRINT_APP, 'print'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [HALFWAY_APP, 'halfway'], [FLAKE_APP, 'snowflake'], [STROKES_APP, 'strokes'], [PRINT_APP, 'print'], [RULE_APP, 'rule'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
