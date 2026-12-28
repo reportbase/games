@@ -74428,6 +74428,128 @@ const HALFWAY_APP = (() => {
   return K.app;
 })();
 
+/* ═══ SNOWFLAKE (Dec 28: "suggest another new game we could create", and to the one put forward, "yes, build Snowflake") ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   A round of paper folded to a wedge, and beside it the paper opened: the flake so far, and a dashed line, the flake it is to be. Snip the wedge: at the rim, where a snip is a V out of the edge, or on a fold or at the tip, where it is a hole when the paper is opened.
+   Make the flake in as few snips as the board's par.
+   - WHAT A SNIP DOES IS SEEN EVERYWHERE AT ONCE: a finger on a place of the wedge opens the paper with that snip in it, as often round as the paper is folded, and turned over in every other part; slide away from the place and the snip is deeper, or the hole bigger;
+     slide off and nothing is cut. Paper cannot be put back: a snip too deep, or a hole too big, spoils the board, and ↶ takes it back.
+   - FEWER SNIPS THAN NOTCHES: a deep snip takes its neighbours with it. So the rim wanted is to be read as the few deep snips that make it, not as a snip a leaf.
+   - THE RIM IS A TVF CURVE about the middle, 48 leaves evenly round, each so many rungs in on a ladder of ratios, with draw's kernel between them (`LEAF_KIT`); the wedge holds one part of it, and the rest is that part again, turned and turned over.
+   - A HOLE IS A SHAPE SAID ONCE AND COPIED: a diamond, and for the tip a shape of twice as many corners as the paper has parts, each given by its corners to draw's own reader (`TVF_CURVE.parse`), which makes their leaves; a copy is that turned and sized by a pair.
+   - IT IS A .TVF FILE: the menu's "Save as .tvf" writes the rim by its leaves, and the holes as draw's reader takes them now: each shape once (`original`) and where it is drawn (`copies`), each copy a pair.
+   No trigonometry is asked of `Math`. */
+const FLAKE_APP = (() => {
+  /* ─── THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. Whole numbers only. */
+  const CORE = rngOf => {
+    const S = 48, DEEP = 3, HOLE = 2;   // the leaves round a whole flake; how deep a snip in the rim may be, in rungs; how big a hole may be
+    const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+    /* THE RIM. The folded paper is a wedge of L leaves, from one fold to the other. A SNIP at the leaf `i0`, `d` deep, takes the rim in by `d` rungs there and by one less a leaf to either side, a V. (The paper being folded, a snip is cut through every part at once; but what its copy beyond a fold takes of the wedge is never more than
+       the snip itself takes there, so a fold changes nothing within the wedge.) `lower(rim)`: by how many rungs each leaf is in, for the deepest snip made at each leaf (`rim`): the most any snip takes there. */
+    const lower = rim => rim.map((_, i) => { let v = 0; rim.forEach((d, i0) => { if (d) v = Math.max(v, d - Math.abs(i - i0)); }); return v; });
+    /* THE FEWEST SNIPS that make the rim `T`: at each leaf only the deepest snip that takes nowhere more than `T` has is of use; then the fewest of those that together take all of it, one more at a time. null if they cannot. */
+    function fewest(T){
+      const L = T.length, zero = T.map(() => 0), can = []; for (let i = 0; i < L; i++) for (let d = DEEP; d > 0; d--){ const one = zero.slice(); one[i] = d; if (lower(one).every((v, j) => v <= T[j])){ can.push([i, d]); break; } }
+      const all = zero.slice(); can.forEach(([i, d]) => { all[i] = d; }); if (!same(lower(all), T)) return null;
+      for (let n = 0; n <= can.length; n++){ const pick = [], go = from => { if (pick.length === n){ const r = zero.slice(); pick.forEach(([i, d]) => { r[i] = d; }); return same(lower(r), T); } for (let c = from; c < can.length; c++){ pick.push(can[c]); if (go(c + 1)) return true; pick.pop(); } return false; }; if (go(0)) return pick.slice(); }
+    }
+    /* THE LEVELS: `ks`, how many times the flake is the same round (the paper folded to a wedge that is one part in twice as many); how many snips the rim takes, from and to; how many holes, from and to. */
+    const LV = [{ ks: [6], rim: [1, 2], holes: [0, 1] }, { ks: [4, 6], rim: [2, 2], holes: [1, 1] }, { ks: [3, 4], rim: [2, 3], holes: [1, 2] }, { ks: [3, 4], rim: [3, 4], holes: [2, 3] }, { ks: [2, 3], rim: [4, 5], holes: [3, 4] }];
+    /* A BOARD: `k`; `L`, the wedge's leaves; `T`, by how many rungs each leaf of the rim is to be in; `holes`, how big each of the five is to be, none, small or big: two on the one fold, the nearer the middle first, two on the other, and the tip; `par`, the fewest snips,
+       and `way`, an answer with as many: each { p the place, d how deep or how big }, the places being the rim's leaves and then the five holes. */
+    function board(idx, lv){
+      const G = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x2f6d), any = n => Math.floor(G() * n), { ks, rim: [lo, hi], holes: [hlo, hhi] } = LV[lv - 1]; let tried = 0;
+      for (;;){ tried++; const k = ks[any(ks.length)], L = S / (2 * k), rim = Array.from({ length: L }, () => 0); for (let n = lo + any(hi - lo + 2); n > 0; n--) rim[any(L)] = 1 + any(DEEP); const T = lower(rim), cut = fewest(T); if (!cut || cut.length < lo || cut.length > hi) continue;
+        const holes = [0, 0, 0, 0, 0]; for (let n = hlo + any(hhi - hlo + 1); n > 0; ){ const p = any(5); if (!holes[p]){ holes[p] = 1 + any(HOLE); n--; } }
+        const way = cut.map(([i, d]) => ({ p: i, d })); holes.forEach((d, h) => { if (d) way.push({ p: L + h, d }); }); for (let i = way.length - 1; i > 0; i--){ const j = any(i + 1); [way[i], way[j]] = [way[j], way[i]]; }
+        return { idx, lv, k, L, T, holes, par: way.length, way, tried }; }
+    }
+    return { S, DEEP, HOLE, LV, same, lower, fewest, board };
+  };
+  const C = CORE(BOARD_KIT.rng), { S, DEEP, HOLE, same, lower } = C, { clamp } = BOARD_KIT, TK = BOARD_KIT.turn, { weigh, ways } = LEAF_KIT, ROUND = 2 * Math.PI, clock = () => performance.now() / 1000;
+
+  /* ─── WHERE THINGS ARE ─── The opened paper has its middle at `MID` and is `R0` out before anything is cut; a rung of the rim is `Q` again. The wedge has its tip at `TIP` and is the first part of the flake `ZOOM` times as big, turned so that it lies up the slant
+     towards the flake (`toWedge`). `SLOT`: how far out the two holes of a fold lie, of R0; `BIG`: how big a hole may be, small and big, of R0, and no broader than the folds leave room for where they are close (`sized`); `TIPS`: the tip's hole. `SEEN`: at so many ways
+     round the rim is worked out. */
+  const MID = [0.63, 0.37], R0 = 0.265, Q = 1.12, TIP = [0.06, 0.94], ZOOM = 1.72, SEEN = 192, SLOT = [0.32, 0.56], BIG = [0.062, 0.098], TIPS = [0.09, 0.16], ASPECT = 0.6, GRAB = 0.05, STEP = 0.05, PAPER = '#f4f8ff', NIGHT = '#27406b';
+  const places = X => X.L + 5, fold = (X, h) => TK.part(h < 2 ? 0 : 1 / (2 * X.k)), turnOf = X => TK.by(TK.part(7 / 8), TK.back(TK.part(1 / (4 * X.k)))), toWedge = (X, [x, y]) => { const [a, b] = TK.by([x, y], turnOf(X)); return [TIP[0] + ZOOM * a, TIP[1] + ZOOM * b]; };
+  // how big the hole `h` is at the size `s` (which need not be whole, as it opens), as a part of the board: 0 to 4 the folds', 4 the tip's
+  const sized = (X, h, s) => { const of = T => R0 * (s <= 1 ? s * T[0] : T[0] + (s - 1) * (T[1] - T[0])); if (h === 4) return of(TIPS); const room = 1.5 * SLOT[h % 2] * TK.part(1 / (4 * X.k))[1]; return of([Math.min(BIG[0], 0.65 * room), Math.min(BIG[1], room)]); };
+  // the place `p` of the wedge, about the flake's middle, R0 being one: the rim's leaves on the uncut rim, the folds' holes on the folds, the tip's a little way up the wedge so that a finger can take it
+  const placeOf = (X, p) => { if (p < X.L) return ways(S)[p]; const h = p - X.L; if (h === 4){ const q = TK.part(1 / (4 * X.k)); return [0.1 * q[0], 0.1 * q[1]]; } const q = fold(X, h); return [SLOT[h % 2] * q[0], SLOT[h % 2] * q[1]]; };
+  const spot = (X, p) => { const [x, y] = placeOf(X, p); return toWedge(X, [R0 * x, R0 * y]); };
+  /* THE SHAPES, SAID ONCE: a diamond, one long along the fold and `ASPECT` across, and the tip's, of twice as many corners as the flake has parts. Each is given to draw's reader as corners and comes back as leaves, in a measure of its own: every fourth is kept. */
+  const SHAPES = new Map(), said = n => n === 1 ? ['1 0 0 ' + ASPECT + ' -1 0 0 -' + ASPECT, '0.1 0.25 0.1 0.25'] : [TK.ring(2 * n).map(q => +q[0].toFixed(6) + ' ' + +q[1].toFixed(6)).join(' '), TK.ring(2 * n).map(() => '0.12').join(' ')];
+  const shape = n => { if (!SHAPES.has(n)){ const [corners, radii] = said(n), c = TVF_CURVE.parse('TVF 0 1 2\n#meta exact:polygon\n#meta corners:' + corners + '\n#meta radii:' + radii + '\n').subpaths[0]; SHAPES.set(n, Array.from({ length: c.leafX.length / 4 }, (_, i) => [c.leafX[4 * i], c.leafY[4 * i]])); } return SHAPES.get(n); };
+  /* EVERY HOLE of a flake whose holes are `H` big (not whole, as they open): { n which shape, at where its middle is about the flake's, q the pair that sizes and turns it }, the folds' holes once for each part of the flake, the tip's once. */
+  function holesOf(X, H){ const out = []; H.forEach((s, h) => { if (s <= 0) return; const z = sized(X, h, s); if (h === 4) return out.push({ n: X.k, at: [0, 0], q: [z, 0] }); const f = fold(X, h); TK.ring(X.k).forEach(t => { const q = TK.by(f, t); out.push({ n: 1, at: [R0 * SLOT[h % 2] * q[0], R0 * SLOT[h % 2] * q[1]], q: [z * q[0], z * q[1]] }); }); }); return out; }
+  const pointsOf = (o, to) => shape(o.n).map(p => { const [x, y] = TK.by(p, o.q); return to([o.at[0] + x, o.at[1] + y]); });
+  /* THE RIM of a flake whose wedge's leaves are `low` rungs in (not whole, as it is cut): how far out it is at each of SEEN ways, by draw's kernel through its 48 leaves, each part of the flake the wedge again and every other one turned over. */
+  const leavesOf = (X, low) => Array.from({ length: S }, (_, j) => { const m = Math.floor(j / X.L), i = j % X.L; return R0 * Q ** -low[m % 2 ? X.L - 1 - i : i]; }), rimOf = (X, low) => { const R = leavesOf(X, low); return weigh(S, SEEN, 0).map(row => row.reduce((a, v, k) => a + v * R[k], 0)); };
+  // `lower` for snips that are not whole (on their way)
+  const lowered = rim => rim.map((_, i) => { let v = 0; rim.forEach((d, i0) => { if (d > 0) v = Math.max(v, d - Math.abs(i - i0)); }); return v; });
+
+  /* ─── A BOARD UNDER WAY ─── `cut`: how deep the deepest snip at each place is, the rim's leaves and then the five holes, by the snips made; `shown`: as the paper is, which comes after (to where a hand would have it while it is on a place); `glow`: how far the flake
+     has lit, which it does when it is the one wanted; `grip`: the place a finger is on. */
+  const rim = (w, c = w.cut) => c.slice(0, w.X.L), holes = (w, c = w.cut) => c.slice(w.X.L), most = (X, p) => p < X.L ? DEEP : HOLE;
+  const state = w => { const low = lower(rim(w)), H = holes(w), T = w.X.T, G = w.X.holes; return low.some((v, i) => v > T[i]) || H.some((v, h) => v > G[h]) ? 'spoilt' : same(low, T) && same(H, G) ? 'done' : ''; };
+  const want = w => { const h = w.held; if (!h || h.d <= w.cut[h.p]) return w.cut; const c = w.cut.slice(); c[h.p] = h.d; return c; };
+  const worldOf = (X, u) => ({ X, cut: Array.from({ length: places(X) }, () => 0), shown: u ? u.shown.slice() : Array.from({ length: places(X) }, () => 0), glow: u ? u.glow : 0, grip: null, made: 0, held: null, on: !!u, when: null, moved: true });
+  function settle(w){ w.shown = w.cut.slice(); w.glow = state(w) === 'done' ? 1 : 0; w.on = false; w.moved = true; }
+  const wake = (w, now) => { if (!w.on) w.when = now; w.on = w.moved = true; }, SOFT = 12, GLOW_T = 0.8;
+  function run(w, now){
+    if (w.still && w.on) settle(w); if (!w.on) return; const dt = clamp(now - (w.when == null ? now : w.when), 0, 0.25), to = want(w); w.when = now; w.moved = true; let busy = false;
+    w.shown = w.shown.map((v, p) => { const g = to[p] - v; if (Math.abs(g) < 0.004) return to[p]; busy = true; return v + g * Math.min(1, dt * SOFT); });
+    const done = state(w) === 'done' && !w.held && !busy ? 1 : 0; w.glow = done ? Math.min(1, w.glow + dt / GLOW_T) : Math.max(0, w.glow - dt / 0.2); if (w.glow !== done) busy = true; w.on = busy;
+  }
+  const chase = w => w.on;
+  function make(w, m, now){ if (!m || !(m.p >= 0 && m.p < places(w.X)) || !(m.d > w.cut[m.p]) || m.d > most(w.X, m.p)) return false; w.cut = w.cut.slice(); w.cut[m.p] = m.d; w.made++; w.held = null; wake(w, now); return true; }
+  const keep = w => ({ cut: w.cut.slice() }), back = (w, was) => { w.cut = was.cut.slice(); w.held = null; wake(w, clock()); };
+
+  /* ─── A FINGER ─── It takes the place of the wedge it comes down nearest to. How far it is from that place then is how deep the snip would be, a rung for each `STEP`; a step past the deepest, and nothing is cut. A snip no deeper than what is cut there is a move only begun. */
+  function find(w, [u, v], first){
+    if (state(w)) return null; const { X } = w, far = p => { const [x, y] = spot(X, p); return Math.sqrt((x - u) ** 2 + (y - v) ** 2); };
+    if (first){ let b = GRAB; w.grip = null; for (let p = 0; p < places(X); p++){ const d = far(p); if (d < b){ b = d; w.grip = p; } } }
+    const p = w.grip; if (p == null) return null; const d = 1 + Math.floor(far(p) / STEP); if (d > most(X, p) + 1) return null; const m = { p, d: Math.min(d, most(X, p)) }; if (m.d <= w.cut[p]) m.none = true; return m;
+  }
+  const begun = m => !!m.none, alike = (a, b) => a === b || !!a && !!b && a.p === b.p && a.d === b.d;
+  function hold(w, m){ if (alike(m, w.held)) return false; w.held = m; wake(w, clock()); return !!m && m.d > w.cut[m.p]; }
+  function heard(w, was, m){ K.puff(0.09, 0.03, 2600); K.tone(900 - 120 * m.d, 500, 0.05, 'square', 0.025); if (state(w) === 'done') [0, 7, 12, 19, 24].forEach((s, i) => K.tone(523 * 2 ** (s / 12), 523 * 2 ** (s / 12), 0.3, 'sine', 0.06, 0.2 + 0.07 * i)); }
+
+  /* ─── THE BOARD AS A PICTURE ─── night; the paper opened, with what is cut out of it; the line it is to be; and in the corner the wedge, with a mark at every place a snip can be made. */
+  const path = (c, P) => { P.forEach(([x, y], i) => { if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); }, open = p => [MID[0] + p[0], MID[1] + p[1]], RING = () => TK.ring(SEEN);
+  const flake = (c, X, low, H, to = open) => { c.beginPath(); path(c, rimOf(X, low).map((r, j) => to([r * RING()[j][0], r * RING()[j][1]]))); for (const o of holesOf(X, H)) path(c, pointsOf(o, to)); };
+  function ground(ctx, n){ const c = ctx; c.save(); c.scale(n, n); c.fillStyle = NIGHT; c.fillRect(0, 0, 1, 1); c.restore(); }
+  function paint(ctx, n, few, w){
+    const c = ctx, { X } = w, g = w.glow, low = lowered(w.shown.slice(0, X.L)), H = w.shown.slice(X.L), h = w.held, bad = state(w) === 'spoilt'; c.save(); c.scale(n, n); c.lineJoin = 'round';
+    flake(c, X, low, H); c.fillStyle = bad ? '#e9c9c9' : PAPER; c.fill('evenodd'); c.lineWidth = 0.004; c.strokeStyle = 'rgba(20,40,80,.55)'; c.stroke();
+    if (g < 1){ c.globalAlpha = 1 - g; flake(c, X, X.T, X.holes); c.setLineDash([0.014, 0.011]); c.lineWidth = few ? 0.008 : 0.005; c.strokeStyle = '#ff9a3c'; c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+    if (g > 0){ c.globalAlpha = g; flake(c, X, low, H.map(() => 0)); c.lineWidth = 0.011;   /* (the rim alone lights: so broad a line would close the small holes) */ c.strokeStyle = '#bfe3ff'; c.stroke(); c.globalAlpha = 1; }
+    // the wedge: the first part of the paper and no more, through the tip and out along both folds
+    const to = p => toWedge(X, p), per = SEEN / (2 * X.k), R = rimOf(X, low), edge = [[0, 0]]; for (let j = 0; j <= per; j++) edge.push([R[j] * RING()[j][0], R[j] * RING()[j][1]]);
+    c.save(); c.beginPath(); path(c, edge.map(to)); c.save(); c.translate(0.006, 0.008); c.fillStyle = 'rgba(0,0,20,.3)'; c.fill(); c.restore(); c.fillStyle = bad ? '#e9c9c9' : '#e4ecfa'; c.fill(); c.clip();
+    c.fillStyle = NIGHT; for (const o of holesOf(X, H)){ c.beginPath(); path(c, pointsOf(o, to)); c.fill(); } c.restore(); c.beginPath(); path(c, edge.map(to)); c.lineWidth = 0.005; c.strokeStyle = 'rgba(20,40,80,.7)'; c.stroke();
+    if (!few && g < 1) for (let p = 0; p < places(X); p++){ const [x, y] = spot(X, p), mine = h && h.p === p; c.beginPath(); c.arc(x, y, mine ? 0.017 : 0.009, 0, ROUND); c.fillStyle = mine ? '#ff9a3c' : w.cut[p] ? '#27406b' : '#8fa6c9'; c.globalAlpha = 1 - g; c.fill(); c.globalAlpha = 1; }
+    c.restore();
+  }
+  /* AS A .TVF FILE: the rim, a curve of 96 leaves (twice the 48 it is held by: as Stencils has it, and why), a thousand to the board's side; then each shape of a hole once, and where it is drawn, as draw's reader takes them: "x y a b: number 0 0", the middle and the pair. */
+  function tvfOf(w){ const { X } = w, R = leavesOf(X, lower(rim(w))), W = weigh(S, 2 * S, 0.5), P = W.map((row, j) => { const r = row.reduce((a, v, k) => a + v * R[k], 0), q = TK.part((j + 0.5) / (2 * S)); return open([r * q[0], r * q[1]]); }), L = holesOf(X, holes(w)), n3 = v => (1000 * v).toFixed(3);
+    let t = 'TVF ' + P.length + ' 1 2\n#meta name:snowflake\n#meta fill:' + PAPER + '\n' + [0, 1].map(j => '0 ' + P.map(p => n3(p[j])).join(' ')).join('\n') + '\n'; if (!L.length) return t;
+    for (const n of new Set(L.map(o => o.n))){ const [corners, radii] = said(n); t += 'TVF 0 1 2\n#meta original:' + n + '\n#meta exact:polygon\n#meta corners:' + corners + '\n#meta radii:' + radii + '\n'; }
+    return t + 'TVF 0 1 2\n#meta name:holes\n#meta fill:' + NIGHT + '\n#meta copies:' + L.map(o => [n3(MID[0] + o.at[0]), n3(MID[1] + o.at[1]), n3(o.q[0]), n3(o.q[1])].join(' ') + ': ' + o.n + ' 0 0').join(' | ') + '\n'; }
+  function save(g){ if (!g || !g.W) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([tvfOf(g.W)], { type: 'text/plain' })); a.download = 'snowflake-' + g.W.X.idx + '.tvf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+
+  const K = PEEK_KIT({
+    id: 'snowflake', name: 'Snowflake', pre: 'sf', CORE, C, MOVE_T: 1.5, atFirst: true, count: ['snip', 'snips'], far: { light: 0x35507f, dark: 0x27406b },
+    levels: 'Every board has its own flake, harder the farther it is from the corner: from paper folded in twelve and a snip or two, to paper folded in four and eight or nine. Easy, Normal and Hard move every board a level up.', sounds: 'Scissors, and a flake that rings.',
+    worldOf, rest: settle, run, chase, find, hold, begun, make, keep, back, heard, over: state, ground, paint, specks: () => [], geos: {},
+    ask: 'snip the folded paper at a mark, deeper the farther you slide: make the open paper the flake of the dashed line', spoilt: 'too much cut away: ↶ takes it back', say: X => 'folded in ' + 2 * X.k, tell: w => { const low = lower(rim(w)), H = holes(w); return low.filter((v, i) => v === w.X.T[i]).length + H.filter((v, h) => v === w.X.holes[h]).length + ' of ' + places(w.X) + ' places as they should be'; },
+    items: live => [{ label: 'Save as .tvf', title: 'The flake as it is cut, as a .tvf file: its rim by its leaves, and each hole\'s shape once with where it is drawn, which draw opens (Dec 28).', on(){ save(live()); } }],
+    icon(ctx, sz){ const X = { k: 6, L: 4, T: [0, 2, 3, 2], holes: [1, 2, 0, 1, 1] }, w = { X, cut: [0, 0, 3, 0, 1, 2, 0, 1, 1], shown: [0, 0, 3, 0, 1, 2, 0, 1, 1], glow: 1, held: null }, c = ctx; c.save(); ground(c, sz); c.scale(sz, sz); c.translate(0.5, 0.5); c.scale(1.7, 1.7); c.translate(-MID[0], -MID[1]); flake(c, X, lowered(w.shown.slice(0, 4)), w.shown.slice(4)); c.fillStyle = PAPER; c.fill('evenodd'); c.restore(); },
+    debug: { settle, hold, keep, back, begun, state, want, spot, placeOf, holesOf, pointsOf, leavesOf, rimOf, lowered, sized, shape, toWedge, tvfOf, CONST: { MID, R0, Q, TIP, ZOOM, SEEN, SLOT, GRAB, STEP } },
+  });
+  return K.app;
+})();
+
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -77373,7 +77495,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, FLAKE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -77382,7 +77504,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [HALFWAY_APP, 'halfway'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [HALFWAY_APP, 'halfway'], [FLAKE_APP, 'snowflake'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
