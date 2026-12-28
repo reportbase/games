@@ -74989,6 +74989,93 @@ const FOLD_APP = (() => {
   return K.app;
 })();
 
+/* ═══ ODOMETER (Dec 28: "suggest games from the read write claims paper such as bakers fold", and of the third put forward, "build Odometer next") ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   A row of rings, each a dial with a few places and a hand, and on each a place marked where its hand is to stand. A turn moves one ring on by one place or back by one; when a ring crosses its join, the ring after it is moved one the same way, and so down the row. Bring every
+   hand to its mark in as few turns as the board's par.
+   - TWO PADS under each ring: the right one turns it on, the left one back. A finger held on a pad leans the hand that way; let go on it and the turn is made.
+   - IT IS THE PAPER'S ROW OF RINGS (wander's papers/reads-and-writes.md §5: "A row of rings, each moved on by one when the one before it crosses, is one bigger ring, whose own crossings none in the row holds; so there is no last keeper"): the last ring's crossings move
+     nothing, so the row comes round to where it was, and a far reading can be nearer the short way through a join than by turning each ring by itself.
+   - TO SEE THE CARRY is the game: a ring next to its join takes the rings after it along, so one turn can do the work of several. Past the first level every board is fewer turns by carrying than ring by ring.
+   - WHOLE NUMBERS: a ring's place is a whole number. Only the hands and the dots round the dials are drawn with the kit's pairs.
+   No trigonometry is asked of `Math`. */
+const ODO_APP = (() => {
+  /* ─── THE BOARDS ─── one function with nothing from outside but the seeded generator, for its text is also what the workers run. Whole numbers only. */
+  const CORE = rngOf => {
+    /* A ROW OF RINGS: ring i has `sizes[i]` places, and `at[i]` is the one it stands at, 0 at the join. A TURN moves a ring on by one (`d` 1) or back by one (d −1); when it crosses its join, going on from its last place to 0 or back from 0 to its last, the ring after it
+       is moved one the same way, and so on down the row. The last ring's crossings move nothing: none in the row holds them. The row after the turn. */
+    function turn(sizes, at, i, d){ const to = at.slice(); for (let k = i; k < sizes.length; k++){ const v = to[k] + d; if (v >= 0 && v < sizes[k]){ to[k] = v; break; } to[k] = v < 0 ? sizes[k] - 1 : 0; } return to; }
+    const same = (A, B) => A.every((v, n) => v === B[n]), key = at => at.join();
+    /* THE FEWEST TURNS from the row `from` to the row `to`: rows are reached breadth first, a turn at a time, till `to` is among them or `most` turns are spent. The turns, each { i which ring, d which way }, or null. */
+    function fewest(sizes, from, to, most){ const seen = new Map([[key(from), null]]); let edge = [from];
+      for (let n = 0; n <= most; n++){ const hit = edge.find(a => same(a, to)); if (hit){ const way = []; for (let a = hit, s; (s = seen.get(key(a))); a = s.was) way.unshift(s.m); return way; }
+        const next = []; for (const a of edge) for (let i = 0; i < sizes.length; i++) for (const d of [1, -1]){ const b = turn(sizes, a, i, d), k = key(b); if (!seen.has(k)){ seen.set(k, { was: a, m: { i, d } }); next.push(b); } } edge = next; }
+      return null; }
+    // what the turns would be were there no carrying: for each ring the shorter way round from where it stands to where it is to stand
+    const plain = (sizes, from, to) => sizes.reduce((s, B, i) => { const g = ((to[i] - from[i]) % B + B) % B; return s + Math.min(g, B - g); }, 0);
+    /* THE LEVELS: the rings' sizes, `par` the fewest turns, and `save`, by how many turns at least the carrying must beat turning each ring by itself. A BOARD: `from`, where the rings stand at first; `to`, where they are to stand; `way`, an answer of par turns. */
+    const LV = [{ sizes: [3, 4], par: 2, save: 0 }, { sizes: [4, 3, 4], par: 3, save: 1 }, { sizes: [4, 5, 3], par: 3, save: 1 }, { sizes: [5, 4, 3, 4], par: 4, save: 2 }, { sizes: [5, 6, 4, 3], par: 5, save: 2 }];
+    function board(idx, lv){
+      const R = rngOf((idx * 2654435761) ^ (lv * 40503) ^ 0x0d0e), any = n => Math.floor(R() * n), { sizes, par, save } = LV[lv - 1]; let tried = 0;
+      for (;;){ tried++; const from = sizes.map(any), to = sizes.map(any), way = fewest(sizes, from, to, par); if (!way || way.length !== par || plain(sizes, from, to) - par < save) continue; return { idx, lv, par, sizes, from, to, way, tried }; }
+    }
+    return { LV, turn, same, fewest, plain, board };
+  };
+  const TK = BOARD_KIT.turn, C = CORE(BOARD_KIT.rng), { turn, same } = C, { clamp } = BOARD_KIT, ROUND = 2 * Math.PI, clock = () => performance.now() / 1000;
+
+  /* ─── WHERE THINGS ARE ─── The rings stand in a row at the height `ROW`, `GAP` apart and no more than `WIDE` in all; a ring's radius is `RAD` of the gap. Under each are its two pads, `PAD` below the ring's rim, each `PADW` of the radius to the side and that half wide, `PADH` half high. */
+  const ROW = 0.42, WIDE = 0.86, GAPMAX = 0.3, RAD = 0.4, PAD = 0.075, PADW = 0.5, PADH = 0.038, DOTS = 0.76, TABLE = '#2f3b46', FACE = '#efe6d0', HAND = '#b3261e', MARK = '#1e7a5a', SPEED = 5, LEAN = 0.3, GLOW_T = 0.8;
+  const lay = X => { const n = X.sizes.length, gap = Math.min(GAPMAX, WIDE / n), r = gap * RAD; return { n, gap, r, x: i => 0.5 + (i - (n - 1) / 2) * gap, py: ROW + r + PAD, pw: r * PADW }; };
+  // where the place `f` of a ring of `B` places is, `far` from the middle [x, y]: place 0 at the top and on round to the right, by a pair
+  const spot = (x, y, far, f, B) => { const g = f / B, p = TK.part(g - Math.floor(g)); return [x + far * p[1], y - far * p[0]]; };
+
+  /* ─── A BOARD UNDER WAY ─── `at`: where each ring stands; `u`: the same counted on without coming round, so that a hand goes the way it was turned; `shown`: where each hand is drawn, which follows u, a ring only when the rings before it have come to rest, so that a
+     carry is seen to go down the row; `glow`: how far the marks have lit. */
+  const whole = w => same(w.at, w.X.to);
+  const worldOf = (X, u) => ({ X, at: X.from.slice(), u: X.from.slice(), shown: X.from.slice(), glow: u ? u.glow : 0, made: 0, held: null, on: !!u, when: null, moved: true });
+  function settle(w){ w.shown = w.u.slice(); w.glow = whole(w) ? 1 : 0; w.on = false; w.moved = true; }
+  const wake = (w, now) => { if (!w.on) w.when = now; w.on = w.moved = true; }, aim = (w, k) => w.u[k] + (w.held && w.held.i === k ? LEAN * w.held.d : 0);
+  function run(w, now){
+    if (w.still && w.on) settle(w); if (!w.on) return; const dt = clamp(now - (w.when == null ? now : w.when), 0, 0.25); w.when = now; w.moved = true; let busy = false, rest = true;
+    for (let k = 0; k < w.u.length; k++){ const to = aim(w, k), gap = to - w.shown[k]; if (rest && gap){ const step = SPEED * dt; w.shown[k] = Math.abs(gap) <= step ? to : w.shown[k] + Math.sign(gap) * step; } if (w.shown[k] !== to) busy = true; if (Math.abs(w.u[k] - w.shown[k]) > 0.5) rest = false; }
+    const done = whole(w) && !busy ? 1 : 0; w.glow = done ? Math.min(1, w.glow + dt / GLOW_T) : Math.max(0, w.glow - dt / 0.2); if (w.glow !== done) busy = true; w.on = busy;
+  }
+  const chase = w => w.on, isTurn = (w, m) => !!m && Number.isInteger(m.i) && m.i >= 0 && m.i < w.at.length && (m.d === 1 || m.d === -1);
+  function make(w, m, now){ if (!isTurn(w, m)) return false; const to = turn(w.X.sizes, w.at, m.i, m.d); to.forEach((v, k) => { if (v !== w.at[k]) w.u[k] += m.d; }); w.at = to; w.made++; w.held = null; wake(w, now); return true; }
+  const keep = w => ({ at: w.at.slice(), u: w.u.slice() }), back = (w, was) => { w.at = was.at.slice(); w.u = was.u.slice(); w.held = null; wake(w, clock()); };
+
+  /* ─── A FINGER ─── on a pad is that pad's turn; anywhere else it is nothing. */
+  function find(w, [u, v]){ if (whole(w)) return null; const L = lay(w.X); if (Math.abs(v - L.py) > PADH) return null; for (let i = 0; i < L.n; i++) for (const d of [-1, 1]) if (Math.abs(u - (L.x(i) + d * L.pw)) <= L.pw / 2) return { i, d }; return null; }
+  const begun = () => false, alike = (a, b) => a === b || !!a && !!b && a.i === b.i && a.d === b.d;
+  function hold(w, m){ if (alike(m, w.held)) return false; w.held = m; wake(w, clock()); return !!m; }
+  function heard(w, was, m){ const n = w.at.filter((v, k) => v !== was.at[k]).length; for (let k = 0; k < n; k++) K.tone(620 - 90 * k, 480 - 90 * k, 0.05, 'square', 0.035, 0.11 * k); if (whole(w)) [0, 4, 7, 12].forEach((s, i) => K.tone(330 * 2 ** (s / 12), 330 * 2 ** (s / 12), 0.3, 'triangle', 0.05, 0.3 + 0.08 * i)); }
+
+  /* ─── THE BOARD AS A PICTURE ─── a table; each ring a dial: a dot for each place, the join a notch at the top, the marked place ringed, the hand; between two rings a small wedge toward the one that is carried to; and under each ring its two pads, a wedge on each the way it turns. */
+  const wedge = (c, x, y, s, d) => { c.beginPath(); c.moveTo(x + d * s, y); c.lineTo(x - d * s * 0.7, y - s); c.lineTo(x - d * s * 0.7, y + s); c.closePath(); c.fill(); };
+  function ground(ctx, n){ const c = ctx; c.save(); c.scale(n, n); c.fillStyle = TABLE; c.fillRect(0, 0, 1, 1); c.restore(); }
+  function paint(ctx, n, few, w){
+    const c = ctx, { X } = w, g = w.glow, m = w.held, L = lay(X), r = L.r; c.save(); c.scale(n, n); c.lineJoin = c.lineCap = 'round';
+    for (let i = 0; i < L.n; i++){ const x = L.x(i), B = X.sizes[i];
+      c.beginPath(); c.arc(x, ROW, r, 0, ROUND); c.fillStyle = FACE; c.fill(); c.lineWidth = r * 0.07; c.strokeStyle = '#8a7a55'; c.stroke();
+      c.beginPath(); c.moveTo(x, ROW - r); c.lineTo(x, ROW - r * 0.88); c.lineWidth = r * 0.06; c.strokeStyle = '#3a3320'; c.stroke();
+      for (let k = 0; k < B; k++){ const [px, py] = spot(x, ROW, r * DOTS, k, B); c.beginPath(); c.arc(px, py, r * (few ? 0.09 : 0.06), 0, ROUND); c.fillStyle = '#3a3320'; c.fill(); }
+      { const [px, py] = spot(x, ROW, r * DOTS, X.to[i], B); c.beginPath(); c.arc(px, py, r * 0.17, 0, ROUND); c.lineWidth = r * (few ? 0.09 : 0.06); c.strokeStyle = g > 0 ? '#ffffff' : MARK; c.stroke(); }
+      { const [px, py] = spot(x, ROW, r * DOTS, w.shown[i], B); c.beginPath(); c.moveTo(x, ROW); c.lineTo(px, py); c.lineWidth = r * (few ? 0.13 : 0.09); c.strokeStyle = HAND; c.stroke(); c.beginPath(); c.arc(x, ROW, r * 0.1, 0, ROUND); c.fillStyle = HAND; c.fill(); }
+      if (i + 1 < L.n){ c.fillStyle = 'rgba(239,230,208,.55)'; wedge(c, x + L.gap / 2, ROW, L.gap * 0.05, 1); }
+      if (!few && g < 1){ c.globalAlpha = 1 - g; for (const d of [-1, 1]){ const px = x + d * L.pw, lit = !!m && m.i === i && m.d === d; c.beginPath(); c.rect(px - L.pw / 2, L.py - PADH, L.pw, 2 * PADH); c.fillStyle = lit ? '#fff3c4' : '#c9bfa6'; c.fill(); c.lineWidth = 0.004; c.strokeStyle = 'rgba(20,20,20,.7)'; c.stroke(); c.fillStyle = '#3a3320'; wedge(c, px, L.py, PADH * 0.5, d); } c.globalAlpha = 1; } }
+    c.restore();
+  }
+
+  const K = PEEK_KIT({
+    id: 'odometer', name: 'Odometer', pre: 'od', CORE, C, MOVE_T: 1.2, atFirst: true, count: ['turn', 'turns'], far: { light: 0x3a4854, dark: 0x2f3b46 },
+    levels: 'Every board has its own rings and marks, harder the farther it is from the corner: from two rings and two turns to four rings and five. Easy, Normal and Hard move every board a level up.', sounds: 'A click for each ring that moves, lower down the row, and a chord when every hand is on its mark.',
+    worldOf, rest: settle, run, chase, find, hold, begun, make, keep, back, heard, over: w => whole(w) ? 'done' : '', ground, paint, specks: () => [], geos: {},
+    ask: 'the pads under a ring turn it on or back by one; a ring that crosses its notch takes the next one along: bring every hand to its ringed place', spoilt: '', say: X => X.sizes.length + ' rings', tell: w => w.at.filter((v, i) => v === w.X.to[i]).length + ' of ' + w.at.length + ' hands home',
+    icon(ctx, sz){ const c = ctx, X = { sizes: [4, 5], from: [3, 1], to: [0, 2] }, w = { X, shown: [3.6, 1.6], glow: 0, held: null }; c.save(); ground(c, sz); c.translate(-0.42 * sz, -0.18 * sz); paint(c, sz * 1.84, true, w); c.restore(); },
+    debug: { settle, hold, keep, back, begun, whole, lay, spot, CONST: { ROW, PADH, DOTS, SPEED, LEAN } },
+  });
+  return K.app;
+})();
+
 /* ═══ GAME LAB: games the player changes by asking (Oct 25: "seems to me these simpler games are good foundation to let the user
    add features, through a prompt. so the player could develop there own game with AI interaction.", then "2" of the three ways
    offered: the rules rewritten, not only the dials turned) ═════════════════════════════════════════════════════════════════════
@@ -77934,7 +78021,7 @@ const WAR_APP = (() => {
   };
   return app;
 })();
-window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, FLAKE_APP, STROKES_APP, PRINT_APP, RULE_APP, FOLD_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
+window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, FLAKE_APP, STROKES_APP, PRINT_APP, RULE_APP, FOLD_APP, ODO_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
@@ -77943,7 +78030,7 @@ window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 [[CHESS_APP, 'chess'], [DEFENDER_APP, 'defender'], [BREAKOUT_APP, 'breakout'], [CROSSING_APP, 'crossing'],
  [QUEENS_APP, 'queens'], [SNAKE_APP, 'snake'], [TRON_APP, 'tron'], [MISSILE_APP, 'missilecommand'], [ASTEROIDS_APP, 'asteroids'], [TETRIS_APP, 'tetris'], [BLOCKOUT_APP, 'blockout'], [SOMA_APP, 'soma'], [GEMS_APP, 'bejeweled'],
  [BOMBER_APP, 'bomberman'], [PACMAN_APP, 'pacman'], [TD_APP, 'towerdefense'], [AIR_APP, 'airraid'],
- [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [HALFWAY_APP, 'halfway'], [FLAKE_APP, 'snowflake'], [STROKES_APP, 'strokes'], [PRINT_APP, 'print'], [RULE_APP, 'rule'], [FOLD_APP, 'bakersfold'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
+ [INVADERS_APP, 'invaders'], [TILES_APP, 'tiles'], [GOLF_APP, 'minigolf'], [TILT_APP, 'tiltmaze'], [PINBALL_APP, 'pinball'], [PONG_APP, 'pong'], [AIRHOCKEY_APP, 'airhockey'], [SQUASH_APP, 'squash'], [BOWLING_APP, 'bowling'], [BUMPER_APP, 'bumperpool'], [CROWD_APP, 'crowdpool'], [STACK_APP, 'stackpool'], [WEAK_APP, 'weakspot'], [BURST_APP, 'burstpool'], [FLOCK_APP, 'flockpool'], [OPP_APP, 'opposites'], [DARK_APP, 'darktable'], [ENC_APP, 'encore'], [TWANG_APP, 'twang'], [CHAIN_APP, 'dominochains'], [TILTTABLE_APP, 'tilttable'], [GRAVITYWELLS_APP, 'gravitywells'], [SLINGSHOT_APP, 'slingshot'], [AVALANCHE_APP, 'avalanche'], [POOLGOLF_APP, 'poolgolf'], [DEMOLITION_APP, 'demolition'], [ZEROG_APP, 'zerogpool'], [GASLAB_APP, 'gaslab'], [GRAVITY_APP, 'gravity'], [CHARGE_APP, 'charge'], [MARBLE_APP, 'marblerun'], [BELL_APP, 'bellpond'], [RILL_APP, 'rill'], [GLASS_APP, 'burningglass'], [BAND_APP, 'rubberband'], [SUDS_APP, 'suds'], [CRACKLE_APP, 'crackle'], [CREASE_APP, 'crease'], [MARBLING_APP, 'marbling'], [PANES_APP, 'panes'], [PLAIT_APP, 'plait'], [MOBILE_APP, 'mobile'], [CATNAP_APP, 'catnap'], [MEADOW_APP, 'meadow'], [SIDINGS_APP, 'sidings'], [PINWHEELS_APP, 'pinwheels'], [PAINTCUBE_APP, 'paintcube'], [QUICKSILVER_APP, 'quicksilver'], [FAIRY_APP, 'fairylights'], [STARGAZER_APP, 'stargazer'], [SHARE_APP, 'fairshare'], [NORTH_APP, 'truenorth'], [CAKES_APP, 'pancakes'], [CLAY_APP, 'clay'], [STENCIL_APP, 'stencils'], [HALFWAY_APP, 'halfway'], [FLAKE_APP, 'snowflake'], [STROKES_APP, 'strokes'], [PRINT_APP, 'print'], [RULE_APP, 'rule'], [FOLD_APP, 'bakersfold'], [ODO_APP, 'odometer'], [SIMON_APP, 'simon'], [LIGHTS_APP, 'lightsout'], [BLOCKS_APP, 'blocks'], [MOLE_APP, 'whackamole'], [SHEEP_APP, 'shepherd'], [WAR_APP, 'boardwar'], [NONOGRAM_APP, 'nonograms'], [SUDOKU_APP, 'sudoku'], [HASHI_APP, 'hashi'], [FLASH_APP, 'flashcards'], [GAMELAB_APP, 'gamelab'], [TANKS_APP, 'tanks'], [TRICK_APP, 'trickshots'], [NINEBALL_APP, 'nineball'], [EIGHTBALL_APP, 'eightball'], [STRAIGHT_APP, 'straightpool'], [ONEPOCKET_APP, 'onepocket'], [BANKPOOL_APP, 'bankpool'], [CAROM_APP, 'threecushion'], [POOLHOCKEY_APP, 'poolhockey'], [MINES_APP, 'minesweeper'], [MEMORY_APP, 'memory'], [PIPES_APP, 'pipes'],
  [LOOPS_APP, 'infinityloop'], [MANIA_APP, 'pipemania'], [FLOW_APP, 'flow'], [NETSLIDE_APP, 'netslide'],
  [ROLL_APP, 'rolltheball'], [UNBLOCK_APP, 'unblockme'], [T2048_APP, '2048'], [SOKOBAN_APP, 'sokoban'],
  [CHECKERS_APP, 'checkers'], [GO_APP, 'go'], [REVERSI_APP, 'reversi'], [GOMOKU_APP, 'gomoku'],
