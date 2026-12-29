@@ -2417,7 +2417,7 @@ met the balls of one moment one after another, in the order they were listed, an
 them all at once now (`meetAll`), and balls that come together slower than `RATIO.press` stay together with a steady push till they part
 (`holdOf`; TBT runs 2 and 3 in wander's plans). Of 6,000 breaks none froze and none needed the tick, 8 to 10 ms each. A pair by itself is met as before.
 The straight-pool games played ahead were baked again (some of their balls ended elsewhere); the other seven kinds needed nothing. Checked:
-`bakedCheck` finds no ball off in any of the eight kinds, all 15 challenges solved, `pool-sync`, and part 5 of the smoke test (still running when this was committed).
+`bakedCheck` finds no ball off in any of the eight kinds, all 15 challenges solved, `pool-sync`, and part 5 of the smoke test (all 72; the other parts were not run again).
 
 **Breaks no longer freeze** (Dec 29; Tom: "yes, put the freeze fix in both"). About 3 breaks in 100 stopped mid-shot with balls still going (10
 of 352 in wander's TBT): two balls grazing by rounding alone were asked for at one moment until the events ran
