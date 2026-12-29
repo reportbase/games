@@ -2412,6 +2412,12 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**A ball that stays against a cushion** (Dec 29; Tom: "yes, work on the ball pressed against a cushion"). In wander's engine a cushion met at a
+crawl gives nothing back now, and the ball stays against it, pushed and rubbed, till it goes (`wallsOf`, `noseGrip`; TBT run 4 in wander's
+plans); it counts as one cushion till the ball is a hundredth of its size away. A white that had stopped against a cushion with its follow kept
+used to go through it. No game played ahead needed baking again. Checked: all eight kinds, all 15 challenges, `pool-sync`, weak
+spot's boards (`bake-weak.mjs --check`), and part 5 of the smoke test (still running when this was committed).
+
 **Balls that touch together, and balls that stay together** (Dec 29; Tom: "yes, put both rules in the pool engine and games"). Wander's engine
 met the balls of one moment one after another, in the order they were listed, and in a tight rack the list told which went in. It meets
 them all at once now (`meetAll`), and balls that come together slower than `RATIO.press` stay together with a steady push till they part
