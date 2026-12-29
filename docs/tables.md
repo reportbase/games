@@ -2403,6 +2403,15 @@ p99 0.0007, 3 over 0.1), all 15 challenges' reference shots solve, no page error
 in the last place (wander's 15 reference shots at most 3 × 10⁻¹⁵ of a table, its break 7 × 10⁻¹¹), and each board sets the next table
 written. Not checked: the smoke test's parts.
 
+**The pocket facings' directions given a length of 1** (Dec 29; Tom: "yes, fix the pocket directions in both places"). In wander's
+`pool-engine.js` the pockets' facings were written as three-digit pairs whose squares added to 1.0004 and 0.99946, and the cushion's
+bounce took them for 1, so a ball off a facing left up to about 0.04% too fast or too slow (found by wander's RLE run 2, its
+`plans/rle-plan.md`). Each is divided by its length now (`unit2`), there first and copied here. The games written ahead still played
+true on it but for one ball (straight pool, of 14,439 in all eight kinds); the five kinds with jaws were baked again, and two games of
+9-ball and two of straight pool came out new, the rest the same to the letter. The table without jaws (carom, bowling, bumper) reads
+no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
+shot challenges are solved by their reference shots. The smoke test was not run.
+
 **One path per pair at the tick's edge** (Dec 11; wander's EOS run 1, its E1, and Tom: "yes, do the engine fix"). Each ball of a pair finds
 the moment of contact in its own frame; where it falls on the tick's edge (τ = tick) the two roundings could fall either side, one ball met
 exactly and the other as an overlap, pushed along two lines (in wander's densest hard-disc fluid, one contact in 2.7 million lost 2.8e−5 of
