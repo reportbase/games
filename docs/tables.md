@@ -2414,7 +2414,7 @@ shot challenges are solved by their reference shots. The smoke test was not run.
 
 **A sloping table by events** (Dec 29; Tom: "yes, start on the sloping table"). Wander's engine now plays a slope by events too (`slopeMotion`,
 `pieceOf`; TLT in wander's plans), so `simulate` with a `SLOPE` no longer steps. No game here plays differently: the tilt table and its kin step by
-their own `ttFrame`, because the player holds the slope, and pool golf still steps, because its posts are fixed balls and its sand a `TRAP`. On a level
+their own `ttFrame`, because the player holds the slope, and pool golf still steps, because its posts are fixed balls and its cup is watched by a `TRAP`. On a level
 table the engine is bit for bit as it was. Checked: `pool-sync`, all eight kinds, all 15 challenges, `bake-weak.mjs --check`, and part 5 of the smoke test.
 
 **A meeting taken at its moment** (Dec 29; Tom: "yes", to the nine shots where wander's two engines parted). Two balls that met were slid back
