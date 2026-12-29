@@ -2412,6 +2412,12 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**Heaps on a slope, faster** (Dec 29; Tom: "Speed up the heaps"). The engine's heaps on a slope take about a third of the time: 0.14 s in the middle over 80
+heaps where it was 0.38, 1.4 s at worst where it was 2.7. Level tables are bit for bit as they were (265 shots), so no baked game changes. Mended with it: a
+ball going straight down a slope too steep for the drag had its shot ended in the first frame. The first copy stopped the page loading, since the engine's new
+`phaseOf` was a name the app had already (it is `slopePhase` now): a new name at the engine's top is looked for here before it is copied. The account is
+wander's `plans/fhp-plan.md`.
+
 **Pool golf's cup by events** (Dec 29; Tom: "yes"). TOO FAST TO DROP and THE LIP-OUT were judged by pool golf's `TRAP`, so its putts were stepped. Both are
 wander's engine's now (CUP in its plans): a table with `cup: { r, drop, lip }`, here `PG_CUP`, `PG_DROP` and `PG_LIP`. Nothing is foretold: the ball falls as
 it crosses, drops if it is still over the cup when it has fallen its own radius, 0.076 s, and meets the far rim if it leaves first. At a steady speed that is the old rule;
