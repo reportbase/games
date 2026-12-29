@@ -2412,6 +2412,12 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**A meeting taken at its moment** (Dec 29; Tom: "yes", to the nine shots where wander's two engines parted). Two balls that met were slid back
+to where they had touched, as the tick needs; by events they are found on time, and the slide, some billionths of a radius, split one moment
+into two. `respond` takes the meeting as it stands now. Play is as it was, but bank and straight pool, long chains of shots, no longer flew as
+written, so they were baked again: every ball then lands where the next table has it but one of 3,950 in straight pool. Checked: all eight kinds,
+all 15 challenges, `pool-sync`, `bake-weak.mjs --check`, and part 5 of the smoke test.
+
 **A ball that stays against a cushion** (Dec 29; Tom: "yes, work on the ball pressed against a cushion"). In wander's engine a cushion met at a
 crawl gives nothing back now, and the ball stays against it, pushed and rubbed, till it goes (`wallsOf`, `noseGrip`; TBT run 4 in wander's
 plans); it counts as one cushion till the ball is a hundredth of its size away. A white that had stopped against a cushion with its follow kept
