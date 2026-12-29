@@ -2412,9 +2412,16 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**Pool golf's cup by events** (Dec 29; Tom: "yes"). TOO FAST TO DROP and THE LIP-OUT were judged by pool golf's `TRAP`, so its putts were stepped. Both are
+wander's engine's now (CUP in its plans): a table with `cup: { r, drop, lip }`, here `PG_CUP`, `PG_DROP` and `PG_LIP`. Nothing is foretold: the ball falls as
+it crosses, drops if it is still over the cup when it has fallen its own radius, 0.076 s, and meets the far rim if it leaves first. At a steady speed that is the old rule;
+it agreed with the hook on 890 putts of 900, and on most of the rest a ball the cloth slows over the cup now drops. The slope, the posts and the cup all go by events, and pool golf steps no more.
+Twelve holes made on both pages (levels 1, 3 and 5): the steady player's strokes are the same on eleven, 3 to 5 on one, and a hole took 32, 293 and 339 ms by level where it took
+46, 211 and 479. Checked: `pool-sync`, all eight recorded kinds, all 15 challenges, and part 5 of the smoke test. Not checked: by eye.
+
 **Posts by events** (Dec 29; Tom: "yes", to fixed balls by events). In wander's engine a ball marked `fixed` is a true post now, by events and by
 the tick: its share of a push and of a rub is nothing (`massOf`, `lightOf`; FXB in wander's plans). Bumper pool's `TRAP` did nothing but hold its bumpers, so
-it is gone and the game plays by events; its games played ahead were baked again. Pool golf still steps, for the `TRAP` that watches its cup. Demolition
+it is gone and the game plays by events; its games played ahead were baked again. Pool golf still stepped then, for the `TRAP` that watched its cup. Demolition
 steps too, by its own `dmFrame`, but its steel used to be set creeping by what hit it or was
 pushed into it, by up to 1.2 on six boards tried, and now stands. That makes it a little harder: a steady hand takes 39 charges on the six, where it took 34, and par, which is that hand's count, goes with it. Wander also mended a stall in heaps
 lying on a slope, which no game here makes by events. Checked: `pool-sync`, all eight kinds, all 15 challenges, `bake-weak.mjs --check`, and parts 5 and 7
