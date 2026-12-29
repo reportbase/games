@@ -2412,6 +2412,15 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**Breaks no longer freeze** (Dec 29; Tom: "yes, put the freeze fix in both"). About 3 breaks in 100 stopped mid-shot with balls still going (10
+of 352 in wander's TBT): two balls grazing by rounding alone were asked for at one moment until the events ran
+out, or a ball leaning on another with follow was lost track of and the two sank into each other. Wander's `simulateEvents` puts both
+right (`RATIO.press`, `RATIO.sink`, 1 part in 100,000), and a shot not at rest in 40,000 events is played by the tick. Of 5,000 breaks none
+froze, 5 went to the tick, and a break takes 14 ms where it took 82. The 8-ball and straight-pool games played ahead each had 4 balls 0.1 or
+more off and were baked again (8 of their 20 games changed); the other six kinds needed nothing. Checked: `bakedCheck` finds no ball off
+in any of the eight kinds, all 15 challenges solved, `pool-sync`. The full smoke test had passed on the version before this one, golf course
+included, and was not run again.
+
 **A ball in the air plays by events too** (Dec 29; Tom: "yes, make the fix in both and find a new massé shot."). Wander's
 `pool-engine.js` stepped a jump's flight by the tick, and with four steps a frame it had the order of events that very small steps lead
 to on only 19 of 62 made shots (its `plans/rle-plan.md`, run 3). Each landing and each meeting is found at its moment now, a shot in the
