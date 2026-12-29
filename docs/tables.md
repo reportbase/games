@@ -2415,7 +2415,8 @@ shot challenges are solved by their reference shots. The smoke test was not run.
 **Posts by events** (Dec 29; Tom: "yes", to fixed balls by events). In wander's engine a ball marked `fixed` is a true post now, by events and by
 the tick: its share of a push and of a rub is nothing (`massOf`, `lightOf`; FXB in wander's plans). Bumper pool's `TRAP` did nothing but hold its bumpers, so
 it is gone and the game plays by events; its games played ahead were baked again. Pool golf still steps, for the `TRAP` that watches its cup. Demolition
-steps too, by its own `dmFrame`, but its steel used to be set creeping by the rub of what hit it, and now stands. Wander also mended a stall in heaps
+steps too, by its own `dmFrame`, but its steel used to be set creeping by what hit it or was
+pushed into it, by up to 1.2 on six boards tried, and now stands. That makes it a little harder: a steady hand takes 39 charges on the six, where it took 34, and par, which is that hand's count, goes with it. Wander also mended a stall in heaps
 lying on a slope, which no game here makes by events. Checked: `pool-sync`, all eight kinds, all 15 challenges, `bake-weak.mjs --check`, and parts 5 and 7
 of the smoke test.
 

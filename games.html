@@ -58851,7 +58851,8 @@ function image(a, b) { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, 
 // area fraction 0.64). The second ball takes the first's path only where its own disagrees, so every other contact is unchanged.
 function respond(a, ia, ib, ub, e, tick, want, now) {   // now: at the moment itself (the event engine), nothing to go back to
     const v = ia.v, h = ib.v, n = ia.n, ua = [a.vx / a.r, a.vz / a.r];
-    const over = (h + v - 1) / (2 * h), ubA = [ub[0] * v / h, ub[1] * v / h];
+    // over: its part of an overlap, half, or all of it when the other is a post, which stays (FXB run 2)
+    const over = a.fixed ? 0 : (h + v - 1) / (ia.fix ? h : 2 * h), ubA = [ub[0] * v / h, ub[1] * v / h];
     const w = [ubA[0] - ua[0], ubA[1] - ua[1]], vr = w[0] * n[0] + w[1] * n[1];
     // a ball on a rail (games' bowling ditch, Nov 25: "The balls can move in the ditch lateraly") moves only along it: what it is pushed it takes
     // along the rail alone, and against a push square to its rail it stands as a fixed ball does
