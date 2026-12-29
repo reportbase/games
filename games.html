@@ -58723,6 +58723,9 @@ const RATIO = {
     eBall: 0.96, eTable: 0.5, muTip: 0.6,
     gripA: 9.951e-3, gripB: 0.108, gripC: 1.088 * (R_M / TOP0.R) * V0,  // the throw's fit, its slide speed over √(GR)
     bounce: 1.5 / V0, eps: 1e-12 / V0,                                   // a bounce too small to leave the slate; a slip that is none
+    // a ball this far past a cushion's line, in R, is off the table at any height: no pocket reaches so far (one flown low over
+    // a pocket's mouth, under the nose's height, was neither potted nor off, and rolled on outside; 29 Dec 2026)
+    gone: 3,
     // Han's cushion (2005, as pooltool 0.6.0 carries it): restitution and friction, pure numbers
     eRail: 0.85, muRail: 0.2,
     // squirt (Alciatore TP A-31): the ball's mass over the cue's end mass
@@ -58890,7 +58893,7 @@ function pairsGrid(B, log) {
 function meet(A, Bb, log, touch) {   // touch: the event integrator (EVT) calls it at the moment h + v = 1, not past it
     {
         if (A.sunk || Bb.sunk) return;
-        if (A.y > 0 || Bb.y > 0) { inAir(A, Bb, log); return; }   // one of them off the cloth: the reading takes the height in
+        if (A.y > 0 || Bb.y > 0) { inAir(A, Bb, log, touch); return; }   // one of them off the cloth: the reading takes the height in
         const ex = Bb.x - A.x, ez = Bb.z - A.z, d2 = ex * ex + ez * ez, rr = A.r + Bb.r;
         if (!touch && (!(rr * rr > d2) || d2 === 0)) return;   // the pair's h + v, squared, below 1: no root taken until it nears contact
         const ia = image(A, Bb), ib = image(Bb, A);
@@ -58933,12 +58936,12 @@ function meet(A, Bb, log, touch) {   // touch: the event integrator (EVT) calls 
 }
 // ══ a contact with a ball off the cloth (a jump): the pair reads h + v = (r_a + r_b)/d with d through the air, height
 //    included; they touch at h + v = 1 and push along the line of centres in three dimensions. A ball on the cloth takes
-//    no downward push (the slate takes it). Found at the tick, not exactly as on the cloth (POL run 9): rare and brief. ══
-function inAir(A, Bb, log) {
+//    no downward push (the slate takes it). By events it is found at its moment (RLE, 29 Dec 2026), by the tick as an overlap. ══
+function inAir(A, Bb, log, touch) {   // touch: the events call it at the moment h + v = 1 (RLE run 3), so there is no overlap to part
     const dx = Bb.x - A.x, dy = Bb.y - A.y, dz = Bb.z - A.z, d = Math.hypot(dx, dy, dz), rr = A.r + Bb.r;
-    if (!(d < rr) || d === 0) return;
+    if (!(touch || d < rr) || d === 0) return;
     const n = [dx / d, dy / d, dz / d], vr = (Bb.vx - A.vx) * n[0] + (Bb.vy - A.vy) * n[1] + (Bb.vz - A.vz) * n[2];
-    const push = (rr - d) / 2;
+    const push = touch ? 0 : (rr - d) / 2;
     A.x -= n[0] * push; A.z -= n[2] * push; Bb.x += n[0] * push; Bb.z += n[2] * push;
     if (A.y > 0) A.y = Math.max(0, A.y - n[1] * push); if (Bb.y > 0) Bb.y = Math.max(0, Bb.y + n[1] * push);
     if (!(vr < 0)) return;
@@ -59039,7 +59042,7 @@ function own(B, h, onSink, onRail) {
             if (rp * rp > ex * ex + ez * ez) { b.sunk = true; b.vx = b.vz = b.wx = b.wy = b.wz = 0; onSink && onSink(b, HOLES[k].name); break; }   // over the hole: its centre within the hole's radius, squared
         }
         if (b.sunk) continue;
-        if (b.y > CUSH_H && CUSHIONS.some(c => c[2](b) < -b.r)) {   // over the cushion's nose and wholly past it: off the table
+        if (CUSHIONS.some(c => { const past = -c[2](b); return past > RATIO.gone * R || (b.y > CUSH_H && past > b.r); })) {   // over the cushion's nose and wholly past it, or past any pocket: off the table
             b.sunk = true; b.off = true; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; onSink && onSink(b, -1); continue;
         }
         if (b.y > CUSH_H) continue;                 // its bottom above the cushion's nose: it passes over
@@ -59136,7 +59139,10 @@ function blastStep(B, c, h) {
    the next event is the least root ahead of: a slip ending, a ball stopping, two balls touching (h + v = 1, multiplied out, a
    quartic in t), a ball touching a rail or a facing (its centre's reach to the line, a quadratic, or to an end, a quartic), a
    jaw's nose and a pocket's hole (quartics). At an event the engine's own responses act (meet, han, the hole). A ball off the
-   cloth is stepped by the tick until all are back on it; a slope, a ball on a rail, a fixed ball, a TRAP or a crowd plays by the
+   cloth has its moments too (29 Dec 2026, Tom: "yes, make the fix in both and find a new massé shot."; RLE run 3 found the
+   air, stepped by the tick until then, in the order small steps lead to on 19 shots of 62): it falls at G in closed form, and
+   its events are its landing, another ball met with the height in the distance (a quartic still), a cushion met while its foot
+   is no higher than the nose, a hole met while it is low, its coming down past either height, and its leaving the table. A slope, a ball on a rail, a fixed ball, a TRAP or a crowd plays by the
    tick whole (eventsFit). Every tolerance is of the top (lengths in R, times in √(R/G)), so the scale test still holds. No
    trigonometry but the first contact's recorded cut, as in simulate. ══ */
 let EVENTS = true;   // on by default since 5 Dec 2026 (Tom: "Flip it"); useEvents(false) for the fixed tick
@@ -59158,9 +59164,12 @@ function rootsIn(c, a, b, tu) {   // the real roots of the polynomial c (lowest 
     }
     return out;
 }
+const airborne = b => b.y > 0 || b.vy > 0, heightAt = (b, t) => airborne(b) ? b.y + b.vy * t - 0.5 * G * t * t : 0;
+// when a ball in the air next comes down through the height lev (Infinity if it does not: below it and not rising past it)
+function fallTo(b, lev) { const q = b.vy * b.vy + 2 * G * (b.y - lev); return b.y > lev || (b.vy > 0 && q > 0) ? (b.vy + Math.sqrt(q)) / G : Infinity; }
 function motionOf(b) {   // x(t) = x + vx·t + ½·ax·t², valid for t ≤ T
     if (b.sunk) return { ph: 'none', ax: 0, az: 0, T: Infinity };
-    if (b.y > 0 || b.vy > 0) return { ph: 'air', ax: 0, az: 0, T: 0 };
+    if (airborne(b)) return { ph: 'air', ax: 0, az: 0, T: fallTo(b, 0) };
     const u = slipOf(b), us = Math.hypot(u[0], u[1]);
     if (us > EPS) return { ph: 'slide', ax: -MU_S * u[0] / us, az: -MU_S * u[1] / us, T: us / (3.5 * MU_S) };
     const s = Math.hypot(b.vx, b.vz);
@@ -59168,6 +59177,11 @@ function motionOf(b) {   // x(t) = x + vx·t + ½·ax·t², valid for t ≤ T
     return { ph: 'still', ax: 0, az: 0, T: Infinity };
 }
 function advanceBall(b, m, dt, end) {
+    if (m.ph === 'air') {   // straight along the table, falling at G; its spin kept (nothing touches it); at its landing the slate gives back E_TABLE, or it stays down
+        b.x += b.vx * dt; b.z += b.vz * dt; b.y = Math.max(0, heightAt(b, dt)); b.vy -= G * dt;
+        if (end) { b.y = 0; b.vy = -b.vy * E_TABLE > BOUNCE ? -b.vy * E_TABLE : 0; }
+        return;
+    }
     if (b.wy && dt > 0 && m.ph !== 'none') { const d = MU_SP * dt / b.r; b.wy = Math.abs(b.wy) <= d ? 0 : b.wy - Math.sign(b.wy) * d; }
     if (!(m.ph === 'slide' || m.ph === 'roll') || dt === 0) return;
     b.x += b.vx * dt + 0.5 * m.ax * dt * dt; b.z += b.vz * dt + 0.5 * m.az * dt * dt;
@@ -59190,11 +59204,11 @@ function simulateEvents(B0, ang, power, w, vy) {
     if (!cue) return null;
     { const u = dirOf(ang); cue.vx = power * u[0]; cue.vz = power * u[1]; }
     [cue.wx, cue.wy, cue.wz] = w || [0, 0, 0]; cue.vy = vy || 0;
-    const TU = Math.sqrt(R / G), TOL = 1e-12 * TU, h = FRAME / SUB, tEnd = 60 * 45 * FRAME;
-    const frames = [], heights = [], contacts = [], sunk = [], cushions = []; let first = null, rails = 0, t = 0, nextF = 0, events = 0, airTicks = 0;
+    const TU = Math.sqrt(R / G), TOL = 1e-12 * TU, tEnd = 60 * 45 * FRAME;
+    const frames = [], heights = [], contacts = [], sunk = [], cushions = []; let first = null, rails = 0, t = 0, nextF = 0, events = 0;
     const snapAt = (M, tau) => { const f = new Float32Array(2 * n), y = new Float32Array(n);
-        B.forEach((b, k) => { const m = M[k], mv = m.ph === 'slide' || m.ph === 'roll';
-            f[2 * k] = b.sunk ? NaN : b.x + (mv ? b.vx * tau + 0.5 * m.ax * tau * tau : 0); f[2 * k + 1] = b.sunk ? NaN : b.z + (mv ? b.vz * tau + 0.5 * m.az * tau * tau : 0); y[k] = b.y; });
+        B.forEach((b, k) => { const m = M[k], mv = m.ph === 'slide' || m.ph === 'roll' || m.ph === 'air';
+            f[2 * k] = b.sunk ? NaN : b.x + (mv ? b.vx * tau + 0.5 * m.ax * tau * tau : 0); f[2 * k + 1] = b.sunk ? NaN : b.z + (mv ? b.vz * tau + 0.5 * m.az * tau * tau : 0); y[k] = m.ph === 'air' ? Math.max(0, heightAt(b, tau)) : b.y; });
         frames.push(f); heights.push(y); };
     const log = (A, Bb, ia, ib, ra) => {   // as simulate's
         const ax = A.x - A.vx * ra.tau, az = A.z - A.vz * ra.tau;
@@ -59211,52 +59225,57 @@ function simulateEvents(B0, ang, power, w, vy) {
     const onRail = b => { cushions.push({ n: b.n, t, w: Math.hypot(b.vx, b.vz) }); if (b.cue && !first) rails++; };
     while (t < tEnd && events < 200000) {
         const M = B.map(motionOf);
-        if (M.some(m => m.ph === 'air')) {   // a ball off the cloth: the tick, on the frames' grid, until all are back on it
-            while (nextF <= t + TOL && frames.length < 2701) { snapAt(B.map(() => ({ ph: 'still' })), 0); nextF += FRAME; }
-            t += h; airTicks++; events++; own(B, h, onSink, onRail); const c0 = contacts.length; pairs(B, log); fixLog(c0);
-            continue;
-        }
-        let Tm = Infinity; for (const m of M) if (m.ph === 'slide' || m.ph === 'roll') Tm = Math.min(Tm, m.T);
+        let Tm = Infinity; for (const m of M) if (m.ph !== 'none') Tm = Math.min(Tm, m.T);
         if (!isFinite(Tm)) break;
         let tBest = Tm, found = [];
         const consider = (tt, e) => { if (tt < tBest - TOL) { tBest = tt; found = [e]; } else if (tt <= tBest + TOL) found.push(e); };
         for (let i = 0; i < n; i++) {
             const b = B[i], m = M[i]; if (b.sunk) continue;
-            const mv = m.ph === 'slide' || m.ph === 'roll', Ab = [m.ax / 2, m.az / 2];
+            const air = m.ph === 'air', mv = air || m.ph === 'slide' || m.ph === 'roll', Ab = [m.ax / 2, m.az / 2];
+            const low = tt => !air || heightAt(b, tt) <= CUSH_H, deep = tt => !air || heightAt(b, tt) <= 0.3 * b.r;   // its foot under the cushion's nose; low enough to drop
             for (let j = i + 1; j < n; j++) {
                 const c = B[j], mc = M[j]; if (c.sunk) continue;
-                if (!mv && !(mc.ph === 'slide' || mc.ph === 'roll')) continue;
+                if (!mv && !(mc.ph === 'slide' || mc.ph === 'roll' || mc.ph === 'air')) continue;
                 const P = [c.x - b.x, c.z - b.z], Q = [c.vx - b.vx, c.vz - b.vz], A2 = [(mc.ax - m.ax) / 2, (mc.az - m.az) / 2], rr = b.r + c.r, tm = Math.min(tBest + TOL, Tm);
                 if (Math.hypot(P[0], P[1]) - rr > Math.hypot(Q[0], Q[1]) * tm + Math.hypot(A2[0], A2[1]) * tm * tm + 1e-9 * R) continue;
                 const poly = quart(P, Q, A2, rr);
+                if (air || mc.ph === 'air') { const y0 = c.y - b.y, y1 = c.vy - b.vy, y2 = (air ? G / 2 : 0) - (mc.ph === 'air' ? G / 2 : 0); poly[0] += y0 * y0; poly[1] += 2 * y0 * y1; poly[2] += y1 * y1 + 2 * y0 * y2; poly[3] += 2 * y1 * y2; poly[4] += y2 * y2; }   // the height in the distance
                 if (poly[0] <= 1e-12 * rr * rr) { if (poly[1] < 0) consider(0, { k: 'ball', i, j }); continue; }
                 for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { consider(r, { k: 'ball', i, j }); break; }
             }
             if (!mv) continue;
             const tm = Math.min(tBest + TOL, Tm), reach = Math.hypot(b.vx, b.vz) * tm + Math.hypot(Ab[0], Ab[1]) * tm * tm;
             const X = [b.x, b.z], V = [b.vx, b.vz];
+            if (air) {   // down past the nose's height, or a hole's; and wholly past a cushion while over its nose
+                for (const lev of [CUSH_H, 0.3 * b.r]) consider(fallTo(b, lev), { k: 'lev', i, lev });
+                for (const c of CUSHIONS) { const out = V[0] * c[0] + V[1] * c[1]; if (out > 0) { const tt = Math.max(0, (c[2](b) + b.r) / out); if (heightAt(b, tt) > CUSH_H) consider(tt, { k: 'off', i }); } }
+            }
             if (!(Math.abs(b.x) < CUSH_BOX[0] - b.r - reach && Math.abs(b.z) < CUSH_BOX[1] - b.r - reach)) {
+                for (const c of CUSHIONS) {   // past any pocket: off the table at any height
+                    const g = [c[2](b) + RATIO.gone * R, -(V[0] * c[0] + V[1] * c[1]), -(Ab[0] * c[0] + Ab[1] * c[1])];
+                    if (g[0] <= 1e-12 * R) { if (g[1] < 0) consider(0, { k: 'off', i }); } else for (const r of rootsIn(g, 0, tm, TU)) if (pev(pder(g), r) < 0) { consider(r, { k: 'off', i }); break; }
+                }
                 for (let k = 0; k < RAIL_SEGS.length; k++) {   // a rail or a facing: its line within the segment, then its two ends
                     const sg = RAIL_SEGS[k], o = sg.o, dx = sg.q[0] - sg.p[0], dz = sg.q[1] - sg.p[1], L2 = dx * dx + dz * dz;
                     const g = [(sg.p[0] - X[0]) * o[0] + (sg.p[1] - X[1]) * o[1] - b.r, -(V[0] * o[0] + V[1] * o[1]), -(Ab[0] * o[0] + Ab[1] * o[1])];
                     const along = tt => { const x = X[0] + V[0] * tt + Ab[0] * tt * tt, z = X[1] + V[1] * tt + Ab[1] * tt * tt; return ((x - sg.p[0]) * dx + (z - sg.p[1]) * dz) / L2; };
-                    if (g[0] <= 1e-12 * R) { if (g[1] < 0 && g[0] > -b.r && (sg.whole || (along(0) >= 0 && along(0) <= 1))) consider(0, { k: 'seg', i, s: k }); }
-                    else for (const r of rootsIn(g, 0, tm, TU)) if (pev(pder(g), r) < 0) { const a = along(r); if (sg.whole || (a >= 0 && a <= 1)) consider(r, { k: 'seg', i, s: k }); break; }
+                    if (g[0] <= 1e-12 * R) { if (g[1] < 0 && g[0] > -b.r && (sg.whole || (along(0) >= 0 && along(0) <= 1)) && low(0)) consider(0, { k: 'seg', i, s: k }); }
+                    else for (const r of rootsIn(g, 0, tm, TU)) if (pev(pder(g), r) < 0) { const a = along(r); if ((sg.whole || (a >= 0 && a <= 1)) && low(r)) consider(r, { k: 'seg', i, s: k }); break; }
                     if (sg.whole) continue;
                     for (const e of [sg.p, sg.q]) {
                         const P = [X[0] - e[0], X[1] - e[1]];
                         if (Math.hypot(P[0], P[1]) - b.r > reach + 1e-9 * R) continue;
                         const poly = quart(P, V, Ab, b.r);
-                        if (poly[0] <= 1e-12 * b.r * b.r) { if (poly[1] < 0) consider(0, { k: 'pt', i, c: e, rr: 0 }); continue; }
-                        for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { consider(r, { k: 'pt', i, c: e, rr: 0 }); break; }
+                        if (poly[0] <= 1e-12 * b.r * b.r) { if (poly[1] < 0 && low(0)) consider(0, { k: 'pt', i, c: e, rr: 0 }); continue; }
+                        for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { if (low(r)) consider(r, { k: 'pt', i, c: e, rr: 0 }); break; }
                     }
                 }
                 for (const ns of NOSES) {
                     const P = [X[0] - ns.c[0], X[1] - ns.c[1]], rho = b.r + ns.r;
                     if (Math.hypot(P[0], P[1]) - rho > reach + 1e-9 * R) continue;
                     const poly = quart(P, V, Ab, rho);
-                    if (poly[0] <= 1e-12 * rho * rho) { if (poly[1] < 0) consider(0, { k: 'pt', i, c: ns.c, rr: ns.r }); continue; }
-                    for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { consider(r, { k: 'pt', i, c: ns.c, rr: ns.r }); break; }
+                    if (poly[0] <= 1e-12 * rho * rho) { if (poly[1] < 0 && low(0)) consider(0, { k: 'pt', i, c: ns.c, rr: ns.r }); continue; }
+                    for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { if (low(r)) consider(r, { k: 'pt', i, c: ns.c, rr: ns.r }); break; }
                 }
             }
             // the holes are asked of every moving ball, not only those near the cushions' box (Dec 5, LCK run 4: the corner
@@ -59267,15 +59286,21 @@ function simulateEvents(B0, ang, power, w, vy) {
                 const hl = HOLES[k], P = [X[0] - hl.c[0], X[1] - hl.c[1]];
                 if (Math.hypot(P[0], P[1]) - hl.r > reach + 1e-9 * R) continue;
                 const poly = quart(P, V, Ab, hl.r);
-                if (poly[0] < 0) { consider(0, { k: 'hole', i, h: k }); continue; }
-                for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { consider(r, { k: 'hole', i, h: k }); break; }
+                if (poly[0] < 0) { if (deep(0)) consider(0, { k: 'hole', i, h: k }); continue; }
+                for (const r of rootsIn(poly, 0, tm, TU)) if (pev(pder(poly), r) < 0) { if (deep(r)) consider(r, { k: 'hole', i, h: k }); break; }
             }
         }
         const dt = Math.min(tBest, tEnd - t);
         while (nextF <= t + dt && frames.length < 2701) { snapAt(M, nextF - t); nextF += FRAME; }
-        B.forEach((b, i) => advanceBall(b, M[i], dt, (M[i].ph === 'slide' || M[i].ph === 'roll') && Math.abs(M[i].T - dt) <= TOL));
+        B.forEach((b, i) => advanceBall(b, M[i], dt, M[i].ph !== 'none' && M[i].ph !== 'still' && Math.abs(M[i].T - dt) <= TOL));
         t += dt; events++;
         if (!found.length) continue;   // a slip ended or a ball stopped
+        for (const e of found) if (e.k === 'lev') {   // come down to the nose's height (or a hole's): over a cushion then, out to touching it and Han's impulse, as the tick does
+            const b = B[e.i]; b.y = e.lev; if (e.lev !== CUSH_H) continue;
+            for (const c of CUSH_ALL) { const hit = cushionHit(b, c); if (!hit) continue; b.x -= hit.n[0] * hit.gap; b.z -= hit.n[1] * hit.gap;
+                if (b.vx * hit.n[0] + b.vz * hit.n[1] > 0) { han(b, hit.n); onRail(b); } }
+        }
+        for (const e of found) if (e.k === 'off') { const b = B[e.i]; if (b.sunk) continue; b.sunk = true; b.off = true; b.vx = b.vz = b.vy = b.wx = b.wy = b.wz = 0; onSink(b, -1); }
         for (const e of found) if (e.k === 'hole') { const b = B[e.i]; if (b.sunk) continue; b.sunk = true; b.vx = b.vz = b.wx = b.wy = b.wz = 0; onSink(b, HOLES[e.h].name); }
         const c0 = contacts.length;
         for (const e of found) if (e.k === 'ball') meet(B[e.i], B[e.j], log, true);
@@ -59291,7 +59316,7 @@ function simulateEvents(B0, ang, power, w, vy) {
     }
     const Mf = B.map(motionOf);
     while (frames.length < 2 || (nextF <= t + TOL && frames.length < 2701)) { snapAt(Mf.map(() => ({ ph: 'still' })), 0); nextF += FRAME; }
-    return { frames, heights, contacts, sunk, cushions, first, final: B, events, airTicks };
+    return { frames, heights, contacts, sunk, cushions, first, final: B, events };
 }
 /* ══ A CROWD ON EVENTS (12 Dec 2026, FLY; Tom: "let's continue to improve the shv game engine", after EVD put EOS's dense fluid on
    exact events with a scheduler of the run's own). `simulateEvents` holds at most CROWD_N balls and asks every pair at every event,
@@ -59525,7 +59550,7 @@ const CHALLENGES = [   // in sight first (the preview shows the whole shot), the
       goal: s => whiteOut(s) || (touched(s, 1) ? 'the 1 was touched' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 22.2, p: 60, el: 50 } },
     { id: 'masse', name: 'massé', see: 1, par: 3, text: 'pot the 2 without touching the 1: raise the cue high, strike the white to one side (the round inset), and curve it round.',
       B: () => LAYOUTS.masse().B, at: 2, power: 14, mark: { avoid: [1], target: [2] },
-      goal: s => whiteOut(s) || (touched(s, 1) ? 'the 1 was touched' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 23.15, p: 28, el: 66, tip: [-0.3, 0] } },
+      goal: s => whiteOut(s) || (touched(s, 1) ? 'the 1 was touched' : !potOf(s, 2) && 'the 2 stayed up'), sol: { a: 17.6, p: 23.5, el: 60, tip: [-0.2, 0] } },
     { id: 'thin', name: 'blind cut', see: 0, par: 3, text: 'pot the 1, a thin cut. You see only the white, to the ghost ball, as at a real table: judge the cut.',
       B: () => [ballOf(0, ...THIN.W), ballOf(1, ...THIN.T)], at: 1, power: 12,
       goal: potted1, sol: { a: 70, p: 16 } },
@@ -60289,7 +60314,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      the massé the challenges' own; a scattered table the best of five seeded shots at a ball (the most potted, the white
      kept). Worked out a few at a time (`recSoon`: one when the page has had 30 ms since the last), REC_CAP kept, the frames
      kept REC_HZ a second. */
-  const DEMO = { rack: { a: 7.5, p: 50 }, line: { a: 24, p: 16 }, jump: { a: 22.2, p: 60, el: 50 }, masse: { a: 26.7, p: 26, el: 66, tip: [-0.3, 0] } };
+  const DEMO = { rack: { a: 7.5, p: 50 }, line: { a: 24, p: 16 }, jump: { a: 22.2, p: 60, el: 50 }, masse: { a: 17.6, p: 23.5, el: 60, tip: [-0.2, 0] } };
   const RECS = new Map(); let recAt = -1e9;
   const thin = (s, every) => { const fr = [], hs = []; for (let k = 0; k < s.frames.length; k += every){ fr.push(s.frames[k]); hs.push(s.heights[k]); }
     if ((s.frames.length - 1) % every){ fr.push(s.frames[s.frames.length - 1]); hs.push(s.heights[s.heights.length - 1]); } return { ...s, frames: fr, heights: hs, hz: 60 / every }; };

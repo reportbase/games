@@ -2387,7 +2387,7 @@ with jaws. Both are now one file, wander's `pool-engine.js`, carried here verbat
 
 **The pool engine plays by events** (Dec 5: "Flip it .    Is it flipped on games?"). Wander's `pool-engine.js` now has its event
 integrator on by default (`EVENTS = true`; `useEvents(false)` for the fixed tick), and the copy here follows it, so every pool game, trick
-shots and the challenges play by events (a jump's flight, a slope, rails, fixed balls, `TRAP` and crowds still on the tick, as the engine
+shots and the challenges play by events (a jump's flight until Dec 29, a slope, rails, fixed balls, `TRAP` and crowds still on the tick, as the engine
 says). `POOL_GAMES` baked again on it (`node tools/bake-pool.mjs`, 5.5 minutes): `bakedCheck` over the eight kinds, balls 0.1 or more
 from the next table 0–1.7% (nine 3 of 380, eight 23 of 2,038, one 36 of 3,271, bank 8 of 1,314, straight 41 of 3,634, carom 6 of 360,
 bowling 3 of 1,020, bumper 0 of 365), where `main`'s bake, aimed on an older engine, had 6–62% off. Not checked: the smoke test's parts.
@@ -2411,6 +2411,16 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 9-ball and two of straight pool came out new, the rest the same to the letter. The table without jaws (carom, bowling, bumper) reads
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
+
+**A ball in the air plays by events too** (Dec 29; Tom: "yes, make the fix in both and find a new massé shot."). Wander's
+`pool-engine.js` stepped a jump's flight by the tick, and with four steps a frame it had the order of events that very small steps lead
+to on only 19 of 62 made shots (its `plans/rle-plan.md`, run 3). Each landing and each meeting is found at its moment now, a shot in the
+air costing a little less than before; a shot that stays on the cloth is bit for bit what it was. The massé challenge's reference shot had
+gone in by the size of the step and is found again: 17.6° at 23.5, the cue raised 60°, struck 0.2 to the left (`DEMO.masse` the same). A ball
+flown low over a side pocket could land outside the table and roll on for good; one 3 R past a cushion's line is off the table at any height.
+Slopes, balls on a rail, fixed balls, `TRAP` and crowds are still the tick's. Checked: all 15 challenges solved, `bakedCheck` finds
+no ball 0.1 or more off in any of the eight kinds (nothing baked again), and part 5's first 40 checks, the trick shots' among them; the
+rest of part 5 was cut short by a time limit, and the other parts were not run.
 
 **One path per pair at the tick's edge** (Dec 11; wander's EOS run 1, its E1, and Tom: "yes, do the engine fix"). Each ball of a pair finds
 the moment of contact in its own frame; where it falls on the tick's edge (τ = tick) the two roundings could fall either side, one ball met
