@@ -2416,7 +2416,7 @@ shot challenges are solved by their reference shots. The smoke test was not run.
 crawl gives nothing back now, and the ball stays against it, pushed and rubbed, till it goes (`wallsOf`, `noseGrip`; TBT run 4 in wander's
 plans); it counts as one cushion till the ball is a hundredth of its size away. A white that had stopped against a cushion with its follow kept
 used to go through it. No game played ahead needed baking again. Checked: all eight kinds, all 15 challenges, `pool-sync`, weak
-spot's boards (`bake-weak.mjs --check`), and part 5 of the smoke test (still running when this was committed).
+spot's boards (`bake-weak.mjs --check`), and part 5 of the smoke test (all 72; the other parts were not run again).
 
 **Balls that touch together, and balls that stay together** (Dec 29; Tom: "yes, put both rules in the pool engine and games"). Wander's engine
 met the balls of one moment one after another, in the order they were listed, and in a tight rack the list told which went in. It meets
