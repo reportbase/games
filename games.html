@@ -63136,6 +63136,21 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         if (a >= 1) continue; const x = q.x + dx / l * go, z = q.z + dz / l * go; if (Math.abs(x) > BW / 2 || Math.abs(z) > BH / 2) continue;
         out.push({ kind: 'tsDust' + Math.floor(3 * a), u: Ub(x), v: Vb(z), scale: Sb(size * (0.35 + 0.65 * Math.sqrt(a))), lift: Sb(q.y + 0.2 + up * a), color: col }); } }
   }
+  /* CHALK (Dec 30: "add chalk puffs to bowling and pool"). A little blue dust where the tip met the white, more of it the harder the strike: the pool
+     games' and bowling's alike, since bowling here is played with the cue. Read from the way of the balls that every view of a shot under way already carries
+     (`V.trail`): where the white began, and its first step, which says which side the tip was on and how fast it left. So the board you play, its replays
+     and the boards no one plays all have it, and no shot knows of it. The pieces are DUST's smudges, hung at the tip's height. A bare tip raises none (`bare`). */
+  const CHALK_T = 0.75, CHALK_COL = [0x6fa8e0, 0x8fc0ee, 0xb9d9f5];
+  function chalkItems(out, V){
+    const { fr, k, hz, bare } = V.trail, t = k / hz; if (bare || t >= CHALK_T || fr.length < 2) return;
+    const i = V.B.findIndex(b => b.cue); if (i < 0) return;
+    const a = fr[0], b = fr[1], x0 = a[2 * i], z0 = a[2 * i + 1], sx = b[2 * i] - x0, sz = b[2 * i + 1] - z0, l = Math.hypot(sx, sz); if (!(l > 1e-3)) return;
+    const w = V.B[i].r || R, ux = sx / l, uz = sz / l, hard = Math.min(1, l * hz / 45), r = rng(Math.round(1e4 * (x0 + 40) + 1e3 * (z0 + 40))), n = 4 + Math.round(5 * hard);
+    for (let j = 0; j < n; j++){
+      const px = 2 * r() - 1, pz = 2 * r() - 1, back = r(), up = r(), size = r(), f = t / (CHALK_T * (0.6 + 0.4 * r())), col = CHALK_COL[Math.floor(3 * r())]; if (f >= 1) continue;
+      const go = 1 - Math.exp(-5 * t), side = (0.5 + 1.1 * hard) * go, x = x0 - ux * w + (px * side - ux * (0.2 + (0.6 + 1.2 * hard) * back) * go) * w, z = z0 - uz * w + (pz * side - uz * (0.2 + (0.6 + 1.2 * hard) * back) * go) * w;
+      out.push({ kind: 'tsDust' + Math.floor(3 * f), u: Ub(x), v: Vb(z), scale: Sb(w * (0.8 + 0.7 * size + 0.5 * hard) * (0.45 + 0.9 * Math.sqrt(f))), lift: Sb(w * (1 + (0.3 + 0.9 * up) * f)), color: col }); }
+  }
   /* BURST POOL (Dec 22: "read the wander read write paper.    seems like each pool ball could be treated as cancelled relation space, say 100 relations
      that cancel each other out.", then "yes, let's use the pool balls to explore the ideas of the paper"). An entry of `MATCH` ('burst', id
      `burstpool`), on three-cushion's pocketless table: a ball is a hundred motions that cancel, and the game is to undo the cancelling. What each
@@ -64809,7 +64824,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     for (; rp.rk < k; rp.rk++){ const a = fr[rp.rk], b = fr[rp.rk + 1], h = s.heights[rp.rk + 1];
       for (let i = 0; i < B.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) rp.rot[i] = roll(rp.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
     if (!rp.paused && e > (fr.length - 1) / 60 + RP_HOLD){ rpGo(g, rp.k + 1); return liveView(g); }
-    return { B, pos: sinking(s, B, B.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], s.heights[k][i]]), e, 60), ch: null, lv: g.lv, rot: rp.rot, trail: { fr, k, hz: 60 }, rp: true, bst: s.bursts && { s, L: s.bursts, t: e, add: true }, op: s.met && { L: s.met, t: e }, dk: { s, t: e } };
+    return { B, pos: sinking(s, B, B.map((b, i) => isNaN(fr[k][2 * i]) ? null : [fr[k][2 * i], fr[k][2 * i + 1], s.heights[k][i]]), e, 60), ch: null, lv: g.lv, rot: rp.rot, trail: { fr, k, hz: 60, bare: rp.cue && !rp.cue.chalk }, rp: true, bst: s.bursts && { s, L: s.bursts, t: e, add: true }, op: s.met && { L: s.met, t: e }, dk: { s, t: e } };
   }
   function shoot(g){
     if (!g || g.anim || g.rp || (g.nine && g.nine.rt)) return false;
@@ -64823,7 +64838,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (g.nine) (g.log || (g.log = [])).push({ balls: g.balls.map(b => ({ ...b })), shot, turn: g.nine.turn, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: { ...g.tip }, chalk: g.chalk } });
     g.history.push({ balls: g.balls.map(b => ({ ...b })), potted: g.potted, shots: g.shots, rot: g.rot.slice() });
     if (g.nine) g.nine.hand = false;
-    g.lent = false; g.shots++; g.anim = { s, id, wait: !!ask, t0: performance.now(), rate: g.nine ? 1 : szRate(), speed: shot[1], heard: -1, rk: 0, rot0: g.rot.slice() }; try { ARCADE.audio(); } catch {}
+    g.lent = false; g.shots++; g.anim = { s, id, wait: !!ask, t0: performance.now(), rate: g.nine ? 1 : szRate(), bare: !g.chalk, speed: shot[1], heard: -1, rk: 0, rot0: g.rot.slice() }; try { ARCADE.audio(); } catch {}
     placeBack(g); if (g.nine) g.place = null;
     return true;
   }
@@ -65022,7 +65037,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         for (let i = 0; i < g.balls.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) g.rot[i] = roll(g.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
       pos = sinking(an.s, g.balls, g.balls.map((b, i) => isNaN(fr[k][2 * i]) ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [fr[k][2 * i], fr[k][2 * i + 1], an.s.heights[k][i]]), el, 60);
       if (k >= fr.length - 1 && !an.wait && el > dropsEnd(an.s) && (!g.ch || el > (fr.length - 1) / 60 + 0.9 / (an.rate || 1))){ finish(g); behindCue(g); return liveView(g); }   // a try's end held a moment
-      return { B: g.balls, pos, ch: g.ch, rot: g.rot, trail: { fr, k, hz: 60 }, lv: g.lv, size: szLine(g, Math.min(el, (fr.length - 1) / 60)), bst: an.s.bursts && { s: an.s, L: an.s.bursts, t: el, add: true }, op: an.s.met && { L: an.s.met, t: el }, dk: { s: an.s, t: el } };
+      return { B: g.balls, pos, ch: g.ch, rot: g.rot, trail: { fr, k, hz: 60, bare: an.bare }, lv: g.lv, size: szLine(g, Math.min(el, (fr.length - 1) / 60)), bst: an.s.bursts && { s: an.s, L: an.s.bursts, t: el, add: true }, op: an.s.met && { L: an.s.met, t: el }, dk: { s: an.s, t: el } };
     }
     if (g.nine && g.nine.kind === 'enc'){ const back = encBack(g); if (back || g.nine.over) return { B: g.balls, pos: back || pos, ch: null, rot: g.rot, lv: g.lv }; }   // (Encore: the run just played, going back; the fifth over, no shot to aim)
     return { B: g.balls, pos, ch: g.ch, rot: g.rot, lv: g.lv, live: true, size: szLine(g, 0), place: placeShow(g), sim: SET.paths === 'off' ? null : previewOf(g), hz: 60, see: g.see, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: g.tip, chalk: g.chalk }, paths: SET.paths, bst: g.nine && g.nine.kind === 'burst' ? { L: g.nine.mark, t: Infinity } : null, dk: dark ? dkSince(g) : null };
@@ -65266,6 +65281,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     // (demolition: each charge's ring as it grows, orange, and the mark where a held press will set the next one off)
     if (V.fly) dmFarItems(out, V.fly.L, V.fly.t);
     if (V.sparks) hkSparkItems(out, V.sparks);   // (pool hockey's)
+    if (V.trail && !(M() && (M().rt || M().key === 'twang'))) chalkItems(out, V);   // (CHALK: wherever a cue strikes; Twang's band and the tilting tables have none)
     if (V.dk && V.dk.s && V.dk.s.heights && M() && (M().key === 'stack' || M().key === 'weak')) dustItems(out, dustOf(V.dk.s, V.B, M().key === 'weak'), V.dk.t);   // (DUST)
     if (V.dm && V.dm.D) dmFlyItems(out, V.dm.D);   // (and what it throws)
     if (V.dm){ for (const c of V.dm.C) if (c.rho > 0) out.push({ kind: 'tsRing', u: Ub(c.x), v: Vb(c.z), scale: Sb(2 * Math.min(c.rho, RATIO.blastEnd * R)), lift: Sb(0.15), color: c.done ? 0x7a2f2a : 0xe0782a },
@@ -66423,7 +66439,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (const [j, n] of [[0, 1], [1, 1], [2, 1], [3, 2], [4, 3]]) for (let q = 0; q < n; q++) dot(ctx, sz * 0.42 + j * d, sz * 0.52 - q * d, d * 0.5, cols[(k++ * 5) % cols.length]);
       for (const j of [0, 2, 4]) for (let q = 1; q < 3; q++) dot(ctx, sz * 0.42 + j * d, sz * 0.52 + q * d, d * 0.5, '#111111');
       dot(ctx, sz * 0.2, sz * 0.67, sz * 0.05, '#f2f0ea'); },
-    debug: { dustOf, dustItems, rackWk, wkPlan, wkBuild, wkOf, wkWeak, wkAim, wkShow, wkBonds, wkFall, WK_SHAPES, WK_LAID, WK_MORE, simStk, strikeOf, stkPrev, stkAim, STK_BR, crFinish, crTitle, crPar, crLeft, crAuto, crowdView, CR_VIEW, CR_SPEC } });
+    debug: { chalkItems, dustOf, dustItems, rackWk, wkPlan, wkBuild, wkOf, wkWeak, wkAim, wkShow, wkBonds, wkFall, WK_SHAPES, WK_LAID, WK_MORE, simStk, strikeOf, stkPrev, stkAim, STK_BR, crFinish, crTitle, crPar, crLeft, crAuto, crowdView, CR_VIEW, CR_SPEC } });
   app.burst = matchApp(MATCH.burst, { name: 'Burst pool', hint: 'every ball is a hundred motions that cancel: hit one hard and it opens, and its parts set off the balls near it; a blue one opens along its line, both ways at once; open them all in as few shots as you can',
     level: 'How many balls there are and how far apart they stand; a step harder farther out.', again: 'Start this board again', againTip: 'The balls whole again, every shot to come.',
     menuMore: () => [{ label: () => 'Curve: ' + (BST_CURVE ? 'on' : 'off'), title: 'The white dots on the cushions: where the parts would have landed had no ball stood in the way.', on(){ BST_CURVE = !BST_CURVE; try { localStorage.setItem('games.burst.curve', BST_CURVE ? 'on' : 'off'); } catch {} touch(); } }],

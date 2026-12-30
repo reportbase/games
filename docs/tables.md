@@ -3583,3 +3583,15 @@ says how it goes; this is what was measured and what to mind.
 - Probed: three racks of each game, one shot each: 29 to 48 puffs a flight, at most 101 pieces at once; about 1 ms once a flight to find them (3.3 at
   most), 0.01 to 0.05 ms a frame to place them; screenshots at 1280 and 390 wide with a flight held at chosen moments; no page error. No shot was played by
   hand, the replay was not looked at, the drawing's own cost was not measured, and the smoke test was not run.
+
+### Chalk: bowling and the pool games (Dec 30)
+"add chalk puffs to bowling and pool", after the dust.
+- **Where**: a puff of pale blue where the cue's tip met the white, larger the harder the strike, gone within `CHALK_T` (0.75 s). Bowling here is played
+  with the cue, so it is the same puff; every game with a cue has it, trick shots too. Twang's band and the tables stepped in real time (`rt`) have none,
+  nor has a tip set to bare.
+- **How** (`chalkItems`): read from `V.trail`, the way of the balls that every view of a shot under way already carries: where the white began and its first
+  step. So replays and the boards no one plays have it with nothing added to them, and no engine, shot, par or recording is changed. The pieces are the
+  dust's own kinds (`tsDust0` to `tsDust2`), hung at the tip's height. In stack pool, where the picture waits for the whole flight, the puff waits with it.
+- Probed: one shot each in bowling, 8-ball, 9-ball, three-cushion, bumper pool, crowd pool, stack pool, pool golf and trick shots: seven pieces at the
+  default strength, none left at 0.8 s but in stack pool's wait; screenshots of bowling and 8-ball at 1280 and 390 wide with the shot held at chosen
+  moments; no page error. No shot was struck by hand, a replay and a bare tip were not looked at, and the smoke test was not run.
