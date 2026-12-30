@@ -3608,5 +3608,6 @@ says how it goes; this is what was measured and what to mind.
 - Probed: three recordings the same as before the change frame for frame, and the computer's scores the same; at most 269 pieces, about 0.01 ms a frame to
   place them; all of it gone after the last ball; screenshots at 1280 and 390 wide of a board tilted by the probe (the last touch, the picking by chance,
   at 1280 only); no page error. It was not poured by hand, drawing's own cost was not measured, and the smoke test was not run.
-- Seen on the way and left alone: when the last ball drops the board's clock stops, so that ball's fall (`avFallPos`, read by `N.t`) never runs and it
-  stays drawn at the hole.
+- **The last ball falls in** (Dec 30: "yes, fix the last ball in avalanche"): the board's clock stops when the last ball drops, and its fall and its
+  hole's flash were read by that clock, so it stayed drawn at the hole. The time since is kept beside the clock (`N.past`) and both are read by the two
+  together; the clock on the cloth still stops. Probed: a board with one ball left, which sinks through the cloth and is gone, its hole's flash over too.
