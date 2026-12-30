@@ -2420,6 +2420,16 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**Where the white is to stop, in the pool games** (Dec 30; Tom, asked whether to add trick shots' aid to the other pool games: "yes"). 9-ball, 8-ball, one-pocket,
+bank pool, straight pool and three-cushion have it (`leave` on the game's entry of `MATCH`), only while the shot is yours: the menu's Leave the white…, the row's
+📍 or L, then a tap. What a strike is worth is asked of the game's own rules, its `finish` played on a copy marked `auto`, which saves nothing (`placeWorth`): one
+that loses the game is never taken, one that loses the turn counts as two balls' widths off the place, a foul as four. The place is spent with the shot, and the
+height you strike at comes back with your power (`placeBack`; in trick shots too). Left out: bowling and bumper pool (the ball struck goes back or down a pocket),
+the games of a set number of shots on a crowd, whose preview is kept short on purpose or whose flight is long, and those with no cue. Measured on 40 tables a game,
+part way through, the computer's aim at level 4 and a place the white can be sent to: within one ball's width on 218 of 240 and within two on 234 (bank pool the
+worst, 31 and 39 of 40); the strike found kept the turn 106 times, where the shot the place was drawn from kept it 69; none lost the game. 13 to 80 ms a place, the longest wait in one
+piece 0.1 s, one flight of a full table. Part 5 checks 9-ball's with the real tap, and that the computer's turn has none.
+
 **Where the white is to stop, in trick shots** (Dec 30; Tom, offered an aid by which you tap where you want the white to stop and the game shows the power and
 strike height that leave it there: "yes"). A tap on the table shoots, so the place is asked for first: the menu's Leave the white…, the row's 📍, or L (W is the
 field's), and the next tap on the table is the place and no shot. The aim is the player's and is never touched; it fixes the cut, so the share of the first
@@ -2429,7 +2439,7 @@ shrinking steps, at most 60 flights. A strike that sends the white in is never t
 green when the white will stop within a ball's width, red when not, with a ghost where it will stop; turn the cue and it is worked out again. A challenge keeps
 the place for the next try, free play spends it. Measured on made tables of one to four balls, the aim a pot: of 185 places the white can be sent to (each the end
 of a shot drawn by chance), it stopped within one ball's width of 162 and within two of 179; without a cushion or a second ball met, 46 and 47 of 47. Of 211 places
-drawn anywhere on the cloth, many out of reach for that aim, 110 and 154. About 38 flights and 40 ms a place, in slices so the page goes on. The other pool games do not have it.
+drawn anywhere on the cloth, many out of reach for that aim, 110 and 154. About 38 flights and 40 ms a place, in slices so the page goes on.
 Part 5 checks it with the real key and a real click.
 
 **Leaving the white by the share, tried and not taken** (Dec 30; Tom: "yes, try it in 9-ball"). wander's trial (`plans/place-white.md` there) told where

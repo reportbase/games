@@ -61037,6 +61037,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        planGen(g, lv)    the computer's shot, a generator (a shot flown ahead a step)
        title(g)   the board's line
        sim        how a shot is flown (three-cushion's with no pockets);  brk  whether the first shot is the break;  recShots  a recording's most
+       leave      whether a place can be asked for the white to stop at (WHERE THE WHITE IS TO STOP)
        app        its app, made by `matchApp` at the foot of this file's part
      `M()` is the entry of the app that is up (null: trick shots), `NINE()` whether any is, `CAR()` whether it is three-cushion (its table is drawn
      without pockets). A new game is an entry here, its rack, rules, planner and title, and a `matchApp` call. The entries' fields are asked when
@@ -61055,9 +61056,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   const nineNew = () => ({ turn: 0, hand: false, fouls: [0, 0], over: 0, stars: 0, said: '', plan: null, thinkAt: 0, planAt: 0 });
   const MATCH = {
-    nine:     { key: 'nine', pre: '', best: 'n9:', games: new Map(), rack: i => rack9(i), cue: CUE0, fresh: () => nineNew(), see: () => NINE_SEE, finish: (g, s) => nineFinish(g, s),
+    nine:     { key: 'nine', leave: true, pre: '', best: 'n9:', games: new Map(), rack: i => rack9(i), cue: CUE0, fresh: () => nineNew(), see: () => NINE_SEE, finish: (g, s) => nineFinish(g, s),
                 planGen: (g, lv) => ninePlanGen(g, lv), title: g => nineTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
-    eight:    { key: 'eight', pre: 'e', best: 'e8:', games: new Map(), rack: i => rack8(i), cue: CUE0, fresh: () => eightNew(), see: () => NINE_SEE, finish: (g, s) => eightFinish(g, s),
+    eight:    { key: 'eight', leave: true, pre: 'e', best: 'e8:', games: new Map(), rack: i => rack8(i), cue: CUE0, fresh: () => eightNew(), see: () => NINE_SEE, finish: (g, s) => eightFinish(g, s),
                 planGen: (g, lv) => eightPlanGen(g, lv), title: g => eightTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
     hockey:   { key: 'hockey', pre: 'h', best: 'ph:', games: new Map(), rack: i => rackH(i), cue: CUE0, fresh: () => hkNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => hkTitle(g),
                 sim: (...a) => simC(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => hkRecGen(i), app: null },
@@ -61076,13 +61077,13 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     sling:    { key: 'sling', pre: 'g', best: 'gs:', games: new Map(), rack: i => rackSling(i), cue: CUE0, fresh: () => slNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => slTitle(g),
                 sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => slRecGen(i), recCap: 60, live: g => slLive(g), aim: (g, u, v, xy) => slAim1(g, u, v, xy),
                 aimEnd: g => slLetGo(g), holes: B => ttLayoutOf(B).holes, app: null },   // (the slingshot: gravity wells' board, the balls thrown past the wells, Dec 6)
-    one:      { key: 'one', pre: 'o', best: 'o1:', games: new Map(), rack: i => rackS(i), cue: CUE0, fresh: () => oneNew(), see: () => NINE_SEE, finish: (g, s) => oneFinish(g, s),
+    one:      { key: 'one', leave: true, pre: 'o', best: 'o1:', games: new Map(), rack: i => rackS(i), cue: CUE0, fresh: () => oneNew(), see: () => NINE_SEE, finish: (g, s) => oneFinish(g, s),
                 planGen: (g, lv) => onePlanGen(g, lv), title: g => oneTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
-    bank:     { key: 'bank', pre: 'k', best: 'bk:', games: new Map(), rack: i => rack9(i), cue: CUE0, fresh: () => bankNew(), see: () => NINE_SEE, finish: (g, s) => bankFinish(g, s),
+    bank:     { key: 'bank', leave: true, pre: 'k', best: 'bk:', games: new Map(), rack: i => rack9(i), cue: CUE0, fresh: () => bankNew(), see: () => NINE_SEE, finish: (g, s) => bankFinish(g, s),
                 planGen: (g, lv) => bankPlanGen(g, lv), title: g => bankTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
-    straight: { key: 'straight', pre: 's', best: 's14:', games: new Map(), rack: i => rackS(i), cue: CUE0, fresh: () => strNew(), see: () => NINE_SEE, finish: (g, s) => strFinish(g, s),
+    straight: { key: 'straight', leave: true, pre: 's', best: 's14:', games: new Map(), rack: i => rackS(i), cue: CUE0, fresh: () => strNew(), see: () => NINE_SEE, finish: (g, s) => strFinish(g, s),
                 planGen: (g, lv) => strPlanGen(g, lv), title: g => strTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
-    carom:    { key: 'carom', pre: 'c', best: 'c3:', games: new Map(), rack: i => rackC(i), cue: B => ({ ang: carAim(B), power: 22, elev: 0 }), fresh: () => carNew(), see: () => CAR_SEE, finish: (g, s) => carFinish(g, s),
+    carom:    { key: 'carom', leave: true, pre: 'c', best: 'c3:', games: new Map(), rack: i => rackC(i), cue: B => ({ ang: carAim(B), power: 22, elev: 0 }), fresh: () => carNew(), see: () => CAR_SEE, finish: (g, s) => carFinish(g, s),
                 planGen: (g, lv) => carPlanGen(g, lv), title: g => carTitle(g), sim: (...a) => simC(...a), wsim: () => ({ fn: 'simC', more: [] }), brk: false, place: true, recShots: () => CAR_REC_SHOTS, bare: true, app: null },
     bowl:     { key: 'bowl', pre: 'w', best: 'bw:', games: new Map(), rack: idx => rackB(idx), cue: B => ({ ang: bwlAim(B), power: 24, elev: 0 }), fresh: () => bwlNew(), see: () => BWL_SEE, finish: (g, s) => bwlFinish(g, s),
                 planGen: (g, lv) => bwlPlanGen(g, lv), title: g => bwlTitle(g), sim: (...a) => simB(...a), wsim: () => ({ fn: 'simB', more: [] }), brk: false, recShots: () => BWL_REC_SHOTS, bare: true, kitchen: true, ditch: true, app: null },
@@ -64718,6 +64719,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     g.history.push({ balls: g.balls.map(b => ({ ...b })), potted: g.potted, shots: g.shots, rot: g.rot.slice() });
     if (g.nine) g.nine.hand = false;
     g.lent = false; g.shots++; g.anim = { s, id, wait: !!ask, t0: performance.now(), rate: g.nine ? 1 : szRate(), speed: shot[1], heard: -1, rk: 0, rot0: g.rot.slice() }; try { ARCADE.audio(); } catch {}
+    placeBack(g); if (g.nine) g.place = null;
     return true;
   }
   function finish(g){
@@ -64780,7 +64782,18 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      (`placeGen`, at most PLACE_N flights, a few milliseconds at a time). A strike that sends the white in is never taken, and one that pots
      the ball it meets is worth two balls' widths. Turn the cue and it is worked out again when the hand lets go; the power, spin and rise set by hand after it are left alone. Drawn: a ring at
      the place, green when the white will stop within a ball's width of it and red when not, and the ghost where it will stop as the cue now stands. */
+  /* IN THE POOL GAMES TOO (Dec 30: "yes", to the same aid in the others): 9-ball, 8-ball, one-pocket, bank pool, straight pool and three-cushion, the
+     games with a white that stays on the table and a turn to keep (`leave`), and only while the shot is yours. What a strike is worth there is asked of
+     the game's own rules, played on a copy that saves nothing (`placeWorth`): one that loses the game is never taken, one that loses the turn is worth
+     two balls' widths off the place and a foul four, so a bank must be banked, a one-pocket ball go in your pocket and a carom score. The place is spent
+     with the shot, and the height you strike at comes back with your power (`placeBack`). */
   const PLACE_N = 60, PLACE_NEAR = 0.3 * R;
+  const placeCan = g => !!g && !g.anim && !g.rp && (!g.nine || (!!kindOf(g).leave && !g.nine.turn && !g.nine.over));
+  function placeWorth(g, s){   // how far off its place a strike counts besides, by the rules of the game
+    const N = JSON.parse(JSON.stringify({ ...g.nine, plan: null, gen: null })), h = { ...g, auto: true, anim: null, shots: g.shots + 1, balls: g.balls.map(b => ({ ...b })), nine: { ...N, hand: false } };
+    kindOf(g).finish(h, s); return h.nine.over === 2 ? Infinity : h.nine.over === 1 || !h.nine.turn ? 0 : h.nine.hand ? 8 * R : 4 * R;
+  }
+  function placeBack(g){ const P = g.place; if (P && P.y != null){ if (g.tip.y === P.y) setTip(g, g.tip.x, P.y0); P.y = null; } }
   function whiteStops(balls, st){   // where the white stops, struck so; null where it meets a second ball or never moves
     const w = balls.find(b => b.cue && !b.sunk), u = st.u, stp = firstStop(balls, w, u), o = stp.ball, d = stp.t, meets = balls.filter(b => !b.sunk && !b.cue && b !== o), hx = LX / 2 - R, hz = LZ / 2 - R;
     let v = st.speed, q = R * (st.w[0] * u[1] - st.w[2] * u[0]), X = [w.x, w.z], V, Q;
@@ -64807,12 +64820,12 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     }
     return { x: X[0], z: X[1] };
   }
-  function* placeGen(balls, cue, at){   // the power and the height that leave the white nearest `at`, the aim as it is; one flight a step
+  function* placeGen(balls, cue, at, sim = simulate, worth = null){   // the power and the height that leave the white nearest `at`, the aim as it is; one flight a step
     const mu = cue.chalk ? MU_TIP : 0, first = firstStop(balls, balls.find(b => b.cue && !b.sunk), strikeOf(cue.ang, cue.x, 0, 20, mu, cue.elev * D).u).ball, seen = new Map(); let best = null, flights = 0;
     const strike = (p, y) => strikeOf(cue.ang, cue.x, y, p, mu, cue.elev * D);
     const fly = (p, y) => { p = Math.max(2, Math.min(60, Math.round(p * 2) / 2)); y = Math.max(-0.6, Math.min(0.6, Math.round(y * 100) / 100)); const k = p + ',' + y; if (seen.has(k)) return seen.get(k);
-      flights++; const st = strike(p, y), s = simulate(balls, st.u, st.speed, st.w, st.vy), w = s && s.final.find(b => b.cue); let r = { p, y, off: Infinity, mark: Infinity };
-      if (w && !w.sunk){ const off = Math.hypot(w.x - at.x, w.z - at.z), pot = !first || s.sunk.some(q => q.n === first.n && q.pocket >= 0); r = { p, y, x: w.x, z: w.z, off, mark: off + (pot ? 0 : 4 * R) }; }
+      flights++; const st = strike(p, y), s = sim(balls, st.u, st.speed, st.w, st.vy), w = s && s.final.find(b => b.cue); let r = { p, y, off: Infinity, mark: Infinity };
+      if (w && !w.sunk){ const off = Math.hypot(w.x - at.x, w.z - at.z), more = worth ? worth(s) : !first || s.sunk.some(q => q.n === first.n && q.pocket >= 0) ? 0 : 4 * R; if (more < Infinity) r = { p, y, x: w.x, z: w.z, off, mark: off + more }; }
       seen.set(k, r); if (!best || r.mark < best.mark) best = r; return r; };
     const done = () => flights >= PLACE_N || (best && best.mark < PLACE_NEAR);
     const grid = []; for (let i = 0; i < 40; i++) for (let j = 0; j < 12; j++){ const p = Math.round(8 * Math.pow(15, i / 39)) / 2, y = Math.round((-0.5 + j / 10) * 100) / 100, X = whiteStops(balls, strike(p, y)); if (X) grid.push({ p, y, x: X.x, z: X.z }); }
@@ -64831,19 +64844,21 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     return best && best.x != null ? { ...best, flights } : null;
   }
   const placeKey = g => g.ang + '|' + g.balls.map(b => b.sunk ? '' : b.x + ',' + b.z).join();
-  function placeAsk(g){ if (!g || g.nine || g.anim) return; g.place = g.place && g.place.arm ? null : { arm: true }; CTL.spin = false; touch(); }   // (asked for again, a place set is given up and another awaited; again, none)
+  function placeAsk(g){ if (!placeCan(g)) return; if (g.place && g.place.y != null) g.lent = false; placeBack(g); g.place = g.place && g.place.arm ? null : { arm: true }; CTL.spin = false; touch(); }   // (asked for again, a place set is given up and another awaited; again, none)
   function placeTick(g){   // each frame the table waits: worked out when there is a place and the aim or the balls are not those it was worked out for
     const P = g.place; if (!P || P.arm || P.busy || (DRAG && DRAG.g === g)) return; const key = placeKey(g); if (P.key === key) return;
-    P.busy = true; P.key = key; const gen = placeGen(g.balls.map(b => ({ ...b })), { ang: g.ang, x: g.tip.x, elev: g.elev, chalk: g.chalk }, P);
+    P.busy = true; P.key = key; const gen = placeGen(g.balls.map(b => ({ ...b })), { ang: g.ang, x: g.tip.x, elev: g.elev, chalk: g.chalk }, P, g.nine ? kindOf(g).sim : simulate, g.nine ? s => placeWorth(g, s) : null);
     const step = () => { if (g.place !== P) return; if (g.anim || placeKey(g) !== key){ P.busy = false; P.key = null; return; }
       const end = performance.now() + 10; let r; do r = gen.next(); while (!r.done && performance.now() < end);
       if (!r.done) return void setTimeout(step, 0);
-      P.busy = false; if (r.value){ P.flights = r.value.flights; setPower(g, r.value.p); g.lent = true; setTip(g, g.tip.x, r.value.y); } touch(); try { window.fieldWake && window.fieldWake(); } catch {} };
+      P.busy = false; if (r.value){ P.flights = r.value.flights; if (P.y == null || g.tip.y !== P.y) P.y0 = g.tip.y; setPower(g, r.value.p); g.lent = true; setTip(g, g.tip.x, r.value.y); P.y = g.tip.y; } touch(); try { window.fieldWake && window.fieldWake(); } catch {} };
     setTimeout(step, 0);
   }
   // (what is drawn: the place asked for and where the white will stop; while a place is awaited, the ring is round where it would stop now)
-  function placeShow(g){ if (!g.place) return null; placeTick(g); const s = previewOf(g), w = s && s.final.find(b => b.cue && !b.sunk), P = g.place, end = w ? { x: w.x, z: w.z } : null;
+  function placeShow(g){ if (!g.place || !placeCan(g)) return null; placeTick(g); const s = previewOf(g), w = s && s.final.find(b => b.cue && !b.sunk), P = g.place, end = w ? { x: w.x, z: w.z } : null;
     return { at: P.arm ? end : P, end: P.arm ? null : end, wait: !!(P.arm || P.busy), ok: !!end && !P.arm && Math.hypot(end.x - P.x, end.z - P.z) <= 2 * R }; }
+  const placeItem = { label: () => { const g = liveGame(); return !(g && g.place) ? 'Leave the white…' : g.place.arm ? 'Leave the white: tap the place' : 'Leave the white: another place'; },
+        title: 'Aim first; then the next tap on the table says where the white is to stop, and the power and the height of the strike that leave it there are set. Green when it will, red when it cannot.', on(){ placeAsk(liveGame()); } };
   // the spins in the row's Spin tile, in turn (the round inset's places, as fx right and fy up in the white's half-width)
   const SPINS = [['centre', 0, 0], ['follow', 0, 0.4], ['draw', 0, -0.45], ['stun', 0, -0.2], ['left', -0.35, 0], ['right', 0.35, 0],
                  ['follow left', -0.3, 0.3], ['follow right', 0.3, 0.3], ['draw left', -0.3, -0.35], ['draw right', 0.3, -0.35]];
@@ -65388,7 +65403,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (g.ch) out.push({ glyph: '▸', value: 'Next', label: g.solvedIn ? 'solved' : 'challenge', bg: g.solvedIn ? '#7a5a1e' : null });
     else out.push({ glyph: '↶', value: 'Undo', label: g.history.length + ' back', dim: busy || !g.history.length });
     if (!g.nine) out.push({ glyph: '⤢', value: 'Size', label: SIZES[SET.size][0], dim: busy });
-    if (!g.nine) out.push({ glyph: '📍', value: 'Leave the white', label: !g.place ? 'at a place' : g.place.arm ? 'tap the place' : 'place set', bg: g.place ? '#7a5a1e' : null, dim: busy });
+    if (!g.nine || kindOf(g).leave) out.push({ glyph: '📍', value: 'Leave the white', label: !g.place ? 'at a place' : g.place.arm ? 'tap the place' : 'place set', bg: g.place ? '#7a5a1e' : null, dim: !placeCan(g) });
     return out;
   }
   const nextChallenge = g => nextBoardOf(g);
@@ -65452,7 +65467,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       case 9: SET.paths = { all: 'cue', cue: 'off', off: 'all' }[SET.paths]; ARCADE.save('trickshots.paths', SET.paths); g.dirty = true; break;
       case 10: g.chalk = !g.chalk; g.dirty = true; break;
       case 11: if (g.ch) return nextChallenge(g); return undo(g);
-      case 12: if (g.nine) return false; szNext(); break;
+      case 12: if (g.nine){ if (!kindOf(g).leave) return false; placeAsk(g); } else szNext(); break;   // (a pool game has no size, so its twelfth is the place)
       case 13: if (g.nine) return false; placeAsk(g); break;
       default: return false;
     }
@@ -65914,7 +65929,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     else if (k === 'ArrowUp' || k === 'ArrowDown') myPower(g, g.power + (k === 'ArrowUp' ? 0.5 : -0.5));
     else if (k === ' ' || k === 'Enter'){ if (g.anim) finish(g); else shoot(g); }
     else if (k === 'z' || k === 'Z') undo(g);
-    else if ((k === 'l' || k === 'L') && !g.nine) placeAsk(g);   // (not W: the field pans by it)
+    else if ((k === 'l' || k === 'L') && (!g.nine || kindOf(g).leave)) placeAsk(g);   // (not W: the field pans by it)
     else if (k === '[' || k === ']') setTip(g, g.tip.x + (k === ']' ? 0.05 : -0.05), g.tip.y);
     else if (k === '-' || k === '=') setTip(g, g.tip.x, g.tip.y + (k === '=' ? 0.05 : -0.05));
     else if (k === ',' || k === '.') setElev(g, g.elev + (k === '.' ? 1 : -1));
@@ -65941,8 +65956,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
             if (!same) return say('The white has left the reference run: Start this board again to see the run from its first shot.', 3200);
             o = g.ch.sols[g.stage]; }
           g.ang = o.a * D; g.power = o.p; g.lent = true; g.elev = o.el || 0; setTip(g, ...(o.tip || [0, 0])); g.chalk = true; touch(); } },
-      { label: () => { const g = liveGame(); return !(g && g.place) ? 'Leave the white…' : g.place.arm ? 'Leave the white: tap the place' : 'Leave the white: another place'; },
-        title: 'Aim first; then the next tap on the table says where the white is to stop, and the power and the height of the strike that leave it there are set. Green when it will, red when it cannot.', on(){ placeAsk(liveGame()); } },
+      placeItem,
       { label: 'Next trick shot', title: 'The next board along: the corner\'s sixteen, then out ring by ring.', on(){ const g = liveGame(); if (g) nextBoardOf(g); } },
       { label: () => { const f = framedCell(); return f && FREEPLAY.has(gkey(f.c, f.r)) ? 'Back to this board\'s trick shot' : 'Free play on this board'; },
         title: 'Free play: one of wander\'s tables (the rack, the row of four, the jump, the massé, or fifteen balls scattered), the balls yours to move and the shots to undo.',
@@ -66118,7 +66132,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (const [x, y, c] of [[0.25, 0.6, '#f2f0ea'], [0.66, 0.42, '#e3c33b'], [0.74, 0.55, '#d23a2f']]){ ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, sz * 0.045, 0, 7); ctx.fill(); }
     },
     _debug: { simAsk, SIMS, SIM_N, WK, workers, farBoards, boardAsk, keepSeen, BG, BG_CAP, CR_VIEW, PICKED, ASK_EACH, WK_N, AIR_MB, bakeGame, bakedCheck, bakedMiss, POOL_GAMES, simulate, strikeOf, sightOf, firstStop, spinChecks, CHALLENGES, LAYOUTS, setupOf, cueOf, recSoon, shownOf, viewOf, liveView, itemsOf, tilesOf, titleOf, paint,
-              fresh, gameAt, whiteStops, placeGen, placeAsk, shoot, finish, undo, aimAt, nudge, setPower: myPower, POWER, POWER_0, ownPower, setElev, setTip, onTile, boardIdx, cellOfIdx, toTable, Ub, Vb, Sb, GAMES, RECS, BEST, SET, heard,
+              fresh, gameAt, whiteStops, placeGen, placeAsk, placeWorth, shoot, finish, undo, aimAt, nudge, setPower: myPower, POWER, POWER_0, ownPower, setElev, setTip, onTile, boardIdx, cellOfIdx, toTable, Ub, Vb, Sb, GAMES, RECS, BEST, SET, heard,
               grip: mu => { muB = mu ?? null; }, R, LX, LZ, POCKETS, ASP, D,
               makePuzzle, genOnce, runGen, trial, windowOf, GEN_LV, PUZ, JOBS, WK, workerSrc, plainOf, puzzleOf, goalFor, pump, puzzleSoon, levelAt, levelOf: (c, r) => levelAt(boardIdx(c, r)), ringOf,
               starsOf, roll, rotsOf, rotStart, FREEPLAY, CTL, ctlSync, nextBoardOf, DL, runSim, genRun,
@@ -66156,6 +66170,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         SND.item,
         fpvItem, fpvCzItem,
         ...rpMenu(),
+        ...(m.leave ? [placeItem] : []),
         ...(o.menuMore ? o.menuMore() : []),
         ...(o.paths === false ? [] : [{ label: () => 'Paths: ' + SET.paths, title: 'The shot seen ahead: every ball\'s way, the white\'s alone, or only the aim to the first ball.', on(){ SET.paths = { all: 'cue', cue: 'off', off: 'all' }[SET.paths]; ARCADE.save('trickshots.paths', SET.paths); GAMES.forEach(g => { g.dirty = true; }); touch(); } }]),
       ]}],

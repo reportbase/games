@@ -1356,6 +1356,20 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     const broke = await g9();
     const ok = n9 && !n9.none && n9.rack === '10,1,true,true,true' && n9.apart && n9.start === '10,0,false,1' && n9.pot === '0,false,0' && n9.miss === '1,false,0'
       && n9.wrong === '1,true,1/0' && n9.scratch === '1,true,1/0,true' && n9.win === '1,3' && n9.nineBack === '0,true,1' && n9.plan && broke && broke.shots === 1;
+    // where the white is to stop, in a pool game (Dec 30): the row's 📍, a real click for the place and no shot, a strike found that leaves the white there, the aim not touched; the place spent and the
+    // strike's height back with the shot; nothing on the computer's turn, and a game with no such aid has no tile
+    { for (let k = 0; k < 80 && (await g9()).anim; k++) await frame(page, 300);
+      const want = await page.evaluate(async () => { const D = window.getFieldApp()._debug, L = D.LIVE, k = L.c + '_' + L.r; D.GAMES.delete(k); const g = D.gameAt(L.c, L.r); g.shots = 1; g.balls.forEach((b, i) => { if (!b.cue && b.n > 4) b.sunk = true; });
+        [[-4, 0], [4, 2], [7, -3], [-7, 3.5], [0, -3.8]].forEach(([x, z], i) => { const b = g.balls.find(b => b.n === i); b.x = x; b.z = z; }); g.nine.turn = 1; g.ang = Math.atan2(2, 8); g.dirty = true; D.placeAsk(g); const no = !g.place; g.nine.turn = 0; D.setTip(g, 0, 0.1);
+        const st = D.strikeOf(g.ang, 0, 0.2, 16, undefined, 0), w = D.simulate(g.balls, st.u, st.speed, st.w, st.vy).final.find(b => b.cue); D.onTile(g, 12); window.__settle && await window.__settle(L.c, L.r);
+        const W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), LB = window.LAB || {}, v = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(w.x)) * bW * (LB.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(w.z)) * bW * (LB.cellH || 1)).project(W.camera);
+        return { no, arm: !!(g.place && g.place.arm), x: w.x, z: w.z, px: (v.x + 1) / 2 * innerWidth, py: (1 - v.y) / 2 * innerHeight, name: D.tilesOf(g)[12].value }; });
+      const look = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = D.GAMES.get(L.c + '_' + L.r), V = D.liveView(g), P = g.place; return { P: P && { x: P.x, z: P.z, key: !!P.key, busy: !!P.busy }, ok: !!(V.place && V.place.ok), shots: g.shots, anim: !!g.anim, y: g.tip.y, ang: g.ang }; });
+      await page.mouse.click(want.px, want.py); let q = await look(); for (let i = 0; i < 80 && !(q.P && q.P.key && !q.P.busy); i++){ await frame(page, 250); q = await look(); }
+      const after = await page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, k = L.c + '_' + L.r, g = D.GAMES.get(k); D.shoot(g); const o = { spent: !g.place, y: g.tip.y, anim: !!g.anim, lent: g.lent }; D.GAMES.delete(k); D.gameAt(L.c, L.r); return o; });
+      const okP = want.no && want.arm && want.name === 'Leave the white' && q.P && Math.hypot(q.P.x - want.x, q.P.z - want.z) < 0.3 && q.ok && q.shots === 1 && !q.anim && Math.abs(q.ang - Math.atan2(2, 8)) < 1e-9 && after.spent && after.anim && !after.lent && Math.abs(after.y - 0.1) < 1e-9;
+      if (!okP) failures.push('[nineball leave the white] ' + JSON.stringify({ want, q, after }));
+      console.log(`${okP ? 'ok  ' : 'FAIL'} nine-ball: a place for the white asked for and clicked, a strike found that leaves it there, spent with the shot`); }
     // BEHIND THE WHITE (Nov 22: "The board for pool games should be auto rotated so the player is behind the cue ball.    The default tilt should be 40
     // degrees.  The zoom height should be very low so the player is close to the bal[l]."): asked for, the view tilts to 40°, looks along the shot and
     // comes down low, the white in the lower middle of the screen
