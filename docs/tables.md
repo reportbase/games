@@ -3563,3 +3563,17 @@ says how it goes; this is what was measured and what to mind.
   and 85 on an air hockey one (7 and 13 on average), about 0.01 ms a frame to work out a board; screenshots at 1280 of all three with bursts set off by
   hand, at 390 before the goals were made low; no page error. Pool hockey's computers draw their chances from `Math.random`, so its recordings were not
   compared. No match was played by hand, and the smoke test was not run.
+
+### Dust: weak spot and stack pool (Dec 30)
+"add dust to weak spot and stack pool", after the sparks.
+- **Read back out of the flight**, which knows nothing of it (`dustOf(s, B, stuck)`): a ball whose fall stops at the cloth, coming down faster than
+  `DUST_V`, raises a puff there, larger the harder it lands; in weak spot a ball that leaves its place in the building sheds a little there too. Puffs
+  near each other within a twentieth of a second are one. Worked out once a flight and kept with it, so the board you play, its replay and the boards
+  no one plays have it alike. No engine, no `simStk`, no par and no `WK_LAID` is changed.
+- **Drawn from its age** (`dustItems`): out along the cloth, slowed by the air, a little up, wider and thinner until gone in at most 1.3 s; the 26
+  largest puffs at once (`DUST_N`). A kind has one thinness, so there are three (`tsDust0` to `tsDust2`).
+- **What it is made of** (`dustGeo`): first see-through balls, whose edges made the cloud look like bubbles; then soft smudges lying and standing, which
+  hid the collapse and showed as thin streaks edge on; now soft smudges lying flat in two layers, thinner. Seen from very low it is thin.
+- Probed: three racks of each game, one shot each: 29 to 48 puffs a flight, at most 101 pieces at once; about 1 ms once a flight to find them (3.3 at
+  most), 0.01 to 0.05 ms a frame to place them; screenshots at 1280 and 390 wide with a flight held at chosen moments; no page error. No shot was played by
+  hand, the replay was not looked at, the drawing's own cost was not measured, and the smoke test was not run.
