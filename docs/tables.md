@@ -162,7 +162,7 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
   - **Sparks** (Dec 30: "what other games could use special effects", then "yes, add sparks to pinball"): a bumper throws 14, a slingshot 11, a
     target 7 and a hard knock on a wall 4 (`SPARK_N`), out of the face the ball met; a jackpot, multiball and a mission won throw a shower of 80 over
     the upper half of the table. A burst is only where, which way, when and a seed (`sparkAt`, `showerAt`, in `S.sparks`), nothing is stepped, and
-    each spark's place is worked out from the burst's age as it is drawn (`sparkItems`, the kind `pbSpark`, a streak along its way, in white, gold,
+    each spark's place is worked out from the burst's age as it is drawn (`sparkItems`, by the kit's `BOARD_KIT.sparks` since the next note, the kind `pbSpark`, a streak along its way, in white, gold,
     orange and the table's own colour). A board no one plays reads its bumpers, slings and showers back out of its recording (`reelSparks`), which
     is unchanged; its targets and walls are not in it and throw none. Probed: 60 s of the steady player on one table with sparks and without ends on
     the same score and the ball in the same place; 80 sparks at most and 4 on average, 0.005 ms a frame to place them, 0.003 more to read a
@@ -3545,3 +3545,21 @@ says how it goes; this is what was measured and what to mind.
 - **Checked** (part 5, "twang"): what the check's own comment lists; with a crushed ball left where it lay, a ball driven through a stretch, the engine's cushions not put back, two pegs moved in a pull, the finger's pace doubled, a pull at nothing counted, a finished board
   lost to a double click, Escape as it was, or boards no one plays left bare, it fails. Not played on a phone; its sound (`SOUND.twang`) not listened to.
 - Part 5 run whole failed once, on pool golf's minimap: the drag had turned the board 14.6° past 360 and the check read −345.4. It takes the short way round now.
+
+### Sparks: air hockey, pool hockey and Pong (Dec 30)
+"yes, add sparks to air hockey, pool hockey and Pong", after pinball's ("yes, add sparks to pinball").
+- **One maker for the four games**: `BOARD_KIT.sparks(bursts, colours, unit, put)`, pinball's own moved there; each game gives its bursts (where, which
+  way out, age, seed, how many) and lays the pieces as its own kind (`pbSpark`, `pgSpark`, `ahSpark`, `tsSpark`). Nothing is stepped. On a pale table
+  white and gold were lost, so `sparkCols` gives orange, red and amber there.
+- **Pong**: 8 off a paddle, 18 off a smash, 4 off a wall, 10 every way off an arena's bumper or wall, 60 back over the table where a point went out.
+- **Air hockey**: 8 off a mallet, 18 off a hard one (`SMASH_V`), 4 or 8 off a rail, 70 for a goal; a touch slower than `SPARK_V` throws none.
+- Both take them from the `fx` they had (a goal's kept `SHOWER_T` now), so the row's Shake and flash turns them off, and a board no one plays reads
+  them from its recording: a smash is not in Pong's, so its hits there are plain ones.
+- **Pool hockey**: 9 off a knock harder than `HK_SPARK.ball`, 18 past `.hard`, 5 off a hard rail, 70 for a goal. `hkFrame` hands on where a knock was
+  (`onHit`'s last argument), `hkSpark` keeps it, never two within a tenth of a second; a recording keeps its own (`R.S.sparks`).
+- A goal's shower is thrown low (`high` 0.2) and far: as high as pinball's, one at the far end was seen over the next board.
+- When a match is over its clock stands still, so the last goal's sparks and rings go by the page's clock instead.
+- Probed: three recorded matches each of Pong and air hockey came out the same, frame for frame, as before the change; 60 sparks at most on a Pong board
+  and 85 on an air hockey one (7 and 13 on average), about 0.01 ms a frame to work out a board; screenshots at 1280 of all three with bursts set off by
+  hand, at 390 before the goals were made low; no page error. Pool hockey's computers draw their chances from `Math.random`, so its recordings were not
+  compared. No match was played by hand, and the smoke test was not run.
