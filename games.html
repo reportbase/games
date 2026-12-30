@@ -52405,7 +52405,7 @@ const PINBALL_APP = (() => {
              fl: T.fl.map(f => ({ phi: f.rest, w: 0, on: false, side: f.side })),
              drops: new Uint8Array(T.drops.length), bankT: -1, kb: T.D.kb.slice(), T0kb: T.D.kb, lanes: new Uint8Array(T.lanes.length), laneIn: new Uint8Array(T.lanes.length), laneT: -9,
              stands: new Float32Array(T.stands.length).fill(-9), flash: new Float32Array(T.bumpers.length).fill(-9), sling: [-9, -9],
-             score: 0, bonus: 0, mult: 1, t: 0, launchT: -99, tilt: false, nudges: [], ev: [], shotT: -99, combo: 0,
+             score: 0, bonus: 0, mult: 1, t: 0, launchT: -99, tilt: false, nudges: [], ev: [], sparks: [], sparkN: 0, shotT: -99, combo: 0,
              locked: 0, lockQ: 0, multi: false, jack: 0, msg: 0, msgT: -9, ballNo: 1, lv: T.lv, mis: null, misN: 0, misDone: 0, misLast: -1,
              spinA: 0, spinW: 0, spinHalf: 0, rolls: 0, rollIn: 0, rollT: -9, capY: T.captive ? T.captive.rest : 0, capV: 0, capT: -9, mbFlash: [-9, -9, -9],
              get ride(){ return this.b ? this.b.ride || null : null; }, set ride(v){ if (this.b) this.b.ride = v; },
@@ -52414,6 +52414,15 @@ const PINBALL_APP = (() => {
   }
   const toPlunger = S => { S.b = { x: PLX, y: PLY - R, vx: 0, vy: 0, z: 0 }; S.onPl = true; S.pull = 0; S.pulling = false; };
   const ev = (S, k, x) => { if (S.mis && MIS[S.mis.k].ev === k) misCount(S); if (!S.quiet) S.ev.push([k, x]); };
+  /* SPARKS (Dec 30: "what other games could use special effects", then "yes, add sparks to pinball"): a bumper, a slingshot, a target and a hard knock on
+     a wall throw sparks out of the face the ball met; a jackpot, multiball and a mission won throw a shower over its upper half. A burst is only
+     where, which way, when and a seed (`sparkAt`): nothing is stepped, and where each spark is is worked out from the burst's age as it is drawn
+     (`sparkItems`), as Demolition's boards no one plays do theirs. They are the look alone: the ball, the score and the steady player know nothing
+     of them. A board no one plays reads its bumpers, slings and jackpots back out of its recording (`reelSparks`), so it sparks too. */
+  const SPARK_T = 0.5, SHOWER_T = 1.5, SPARK_MAX = 36, SPARK_N = { bumper: 14, sling: 11, hit: 7, wall: 4, shower: 80 };
+  const sparkAt = (S, kind, x, y, nx, ny) => { if (S.quiet) return; S.sparks.push({ kind, x, y, nx, ny, t: S.t, seed: ++S.sparkN * 7919 }); if (S.sparks.length > SPARK_MAX) S.sparks.shift(); };
+  const sparkOff = (S, kind, b) => sparkAt(S, kind, b.x - b._nx * R, b.y - b._ny * R, b._nx, b._ny);   // (where the ball touches, out along the face)
+  const showerAt = S => sparkAt(S, 'shower', XC, 0.42, 0, -1);
   const msg = (S, code) => { S.msg = code; S.msgT = S.t; };
   // a mission: the board's next, by its number and how many it has started (MISSIONS)
   function misStart(T, S){
@@ -52425,7 +52434,7 @@ const PINBALL_APP = (() => {
   function misCount(S){
     const M = S.mis; if (++M.got < M.need) return;
     const pay = (MIS_AWARD + 10000 * (S.lv - 1)) * (1 + Math.min(3, S.misDone));
-    S.mis = null; S.misDone++; add(S, pay, 5); msg(S, M_WON); S.misPay = pay; ev(S, 'misWon', pay);
+    S.mis = null; S.misDone++; add(S, pay, 5); msg(S, M_WON); S.misPay = pay; ev(S, 'misWon', pay); showerAt(S);
   }
   function add(S, pts, bonus){ S.score += pts; if (bonus) S.bonus += bonus; }
   function launch(S, T){
@@ -52491,7 +52500,7 @@ const PINBALL_APP = (() => {
   const lockLit = (T, S) => !!T.lockBy && !S.multi && S.lockQ >= T.lockNeed;
   // the third lock: the two locked balls let out after the one locking (from the saucer one after another, or from the ramp's foot)
   function startMulti(T, S, at){
-    S.multi = true; S.locked = 0; S.lockQ = 0; S.jack = JACK0 + 5000 * (T.lv - 1); msg(S, M_MULTI); ev(S, 'multiball');
+    S.multi = true; S.locked = 0; S.lockQ = 0; S.jack = JACK0 + 5000 * (T.lv - 1); msg(S, M_MULTI); ev(S, 'multiball'); showerAt(S);
     for (let k = 0; k < 2; k++) S.xb.push({ x: at.x, y: at.y, vx: 0, vy: 0, z: 0, hold: S.t + (at.saucer ? SAUCER_T + 0.5 + 0.6 * k : 0.5 + 0.7 * k),
                                             kick: at.saucer ? null : { x: at.x, y: at.y, vx: at.vx, vy: at.vy } });
   }
@@ -52575,16 +52584,16 @@ const PINBALL_APP = (() => {
           if (v < 0) continue;
           if (it.kind === 'sling' && v > 0.05){
             // (the kick is out of the face the ball met)
-            b.vx += b._nx * SLING_V; b.vy += b._ny * SLING_V; S.sling[it.side] = S.t; add(S, 10); ev(S, 'sling', it.side);
+            b.vx += b._nx * SLING_V; b.vy += b._ny * SLING_V; S.sling[it.side] = S.t; add(S, 10); ev(S, 'sling', it.side); sparkOff(S, 'sling', b);
           } else if (it.kind === 'drop' && v > 0.1){
-            S.drops[it.i] = 1; add(S, 500, 1); ev(S, 'drop');
+            S.drops[it.i] = 1; add(S, 500, 1); ev(S, 'drop'); sparkOff(S, 'hit', b);
             if (S.drops.every(x => x)){ add(S, 5000, 2); S.mult = Math.min(5, S.mult + 1); S.bankT = S.t; S.kb = [1, 1]; ev(S, 'bank'); }
-          } else if (it.kind === 'stand' && v > 0.1){ S.stands[it.i] = S.t; add(S, 300, 1); ev(S, 'stand'); }
-          else if (v > 0.25 && it.kind !== 'gate') ev(S, it.kind === 'rubber' ? 'rubber' : 'wall', v);
+          } else if (it.kind === 'stand' && v > 0.1){ S.stands[it.i] = S.t; add(S, 300, 1); ev(S, 'stand'); sparkOff(S, 'hit', b); }
+          else if (v > 0.25 && it.kind !== 'gate'){ ev(S, it.kind === 'rubber' ? 'rubber' : 'wall', v); if (v > 0.8 && it.kind !== 'rubber') sparkOff(S, 'wall', b); }
         } else {
           const v = hitCirc(it, b);
           if (v < 0) continue;
-          if (it.kind === 'bumper'){ b.vx += b._nx * T.kick; b.vy += b._ny * T.kick; S.flash[it.i] = S.t; add(S, 100); ev(S, 'bumper', it.i); }
+          if (it.kind === 'bumper'){ b.vx += b._nx * T.kick; b.vy += b._ny * T.kick; S.flash[it.i] = S.t; add(S, 100); ev(S, 'bumper', it.i); sparkOff(S, 'bumper', b); }
           else if (v > 0.25) ev(S, 'rubber', v);
         }
       }
@@ -52593,7 +52602,7 @@ const PINBALL_APP = (() => {
     const MB = T.mbank;
     if (MB && Math.abs(b.y - MB.y) < 0.03) for (let k = 0; k < MB.n; k++){
       const x = mbX(MB, k, S.t); TSEG.a[0] = x - MB.w / 2; TSEG.a[1] = MB.y; TSEG.b[0] = x + MB.w / 2; TSEG.b[1] = MB.y; TSEG.ex = MB.w; TSEG.ey = 0; TSEG.l2 = MB.w * MB.w;
-      const v = hitSeg(TSEG, b); if (v > 0.1){ S.mbFlash[k] = S.t; add(S, 750, 1); ev(S, 'mbank'); }
+      const v = hitSeg(TSEG, b); if (v > 0.1){ S.mbFlash[k] = S.t; add(S, 750, 1); ev(S, 'mbank'); sparkOff(S, 'hit', b); }
     }
     // the captive ball: met as a ball of its own that can only move along its channel
     const C = T.captive;
@@ -52664,7 +52673,7 @@ const PINBALL_APP = (() => {
       if (S.combo) msg(S, M_COMBO);
       ev(S, Rp.kind === 'orbit' ? 'orbit' : 'ramp', S.combo);
       const hasRamp = T.ramps.some(x => x.kind === 'ramp');
-      if (S.multi && (Rp.kind === 'ramp' || !hasRamp)){ add(S, S.jack); msg(S, M_JACK); ev(S, 'jackpot'); S.jack += 10000; }
+      if (S.multi && (Rp.kind === 'ramp' || !hasRamp)){ add(S, S.jack); msg(S, M_JACK); ev(S, 'jackpot'); showerAt(S); S.jack += 10000; }
       else if (Rp.kind === 'ramp' && T.lockBy === 'ramp' && b === S.b && lockLit(T, S)){
         if (S.locked < 2){ S.locked++; S.lockQ = 0; msg(S, M_LOCK); ev(S, 'lock'); toPlunger(S); return null; }
         startMulti(T, S, { x: X.x, y: X.y, vx: b.vx, vy: b.vy });
@@ -53286,7 +53295,8 @@ const PINBALL_APP = (() => {
                kb: s => S.kb[s], kbFire: S.t - (S.kbT || -9) < 0.15, combo: S.t - S.shotT < COMBO_T, comboN: S.combo,
                locked: S.locked, multi: S.multi, lit: lockLit(T, S), rolls: S.rolls, rollFlash: S.t - S.rollT < 0.6, spinA: S.spinA, capY: S.capY,
                capFlash: S.t - S.capT < 0.3, mbFlash: k => S.t - S.mbFlash[k] < 0.15, msg: S.t - S.msgT < 1.8 ? S.msg : 0, score: S.score, ballNo: g.ball, holder: g,
-               mis: misRead(misCode(S)) }; }
+               mis: misRead(misCode(S)),
+               sparks: S.sparks.map(q => ({ ...q, age: S.t - q.t })) }; }
     const Rc = M.reel, n = Rc ? Rc.length / REC_F : 0;
     if (!n) return { M, b: null, xb: [], phi: T.fl.map(f => f.rest), drop: () => 0, lane: () => 0, flash: () => 0, sling: () => 0, stand: () => 0, mult: 1, pull: 0, kb: s => T.D.kb[s],
                      locked: 0, rolls: 0, spinA: 0, capY: T.captive ? T.captive.rest : 0, mbFlash: () => 0, msg: 0, score: 0, t: now() / 1000, holder: M };
@@ -53300,7 +53310,40 @@ const PINBALL_APP = (() => {
              drop: k => (Rc[o + 4] >> k) & 1, lane: k => (Rc[o + 5] >> k) & 1, flash: k => (m >> k) & 1, sling: s => (m >> (8 + s)) & 1, stand: () => 0,
              mult: ((m >> 10) & 7) || 1, pull: Rc[o + 7], kb: s => (m >> (13 + s)) & 1, combo: (m >> 15) & 1, t: i / REC_HZ,
              locked: m2 & 3, multi: !!(m2 & 4), rolls: (m2 >> 4) & 15, msg: (m2 >> 8) & 31, ballNo: (m2 >> 13) & 7, rollFlash: (m2 >> 16) & 1,
-             spinA: Rc[o + 17], capY: mix(18), mbFlash: () => 0, score: Rc[o + 19], holder: M, mis: misRead(Rc[o + 20]) };
+             spinA: Rc[o + 17], capY: mix(18), mbFlash: () => 0, score: Rc[o + 19], holder: M, mis: misRead(Rc[o + 20]),
+             sparks: reelSparks(T, Rc, i, f) };
+  }
+  // a recording's sparks: the frames of the last half second (a jackpot's, as long as its shower) looked through for a bumper or a sling just lit, the ball there saying which way
+  function reelSparks(T, Rc, i, f){
+    const out = [], near = (o, x, y) => { let b = null, d = 9; for (const q of [0, 10, 13]) if (Rc[o + q] >= 0){ const e = Math.hypot(Rc[o + q] - x, Rc[o + q + 1] - y); if (e < d){ d = e; b = [Rc[o + q], Rc[o + q + 1]]; } } return b && d < 0.12 ? b : null; };
+    for (let k = Math.max(1, i - Math.ceil(SHOWER_T * REC_HZ)); k <= i; k++){
+      const o = k * REC_F, w = o - REC_F, age = (i + f - k) / REC_HZ, m = (Rc[o + 16] >> 8) & 31;
+      if (m !== ((Rc[w + 16] >> 8) & 31) && (m === M_JACK || m === M_MULTI || m === M_WON)) out.push({ kind: 'shower', x: XC, y: 0.42, nx: 0, ny: -1, age, seed: k * 7919 });
+      if (age >= SPARK_T) continue;
+      const lit = Rc[o + 6] & ~Rc[w + 6] & 1023; if (!lit) continue;
+      for (const c of T.circs) if (c.kind === 'bumper' && (lit >> c.i) & 1){ const b = near(o, c.x, c.y); if (!b) continue; const dx = b[0] - c.x, dy = b[1] - c.y, l = Math.hypot(dx, dy) || 1; out.push({ kind: 'bumper', x: c.x + dx / l * c.r, y: c.y + dy / l * c.r, nx: dx / l, ny: dy / l, age, seed: k * 7919 + c.i }); }
+      for (const s of T.segs) if (s.kind === 'sling' && (lit >> (8 + s.side)) & 1){ const x = (s.a[0] + s.b[0]) / 2, y = (s.a[1] + s.b[1]) / 2, b = near(o, x, y); if (!b) continue;
+        let nx = -(s.b[1] - s.a[1]), ny = s.b[0] - s.a[0]; const l = Math.hypot(nx, ny) || 1, g = nx * (b[0] - x) + ny * (b[1] - y) < 0 ? -1 / l : 1 / l; nx *= g; ny *= g;
+        out.push({ kind: 'sling', x: b[0] - nx * R, y: b[1] - ny * R, nx, ny, age, seed: k * 7919 + 40 }); }
+    }
+    return out;
+  }
+  // each spark a streak along its way, thinning to nothing: thrown out and up, slowed by the air, down again and gone. Its colours white, gold, orange and the table's own
+  function sparkItems(out, L, P){
+    const cols = [0xffffff, 0xffe28a, 0xffa63d, P.hi];
+    for (const q of L){
+      const big = q.kind === 'shower', T0 = big ? SHOWER_T : SPARK_T; if (!(q.age >= 0 && q.age < T0)) continue;
+      const r = rngOf(q.seed), n = SPARK_N[q.kind];
+      for (let k = 0; k < n; k++){
+        const sp = (big ? 0.12 + 0.5 * r() : 0.3 + 0.75 * r()) * (q.kind === 'wall' ? 0.6 : 1), a = 1 - r() ** 2, side = 2 * r() - 1, life = T0 * (0.4 + 0.6 * r()), up = big ? 0.25 + 0.35 * r() : 0.08 + 0.2 * r(), col = cols[Math.floor(4 * r())];
+        if (q.age >= life) continue;
+        // (a burst goes out of the face, spread to either side; a shower every way at once)
+        let dx = big ? 2 * r() - 1 : q.nx * a - q.ny * side * 0.9, dy = big ? 2 * r() - 1 : q.ny * a + q.nx * side * 0.9; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+        const air = 3, go = sp * (1 - Math.exp(-air * q.age)) / air, v = sp * Math.exp(-air * q.age), x = q.x + dx * go, y = q.y + dy * go, z = up * q.age * (1 - q.age / life), th = (big ? 0.0055 : 0.0045) * Math.min(1, 2 * (1 - q.age / life));
+        if (x < 0.004 || x > W - 0.004 || y < 0.004 || y > 0.996) continue;
+        out.push({ kind: 'pbSpark', u: x, v: y, scale: th, sx: 1 + v * 0.03 / 0.0045, yaw: yawOf(Math.atan2(dy, dx)), lift: 0.012 + z, color: col });
+      }
+    }
   }
   // where a table's balls are locked, and its two lock lamps
   function lockSpot(T){
@@ -53403,6 +53446,7 @@ const PINBALL_APP = (() => {
     });
     if (V.b) ball(V.b);    // (drawn down with the plunger's pull, up on a ramp)
     for (const q of V.xb || []) ball(q);
+    if (V.sparks && V.sparks.length) sparkItems(out, V.sparks, P);
     for (const it of out){ it.u /= W; it.scale /= W; it.lift = (it.lift || 0) / W; }
     return out;
   }
@@ -53728,6 +53772,7 @@ const PINBALL_APP = (() => {
       pbFlipper: flipperGeo,
       pbBall: T => { const g = new T.SphereGeometry(0.5, 18, 12); g.translate(0, 0.5, 0); return g; },
       pbPlate: T => new T.BoxGeometry(1, 1, 1),
+      pbSpark: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.unlit = true; return g; },
       pbDot: T => { const g = FieldKit.disc(T, 0.5, 0.004, 8); g.userData.unlit = true; return g; },
       pbReel: reelGeo,
     },
@@ -53784,7 +53829,7 @@ const PINBALL_APP = (() => {
     _debug: { makeTable, tableFor, newState, sub, launch, setFlipper, toPlunger, endBall, botStep, botNew, simGen, simRun, work, finishJob, starsOf, levelAt, boardIdx, ringOf,
               fitGen, lifeOf, offBand, readyNow, eraOf, pathAt, rampZ, palette, ERAS, LIFE_BAND, FIT_TRIES, COMBO_T,
               THEMES, lockLit, startMulti, MIS, MIS_T, MIS_AWARD, misStart, misCode, misRead, shotNow, offOf, wantOf, ev, REC_PRE, magOn, mbX, dispText, dotsOf, reelsOf, lockSpot, frameOf, MSGS, JACK0, REEL_PX, DOT_PX, fly: (c, r) => gotoCell(c, r),
-              gameAt, fresh, begin, stepGame, over, nudge, press, pressAt, viewOf, itemsOf, paint, LV, GAMES, TABLES, BEST, HELD, OWN, SND,
+              sparkAt, showerAt, sparkItems, reelSparks, gameAt, fresh, begin, stepGame, over, nudge, press, pressAt, viewOf, itemsOf, paint, LV, GAMES, TABLES, BEST, HELD, OWN, SND,
               ed: () => ED, edOpen, edStart, edDone, edCancel, edCheck, edTile, edTiles, edTap, edPlace, cleanSpec, partsOf, clashOf, partAt, putPart, takePart, layOut,
               mineTable, MINE, MINE_M, shareTable, takeTable, ED_TOOLS, ED_ACTS, MINE_COL,
               get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, consts: { W, LANE, PW, XC, R, SUB, FY, PLX, PLY, BALL_T, REEL_T }, uvAt: (x, y) => _framedUV(x, y) },

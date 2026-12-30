@@ -159,6 +159,14 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
       ball, started by the lanes on a table with no saucer, recorded and read back ('12 POPS 20', the clock's lamps), a ball on a flipper
       flown ahead going up the table, the aiming player making more ramps and orbits than one that does not (16 tables), and a
       recording starting before its mission or multiball.
+  - **Sparks** (Dec 30: "what other games could use special effects", then "yes, add sparks to pinball"): a bumper throws 14, a slingshot 11, a
+    target 7 and a hard knock on a wall 4 (`SPARK_N`), out of the face the ball met; a jackpot, multiball and a mission won throw a shower of 80 over
+    the upper half of the table. A burst is only where, which way, when and a seed (`sparkAt`, `showerAt`, in `S.sparks`), nothing is stepped, and
+    each spark's place is worked out from the burst's age as it is drawn (`sparkItems`, the kind `pbSpark`, a streak along its way, in white, gold,
+    orange and the table's own colour). A board no one plays reads its bumpers, slings and showers back out of its recording (`reelSparks`), which
+    is unchanged; its targets and walls are not in it and throw none. Probed: 60 s of the steady player on one table with sparks and without ends on
+    the same score and the ball in the same place; 80 sparks at most and 4 on average, 0.005 ms a frame to place them, 0.003 more to read a
+    recording; screenshots at 1280 and 390 wide, bursts set off by hand, no page error. The smoke test was not run.
   - **A table of your own** (Oct 25: "whats next for pinball", then "1": a table editor in the bottom row, the steady player
     checking it, shared as a link):
     - **Builders and a spec**: `makeTable`'s parts are each laid by a builder (`B.orbit`, `ramp`, `upper`, `magnet`, `mbank`,
