@@ -2420,6 +2420,12 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**Cushions that give back less at speed** (Dec 30; Tom, asked whether to start on it: "yes"). A cushion gave back the same part of the speed however hard it was met. It now gives back
+`railGives(w)` = 0.85/(1 + 0.00505·w²/(G·R)), w the speed straight into it (`RATIO.fadeRail`), the shape of a measured snooker cushion (Mathavan and others 2009), the level as it was: a rolling ball keeps 0.80
+of its speed at a metre a second, 0.76 at 2 and 0.66 at 3.5, where it kept 0.81 at each. So soft shots are as they were and hard ones come off the rail shorter. The change is in wander's engine (`plans/csp-plan.md`
+there), carried across; pool hockey's round corners (`hkCorners`) and the white's guessed stop (`whiteStops`) follow it. The break's reference shot is now 1.4° at 39, the old one potting nothing. `POOL_GAMES` was made
+again by `tools/bake-pool.mjs`; `tools/bake-weak.mjs --check` found every one of weak spot's buildings still falling to its weak leg, so `WK_LAID` is as it was.
+
 **Where the white is to stop, in the pool games** (Dec 30; Tom, asked whether to add trick shots' aid to the other pool games: "yes"). 9-ball, 8-ball, one-pocket,
 bank pool, straight pool and three-cushion have it (`leave` on the game's entry of `MATCH`), only while the shot is yours: the menu's Leave the white…, the row's
 📍 or L, then a tap. What a strike is worth is asked of the game's own rules, its `finish` played on a copy marked `auto`, which saves nothing (`placeWorth`): one
