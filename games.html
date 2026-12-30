@@ -64723,6 +64723,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function finish(g){
     const s = g.anim.s;
     if (g.nine) return kindOf(g).finish(g, s);
+    if (g.place) g.place = g.ch && g.ch.kind !== 'run' && !g.place.arm ? { x: g.place.x, z: g.place.z } : null;   // (WHERE THE WHITE IS TO STOP: kept for the next try where the balls go back, else spent)
     if (g.ch && g.ch.kind === 'run'){   // a run-out (A RUN-OUT, above): a shot that pots carries the table on; a miss starts the run again
       const why = g.ch.goal(s, g.ch) || null, n = g.ch.shotsN || g.start.length - 1;
       if (why){ g.tries++; g.lastWhy = why; g.stage = 0; g.balls = g.start.map(b => ({ ...b })); g.rot = g.rot0.slice();
@@ -64769,6 +64770,80 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const ownPower = g => { if (g.power !== POWER.v && !g.lent && !g.anim && !g.rp && !(g.nine && (g.nine.turn || g.nine.rt))) setPower(g, POWER.v); };
   const setElev = (g, e) => { g.elev = Math.max(0, Math.min(80, Math.round(e))); g.dirty = true; };
   function aimAt(g, x, z){ const c = g.balls.find(b => b.cue && !b.sunk); if (!c || (x === c.x && z === c.z)) return; const a = Math.atan2(z - c.z, x - c.x); if (isFinite(a)){ g.ang = a; g.dirty = true; } }
+  /* WHERE THE WHITE IS TO STOP (Dec 30: "yes", to an aid by which you tap where you want the white and the shot that leaves it there is set). A tap
+     on the table shoots, so the place is asked for first: the menu's Leave the white…, the row's 📍 or L, and the next tap on the table is the place and
+     no shot. The aim is the player's and is not touched. It fixes the cut, and so the share of the first meeting, a along the line of centres and b
+     across; what is left is how hard and how high the white is struck, and those two are set (the power for that shot alone, `lent`).
+     `whiteStops` tells where a strike leaves the white from the share and the cloth in closed form, with no flight (wander's `plans/place-white.md`):
+     the white keeps b across and a little along, and its roll whole; then it slides, rolls and turns back off cushions, which give back 0.75 of what
+     goes into them, a number put in. The nearest such guess is flown in the engine and mended by what it missed by, up to four times, then looked about by steps that shrink
+     (`placeGen`, at most PLACE_N flights, a few milliseconds at a time). A strike that sends the white in is never taken, and one that pots
+     the ball it meets is worth two balls' widths. Turn the cue and it is worked out again when the hand lets go; the power, spin and rise set by hand after it are left alone. Drawn: a ring at
+     the place, green when the white will stop within a ball's width of it and red when not, and the ghost where it will stop as the cue now stands. */
+  const PLACE_N = 60, PLACE_NEAR = 0.3 * R;
+  function whiteStops(balls, st){   // where the white stops, struck so; null where it meets a second ball or never moves
+    const w = balls.find(b => b.cue && !b.sunk), u = st.u, stp = firstStop(balls, w, u), o = stp.ball, d = stp.t, meets = balls.filter(b => !b.sunk && !b.cue && b !== o), hx = LX / 2 - R, hz = LZ / 2 - R;
+    let v = st.speed, q = R * (st.w[0] * u[1] - st.w[2] * u[0]), X = [w.x, w.z], V, Q;
+    if (o){
+      const s = v - q, T = Math.abs(s) / (3.5 * MU_S), k = -Math.sign(s) * MU_S, way = v * T + k * T * T / 2;   // the way to the ball: it slides, then rolls
+      if (way < d){ const v2 = (v + k * T) ** 2 - 2 * MU * (d - way); if (v2 <= 0) return { x: w.x + u[0] * (way + (v + k * T) ** 2 / (2 * MU)), z: w.z + u[1] * (way + (v + k * T) ** 2 / (2 * MU)) }; v = q = Math.sqrt(v2); }
+      else { const v1 = Math.sqrt(Math.max(0, v * v + 2 * k * d)); q -= 2.5 * (v1 - v); v = v1; }
+      X = [w.x + u[0] * d, w.z + u[1] * d];
+      const gx = o.x - X[0], gz = o.z - X[1], gl = Math.hypot(gx, gz) || 1, g = [gx / gl, gz / gl], c = u[0] * g[0] + u[1] * g[1], keep = (1 - E_BALL) / 2 * c * v;   // c² = a, the share along
+      V = [v * (u[0] - c * g[0]) + keep * g[0], v * (u[1] - c * g[1]) + keep * g[1]];
+    } else V = [v * u[0], v * u[1]];
+    Q = [q * u[0], q * u[1]];
+    for (let i = 0; i < 12; i++){
+      const Sx = V[0] - Q[0], Sz = V[1] - Q[1], us = Math.hypot(Sx, Sz), sl = us > 1e-6; let A, T;
+      if (sl){ A = [-MU_S * Sx / us, -MU_S * Sz / us]; T = us / (3.5 * MU_S); } else { const s = Math.hypot(V[0], V[1]); if (s < 1e-6) break; A = [-MU * V[0] / s, -MU * V[1] / s]; T = s / MU; }
+      let hit = -1, tm = T;
+      for (const j of [0, 1]) for (const side of [-1, 1]){ const aa = A[j] / 2, bb = V[j], cc = X[j] - side * (j ? hz : hx), D2 = bb * bb - 4 * aa * cc; if (D2 < 0) continue;
+        for (const x of Math.abs(aa) < 1e-9 ? [-cc / bb] : [(-bb - Math.sqrt(D2)) / 2 / aa, (-bb + Math.sqrt(D2)) / 2 / aa]) if (x > 1e-9 && x < tm && (V[j] + A[j] * x) * side > 0){ tm = x; hit = j; } }
+      const at = s => [X[0] + V[0] * s + A[0] * s * s / 2, X[1] + V[1] * s + A[1] * s * s / 2], n = sl ? 3 : 1; let P0 = X;
+      for (let j = 1; j <= n; j++){ const P1 = at(tm * j / n), dx = P1[0] - P0[0], dz = P1[1] - P0[1], L2 = dx * dx + dz * dz || 1e-9;
+        for (const b of meets){ const s = Math.max(0, Math.min(1, ((b.x - P0[0]) * dx + (b.z - P0[1]) * dz) / L2)); if (Math.hypot(P0[0] + s * dx - b.x, P0[1] + s * dz - b.z) < 2 * R) return null; } P0 = P1; }
+      X = at(tm); V = [V[0] + A[0] * tm, V[1] + A[1] * tm]; Q = sl ? [Q[0] - 2.5 * A[0] * tm, Q[1] - 2.5 * A[1] * tm] : V.slice();
+      if (hit >= 0) V[hit] *= -0.75; else if (sl) Q = V.slice(); else break;
+    }
+    return { x: X[0], z: X[1] };
+  }
+  function* placeGen(balls, cue, at){   // the power and the height that leave the white nearest `at`, the aim as it is; one flight a step
+    const mu = cue.chalk ? MU_TIP : 0, first = firstStop(balls, balls.find(b => b.cue && !b.sunk), strikeOf(cue.ang, cue.x, 0, 20, mu, cue.elev * D).u).ball, seen = new Map(); let best = null, flights = 0;
+    const strike = (p, y) => strikeOf(cue.ang, cue.x, y, p, mu, cue.elev * D);
+    const fly = (p, y) => { p = Math.max(2, Math.min(60, Math.round(p * 2) / 2)); y = Math.max(-0.6, Math.min(0.6, Math.round(y * 100) / 100)); const k = p + ',' + y; if (seen.has(k)) return seen.get(k);
+      flights++; const st = strike(p, y), s = simulate(balls, st.u, st.speed, st.w, st.vy), w = s && s.final.find(b => b.cue); let r = { p, y, off: Infinity, mark: Infinity };
+      if (w && !w.sunk){ const off = Math.hypot(w.x - at.x, w.z - at.z), pot = !first || s.sunk.some(q => q.n === first.n && q.pocket >= 0); r = { p, y, x: w.x, z: w.z, off, mark: off + (pot ? 0 : 4 * R) }; }
+      seen.set(k, r); if (!best || r.mark < best.mark) best = r; return r; };
+    const done = () => flights >= PLACE_N || (best && best.mark < PLACE_NEAR);
+    const grid = []; for (let i = 0; i < 40; i++) for (let j = 0; j < 12; j++){ const p = Math.round(8 * Math.pow(15, i / 39)) / 2, y = Math.round((-0.5 + j / 10) * 100) / 100, X = whiteStops(balls, strike(p, y)); if (X) grid.push({ p, y, x: X.x, z: X.z }); }
+    let aim = at;
+    for (let k = 0; k < 4 && grid.length && !done(); k++){
+      let c = null, cd = Infinity; for (const q of grid){ const d = Math.hypot(q.x - aim.x, q.z - aim.z); if (d < cd && !q.used){ cd = d; c = q; } }
+      if (!c) break; c.used = true; const r = fly(c.p, c.y); yield; if (r.x != null) aim = { x: at.x + c.x - r.x, z: at.z + c.z - r.z };
+    }
+    function* about(b, dp, dy){   // steps about a strike, a try each way, shorter when none is nearer
+      while (!done() && (dp >= 0.5 || dy >= 0.01)){ let on = false;
+        for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const n = flights, r = fly(b.p + i * Math.max(0.5, dp), b.y + j * Math.max(0.01, dy)); if (flights > n) yield; if (r.mark < b.mark){ b = r; on = true; break; } if (done()) return; }
+        if (!on){ dp /= 2; dy /= 2; } } }
+    if (best && best.x != null) yield* about(best, Math.max(1, best.p / 10), 0.1);
+    for (const p of [6, 10, 16, 24, 34, 46]) for (const y of [0.3, -0.3]){ if (done()) break; fly(p, y); yield; }   // (none near by the guess: a look over all there are, and about the best of it)
+    if (best && best.x != null) yield* about(best, Math.max(1, best.p / 6), 0.12);
+    return best && best.x != null ? { ...best, flights } : null;
+  }
+  const placeKey = g => g.ang + '|' + g.balls.map(b => b.sunk ? '' : b.x + ',' + b.z).join();
+  function placeAsk(g){ if (!g || g.nine || g.anim) return; g.place = g.place && g.place.arm ? null : { arm: true }; CTL.spin = false; touch(); }   // (asked for again, a place set is given up and another awaited; again, none)
+  function placeTick(g){   // each frame the table waits: worked out when there is a place and the aim or the balls are not those it was worked out for
+    const P = g.place; if (!P || P.arm || P.busy || (DRAG && DRAG.g === g)) return; const key = placeKey(g); if (P.key === key) return;
+    P.busy = true; P.key = key; const gen = placeGen(g.balls.map(b => ({ ...b })), { ang: g.ang, x: g.tip.x, elev: g.elev, chalk: g.chalk }, P);
+    const step = () => { if (g.place !== P) return; if (g.anim || placeKey(g) !== key){ P.busy = false; P.key = null; return; }
+      const end = performance.now() + 10; let r; do r = gen.next(); while (!r.done && performance.now() < end);
+      if (!r.done) return void setTimeout(step, 0);
+      P.busy = false; if (r.value){ P.flights = r.value.flights; setPower(g, r.value.p); g.lent = true; setTip(g, g.tip.x, r.value.y); } touch(); try { window.fieldWake && window.fieldWake(); } catch {} };
+    setTimeout(step, 0);
+  }
+  // (what is drawn: the place asked for and where the white will stop; while a place is awaited, the ring is round where it would stop now)
+  function placeShow(g){ if (!g.place) return null; placeTick(g); const s = previewOf(g), w = s && s.final.find(b => b.cue && !b.sunk), P = g.place, end = w ? { x: w.x, z: w.z } : null;
+    return { at: P.arm ? end : P, end: P.arm ? null : end, wait: !!(P.arm || P.busy), ok: !!end && !P.arm && Math.hypot(end.x - P.x, end.z - P.z) <= 2 * R }; }
   // the spins in the row's Spin tile, in turn (the round inset's places, as fx right and fy up in the white's half-width)
   const SPINS = [['centre', 0, 0], ['follow', 0, 0.4], ['draw', 0, -0.45], ['stun', 0, -0.2], ['left', -0.35, 0], ['right', 0.35, 0],
                  ['follow left', -0.3, 0.3], ['follow right', 0.3, 0.3], ['draw left', -0.3, -0.35], ['draw right', 0.3, -0.35]];
@@ -64830,7 +64905,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       return { B: g.balls, pos, ch: g.ch, rot: g.rot, trail: { fr, k, hz: 60 }, lv: g.lv, size: szLine(g, Math.min(el, (fr.length - 1) / 60)), bst: an.s.bursts && { s: an.s, L: an.s.bursts, t: el, add: true }, op: an.s.met && { L: an.s.met, t: el }, dk: { s: an.s, t: el } };
     }
     if (g.nine && g.nine.kind === 'enc'){ const back = encBack(g); if (back || g.nine.over) return { B: g.balls, pos: back || pos, ch: null, rot: g.rot, lv: g.lv }; }   // (Encore: the run just played, going back; the fifth over, no shot to aim)
-    return { B: g.balls, pos, ch: g.ch, rot: g.rot, lv: g.lv, live: true, size: szLine(g, 0), sim: SET.paths === 'off' ? null : previewOf(g), hz: 60, see: g.see, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: g.tip, chalk: g.chalk }, paths: SET.paths, bst: g.nine && g.nine.kind === 'burst' ? { L: g.nine.mark, t: Infinity } : null, dk: dark ? dkSince(g) : null };
+    return { B: g.balls, pos, ch: g.ch, rot: g.rot, lv: g.lv, live: true, size: szLine(g, 0), place: placeShow(g), sim: SET.paths === 'off' ? null : previewOf(g), hz: 60, see: g.see, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: g.tip, chalk: g.chalk }, paths: SET.paths, bst: g.nine && g.nine.kind === 'burst' ? { L: g.nine.mark, t: Infinity } : null, dk: dark ? dkSince(g) : null };
   }
   function shownOf(R){
     const t = (pageT() + phaseOf(R.idx) * R.cycle) % R.cycle, s = R.s, B = R.S.B;
@@ -65075,6 +65150,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
                                                           { kind: 'tsDot', u: Ub(c.x), v: Vb(c.z), scale: Sb(c.done ? 0.2 : 0.45), lift: Sb(0.14), color: 0x16161a });
       if (V.dm.pend) out.push({ kind: 'tsRing', u: Ub(V.dm.pend[0]), v: Vb(V.dm.pend[1]), scale: Sb(0.7), lift: Sb(0.16), color: GOLD }, { kind: 'tsDot', u: Ub(V.dm.pend[0]), v: Vb(V.dm.pend[1]), scale: Sb(0.22), lift: Sb(0.16), color: GOLD }); }
     const ch = V.ch;
+    if (V.place){ const { at, end, wait, ok } = V.place, col = wait ? 0xf2f0ea : ok ? 0x6fcf7a : RED;   // (WHERE THE WHITE IS TO STOP)
+      if (at) out.push({ kind: 'tsZone', u: Ub(at.x), v: Vb(at.z), scale: Sb(3.2 * R), color: col }, { kind: 'tsZoneFill', u: Ub(at.x), v: Vb(at.z), scale: Sb(3.2 * R), color: col });
+      if (end) out.push({ kind: 'tsGhost', u: Ub(end.x), v: Vb(end.z), scale: Sb(2 * R), color: col }); }
     if (ch && ch.zone){ const [x, z, r] = ch.zone; out.push({ kind: 'tsZone', u: Ub(x), v: Vb(z), scale: Sb(2 * r), color: GOLD }, { kind: 'tsZoneFill', u: Ub(x), v: Vb(z), scale: Sb(2 * r), color: GOLD }); }
     if (V.tw) twItems(out, V);
     if (V.sim) pathItems(out, V);
@@ -65310,6 +65388,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (g.ch) out.push({ glyph: '▸', value: 'Next', label: g.solvedIn ? 'solved' : 'challenge', bg: g.solvedIn ? '#7a5a1e' : null });
     else out.push({ glyph: '↶', value: 'Undo', label: g.history.length + ' back', dim: busy || !g.history.length });
     if (!g.nine) out.push({ glyph: '⤢', value: 'Size', label: SIZES[SET.size][0], dim: busy });
+    if (!g.nine) out.push({ glyph: '📍', value: 'Leave the white', label: !g.place ? 'at a place' : g.place.arm ? 'tap the place' : 'place set', bg: g.place ? '#7a5a1e' : null, dim: busy });
     return out;
   }
   const nextChallenge = g => nextBoardOf(g);
@@ -65374,6 +65453,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       case 10: g.chalk = !g.chalk; g.dirty = true; break;
       case 11: if (g.ch) return nextChallenge(g); return undo(g);
       case 12: if (g.nine) return false; szNext(); break;
+      case 13: if (g.nine) return false; placeAsk(g); break;
       default: return false;
     }
     touch(); return true;
@@ -65823,7 +65903,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     else solveSoon(m, R => R ? keep(R) : say('The shared trick shot cannot be done on this table: no shot was found for it.', 3500));
   }
   // the keys (wander's): ◀ ▶ aim (shift a whole degree), ▲ ▼ power, space or Enter shoots, [ ] the tip across, − = up and down,
-  // , . the cue lowered and raised, z undo
+  // , . the cue lowered and raised, z undo, l a place to leave the white
   addEventListener('keydown', e => {
     if ((e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) || e.ctrlKey || e.metaKey || e.altKey) return;
     const g = liveGame(); if (!g || ED.on || FPV.on) return;   // (FIRST PERSON, TO WATCH: no keys for the cue)
@@ -65834,6 +65914,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     else if (k === 'ArrowUp' || k === 'ArrowDown') myPower(g, g.power + (k === 'ArrowUp' ? 0.5 : -0.5));
     else if (k === ' ' || k === 'Enter'){ if (g.anim) finish(g); else shoot(g); }
     else if (k === 'z' || k === 'Z') undo(g);
+    else if ((k === 'l' || k === 'L') && !g.nine) placeAsk(g);   // (not W: the field pans by it)
     else if (k === '[' || k === ']') setTip(g, g.tip.x + (k === ']' ? 0.05 : -0.05), g.tip.y);
     else if (k === '-' || k === '=') setTip(g, g.tip.x, g.tip.y + (k === '=' ? 0.05 : -0.05));
     else if (k === ',' || k === '.') setElev(g, g.elev + (k === '.' ? 1 : -1));
@@ -65860,6 +65941,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
             if (!same) return say('The white has left the reference run: Start this board again to see the run from its first shot.', 3200);
             o = g.ch.sols[g.stage]; }
           g.ang = o.a * D; g.power = o.p; g.lent = true; g.elev = o.el || 0; setTip(g, ...(o.tip || [0, 0])); g.chalk = true; touch(); } },
+      { label: () => { const g = liveGame(); return !(g && g.place) ? 'Leave the white…' : g.place.arm ? 'Leave the white: tap the place' : 'Leave the white: another place'; },
+        title: 'Aim first; then the next tap on the table says where the white is to stop, and the power and the height of the strike that leave it there are set. Green when it will, red when it cannot.', on(){ placeAsk(liveGame()); } },
       { label: 'Next trick shot', title: 'The next board along: the corner\'s sixteen, then out ring by ring.', on(){ const g = liveGame(); if (g) nextBoardOf(g); } },
       { label: () => { const f = framedCell(); return f && FREEPLAY.has(gkey(f.c, f.r)) ? 'Back to this board\'s trick shot' : 'Free play on this board'; },
         title: 'Free play: one of wander\'s tables (the rack, the row of four, the jump, the massé, or fifteen balls scattered), the balls yours to move and the shots to undo.',
@@ -65945,6 +66028,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (g.nine && g.nine.rt){ (kindOf(g).aim || hkAim)(g, u, v, null); if (kindOf(g).aimEnd){ g.nine.aimV = null; kindOf(g).aimEnd(g); } return true; }   // (pool hockey: a tap is where the mallet is to go; the slingshot: a tap throws nothing)
       if (g.nine && g.nine.turn) return true;                       // (the computer's shot)
       if (g.nine && g.nine.kind === 'chain' && u != null){ const [x, z] = toTable(u, v); if (g.balls.some(b => b.mov && Math.hypot(b.x - x, b.z - z) < R * 1.6)) return true; }   // (domino chains: a tap on a ball of the tray shoots nothing)
+      if (g.place && g.place.arm){ if (u != null){ const [x, z] = toTable(u, v); if (Math.abs(x) <= LX / 2 + MARGIN && Math.abs(z) <= LZ / 2 + MARGIN) g.place = { x: Math.max(-XL, Math.min(XL, x)), z: Math.max(-ZL, Math.min(ZL, z)) }; touch(); } return true; }   // (WHERE THE WHITE IS TO STOP: this tap is the place, no shot)
       if (g.ch && g.solvedIn) return app.onReset(c, r), true;  // solved: a tap plays it again (Oct 29: only you move to another board)
       if (u == null) return true;
       /* A TAP PUTS THE DIALS AWAY AND MOVES NO CUE (Nov 22: "Tapping the screen clears the dials of they are open.   Tapping the screen should not move
@@ -66034,7 +66118,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (const [x, y, c] of [[0.25, 0.6, '#f2f0ea'], [0.66, 0.42, '#e3c33b'], [0.74, 0.55, '#d23a2f']]){ ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * sz, y * sz, sz * 0.045, 0, 7); ctx.fill(); }
     },
     _debug: { simAsk, SIMS, SIM_N, WK, workers, farBoards, boardAsk, keepSeen, BG, BG_CAP, CR_VIEW, PICKED, ASK_EACH, WK_N, AIR_MB, bakeGame, bakedCheck, bakedMiss, POOL_GAMES, simulate, strikeOf, sightOf, firstStop, spinChecks, CHALLENGES, LAYOUTS, setupOf, cueOf, recSoon, shownOf, viewOf, liveView, itemsOf, tilesOf, titleOf, paint,
-              fresh, gameAt, shoot, finish, undo, aimAt, nudge, setPower: myPower, POWER, POWER_0, ownPower, setElev, setTip, onTile, boardIdx, cellOfIdx, toTable, Ub, Vb, Sb, GAMES, RECS, BEST, SET, heard,
+              fresh, gameAt, whiteStops, placeGen, placeAsk, shoot, finish, undo, aimAt, nudge, setPower: myPower, POWER, POWER_0, ownPower, setElev, setTip, onTile, boardIdx, cellOfIdx, toTable, Ub, Vb, Sb, GAMES, RECS, BEST, SET, heard,
               grip: mu => { muB = mu ?? null; }, R, LX, LZ, POCKETS, ASP, D,
               makePuzzle, genOnce, runGen, trial, windowOf, GEN_LV, PUZ, JOBS, WK, workerSrc, plainOf, puzzleOf, goalFor, pump, puzzleSoon, levelAt, levelOf: (c, r) => levelAt(boardIdx(c, r)), ringOf,
               starsOf, roll, rotsOf, rotStart, FREEPLAY, CTL, ctlSync, nextBoardOf, DL, runSim, genRun,

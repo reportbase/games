@@ -2420,6 +2420,18 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**Where the white is to stop, in trick shots** (Dec 30; Tom, offered an aid by which you tap where you want the white to stop and the game shows the power and
+strike height that leave it there: "yes"). A tap on the table shoots, so the place is asked for first: the menu's Leave the white…, the row's 📍, or L (W is the
+field's), and the next tap on the table is the place and no shot. The aim is the player's and is never touched; it fixes the cut, so the share of the first
+meeting, and the power and the height of the strike are set (`placeAsk`, `placeTick`, `placeGen`), the power for that shot alone (`lent`). `whiteStops` says where
+a strike leaves the white in closed form, from the share and the cloth, over 480 strikes; the nearest is flown and mended by its miss, up to four times, then looked about by
+shrinking steps, at most 60 flights. A strike that sends the white in is never taken, and one that pots the ball it meets is worth two balls' widths. The ring is
+green when the white will stop within a ball's width, red when not, with a ghost where it will stop; turn the cue and it is worked out again. A challenge keeps
+the place for the next try, free play spends it. Measured on made tables of one to four balls, the aim a pot: of 185 places the white can be sent to (each the end
+of a shot drawn by chance), it stopped within one ball's width of 162 and within two of 179; without a cushion or a second ball met, 46 and 47 of 47. Of 211 places
+drawn anywhere on the cloth, many out of reach for that aim, 110 and 154. About 38 flights and 40 ms a place, in slices so the page goes on. The other pool games do not have it.
+Part 5 checks it with the real key and a real click.
+
 **Leaving the white by the share, tried and not taken** (Dec 30; Tom: "yes, try it in 9-ball"). wander's trial (`plans/place-white.md` there) told where
 the white stops from the share of a contact, with no flight. Tried in nine-ball at levels 4 and 5: for each pot 171 powers and heights were weighed so by
 the leave for the next ball, and the best six flown beside the twelve set ones. The leave, with the hand's error, was 3 to 5 in 100 better, and six more set shots
