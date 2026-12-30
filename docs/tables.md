@@ -2810,8 +2810,13 @@ ball it reaches pushed outward along its own direction from the charge).
   probe a level 5 board under four charges left every block and piece in the same place to the last digit with them and without, so par, the
   recordings and the stars are as they were. At first a chip was as small as the volume lost makes it, and could hardly be seen, so they are drawn
   larger. Two kinds of their own, `tsChip` (a lump that tumbles) and `tsEmber` (unlit). On that board 320 at the most, 0.18 ms a frame for their
-  motion, 4.6 at the worst. A board no one plays shows its recording without them. Probed at 1280 and 390 wide, screenshots, no page error;
+  motion, 4.6 at the worst. Probed at 1280 and 390 wide, screenshots, no page error;
   the smoke test was not run.
+- **On the boards no one plays** (Dec 30: "add the debris to the boards no one plays, but it can be simpler to save cpu"; DEBRIS WITH NO STEPS):
+  the recording keeps where and when each block broke and each charge went off, with 5 chips a block and 14 embers a charge (`dmFar`), and each
+  is a plain throw whose place is worked out from its age when it is drawn (`dmFarItems`): nothing stepped, no bounce, no block met, no tumble,
+  gone where it comes down or at the frame's edge. In the probe a level 5 recording had 58 of these bursts, at most 168 bits at once and 4.5 on
+  average, 0.004 to 0.007 ms a frame a board; the recorded blocks and par are the same with them. A board under 50 px still holds still.
 
 ### Pool golf (Dec 12)
 
