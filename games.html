@@ -62079,7 +62079,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      embers. (The chips are drawn larger than the volume lost: true to it they were specks on a phone.) They are the look only. The engine moves them (`own`: the fall, the bounce, the cushions, off the table past them), they glance off
      the blocks and never push one, and their chance is a generator of their own (`N.flyRnd`), so a board breaks, scores and has the par it had.
      A chip slides to a stop on the cloth rather than rolling on as a ball would, and shrinks away at its life's end. At most DM_FLY of them, the
-     oldest going first. The played board alone has them: a board no one plays shows its recording, which holds the blocks. */
+     oldest going first. A board no one plays has a simpler kind (DEBRIS WITH NO STEPS, below). */
   const DM_FLY = 480, DM_EMBER = [0xfff2c4, 0xffd36b, 0xffa63d, 0xff7a2a];
   function dmBit(D, rnd, x, y, z, v, r, col, life, glow){
     if (D.length >= DM_FLY) D.shift();
@@ -62123,6 +62123,24 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       if (!d.glow){ const k = d.x + d.z + d.y, c = d.q[0] - k * d.q[1], s = d.q[1] + k * d.q[0], l = Math.sqrt(c * c + s * s); it.rot = [d.ax[0] * s / l, 0, d.ax[1] * s / l, c / l]; }
       out.push(it); }
   }
+  /* DEBRIS WITH NO STEPS (Dec 30: "add the debris to the boards no one plays, but it can be simpler to save cpu"): a board no one plays keeps, with
+     its recording, where and when each block broke and each charge went off, and the way each of a few bits set out (`dmFar`: DM_FAR_N chips a
+     block, DM_FAR_E embers a charge). Nothing is stepped: a bit is a throw and no more, so where it is is worked out from its age alone at the
+     moment it is drawn, and it is gone where it comes down or at the frame's edge. No bounce, no block met, no tumble. */
+  const DM_FAR_N = 5, DM_FAR_E = 14;
+  function dmFar(L, rnd, f, x, z, s, col){
+    const V = Math.sqrt(G * R), n = col == null ? DM_FAR_E : DM_FAR_N, bits = []; let life = 0;
+    for (let i = 0; i < n; i++){ const u = dmWay(rnd), a = s * (0.4 + 0.8 * rnd()), vx = u[0] * a, vz = u[2] * a, vy = Math.abs(u[1]) * a + V * (0.8 + 1.2 * rnd());
+      let T = (vy + Math.sqrt(vy * vy + 2 * G * R)) / G;   // (from a radius up to the cloth)
+      if (vx) T = Math.min(T, (BW / 2 - x * Math.sign(vx)) / Math.abs(vx)); if (vz) T = Math.min(T, (BH / 2 - z * Math.sign(vz)) / Math.abs(vz));
+      if (!(T > 0)) continue;
+      bits.push([vx, vy, vz, T, (col == null ? 0.17 : 0.2) + 0.12 * rnd(), col == null ? DM_EMBER[Math.floor(4 * rnd())] : col]); life = Math.max(life, T); }
+    L.push({ t: f / 60, x, z, life, glow: col == null, bits });
+  }
+  function dmFarItems(out, L, t){
+    for (const e of L){ const a = t - e.t; if (a < 0) break; if (a >= e.life) continue;
+      for (const [vx, vy, vz, T, r, col] of e.bits) if (a < T) out.push({ kind: e.glow ? 'tsEmber' : 'tsChip', u: Ub(e.x + vx * a), v: Vb(e.z + vz * a), scale: Sb(2 * r * R * Math.min(1, 3 * (1 - a / T))), lift: Sb(Math.max(r * R, R + (vy - G * a / 2) * a)), color: col }); }
+  }
   // the steady hand: a charge on the standing block with the most standing mass within three radii of it, nearer counting more
   function dmBot(B){
     const S = dmStanding(B); let best = null, bs = -1;
@@ -62131,16 +62149,16 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   // the steady hand's whole game, a generator a frame at a time (`rec`: the frames kept for a board no one plays, the first DM_REC_T seconds)
   function* dmPlay(idx, lv, rec){
-    const B0 = rackDm(idx, lv), B = B0.map(b => ({ ...b })), C = [], rnd = rng((idx || 0) * 31 + 7), frames = [];
+    const B0 = rackDm(idx, lv), B = B0.map(b => ({ ...b })), C = [], rnd = rng((idx || 0) * 31 + 7), frames = [], fly = [], fr = rng((idx || 0) * 53 + 11);
     let charges = 0, f = 0; const snap = () => { const a = new Array(2 * B.length); B.forEach((b, k) => { a[2 * k] = b.sunk ? NaN : b.x; a[2 * k + 1] = b.sunk ? NaN : b.z; }); return a; };
     if (rec) frames.push(snap());
     while (dmStanding(B).length && f < DM_AUTO_T * 60){
-      if (dmStill(B, C)){ const p = dmBot(B); if (!p) break; C.push(charge(p[0], p[1], DM_E)); charges++; }
-      dmFrame(B, C, rnd, null); f++;
+      if (dmStill(B, C)){ const p = dmBot(B); if (!p) break; C.push(charge(p[0], p[1], DM_E)); charges++; if (rec && f <= DM_REC_T * 60) dmFar(fly, fr, f, p[0], p[1], 4 * Math.sqrt(G * R), null); }
+      dmFrame(B, C, rnd, null, rec && f < DM_REC_T * 60 ? b => dmFar(fly, fr, f + 1, b.x, b.z, Math.min(0.55 * b.jolt, 4 * Math.sqrt(G * R)), hexOf(b.col)) : undefined); f++;
       if (rec && f <= DM_REC_T * 60) frames.push(snap());
       if (f % 6 === 5) yield;
     }
-    return { B0, B, charges, frames, done: !dmStanding(B).length };
+    return { B0, B, charges, frames, fly, done: !dmStanding(B).length };
   }
   function dmAuto(idx, lv){ const it = dmPlay(idx, lv, false); let s; do { s = it.next(); } while (!s.done); return s.value; }
   const dmParSet = (idx, lv, n) => { DM_PARS.set(pkey(idx || 0, ttLv(lv)), Math.max(1, n)); if (DM_PARS.size > 400) DM_PARS.delete(DM_PARS.keys().next().value); };
@@ -62152,7 +62170,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (d.done) dmParSet(idx, lv, d.charges);
     const n = d.B.length, frames = d.frames.map(a => { const f = new Float32Array(2 * n).fill(NaN); for (let k = 0; k < a.length; k++) f[k] = a[k]; return f; }), heights = frames.map(() => new Float32Array(n));
     const S = d.B.map(b => ({ ...b, sunk: false }));   // (every block and piece the game made, in the order made)
-    return { S: { ch: null, name: 'demolition', B: S, nine: true, kind: 'demolition', lv }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: d.B }, shots: d.charges, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
+    return { S: { ch: null, name: 'demolition', B: S, nine: true, kind: 'demolition', lv, fly: d.fly }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: d.B }, shots: d.charges, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
   }
   function dmDone(g){
     const N = g.nine; N.over = 1; const par = dmPar(g);
@@ -64781,7 +64799,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
           on shows it, over the throw's own time (at most 6 s), worked out once a throw and kept with it) */
       let slTrueW = null; if (TH && SL_TRUE){ const ko = k * 60 / s.hz, th = TH.find(q => q.f1 > ko);
         if (th && th.vx != null){ if (!th.tp) th.tp = slTrue(ttLayoutOf(B), th.x0, th.z0, th.vx, th.vz, Math.min(6, (th.f1 - th.f0) / 60), 4); slTrueW = th.tp; } }
-      return { B, pos: B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], 0]), ch: null, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: TH || R.S.kind === 'demolition' ? null : { fr: s.frames, k, hz: s.hz }, slPath, slTrue: slTrueW }; }
+      return { B, pos: B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], 0]), ch: null, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: TH || R.S.kind === 'demolition' ? null : { fr: s.frames, k, hz: s.hz }, slPath, slTrue: slTrueW, fly: R.S.fly && t < R.play ? { L: R.S.fly, t } : null }; }
     if (t < AIM_T){ const o = R.shot, tip = { x: o.tip[0], y: o.tip[1] };
       return { B, pos: B.map(b => [b.x, b.z, 0]), ch: R.S.ch, lv: R.S.lv, rot: B.map((_, i) => R.rots[0].subarray(4 * i, 4 * i + 4)), sim: s, hz: s.hz, see: R.see, cue: { ang: o.a * D, power: o.p, elev: o.el, tip, chalk: true }, paths: 'all' }; }
     const k = Math.min(s.frames.length - 1, Math.floor((t - AIM_T) * s.hz)), f = s.frames[k], h = s.heights[k];
@@ -65003,6 +65021,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         if (V.slTrue) V.slTrue.forEach(([x, z], k, a) => { if (k) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(0.14 - 0.06 * k / a.length), lift: Sb(0.155), color: 0xc9d2dc }); }); }   // (the true orbit, silver)
     }
     // (demolition: each charge's ring as it grows, orange, and the mark where a held press will set the next one off)
+    if (V.fly) dmFarItems(out, V.fly.L, V.fly.t);
     if (V.dm && V.dm.D) dmFlyItems(out, V.dm.D);   // (and what it throws)
     if (V.dm){ for (const c of V.dm.C) if (c.rho > 0) out.push({ kind: 'tsRing', u: Ub(c.x), v: Vb(c.z), scale: Sb(2 * Math.min(c.rho, RATIO.blastEnd * R)), lift: Sb(0.15), color: c.done ? 0x7a2f2a : 0xe0782a },
                                                           { kind: 'tsDot', u: Ub(c.x), v: Vb(c.z), scale: Sb(c.done ? 0.2 : 0.45), lift: Sb(0.14), color: 0x16161a });
@@ -66118,7 +66137,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) dot(ctx, sz * (0.56 + i * 0.07), sz * (0.32 + j * 0.11 + (i % 2) * 0.055), sz * 0.045, cols[(i * 4 + j) % cols.length]);
       ctx.strokeStyle = '#e0782a'; ctx.lineWidth = Math.max(1, sz / 32); for (const r of [0.07, 0.13]){ ctx.beginPath(); ctx.arc(sz * 0.3, sz * 0.5, sz * r, 0, 7); ctx.stroke(); }
       dot(ctx, sz * 0.3, sz * 0.5, sz * 0.03, '#16161a'); },
-    debug: { rackDm, dmFrame, dmBot, dmPlay, dmAuto, dmRecGen, dmLive, dmAim, dmFire, dmTitle, dmDone, dmNew, dmPar, dmParKnown, dmStanding, dmTiles, dmTile, dmChips, dmEmbers, dmFlyFrame, DM_FLY, DM_DIMS, DM_STEEL, DM_E, DM_RUB, DM_DUST } });
+    debug: { rackDm, dmFrame, dmBot, dmPlay, dmAuto, dmRecGen, dmLive, dmAim, dmFire, dmTitle, dmDone, dmNew, dmPar, dmParKnown, dmStanding, dmTiles, dmTile, dmChips, dmEmbers, dmFlyFrame, dmFarItems, DM_FLY, DM_DIMS, DM_STEEL, DM_E, DM_RUB, DM_DUST } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
     level: 'How steady the computer\'s hand is, how many shots it tries and how far your own ball is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The ten balls on their places, your shot.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
