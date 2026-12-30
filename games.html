@@ -60370,6 +60370,20 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   const pageT = () => { try { return animTime() / 1000; } catch { return performance.now() / 1000; } };
   const SND = ARCADE.sounds('trickshots.sound', 'The cue\'s tap, ball on ball, the cushion and the pocket, each as loud as its impact (wander\'s sounds).');
   const SET = { paths: ['all', 'cue', 'off'].includes(ARCADE.load('trickshots.paths', 'all')) ? ARCADE.load('trickshots.paths', 'all') : 'all' };
+  /* THE SIZE OF THE BALL (Dec 30: "can we assign a value to the pools thumb to scale it up", then "yes, add the size control to trick shots"). The
+     engine has one top, the ball's radius R and gravity G, and everything else is a ratio of them, so the same shot at another top goes the same
+     way in balls and only its metres and its clock change: lengths go as the ball, times as √(R/G), speeds as √(R·G). So the flight is worked
+     out once, at the page's top, and played by the chosen ball's clock (`szRate`), its lengths and speeds said in metres (`szWords`). It is a
+     look at the model and no fact of the world: real cloth and balls do not keep their friction and bounce the same at every size. */
+  const SIZES = [['marble', 0.008, 9.81], ['pool ball', 0.028575, 9.81], ['pool ball on the Moon', 0.028575, 1.62], ['football', 0.11, 9.81], ['boulder', 0.5, 9.81]];
+  SET.size = SIZES.findIndex(s => s[0] === ARCADE.load('trickshots.size', 'pool ball')); if (SET.size < 0) SET.size = 1;
+  const szRate = () => { const [n, r, g] = SIZES[SET.size]; return n === 'pool ball' ? 1 : Math.sqrt(r / g / (R / G)); };   // how many times as long a shot lasts
+  const szLen = m => m < 1 ? (m * 100).toPrecision(2) + ' cm' : m.toPrecision(3) + ' m', szTable = () => LX / R * SIZES[SET.size][1];
+  const szWords = (speed, s) => { const [n, r, g] = SIZES[SET.size]; return n + ' ' + szLen(2 * r) + ' across, table ' + szTable().toFixed(2) + ' m, struck at ' + (speed * Math.sqrt(r * g / (R * G))).toFixed(2) + ' m/s' + (s ? ', ' + ((s.frames.length - 1) / 60 * szRate()).toFixed(1) + ' s' : ''); };
+  // lettered on the cloth while the ball is not the pool ball: the table's length, how hard the white is struck, and the shot's clock
+  const szLine = (g, el) => { if (g.nine || SET.size === 1) return null; const [, r, G1] = SIZES[SET.size], sp = g.anim ? g.anim.speed : strikeOf(g.ang, g.tip.x, g.tip.y, g.power, g.chalk ? MU_TIP : 0, g.elev * D).speed;
+    return { ang: g.ang, txt: szTable().toFixed(szTable() < 1 ? 2 : 1) + ' m  ' + (sp * Math.sqrt(r * G1 / (R * G))).toFixed(1) + ' m/s  ' + (el * szRate()).toFixed(1) + ' s' }; };
+  const szNext = () => { SET.size = (SET.size + 1) % SIZES.length; ARCADE.save('trickshots.size', SIZES[SET.size][0]); };
   // (Oct 22, "1,2,5": a board's level is the ring level out from the corner plus the Difficulty, Easy 0, Normal 1, Hard 2, as the
   //  tilt maze's and the tanks'; the corner's fifteen are the challenges as written and have none)
   const DL = ARCADE.difficulty('trickshots.level', 'Past the corner\'s fifteen challenges every board has a trick shot of its own, harder the farther it is from the corner: longer shots, thinner cuts, more balls about, less of the shot seen ahead. Easy, Normal and Hard move every board a level up.', true);
@@ -64499,7 +64513,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (g.nine) (g.log || (g.log = [])).push({ balls: g.balls.map(b => ({ ...b })), shot, turn: g.nine.turn, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: { ...g.tip }, chalk: g.chalk } });
     g.history.push({ balls: g.balls.map(b => ({ ...b })), potted: g.potted, shots: g.shots, rot: g.rot.slice() });
     if (g.nine) g.nine.hand = false;
-    g.lent = false; g.shots++; g.anim = { s, id, wait: !!ask, t0: performance.now(), speed: shot[1], heard: -1, rk: 0, rot0: g.rot.slice() }; try { ARCADE.audio(); } catch {}
+    g.lent = false; g.shots++; g.anim = { s, id, wait: !!ask, t0: performance.now(), rate: g.nine ? 1 : szRate(), speed: shot[1], heard: -1, rk: 0, rot0: g.rot.slice() }; try { ARCADE.audio(); } catch {}
     return true;
   }
   function finish(g){
@@ -64603,16 +64617,16 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (g.nine && g.nine.kind === 'avalanche') pos = pos.map((p, i) => p || avFallPos(g.balls[i], g.nine.t));   // (avalanche: a ball falling into its hole)
     if (g.nine && g.nine.rt && !g.anim) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, av: g.nine.kind === 'avalanche' ? { t: g.nine.t, flash: g.nine.flash || [], over: g.nine.over, started: g.nine.started } : null, dm: g.nine.kind === 'demolition' ? { C: g.nine.C, pend: g.nine.pend } : null, slPath: g.nine.sl ? slPreview(g) : null, slTrue: g.nine.sl ? slTruePath(g) : null, slCue: g.nine.sl ? slCueOf(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
     if (g.anim){
-      const an = g.anim, fr = an.s.frames, el = (performance.now() - an.t0) / 1000, k = Math.min(fr.length - 1, Math.floor(el * 60));
+      const an = g.anim, fr = an.s.frames, el = (performance.now() - an.t0) / 1000 / (an.rate || 1), k = Math.min(fr.length - 1, Math.floor(el * 60));   // (`rate`: the clock of the size of ball it was struck at)
       soundsTo(an, el);
       for (; an.rk < k; an.rk++){ const a = fr[an.rk], b = fr[an.rk + 1], h = an.s.heights[an.rk + 1];   // each frame since the last drawn, rolled
         for (let i = 0; i < g.balls.length; i++) if (!isNaN(a[2 * i]) && !isNaN(b[2 * i]) && h[i] < 0.02) g.rot[i] = roll(g.rot[i], b[2 * i] - a[2 * i], b[2 * i + 1] - a[2 * i + 1]); }
       pos = sinking(an.s, g.balls, g.balls.map((b, i) => isNaN(fr[k][2 * i]) ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [fr[k][2 * i], fr[k][2 * i + 1], an.s.heights[k][i]]), el, 60);
-      if (k >= fr.length - 1 && !an.wait && el > dropsEnd(an.s) && (!g.ch || el > (fr.length - 1) / 60 + 0.9)){ finish(g); behindCue(g); return liveView(g); }   // a try's end held a moment
-      return { B: g.balls, pos, ch: g.ch, rot: g.rot, trail: { fr, k, hz: 60 }, lv: g.lv, bst: an.s.bursts && { s: an.s, L: an.s.bursts, t: el, add: true }, op: an.s.met && { L: an.s.met, t: el }, dk: { s: an.s, t: el } };
+      if (k >= fr.length - 1 && !an.wait && el > dropsEnd(an.s) && (!g.ch || el > (fr.length - 1) / 60 + 0.9 / (an.rate || 1))){ finish(g); behindCue(g); return liveView(g); }   // a try's end held a moment
+      return { B: g.balls, pos, ch: g.ch, rot: g.rot, trail: { fr, k, hz: 60 }, lv: g.lv, size: szLine(g, Math.min(el, (fr.length - 1) / 60)), bst: an.s.bursts && { s: an.s, L: an.s.bursts, t: el, add: true }, op: an.s.met && { L: an.s.met, t: el }, dk: { s: an.s, t: el } };
     }
     if (g.nine && g.nine.kind === 'enc'){ const back = encBack(g); if (back || g.nine.over) return { B: g.balls, pos: back || pos, ch: null, rot: g.rot, lv: g.lv }; }   // (Encore: the run just played, going back; the fifth over, no shot to aim)
-    return { B: g.balls, pos, ch: g.ch, rot: g.rot, lv: g.lv, live: true, sim: SET.paths === 'off' ? null : previewOf(g), hz: 60, see: g.see, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: g.tip, chalk: g.chalk }, paths: SET.paths, bst: g.nine && g.nine.kind === 'burst' ? { L: g.nine.mark, t: Infinity } : null, dk: dark ? dkSince(g) : null };
+    return { B: g.balls, pos, ch: g.ch, rot: g.rot, lv: g.lv, live: true, size: szLine(g, 0), sim: SET.paths === 'off' ? null : previewOf(g), hz: 60, see: g.see, cue: { ang: g.ang, power: g.power, elev: g.elev, tip: g.tip, chalk: g.chalk }, paths: SET.paths, bst: g.nine && g.nine.kind === 'burst' ? { L: g.nine.mark, t: Infinity } : null, dk: dark ? dkSince(g) : null };
   }
   function shownOf(R){
     const t = (pageT() + phaseOf(R.idx) * R.cycle) % R.cycle, s = R.s, B = R.S.B;
@@ -64796,6 +64810,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   }
   function itemsOf(V){
     const out = [];
+    // (trick shots' ball at another size: its metres and clock on the cloth at the middle, upright as seen from behind the cue, to the nearest quarter turn; spaces only take room)
+    if (V.size){ const TY = BOARD_KIT.type, q = Math.round(V.size.ang / (Math.PI / 2)) * Math.PI / 2, dx = Math.round(-Math.sin(q)), dz = Math.round(Math.cos(q)), t = Math.PI / 2 - q, h = 0.75, ws = [...V.size.txt].map(ch => TY.metrics(ch).w * h); let s = -ws.reduce((x, y) => x + y, 0) / 2;
+      [...V.size.txt].forEach((ch, i) => { const m = s + ws[i] / 2; s += ws[i]; if (ch !== ' ') out.push({ kind: TY.kind(ch), u: Ub(dx * m), v: Vb(dz * m), scale: Sb(h), lift: Sb(0.03), rot: [0, Math.sin(t / 2), 0, Math.cos(t / 2)], color: 0xb9c9bd }); }); }
     const bare = (M() || {}).bare;
     const ditch = (M() || {}).ditch;   // (bowling: no cushions, a dark ditch round the table, NO CUSHIONS, A DITCH)
     const W2 = BWL_DW, DITCHES = [[-LX / 2 - W2, -LZ / 2 - W2, LX / 2 + W2, -LZ / 2], [-LX / 2 - W2, LZ / 2, LX / 2 + W2, LZ / 2 + W2], [-LX / 2 - W2, -LZ / 2, -LX / 2, LZ / 2], [LX / 2, -LZ / 2, LX / 2 + W2, LZ / 2]];
@@ -64970,7 +64987,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     tsLamp: T => dkLampGeo(T),   // (dark table: the light round the white)
     tsDot: T => { const g = FieldKit.disc(T, 0.5, 0.02, 12); g.userData.unlit = true; return g; },
     tsWell: T => { const g = FieldKit.disc(T, 0.5, 0.0005, 48); g.userData.unlit = true; return g; },
-    ...Object.fromEntries(BOARD_KIT.type.kinds('0123456789:.')),   // (avalanche's clock)   // (gravity wells' dents: round, and thin whatever their size, so the smaller darker ones show on the larger)
+    ...Object.fromEntries(BOARD_KIT.type.kinds('0123456789:. m/s')),   // (avalanche's clock, and the size of trick shots' ball)   // (gravity wells' dents: round, and thin whatever their size, so the smaller darker ones show on the larger)
     tsRing: T => { const g = FieldKit.ring(T, 0.44, 0.5, 0.02, 40); g.userData.unlit = true; return g; },
     tsGhost: T => { // a ring in dashes, wander's dashed ghost ball
       const parts = [], n = 14;
@@ -65045,10 +65062,10 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const ci = g.ch ? CHALLENGES.indexOf(g.ch) : -1, best = g.ch ? BEST[g.ch.id] : 0, stH = strikeOf(g.ang, g.tip.x, g.tip.y, g.power, g.chalk ? MU_TIP : 0, g.elev * D);
     const set = 'cue ' + degOf(g.ang) + '°' + (g.elev ? ', raised ' + g.elev + '°' : '') + ' · ' + (g.chalk ? 'chalked' : 'bare') + ' tip ' + spinName(g.tip)
       + (!g.chalk ? (stH.turn ? ', the white turns ' + (Math.abs(stH.turn) / D).toFixed(1) + '°' : '') : !stH.grip ? ', miscue: the white turns ' + (Math.abs(stH.turn) / D).toFixed(1) + '°' : '')
-      + (stH.vy ? ' · it jumps' : '') + ' · power ' + g.power;
+      + (stH.vy ? ' · it jumps' : '') + ' · power ' + g.power, size = szWords(stH.speed, g.anim && g.anim.s) + ' · ';
     const head = g.ch && g.ch.gen ? 'Trick shots — ' + g.ch.name + ', level ' + g.lv + ' · see ' + g.see + ' deep · ' : g.ch ? 'Trick shots — ' + g.ch.name + ' (' + (ci + 1) + ' of ' + CHALLENGES.length + ') · see ' + g.see + ' deep · ' : '';
-    let s = g.ch ? head + (g.solvedIn ? 'tries ' + g.tries : 'try ' + (g.tries + 1)) + (g.ch.sols && !g.solvedIn ? ', shot ' + (g.stage + 1) + ' of ' + g.ch.sols.length : '') + ' · par ' + g.ch.par + (best ? ' · best ' + best + ' ' + starStr(starsOf(best, g.ch.par)) : '') + ' · ' + g.ch.text + ' · ' + set
-                 : 'Trick shots — free play (' + g.name + ') · potted ' + g.potted + ' of ' + g.total + ' · shot ' + g.shots + ' · ' + set;
+    let s = g.ch ? head + (g.solvedIn ? 'tries ' + g.tries : 'try ' + (g.tries + 1)) + (g.ch.sols && !g.solvedIn ? ', shot ' + (g.stage + 1) + ' of ' + g.ch.sols.length : '') + ' · par ' + g.ch.par + (best ? ' · best ' + best + ' ' + starStr(starsOf(best, g.ch.par)) : '') + ' · ' + size + g.ch.text + ' · ' + set
+                 : 'Trick shots — free play (' + g.name + ') · potted ' + g.potted + ' of ' + g.total + ' · shot ' + g.shots + ' · ' + size + set;
     const sim = !g.anim && SET.paths !== 'off' ? g.sim : null;
     if (sim){
       const f = sim.first, sight = sightFor(sim, g.ch, g.see), seen = sim.sunk.filter(p => p.t <= sight.cut(p.n));
@@ -65079,6 +65096,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       { glyph: '▢', value: 'Tip', label: g.chalk ? 'chalked' : 'bare' }];
     if (g.ch) out.push({ glyph: '▸', value: 'Next', label: g.solvedIn ? 'solved' : 'challenge', bg: g.solvedIn ? '#7a5a1e' : null });
     else out.push({ glyph: '↶', value: 'Undo', label: g.history.length + ' back', dim: busy || !g.history.length });
+    if (!g.nine) out.push({ glyph: '⤢', value: 'Size', label: SIZES[SET.size][0], dim: busy });
     return out;
   }
   const nextChallenge = g => nextBoardOf(g);
@@ -65142,6 +65160,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       case 9: SET.paths = { all: 'cue', cue: 'off', off: 'all' }[SET.paths]; ARCADE.save('trickshots.paths', SET.paths); g.dirty = true; break;
       case 10: g.chalk = !g.chalk; g.dirty = true; break;
       case 11: if (g.ch) return nextChallenge(g); return undo(g);
+      case 12: if (g.nine) return false; szNext(); break;
       default: return false;
     }
     touch(); return true;
@@ -65618,6 +65637,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       SND.item,
       fpvItem, fpvCzItem,
       { label: () => 'Paths: ' + SET.paths, title: 'The shot seen ahead: every ball\'s way, the white\'s alone, or only the aim to the first ball (the ghost ball).', on(){ SET.paths = { all: 'cue', cue: 'off', off: 'all' }[SET.paths]; ARCADE.save('trickshots.paths', SET.paths); GAMES.forEach(g => { g.dirty = true; }); touch(); } },
+      { label: () => 'Ball: ' + SIZES[SET.size][0], title: 'How large the ball is, and where: the same shot goes the same way at every size, and takes longer the larger the ball or the weaker the gravity.', on(){ szNext(); touch(); } },
       { label: 'Show me the trick', title: 'The board\'s reference shot, set on the cue: the one it plays when no one is on it.', on(){ const g = liveGame(); if (!g || !g.ch) return say('Not in free play.');
           let o = g.ch.sol;
           // (a run-out: the run's shot for the table as it stands, if it is still the reference run's table)
