@@ -3611,3 +3611,15 @@ says how it goes; this is what was measured and what to mind.
 - **The last ball falls in** (Dec 30: "yes, fix the last ball in avalanche"): the board's clock stops when the last ball drops, and its fall and its
   hole's flash were read by that clock, so it stayed drawn at the hole. The time since is kept beside the clock (`N.past`) and both are read by the two
   together; the clock on the cloth still stops. Probed: a board with one ball left, which sinks through the cloth and is gone, its hole's flash over too.
+
+### A firework when you win a pool game (Dec 30)
+"add a firework when you win a pool game", after the puzzles' (`BOARD_KIT.firework`, `docs/puzzles.md`).
+- **One place for all twenty-six**, trick shots too: `cheer`, asked in `TRICK_APP`'s `cellItems` as the table you are at is drawn. Every one of these games ends by setting
+  `N.over` to 1 for you and `N.stars`, and trick shots `g.solvedIn`; so no game's rules were touched, and a new one has the firework if it ends so.
+- **What a win is** (`wonIt`): against the computer, winning. Alone, the thing done: the holes filled, the building down, the chain gone off, the putt in,
+  the last ball burst, the trick made. Where the round ends after so many shots whatever comes of it (`CHEER_PAR`: crowd, stack, weak spot, flock, Opposites, dark
+  table, Encore, Twang, avalanche), it is par or better, the three stars. Once a game; none for a loss, a replay, or a table no one plays.
+- **Laid for the table**: `firework.on(app, lay)` takes where the shells burst, how much wider than deep the board is (else the bursts are ovals) and a size;
+  at a puzzle's size they went over the far rail, seen from behind the white.
+- Probed in all twenty-six by setting the ending by hand: none on a loss, none on one star where par is asked, one on every win, no page errors; looked at in
+  8-ball, crowd pool and the tilt table on 1280 and 390 px. No game was played through to its end, nor the smoke test run.

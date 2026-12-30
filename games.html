@@ -19201,21 +19201,22 @@ const BOARD_KIT = (() => {
     try { const f = framedCell(), a = window.getFieldApp(); if (!f || !a || !a._fw) return; Object.assign(FW, { app: a, key: gkey(f.c, f.r), t0: performance.now() / 1000 + (wait || 0), seed: FW.seed + 1 }); window.fieldWake && window.fieldWake(); } catch {}
   }
   function fireItems(){
-    const out = [], t = performance.now() / 1000 - FW.t0, r = rng(FW.seed * 7919), put = (u, v, lift, scale, color) => out.push({ kind: 'fwBit', u, v, lift, scale, color });
-    for (const [at, u, v, h, wide, cols] of FW_SHELL){
+    const out = [], t = performance.now() / 1000 - FW.t0, r = rng(FW.seed * 7919), S = FW.app._fwLay || {}, wide1 = S.size || 1, deep1 = wide1 * (S.deep || 1), put = (u, v, lift, scale, color) => out.push({ kind: 'fwBit', u, v, lift: lift * wide1, scale: scale * wide1, color });
+        for (const [i, [at, u0, v0, h, wide, cols]] of FW_SHELL.entries()){ const [u, v] = S.at ? S.at[i] : [u0, v0];
       const a = t - at, b = a - FW_UP;
       for (let k = 0; k < 6; k++){ const f = (a - 0.035 * k) / FW_UP; if (a < FW_UP && f > 0) put(u, v, h * (2 * f - f * f), 0.026 - 0.0035 * k, k ? cols[1] : 0xffffff); }   // (going up, slower and slower, its tail behind it)
       for (let k = 0; k < FW_N; k++){
         let x, y, z, d; do { x = 2 * r() - 1; y = 2 * r() - 1; z = 2 * r() - 1; d = x * x + y * y + z * z; } while (d > 1 || d < 0.05); d = Math.sqrt(d);
         const far = wide * (0.8 + 0.2 * r()) / d, life = FW_LIFE * (0.65 + 0.35 * r()), col = cols[Math.floor(3 * r())]; if (b < 0 || b >= life) continue;
-        for (const [late, size] of [[0, 0.026], [0.05, 0.016]]){ const c = b - late; if (c < 0) continue; const go = far * (1 - Math.exp(-4.5 * c)), up = h + z * go - 0.1 * c * c; if (up > 0) put(u + x * go, v + y * go, up, size * Math.min(1, 1.6 * (1 - b / life)), col); }
+        for (const [late, size] of [[0, 0.026], [0.05, 0.016]]){ const c = b - late; if (c < 0) continue; const go = far * (1 - Math.exp(-4.5 * c)), up = h + z * go - 0.1 * c * c; if (up > 0) put(u + x * go * wide1, v + y * go * deep1, up, size * Math.min(1, 1.6 * (1 - b / life)), col); }
       }
     }
     return out;
   }
   firework.items = fireItems;
-  firework.on = app => {
-    if (app._fw || !app.cellItems) return; app._fw = firework; app.itemGeometries.fwBit = T => { const g = new T.IcosahedronGeometry(0.5, 0); g.userData.unlit = true; return g; };
+  // (`lay`, for a board that is not square: `at`, where its three shells burst, `deep`, how many times as wide as it is deep, and `size`, how large it all is, against a square board's)
+  firework.on = (app, lay) => {
+    if (app._fw || !app.cellItems) return; app._fw = firework; app._fwLay = lay; app.itemGeometries.fwBit = T => { const g = new T.IcosahedronGeometry(0.5, 0); g.userData.unlit = true; return g; };
     for (const name of ['cellItems', 'soloItems']) if (app[name]){ const lay = app[name]; app[name] = function (c, r){
       const L = lay.apply(this, arguments); if (FW.app !== app || FW.key !== gkey(c, r)) return L;
       if (performance.now() / 1000 - FW.t0 > FW_T){ FW.app = null; return L; }
@@ -66128,6 +66129,16 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (did){ e.preventDefault(); e.stopPropagation(); touch(); }
   }, true);
 
+  /* A FIREWORK WHEN YOU WIN (Dec 30: "add a firework when you win a pool game"): asked as the table you are at is drawn, so that every pool game has it from
+     here. Against the computer a win is a win. With no one to beat it is the thing done: the holes filled, the building down, the chain gone off, the
+     putt in, the trick made; and where a round of a few shots ends whatever comes of it (`CHEER_PAR`), it is par or better, the three stars. Once a
+     game, and not for a replay of it. */
+  const CHEER_PAR = new Set(['crowd', 'stack', 'weak', 'flock', 'opp', 'dark', 'enc', 'twang', 'avalanche']);
+  const wonIt = g => { const N = g.nine; return N ? N.over === 1 && (CHEER_PAR.has(N.kind || kindOf(g).key) ? N.stars === 3 : N.stars > 0) : !!(g.ch && g.solvedIn); };
+  function cheer(c, r){
+    const g = LIVE && LIVE.c === c && LIVE.r === r && !ED.on && GAMES.get(gkey(c, r)); if (!g || g.auto || g.rp || g.anim) return;
+    const w = wonIt(g); if (w && !g.cheered) BOARD_KIT.firework(); g.cheered = w;
+  }
   const app = {
     name: 'trick shots',
     // (a table twice as long as it is wide, and a unit of frame round it: 22 by 12)
@@ -66166,7 +66177,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     photoCanvas(key){ return paint(key === 'trick:h' ? 1024 : 256); },
     itemGeometries: geos,
     cellGrid(){ return GRID; },
-    cellItems(c, r, bp){ return itemsOf(viewOf(c, r, bp)); },
+    _cheers: true,
+    cellItems(c, r, bp){ const V = viewOf(c, r, bp); cheer(c, r); return itemsOf(V); },
     cellTitle(c, r){
       const g = GAMES.get(gkey(c, r)); if (g) return titleOf(g);
       const idx = boardIdx(c, r), S = setupOf(idx);
@@ -79089,7 +79101,9 @@ window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
 // the puzzles' firework (Dec 30, `BOARD_KIT.firework`): every game on PEEK_KIT, and these
 window.FIELD_APPS.forEach(a => { if (a._puzzle) BOARD_KIT.firework.on(a); });
-[BLOCKOUT_APP, SOMA_APP, MINES_APP, PIPES_APP, LOOPS_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, SOKOBAN_APP, TILT_APP, LIGHTS_APP, BLOCKS_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP].forEach(BOARD_KIT.firework.on);
+[BLOCKOUT_APP, SOMA_APP, MINES_APP, PIPES_APP, LOOPS_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, SOKOBAN_APP, TILT_APP, LIGHTS_APP, BLOCKS_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP].forEach(a => BOARD_KIT.firework.on(a));
+// and the pool games' (Dec 30: "add a firework when you win a pool game"; `cheer` in TRICK_APP says when): over the table's middle, which is twice as long as it is wide
+window.FIELD_APPS.forEach(a => { if (a._cheers) BOARD_KIT.firework.on(a, { deep: a.boardShape.cellW / a.boardShape.cellH, size: 0.55, at: [[0.4, 0.3], [0.5, 0.7], [0.6, 0.48]] }); });
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
    from the url"): short, lower case, one word — ?app=tron, #app=pacman, --app 2048. The names stay
    as they were (they are what the last-app memory stores); the id is only for asking. */
