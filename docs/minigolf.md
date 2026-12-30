@@ -536,3 +536,13 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
   its dots selected (`boxDots`); a drag inside it moves them all, a tap outside it or Escape closes it
   (`closeBox`); Box (⬚) draws one from anywhere. Lifted dots draw warm, sunk
   ones cool; Level (the tile) also levels every dot.
+- **Splash and sand** (Dec 30: "add splash and sand to mini golf"; `spray`, `sprayItems`). A ball gone into the water throws 16 to 34 drops up, by its
+  speed, and sends three rings over the water, kept short of a bank, a rail or a bridge (`room`; never under 2.5 of the ball's radius, so by a bank they
+  may touch it). One that runs into sand, or is struck out of it, throws 12 to 34 grains on ahead, and kicks up five more every ball or so of the way
+  while it is faster than `SAND_V`. A burst is only where, which way, how fast, when and a seed, kept on the game (the last twelve); nothing is stepped,
+  a drop's place is worked out from the burst's age and it is gone where it comes down. The kinds are `sprayBit` and `sprayRing0` to `2`. A board no one
+  plays has no ball rolling, so none.
+  Probed: 352 putts on 22 holes end in the same place, on the same stroke, as before the change; in them 25 splashes, 30 sprays of sand and 46 kicks, at
+  most 78 pieces at once, about 0.04 ms a frame to place them. Screenshots at 1280 and 390 wide with bursts set off by hand, no page error. At first the
+  rings ran over the rail and pale sand did not show on sand: the grains are now darker and larger. No hole was played by hand, and neither the smoke test
+  nor the course test was run.
