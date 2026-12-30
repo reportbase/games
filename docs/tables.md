@@ -2412,6 +2412,25 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**The hand check in the other pool games** (Dec 30; Tom: "yes, add the hand check to the other pool games"). Nine-ball, eight-ball, one-pocket, straight
+pool and bumper pool at levels 4 and 5: the best 6 or 8 shots found are each flown four times more, turned as far as the hand slips (`HAND_SLIP`, which was
+`BANK_SLIP`), and the one whose marks add to most over its five flights is played (`handPick`). In the four games of pots only shots that pot are looked at
+so; with none, the safety is chosen as it was. Nine-ball no longer stops at the first way to the 9, nor eight-ball at the 8. The old player against the new, the same level and the
+same racks, each going first in half; games won by the new and by the old:
+
+| Game | Level 4 | Level 5 |
+| --- | --- | --- |
+| Nine-ball | 331 to 272 | 488 to 434 |
+| Eight-ball | 177 to 117 | 217 to 197 |
+| One-pocket | 216 to 191 | 203 to 181 |
+| Straight pool | 49 to 45 | 28 to 9 |
+| Bumper pool | 25 to 16 | 37 to 14 |
+
+Clear for eight-ball and nine-ball at level 4 and for straight and bumper pool at level 5; the others lean the same way, and any one of them could be chance.
+It is a smaller gain than bank pool's: a straight pot forgives more than a bank. A plan takes about twice the flights (nine-ball at level 5, 35 for 15), some hundredths of
+a second more. Three-cushion billiards and bowling had a check of their own already, the games with a par keep the reader the par was measured with, and
+the baked games were not baked again. `part5.mjs` (bank pool's check) asks that `handPick` takes the shot that stands the slips.
+
 **The computer's banks, by the write and by its hand** (Dec 30; Tom: "yes, try aiming by the write", and to using it for the computer's bank shots,
 "yes"). wander's trial (`plans/aim-write.md` there) had the write, then a search about its home, ahead of a search alone for one given bank. In bank
 pool a table has many banks, and level 5 already found one on every table tried: put in by itself the write changed nothing (60.1 banks landed in 100

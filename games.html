@@ -61306,8 +61306,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        flight says which side of the mouth the ball went (`bankSide`), so home, the aim, goes out that way by doubled steps till the side changes and
        then to the middle of what is left. Where that is no bank in its few flights, a set step to either side is looked at, as before.
      - THE HAND: that alone landed no more than before, for a table has banks enough and it was the hand that missed them. So each bank found is flown
-       again four times, turned as far as the hand slips (`BANK_SLIP`), and the one that goes in most often is played. */
-  const BANK_WRITE = [0, 0, 0, 2, 3], BANK_SET = [[], [], [], [0.7], [0.5, -0.5]], BANK_FLY = [0, 0, 0, 72, 180], BANK_STEP = 1 / 64, BANK_SLIP = [-1.2, -0.6, 0.6, 1.2];   // (by level: the write's flights an aim and power, the set steps in degrees, the most flights in all; the first step out, a slope; the hand's error, of itself)
+       again four times, turned as far as the hand slips (`HAND_SLIP`), and the one that goes in most often is played. */
+  const BANK_WRITE = [0, 0, 0, 2, 3], BANK_SET = [[], [], [], [0.7], [0.5, -0.5]], BANK_FLY = [0, 0, 0, 72, 180], BANK_STEP = 1 / 64, HAND_SLIP = [-1.2, -0.6, 0.6, 1.2];   // (by level: the write's flights an aim and power, the set steps in degrees, the most flights in all; the first step out, a slope; the hand's error, of itself)
   // which way the aim has to turn for the ball to go nearer the mouth's middle: 1, −1, or 0 where the flight does not say
   function bankSide(balls, c, sm){
     const side = (w, d, p) => Math.sign(d[0] * (p[1] - w[1]) - d[1] * (p[0] - w[0])), i = balls.findIndex(b => b.n === c.n), h = sm.cushions.find(x => x.n === c.n), F = sm.frames;
@@ -61345,8 +61345,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         let s = 0; const off = yield* bankLook(o => { const r = tryShot(c.a + o, p, c); s = r.score; return r; }, lv); if (off !== null) found.push({ a: c.a + off, p, s });
       }
     let top = null; for (const f of found.sort((x, y) => y.s - x.s)){
-      if (n + BANK_SLIP.length > BANK_FLY[lv - 1]) break;
-      f.k = 0; for (const o of BANK_SLIP){ if (tryShot(f.a + o * e, f.p).in) f.k++; yield; }
+      if (n + HAND_SLIP.length > BANK_FLY[lv - 1]) break;
+      f.k = 0; for (const o of HAND_SLIP){ if (tryShot(f.a + o * e, f.p).in) f.k++; yield; }
       if (!top || f.k > top.k) top = f;   // (the first of the alike: the surest by its own flight)
     }
     if (top) best = { a: top.a, p: top.p, tip: [0, 0], score: 2 + top.k };
@@ -62202,16 +62202,31 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      (`hopeOf`). So a shaky hand takes the short straight pot before the long thin one and leaves a combination alone, as a player does. */
   const surePot = (sm, lv) => { const t = aimSightAt(sm, NINE_ERR[lv - 1]); return sm.sunk.some(p => p.n !== 0 && p.pocket >= 0 && p.t <= t.cut(p.n)); };
   const hopeOf = (score, sm, lv) => score >= 2 && !surePot(sm, lv) ? 1 + Math.min(0.9, score / 12) : score;
+  /* AND TAKES THE SHOT ITS HAND LEAVES BEST (Dec 30; Tom: "yes, add the hand check to the other pool games", after bank pool's). Levels 4 and 5: the
+     best few pots found are each flown again four times, turned as far as the hand slips (`HAND_SLIP`), and the one whose marks come to most over
+     its five flights is played: a pot that stands a slip, and a miss that costs little, before one that is best only when struck exactly.
+     `handPick(found, fly, e, n)`: the shots found, `fly(shot, turn)` the mark of one flown turned by so much, e the hand's error, n how many.
+     Nine-ball, eight-ball, one-pocket, straight pool and bumper pool; three-cushion billiards and bowling did as much already (the middle of the
+     widest run of headings, and each shot flown to either side), and the games with a par keep the reader their par was measured with. */
+  const HAND_N = [0, 0, 0, 6, 8];
+  function* handPick(found, fly, e, n){
+    let top = null; for (const f of found.sort((x, y) => y.score - x.score).slice(0, n)){
+      let s = f.raw; for (const o of HAND_SLIP){ s += fly(f, o * e); yield; }
+      if (!top || s > top.sum) top = Object.assign(f, { sum: s }); }
+    return top;
+  }
   function* potPlanGen(g, lvIn, on, scoreOf, stopAt, only){
     const lv = Math.max(1, Math.min(5, lvIn || g.lv || 1)), w = g.balls.find(b => b.cue && !b.sunk);
     if (!w || !on.length) return { a: g.ang, p: 16, tip: [0, 0], score: -1 };
     if (g.nine.hand) placeInHand(g, w, on, only);
     const mid = lv >= 3, deep = lv >= 4, powers = mid ? [12, 18, 26, 34] : [16, 28], tips = deep ? [[0, 0], [0, 0.4], [0, -0.45]] : [[0, 0]];
-    let best = null;
-    const tryShot = (a, p, tip) => { const st = strikeOf(a, tip[0], tip[1], p, MU_TIP, 0), sm = simulate(g.balls, st.u, st.speed, st.w, st.vy); if (!sm) return;
-      const score = hopeOf(scoreOf(sm, mid, deep), sm, lv); if (!best || score > best.score) best = { a, p, tip, score }; };
+    let best = null; const found = [];
+    const flown = (a, p, tip) => { const st = strikeOf(a, tip[0], tip[1], p, MU_TIP, 0); return simulate(g.balls, st.u, st.speed, st.w, st.vy); };
+    const tryShot = (a, p, tip) => { const sm = flown(a, p, tip); if (!sm) return;
+      const raw = scoreOf(sm, mid, deep), score = hopeOf(raw, sm, lv); if (!best || score > best.score) best = { a, p, tip, score }; if (deep && raw >= 2) found.push({ a, p, tip, score, raw }); };
     search: for (const c of eightCands(g.balls, on, only).slice(0, EIGHT_N[lv - 1]))
-      for (const p of powers) for (const tip of tips){ tryShot(c.a, p, tip); yield; if (best && (best.score >= stopAt || (!mid && best.score >= 2))) break search; }
+      for (const p of powers) for (const tip of tips){ tryShot(c.a, p, tip); yield; if (best && ((best.score >= stopAt && !deep) || (!mid && best.score >= 2))) break search; }
+    if (found.length) best = yield* handPick(found, (f, da) => { const sm = flown(f.a + da, f.p, f.tip); return sm ? scoreOf(sm, mid, deep) : -1; }, NINE_ERR[lv - 1] * D, HAND_N[lv - 1]);
     if (!best || best.score < 2){
       const o = on.slice().sort((x, y) => Math.hypot(x.x - w.x, x.z - w.z) - Math.hypot(y.x - w.x, y.z - w.z))[0], a0 = Math.atan2(o.z - w.z, o.x - w.x);
       for (const p of deep ? [8, 14, 22] : [16]){ tryShot(a0, p, [0, 0]); yield; }
@@ -64178,16 +64193,18 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function* bpPlanGen(g, lvIn){
     const lv = Math.max(1, Math.min(5, lvIn || g.lv || 1)), T = BP_TRY[lv - 1], t = g.nine.turn, pk = BP_POCK[bpPocketOf(t)];
     const cands = g.balls.filter(b => bpCanPick(g.balls, t, b)).sort((a, b) => Math.hypot(a.x - pk[0], a.z - pk[1]) - Math.hypot(b.x - pk[0], b.z - pk[1])).slice(0, T.balls);
-    let best = null;
+    let best = null; const found = [];
     for (const b of cands){
       const B = g.balls.map(q => ({ ...q, cue: q.n === b.n })), base = Math.atan2(pk[1] - b.z, pk[0] - b.x), d0 = Math.hypot(pk[0] - b.x, pk[1] - b.z);
       for (let k = 0; k < T.angs; k++) for (const pw of T.pows){
-        const a = base + 2 * Math.PI * k / T.angs, st = strikeOf(a, 0, 0, pw, MU_TIP, 0), sm = simBp(B, st.u, st.speed, st.w, st.vy); yield;
-        if (!sm) continue; const J = bpJudge(B, sm), f = sm.final.find(q => q.n === b.n), d1 = f && !f.sunk ? Math.hypot(pk[0] - f.x, pk[1] - f.z) : d0;
-        const score = J.good[t].length - 0.8 * J.good[1 - t].length - 1.2 * J.back.filter(n => bpOwner(n) === t).length + 0.06 * (d0 - d1);
+        const mark = a => { const st = strikeOf(a, 0, 0, pw, MU_TIP, 0), sm = simBp(B, st.u, st.speed, st.w, st.vy); if (!sm) return null; const J = bpJudge(B, sm), f = sm.final.find(q => q.n === b.n), d1 = f && !f.sunk ? Math.hypot(pk[0] - f.x, pk[1] - f.z) : d0;
+        return J.good[t].length - 0.8 * J.good[1 - t].length - 1.2 * J.back.filter(n => bpOwner(n) === t).length + 0.06 * (d0 - d1); };
+        const a = base + 2 * Math.PI * k / T.angs, score = mark(a); yield; if (score === null) continue;
         if (!best || score > best.score) best = { a, p: pw, tip: [0, 0], score, n: b.n };
+        if (lv >= 4) found.push({ a, p: pw, tip: [0, 0], score, raw: score, n: b.n, mark });
       }
     }
+    if (found.length) best = yield* handPick(found, (f, da) => f.mark(f.a + da) ?? -1, BP_ERR[lv - 1] * D, HAND_N[lv - 1]);
     if (!best){ bpSetCue(g, t); best = { a: bpAim(g.balls, t), p: 14, tip: [0, 0], score: -1, n: null }; }
     else g.balls.forEach(q => { q.cue = q.n === best.n; });
     const u1 = Math.random() || 1e-9, u2 = Math.random(), gauss = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
@@ -64279,8 +64296,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     }
     const mid = lv >= 3, deep = lv >= 4, powers = mid ? [12, 18, 26, 34] : [16, 28], tips = deep ? [[0, 0], [0, 0.4], [0, -0.45]] : [[0, 0]];
     const nextN = (g.balls.filter(b => !b.cue && !b.sunk && b !== low).sort((a, b) => a.n - b.n)[0] || {}).n;
-    let best = null;
-    const tryShot = (a, p, tip) => { const st = strikeOf(a, tip[0], tip[1], p, MU_TIP, 0), sm = simulate(g.balls, st.u, st.speed, st.w, st.vy); if (!sm) return;
+    let best = null; const found = [];
+    const flown = (a, p, tip) => { const st = strikeOf(a, tip[0], tip[1], p, MU_TIP, 0); return simulate(g.balls, st.u, st.speed, st.w, st.vy); };
+    const markOf = sm => {
       const legal = sm.first && sm.first.n === low.n && !whiteOut(sm), pots = sm.sunk.filter(q => q.n !== 0 && q.pocket >= 0).map(q => q.n);
       let score;
       if (!legal) score = -1;
@@ -64288,13 +64306,15 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       else if (pots.includes(low.n)) score = 2 + (mid && nextN != null ? 3 * leaveQ(sm.final, nextN) : 0);
       else if (pots.length) score = 1.5;
       else score = 0.6 - (deep ? 0.5 * leaveQ(sm.final, low.n) : 0.01 * sm.contacts.length);
-      score = hopeOf(score, sm, lv);
-      if (!best || score > best.score) best = { a, p, tip, score }; };
+      return score; };
+    const tryShot = (a, p, tip) => { const sm = flown(a, p, tip); if (!sm) return; const raw = markOf(sm), score = hopeOf(raw, sm, lv);
+      if (!best || score > best.score) best = { a, p, tip, score }; if (deep && raw >= 2) found.push({ a, p, tip, score, raw }); };
     search: for (const { P, d } of pk.slice(0, 4)){
       const ux = (low.x - P[0]) / d, uz = (low.z - P[1]) / d, gx = low.x + ux * 2 * R, gz = low.z + uz * 2 * R, a = Math.atan2(gz - w.z, gx - w.x);
       const cut = Math.cos(a) * -ux + Math.sin(a) * -uz; if (cut < 0.26) continue;      // (past about 75°: no pot that way)
-      for (const p of powers) for (const tip of tips){ tryShot(a, p, tip); yield; if (best && (best.score >= 10 || (!mid && best.score >= 2))) break search; }
+      for (const p of powers) for (const tip of tips){ tryShot(a, p, tip); yield; if (best && ((best.score >= 10 && !deep) || (!mid && best.score >= 2))) break search; }
     }
+    if (found.length) best = yield* handPick(found, (f, da) => { const sm = flown(f.a + da, f.p, f.tip); return sm ? markOf(sm) : -1; }, NINE_ERR[lv - 1] * D, HAND_N[lv - 1]);
     if (!best || best.score < 2){   // no pot: a legal hit; from level 4 the one that leaves least (a safety)
       const a0 = Math.atan2(low.z - w.z, low.x - w.x);
       for (const p of deep ? [8, 14, 22] : [16]) for (const off of deep ? [0, 0.012, -0.012] : [0]){ tryShot(a0 + off, p, [0, 0]); yield; }
@@ -65978,7 +65998,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
       ctx.strokeStyle = 'rgba(242,240,234,0.8)'; ctx.lineWidth = Math.max(1, sz / 36); ctx.setLineDash([sz / 28, sz / 28]); ctx.beginPath(); ctx.moveTo(sz * 0.3, sz * 0.6); ctx.lineTo(sz * 0.56, sz * 0.27); ctx.lineTo(sz * 0.9, sz * 0.7); ctx.stroke(); ctx.setLineDash([]);
       dot(ctx, sz * 0.3, sz * 0.6, sz * 0.05, '#e3c33b'); dot(ctx, sz * 0.16, sz * 0.5, sz * 0.045, '#f2f0ea'); },
-    debug: { bankFinish, bankedIn, bankCands, bankLook, bankSide, bankPlan, bankPlanGen, bankAuto, bankTitle, BANK_TO, BANK_GAP } });
+    debug: { handPick, HAND_SLIP, HAND_N, bankFinish, bankedIn, bankCands, bankLook, bankSide, bankPlan, bankPlanGen, bankAuto, bankTitle, BANK_TO, BANK_GAP } });
   app.straight = matchApp(MATCH.straight, { name: 'Straight pool', hint: 'pot the ball you hit first, any ball, a point each; first to ' + STR_TO,
     level: 'How steady the computer\'s hand is, how many pots it looks at and how deep the shot is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The fifteen racked, the score at nothing, your break.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
