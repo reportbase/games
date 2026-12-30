@@ -19165,6 +19165,30 @@ const BOARD_KIT = (() => {
   const levelAt = (idx, DL) => Math.max(1, Math.min(5, ringLevel(idx) + (SHIFT[DL.get()] || 0)));
   const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  /* SPARKS (Dec 30, pinball's first: "yes, add sparks to pinball"; then "yes, add sparks to air hockey, pool hockey and Pong", so they are the kit's):
+     a burst is where (x, y), the way out of what was met (nx, ny), its age, a seed and how many (n), and nothing is stepped: each spark's place is
+     worked out from the burst's age as it is drawn, thrown out and up, slowed by the air, down again and gone. `soft` is a share of the speed and `high` of the height (a goal's shower is thrown low and far: as high as pinball's, one at the far end was seen over the next board); `every`
+     throws them every way, with `half` only to the (nx, ny) side; `big` is a shower, longer and higher. `unit` is the table's length in the game's own
+     units, and `put(x, y, lift, thick, long, yaw, colour)` lays each as the game lays its pieces (`long` in thicknesses, a streak along its way).
+     `sparkCols(table, own)`: white, gold and orange with the game's own colour, or, on a pale table where those are lost, orange, red and amber.
+     They are the look alone: no game's physics, score or chance knows of them. */
+  const SPARK_T = 0.5, SHOWER_T = 1.5;
+  function sparks(L, cols, unit, put){
+    for (const q of L){
+      const big = q.big, T0 = big ? SHOWER_T : SPARK_T; if (!(q.age >= 0 && q.age < T0)) continue;
+      const r = rng(q.seed);
+      for (let k = 0; k < q.n; k++){
+        const sp = (big ? 0.12 + 0.5 * r() : 0.3 + 0.75 * r()) * (q.soft || 1), a = 1 - r() ** 2, side = 2 * r() - 1, life = T0 * (0.4 + 0.6 * r()), up = big ? 0.25 + 0.35 * r() : 0.08 + 0.2 * r(), col = cols[Math.floor(cols.length * r())];
+        // (a burst goes out of the face, spread to either side; a shower every way at once)
+        let dx = q.every ? 2 * r() - 1 : q.nx * a - q.ny * side * 0.9, dy = q.every ? 2 * r() - 1 : q.ny * a + q.nx * side * 0.9; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+        if (q.age >= life) continue;
+        if (q.half){ const d = dx * q.nx + dy * q.ny; if (d < 0){ dx -= 2 * d * q.nx; dy -= 2 * d * q.ny; } }
+        const air = 3, fade = Math.exp(-air * q.age), go = sp * (1 - fade) / air, th = (big ? 0.0055 : 0.0045) * Math.min(1, 2 * (1 - q.age / life));
+        put(q.x + dx * go * unit, q.y + dy * go * unit, (0.012 + up * (q.high || 1) * q.age * (1 - q.age / life)) * unit, th * unit, 1 + sp * fade * 0.03 / 0.0045, yawOf(Math.atan2(dy, dx)), col);
+      }
+    }
+  }
+  const sparkCols = (table, own) => ((table >> 16 & 255) + (table >> 8 & 255) + (table & 255)) > 560 ? [0xff8a1a, 0xe0442a, 0xffb020, own] : [0xffffff, 0xffe28a, 0xffa63d, own];
   const nextBoard = (c, r) => { const GS = gs(); return [((c - 1) % GS + GS) % GS, r]; };   // (mini golf's next board)
   /* A TURN WITHOUT TRIGONOMETRY, as the pool and the swarm engines have it, for the games on boards (Dec 27: "are you using the trig free math of the pool engine other non pool games"; Nov 29: "People lean on trig to much, let's keep pushing non-trig."; and Dec 27, to making the puzzle
      games so: "yes.   use this as an opportunity to do a fair comparison."). A turn, or a way something points, is held as the pair (c, s) a cosine and a sine would give, and no angle is kept:
@@ -19403,7 +19427,7 @@ const BOARD_KIT = (() => {
     return { SLOTS, slotFor, kinds };
   }
   return { SHIFT, gs, boardIdx, cellOfIdx, ringOf, ringLevel, levelAt, rng, turn, nextBoard, best, budget, say,
-           gkey, gameAt, liveGame, clamp, now, yawOf, hash, LV_COL, stars, phase, loopT, frameAt, painted, flat, type, maker, slots };
+           gkey, gameAt, liveGame, clamp, now, yawOf, hash, LV_COL, stars, phase, loopT, frameAt, painted, flat, type, maker, slots, sparks, sparkCols, SPARK_T, SHOWER_T };
 })();
 /* ═══ DOT_FONT — the page's two dot fonts, once (Oct 27: "do the dot font next", after the board kit). A 5 × 7 (each glyph seven
    rows of five bits, the top bit the left dot: the capitals, the digits, a few signs and ♥ ★), which pinball's dot-matrix panel
@@ -52417,9 +52441,9 @@ const PINBALL_APP = (() => {
   /* SPARKS (Dec 30: "what other games could use special effects", then "yes, add sparks to pinball"): a bumper, a slingshot, a target and a hard knock on
      a wall throw sparks out of the face the ball met; a jackpot, multiball and a mission won throw a shower over its upper half. A burst is only
      where, which way, when and a seed (`sparkAt`): nothing is stepped, and where each spark is is worked out from the burst's age as it is drawn
-     (`sparkItems`), as Demolition's boards no one plays do theirs. They are the look alone: the ball, the score and the steady player know nothing
+     (`sparkItems`, by the kit's `BOARD_KIT.sparks`), as Demolition's boards no one plays do theirs. They are the look alone: the ball, the score and the steady player know nothing
      of them. A board no one plays reads its bumpers, slings and jackpots back out of its recording (`reelSparks`), so it sparks too. */
-  const SPARK_T = 0.5, SHOWER_T = 1.5, SPARK_MAX = 36, SPARK_N = { bumper: 14, sling: 11, hit: 7, wall: 4, shower: 80 };
+  const { SPARK_T, SHOWER_T } = BOARD_KIT, SPARK_MAX = 36, SPARK_N = { bumper: 14, sling: 11, hit: 7, wall: 4, shower: 80 };
   const sparkAt = (S, kind, x, y, nx, ny) => { if (S.quiet) return; S.sparks.push({ kind, x, y, nx, ny, t: S.t, seed: ++S.sparkN * 7919 }); if (S.sparks.length > SPARK_MAX) S.sparks.shift(); };
   const sparkOff = (S, kind, b) => sparkAt(S, kind, b.x - b._nx * R, b.y - b._ny * R, b._nx, b._ny);   // (where the ball touches, out along the face)
   const showerAt = S => sparkAt(S, 'shower', XC, 0.42, 0, -1);
@@ -53328,22 +53352,9 @@ const PINBALL_APP = (() => {
     }
     return out;
   }
-  // each spark a streak along its way, thinning to nothing: thrown out and up, slowed by the air, down again and gone. Its colours white, gold, orange and the table's own
   function sparkItems(out, L, P){
-    const cols = [0xffffff, 0xffe28a, 0xffa63d, P.hi];
-    for (const q of L){
-      const big = q.kind === 'shower', T0 = big ? SHOWER_T : SPARK_T; if (!(q.age >= 0 && q.age < T0)) continue;
-      const r = rngOf(q.seed), n = SPARK_N[q.kind];
-      for (let k = 0; k < n; k++){
-        const sp = (big ? 0.12 + 0.5 * r() : 0.3 + 0.75 * r()) * (q.kind === 'wall' ? 0.6 : 1), a = 1 - r() ** 2, side = 2 * r() - 1, life = T0 * (0.4 + 0.6 * r()), up = big ? 0.25 + 0.35 * r() : 0.08 + 0.2 * r(), col = cols[Math.floor(4 * r())];
-        if (q.age >= life) continue;
-        // (a burst goes out of the face, spread to either side; a shower every way at once)
-        let dx = big ? 2 * r() - 1 : q.nx * a - q.ny * side * 0.9, dy = big ? 2 * r() - 1 : q.ny * a + q.nx * side * 0.9; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
-        const air = 3, go = sp * (1 - Math.exp(-air * q.age)) / air, v = sp * Math.exp(-air * q.age), x = q.x + dx * go, y = q.y + dy * go, z = up * q.age * (1 - q.age / life), th = (big ? 0.0055 : 0.0045) * Math.min(1, 2 * (1 - q.age / life));
-        if (x < 0.004 || x > W - 0.004 || y < 0.004 || y > 0.996) continue;
-        out.push({ kind: 'pbSpark', u: x, v: y, scale: th, sx: 1 + v * 0.03 / 0.0045, yaw: yawOf(Math.atan2(dy, dx)), lift: 0.012 + z, color: col });
-      }
-    }
+    BOARD_KIT.sparks(L.map(q => ({ ...q, n: SPARK_N[q.kind], big: q.kind === 'shower', every: q.kind === 'shower', soft: q.kind === 'wall' ? 0.6 : 1 })), [0xffffff, 0xffe28a, 0xffa63d, P.hi], 1,
+      (x, y, lift, th, sx, yaw, color) => { if (x > 0.004 && x < W - 0.004 && y > 0.004 && y < 0.996) out.push({ kind: 'pbSpark', u: x, v: y, scale: th, sx, yaw, lift, color }); });
   }
   // where a table's balls are locked, and its two lock lamps
   function lockSpot(T){
@@ -61061,7 +61072,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     eight:    { key: 'eight', leave: true, pre: 'e', best: 'e8:', games: new Map(), rack: i => rack8(i), cue: CUE0, fresh: () => eightNew(), see: () => NINE_SEE, finish: (g, s) => eightFinish(g, s),
                 planGen: (g, lv) => eightPlanGen(g, lv), title: g => eightTitle(g), sim: (...a) => simulate(...a), wsim: true, brk: true, recShots: () => NINE_REC_SHOTS, app: null },
     hockey:   { key: 'hockey', pre: 'h', best: 'ph:', games: new Map(), rack: i => rackH(i), cue: CUE0, fresh: () => hkNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => hkTitle(g),
-                sim: (...a) => simC(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => hkRecGen(i), app: null },
+                sim: (...a) => simC(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => hkRecGen(i), dress: (g, V) => { V.sparks = hkSparksNow(g); }, app: null },
     tilt:     { key: 'tilt', pre: 'q', best: 'tt:', games: new Map(), rack: i => rackTilt(i), cue: CUE0, fresh: () => ttNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => ttTitle(g),
                 sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => ttRecGen(i), recCap: 120, live: g => ttLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy), playOn: true,
                 holes: B => ttLayoutOf(B).holes, app: null },   // (the tilt table: you tilt it, lots of balls roll into holes, Dec 6)
@@ -61428,7 +61439,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        its own puck.
      - A board no one plays shows `HK_REC_T` seconds of the two computers at it (`hkRecGen`). */
   const HK_TO = 3, HK_MAL = 0.85, HK_GOAL = 5.6, HK_HAND = 26, HK_V = [7, 9, 11, 13.5, 16], HK_LAG = [0.34, 0.26, 0.19, 0.13, 0.08], HK_ERR = [0.9, 0.6, 0.4, 0.25, 0.12], HK_PUCK_V = 42, HK_REC_T = 16;
-  const hkNew = () => ({ rt: true, turn: 0, hand: false, fouls: [0, 0], pts: [0, 0], over: 0, stars: 0, said: '', plan: null, thinkAt: 0, planAt: 0,
+  const hkNew = () => ({ rt: true, turn: 0, hand: false, fouls: [0, 0], pts: [0, 0], over: 0, stars: 0, said: '', plan: null, thinkAt: 0, planAt: 0, sparks: [],
                          t: 0, acc: 0, last: 0, wait: 0, started: false, tg: [null, null], ai: [{ at: -1, T: null }, { at: -1, T: null }], heardAt: 0 });
   const hkKey = g => 'ph:' + g.idx + '@' + g.lv, hkHome = k => [(k ? 1 : -1) * (LX / 2 - 2.4), 0];
   function rackH(idx){ const rnd = rng(idx * 7919 + 55); return [{ ...ballOf(0, ...hkHome(0)), r: HK_MAL }, { ...ballOf(1, 0, (rnd() - 0.5) * 3), hl: idx || 0 }, { ...ballOf(3, ...hkHome(1)), r: HK_MAL }]; }
@@ -61457,7 +61468,22 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     for (const b of B){ if (b.sunk) continue; const sx = Math.sign(b.x) || 1, sz = Math.sign(b.z) || 1; if (sx * b.x <= ax || sz * b.z <= az) continue;
       const cx = sx * ax, cz = sz * az, dx = b.x - cx, dz = b.z - cz, d = Math.hypot(dx, dz), lim = rc - b.r; if (d <= lim) continue;
       const nx = dx / d, nz = dz / d; b.x = cx + nx * lim; b.z = cz + nz * lim;
-      const vn = b.vx * nx + b.vz * nz; if (vn > 0){ b.vx -= (1 + E_RAIL) * vn * nx; b.vz -= (1 + E_RAIL) * vn * nz; if (onHit && b === B[1]) onHit('rail', vn); } }
+      const vn = b.vx * nx + b.vz * nz; if (vn > 0){ b.vx -= (1 + E_RAIL) * vn * nx; b.vz -= (1 + E_RAIL) * vn * nz; if (onHit && b === B[1]) onHit('rail', vn, [b.x + nx * b.r, b.z + nz * b.r, -nx, -nz]); } }
+  }
+  /* SPARKS (Dec 30: "yes, add sparks to air hockey, pool hockey and Pong"; `BOARD_KIT.sparks`): a hard knock on the puck throws them from where it was
+     met, a hard rail a few, and a goal a shower back over the table. `hkFrame` hands on where each knock was and which way is out of it (the last of `onHit`'s
+     arguments); `hkSpark` keeps it, never two within a tenth of a second (a puck pinned is met every tick). The board played keeps them with the
+     page's clock, so the last goal's still fall when the match is over, and a recording with its own. */
+  const HK_SPARK = { ball: 9, rail: 14, hard: 20, keep: 12 };
+  function hkSpark(L, t, kind, w, at){
+    if (!at || (kind !== 'goal' && (!(w > HK_SPARK[kind]) || (L.length && t - L[L.length - 1].t < 0.1)))) return;
+    const goal = kind === 'goal', [x, y, nx, ny] = at; L.push({ t, x, y, nx, ny, seed: Math.round(t * 60) * 7919 + 1, n: goal ? 70 : kind === 'rail' ? 5 : w > HK_SPARK.hard ? 18 : 9, big: goal, every: goal, half: goal, soft: goal ? 1.8 : kind === 'rail' ? 0.6 : 1, high: goal ? 0.2 : 1 });
+  }
+  const hkGoalAt = (B, on) => [(on ? 1 : -1) * LX / 2, B[1].z, on ? -1 : 1, 0];
+  const hkSparksNow = g => { const N = g.nine, t = performance.now() / 1000; if (N.sparks.length > HK_SPARK.keep) N.sparks.splice(0, N.sparks.length - HK_SPARK.keep); return { L: N.sparks, t }; };
+  function hkSparkItems(out, { L, t }){
+    BOARD_KIT.sparks(L.filter(q => t >= q.t && t - q.t < BOARD_KIT.SHOWER_T).map(q => ({ ...q, age: t - q.t })), [0xffffff, 0xffe28a, 0xffa63d, GOLD], LX,
+      (x, z, lift, th, sx, yaw, color) => { if (Math.abs(x) < LX / 2 && Math.abs(z) < LZ / 2) out.push({ kind: 'tsSpark', u: Ub(x), v: Vb(z), scale: Sb(th), sx, yaw, lift: Sb(lift), color }); });
   }
   function hkFrame(B, N, T0, T1, vs, onHit){
     return noPock(() => {
@@ -61470,8 +61496,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
           const lim = sg * HK_MAL; if (sg * m.x < HK_MAL){ m.x = lim; if (sg * m.vx < 0) m.vx = 0; } });           // (kept to its own half)
         const nx = q.x + q.vx * h;
         if (Math.abs(nx) > LX / 2 - q.r && Math.abs(q.z) < HK_GOAL / 2 - q.r * 0.3) return nx > 0 ? 1 : 0;        // (through a mouth: scored on the side whose end it is)
-        own(B, h, null, b => { if (b === q && onHit) onHit('rail', Math.hypot(b.vx, b.vz)); });
-        pairs(B, (A, Bb) => { if (onHit) onHit('ball', Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz)); });
+        own(B, h, null, b => { if (b !== q || !onHit) return; const side = LX / 2 - Math.abs(b.x) < LZ / 2 - Math.abs(b.z), nx = side ? -Math.sign(b.x) : 0, nz = side ? 0 : -Math.sign(b.z); onHit('rail', Math.hypot(b.vx, b.vz), [b.x - nx * b.r, b.z - nz * b.r, nx, nz]); });
+        pairs(B, (A, Bb) => { if (!onHit) return; const m = A === q ? Bb : A, dx = q.x - m.x, dz = q.z - m.z, l = Math.hypot(dx, dz) || 1; onHit('ball', Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz), [m.x + dx / l * m.r, m.z + dz / l * m.r, dx / l, dz / l]); });
         hkCorners(B, onHit);
         for (const [m, sg] of [[B[0], -1], [B[2], 1]]) if (sg * m.x < HK_MAL){ m.x = sg * HK_MAL; if (sg * m.vx < 0) m.vx = 0; }   // (and after the step: never over the middle)
         q.y = 0; q.vy = 0; const v = Math.hypot(q.vx, q.vz); if (v > HK_PUCK_V){ q.vx *= HK_PUCK_V / v; q.vz *= HK_PUCK_V / v; }
@@ -61483,7 +61509,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     Object.assign(B[0], { x: a[0], z: a[1], vx: 0, vz: 0 }); Object.assign(B[2], { x: b[0], z: b[1], vx: 0, vz: 0 });
     Object.assign(B[1], { x: 0, z: 0, vx: (to ? 1 : -1) * 2.2, vz: 0, wx: 0, wy: 0, wz: 0, y: 0, vy: 0 }); }   // (the ball rolls gently to the side that was scored on)
   function hkGoal(g, on){
-    const N = g.nine, by = on ^ 1; N.pts[by]++; N.said = (by === 0 ? 'you' : 'the computer') + ' scored';
+    const N = g.nine, by = on ^ 1; N.pts[by]++; N.said = (by === 0 ? 'you' : 'the computer') + ' scored'; hkSpark(N.sparks, performance.now() / 1000, 'goal', 0, hkGoalAt(g.balls, on));
     if (N.pts[by] >= HK_TO){ N.over = by === 0 ? 1 : 2;
       if (N.over === 1 && !g.auto){ N.stars = N.pts[1] === 0 ? 3 : N.pts[1] === 1 ? 2 : 1; const id = hkKey(g); if (!(BEST[id] >= N.stars)){ BEST[id] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } } }
     else { hkFaceoff(g.balls, on); N.wait = N.t + 0.9; if (!(DRAG && DRAG.rt && DRAG.g === g)) N.tg[0] = null; N.ai[0].T = N.ai[1].T = null; }   // (a finger still down keeps its place: the mallet comes back to it)
@@ -61494,7 +61520,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const N = g.nine, now = performance.now(); if (N.over) return;
     if (!N.started){ N.last = now; return; }
     N.acc += Math.min(0.1, N.last ? (now - N.last) / 1000 : 0); N.last = now;
-    const hit = (kind, w) => { if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
+    const hit = (kind, w, at) => { hkSpark(N.sparks, now / 1000, kind, w, at); if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
     while (N.acc >= FRAME && !N.over){ N.acc -= FRAME; N.t += FRAME;
       if (N.t < N.wait) continue;
       const was = g.balls.map(b => [b.x, b.z]), on = hkFrame(g.balls, N, N.tg[0], hkAi(g.balls, 1, g.lv, N), [HK_HAND, HK_V[g.lv - 1]], hit);
@@ -61523,13 +61549,13 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     return { pts, puck: [B[1].x, B[1].z] };
   }
   function* hkRecGen(idx){
-    const lv = levelAt(idx), B0 = rackH(idx), B = B0.map(b => ({ ...b })), N = hkNew(), n = B.length, frames = [], heights = [], zero = new Float32Array(n);
+    const lv = levelAt(idx), B0 = rackH(idx), B = B0.map(b => ({ ...b })), N = hkNew(), n = B.length, frames = [], heights = [], zero = new Float32Array(n), sparks = [];
     const snap = () => { const f = new Float32Array(2 * n); B.forEach((b, k) => { f[2 * k] = b.x; f[2 * k + 1] = b.z; }); return f; };
     hkFaceoff(B, idx & 1); frames.push(snap()); heights.push(zero);
     for (let f = 0; f < HK_REC_T * 60; f++){ N.t += FRAME;
-      if (N.t >= N.wait){ const on = hkFrame(B, N, hkAi(B, 0, 3, N), hkAi(B, 1, lv, N), [HK_V[2], HK_V[lv - 1]], null); if (on >= 0){ hkFaceoff(B, on); N.wait = N.t + 0.9; N.ai[0].T = N.ai[1].T = null; } }
+      if (N.t >= N.wait){ const on = hkFrame(B, N, hkAi(B, 0, 3, N), hkAi(B, 1, lv, N), [HK_V[2], HK_V[lv - 1]], (kind, w, at) => hkSpark(sparks, f / 60, kind, w, at)); if (on >= 0){ hkSpark(sparks, f / 60, 'goal', 0, hkGoalAt(B, on)); hkFaceoff(B, on); N.wait = N.t + 0.9; N.ai[0].T = N.ai[1].T = null; } }
       frames.push(snap()); heights.push(zero); if (f % 20 === 19) yield; }
-    return { S: { ch: null, name: 'hockey', B: B0, nine: true, kind: 'hockey', lv }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: B }, shots: 1, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
+    return { S: { ch: null, name: 'hockey', B: B0, nine: true, kind: 'hockey', lv, sparks }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: B }, shots: 1, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
   }
   function hkTitle(g){
     const N = g.nine, b = BEST[hkKey(g)];
@@ -64937,7 +64963,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
           on shows it, over the throw's own time (at most 6 s), worked out once a throw and kept with it) */
       let slTrueW = null; if (TH && SL_TRUE){ const ko = k * 60 / s.hz, th = TH.find(q => q.f1 > ko);
         if (th && th.vx != null){ if (!th.tp) th.tp = slTrue(ttLayoutOf(B), th.x0, th.z0, th.vx, th.vz, Math.min(6, (th.f1 - th.f0) / 60), 4); slTrueW = th.tp; } }
-      return { B, pos: B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], 0]), ch: null, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: TH || R.S.kind === 'demolition' ? null : { fr: s.frames, k, hz: s.hz }, slPath, slTrue: slTrueW, fly: R.S.fly && t < R.play ? { L: R.S.fly, t } : null }; }
+      return { B, pos: B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], 0]), ch: null, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: TH || R.S.kind === 'demolition' ? null : { fr: s.frames, k, hz: s.hz }, slPath, slTrue: slTrueW, fly: R.S.fly && t < R.play ? { L: R.S.fly, t } : null, sparks: R.S.sparks ? { L: R.S.sparks, t } : null }; }
     if (t < AIM_T){ const o = R.shot, tip = { x: o.tip[0], y: o.tip[1] };
       return { B, pos: B.map(b => [b.x, b.z, 0]), ch: R.S.ch, lv: R.S.lv, rot: B.map((_, i) => R.rots[0].subarray(4 * i, 4 * i + 4)), sim: s, hz: s.hz, see: R.see, cue: { ang: o.a * D, power: o.p, elev: o.el, tip, chalk: true }, paths: 'all' }; }
     const k = Math.min(s.frames.length - 1, Math.floor((t - AIM_T) * s.hz)), f = s.frames[k], h = s.heights[k];
@@ -65160,6 +65186,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     }
     // (demolition: each charge's ring as it grows, orange, and the mark where a held press will set the next one off)
     if (V.fly) dmFarItems(out, V.fly.L, V.fly.t);
+    if (V.sparks) hkSparkItems(out, V.sparks);   // (pool hockey's)
     if (V.dm && V.dm.D) dmFlyItems(out, V.dm.D);   // (and what it throws)
     if (V.dm){ for (const c of V.dm.C) if (c.rho > 0) out.push({ kind: 'tsRing', u: Ub(c.x), v: Vb(c.z), scale: Sb(2 * Math.min(c.rho, RATIO.blastEnd * R)), lift: Sb(0.15), color: c.done ? 0x7a2f2a : 0xe0782a },
                                                           { kind: 'tsDot', u: Ub(c.x), v: Vb(c.z), scale: Sb(c.done ? 0.2 : 0.45), lift: Sb(0.14), color: 0x16161a });
@@ -65269,6 +65296,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     tsBall: T => { const g = new T.SphereGeometry(0.5, 20, 14); g.translate(0, 0.5, 0); return g; },
     // (demolition's chips, a rough lump, and its embers, unlit; each about its own middle, so a chip tumbles where it is)
     tsChip: T => new T.DodecahedronGeometry(0.55, 0),
+    tsSpark: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.unlit = true; return g; },
     tsEmber: T => { const g = new T.IcosahedronGeometry(0.5, 1); g.userData.unlit = true; return g; },
     tsBand: T => { const g = new T.SphereGeometry(0.514, 20, 6, 0, Math.PI * 2, Math.PI / 2 - 0.47, 0.94); g.rotateX(Math.PI / 2); g.translate(0, 0.5, 0); return g; },
     tsBox: T => { const g = new T.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); return g; },
@@ -66206,7 +66234,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
       ctx.fillStyle = '#2a4fb0'; ctx.fillRect(sz * 0.03, sz * 0.4, sz * 0.035, sz * 0.2); ctx.fillStyle = '#d23a2f'; ctx.fillRect(sz * 0.935, sz * 0.4, sz * 0.035, sz * 0.2);
       dot(ctx, sz * 0.24, sz * 0.52, sz * 0.085, '#f2f0ea'); dot(ctx, sz * 0.76, sz * 0.46, sz * 0.085, '#d23a2f'); dot(ctx, sz * 0.48, sz * 0.5, sz * 0.045, '#e3c33b'); },
-    debug: { rackH, hkFrame, hkCorners, HK_CORNER, hkAi, hkAuto, hkLive, hkAim, hkGoal, hkFaceoff, hkRecGen, hkTitle, hkNew, HK_TO, HK_MAL, HK_GOAL, HK_V, GRID_C } });
+    debug: { rackH, hkFrame, hkCorners, HK_CORNER, hkAi, hkAuto, hkLive, hkSpark, hkAim, hkGoal, hkFaceoff, hkRecGen, hkTitle, hkNew, HK_TO, HK_MAL, HK_GOAL, HK_V, GRID_C } });
   app.one = matchApp(MATCH.one, { name: 'One-pocket', hint: 'only balls in your own corner pocket score; first to ' + ONE_TO,
     level: 'How steady the computer\'s hand is, how many pots it looks at and how deep the shot is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The fifteen racked, the score at nothing, your break.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
@@ -67217,7 +67245,7 @@ const PONG_APP = (() => {
       if (G.power) powerStep(G);
     }
     for (const b of G.balls){ b.trail.unshift(b.x, b.y); if (b.trail.length > 16) b.trail.length = 16; }
-    if (G.fx.length && G.t - G.fx[0].t > 0.6) G.fx = G.fx.filter(f => G.t - f.t < 0.6);
+    if (G.fx.length && G.t - G.fx[0].t > 0.6) G.fx = G.fx.filter(f => G.t - f.t < (f.kind === 'point' ? BOARD_KIT.SHOWER_T : 0.6));
   }
   // a ball one step on: spin curving it, the side walls, the paddles' faces met where its way crosses them, out past an end
   function stepBall(G, b, dt){
@@ -67244,7 +67272,7 @@ const PONG_APP = (() => {
       hit(G, b, k, xc, faceY(k, G) + off);
     }
     if (BOUNCE[G.phys]) bounceStep(G, b);
-    if (b.y > 1 + 0.03 || b.y < -0.03){ point(G, b.y > 1 ? 1 : 0); return true; }
+    if (b.y > 1 + 0.03 || b.y < -0.03){ point(G, b.y > 1 ? 1 : 0, b.x); return true; }
     return false;
   }
   function hit(G, b, k, xc, fy){
@@ -67386,8 +67414,8 @@ const PONG_APP = (() => {
   }
   function hitPiece(G, i, x, y){ G.flash[i] = G.t; G.fx.push({ t: G.t, kind: 'bump', x, y }); emit(G, 'bump', { rally: G.rally }); }
   // a point to `k`: the other serves next. Won at the target, by two.
-  function point(G, k){
-    G.score[k]++; G.fx.push({ t: G.t, kind: 'point', seat: k, x: W / 2, y: k === 0 ? 0 : 1 });
+  function point(G, k, x){
+    G.score[k]++; G.fx.push({ t: G.t, kind: 'point', seat: k, x: x == null ? W / 2 : clamp(x, 0.02, W - 0.02), y: k === 0 ? 0 : 1 });
     const [a, b] = G.score, top = Math.max(a, b);
     if (top >= G.target && Math.abs(a - b) >= 2) G.winner = a > b ? 0 : 1;
     G.server = 1 - k;
@@ -67455,9 +67483,10 @@ const PONG_APP = (() => {
     }
     // (what happened lately: a hit's ring or a wall's flash, from the frames just gone)
     const fx = [];
-    for (let q = 0; q < 8 && i - q >= 0; q++){ const r = (i - q) * REC_F, fl = F[r + 6]; if (!fl) continue;
+    for (let q = 0; q < BOARD_KIT.SHOWER_T * REC_HZ && i - q >= 0; q++){ const r = (i - q) * REC_F, fl = F[r + 6]; if (!fl || (fl < 4 && q >= 0.6 * REC_HZ)) continue;
       const age = (q + f) / REC_HZ, x = F[r], y = F[r + 1];
-      if (fl <= 2) fx.push({ age, kind: 'hit', x, y, seat: fl - 1 }); else if (fl === 3) fx.push({ age, kind: 'wall', x, y }); }
+      if (fl <= 2) fx.push({ age, seed: i - q, kind: 'hit', x, y, seat: fl - 1 }); else if (fl === 3) fx.push({ age, seed: i - q, kind: 'wall', x, y });
+      else fx.push({ age, seed: i - q, kind: 'point', x: i > q && F[r - REC_F] >= 0 ? F[r - REC_F] : W / 2, y: fl === 4 ? 0 : 1 }); }   // (a point where the ball last was)
     const hitAge = s => { const h = fx.find(e => e.kind === 'hit' && e.seat === s); return h ? h.age : 9; };
     return { balls, pads: [{ x: mix(2), hw: M.G.pads[0].hw0, age: hitAge(0) }, { x: mix(3), hw: CPU_HW, age: hitAge(1) }], score: [F[o + 4], F[o + 5]], fx, count: 0, pw: null, shake: 0,
              t: (i + f + 1) / REC_HZ, arena: M.G.arena, flash: {}, well: M.G.phys === 'well' };
@@ -67715,6 +67744,18 @@ const PONG_APP = (() => {
   }
   const digits = DOT_FONT.digits3;          // (the 3 × 5 dot font for the score and the countdown: the page's own)
   // the view of a board, live or from its recording, as pieces
+  /* SPARKS (Dec 30: "yes, add sparks to air hockey, pool hockey and Pong"; `BOARD_KIT.sparks`): what is lately in `fx` made into bursts, more for a
+     harder hit, and a shower back over the table for a point. With the row's Shake and flash off there are none. */
+  const inward = (x, y) => { const d = [x, W - x, y, 1 - y], k = d.indexOf(Math.min(...d)); return [[1, 0], [-1, 0], [0, 1], [0, -1]][k]; };
+  function sparkItems(out, V, L){
+    const L2 = [];
+    for (const e of V.fx){ const at = { x: e.x, y: e.y, age: e.age, seed: e.seed * 7919 + 1 };
+      if (e.kind === 'hit' || e.kind === 'smash') L2.push({ ...at, nx: 0, ny: e.seat === 0 ? -1 : 1, n: e.kind === 'smash' ? 18 : 8 });
+      else if (e.kind === 'wall'){ const [nx, ny] = inward(e.x, e.y); L2.push({ ...at, nx, ny, n: 4, soft: 0.6 }); }
+      else if (e.kind === 'bump') L2.push({ ...at, nx: 0, ny: 1, n: 10, every: true });
+      else if (e.kind === 'point') L2.push({ ...at, nx: 0, ny: e.y < 0.5 ? 1 : -1, n: 60, big: true, every: true, half: true, soft: 1.8, high: 0.2 }); }
+    BOARD_KIT.sparks(L2, BOARD_KIT.sparkCols(L.table, L.ring), 1, (x, y, lift, th, sx, yaw, color) => { if (x > 0.004 && x < W - 0.004 && y > 0.004 && y < 0.996) out.push({ kind: 'pgSpark', u: x, v: y, scale: th, sx, yaw, lift, color }); });
+  }
   function itemsOf(V, th, bp){
     const L = LOOK[th], out = [], glow = L.glow, puck = th === 'hockey' || th === 'air';
     const ballK = th === 'classic' || th === 'retro' ? 'pgCube' : puck ? 'pgPuck' : glow ? 'pgOrb' : 'pgBall';
@@ -67792,6 +67833,7 @@ const PONG_APP = (() => {
       else if (e.kind === 'bump') out.push({ kind: 'pgRing', u: e.x, v: e.y, scale: 0.06 * (0.4 + f), color: mixC(L.ring, L.table, f) });
       else if (e.kind === 'portal') out.push({ kind: 'pgRing', u: e.x, v: e.y, scale: 0.12 * (0.3 + f), color: mixC(0xffd23a, L.table, f) });
     }
+    if (SET.fx) sparkItems(out, V, L);
     if (V.pw){ const p = POWERS[V.pw.k].color, pulse = 0.85 + 0.15 * Math.sin(V.t * 8);
       out.push({ kind: 'pgRing', u: V.pw.x, v: V.pw.y, scale: 2 * PW_R * pulse, color: p }, { kind: 'pgGlow', u: V.pw.x, v: V.pw.y, scale: PW_R * 1.1, color: p }); }
     // (a smash shakes the table a moment)
@@ -67802,9 +67844,10 @@ const PONG_APP = (() => {
   const mixC = (a, b, f) => { const m = (s) => Math.round(((a >> s) & 255) * (1 - f) + ((b >> s) & 255) * f); return (m(16) << 16) | (m(8) << 8) | m(0); };
   // the live game's view
   function liveView(g){
+    const late = g.state === 'over' ? (performance.now() - g.overAt) / 1000 : 0;   // (the match over, its clock stands still: the last sparks still fall)
     const G = g.G, flash = {}; for (const i in G.flash) flash[i] = G.t - G.flash[i];
     const out = { balls: [], pads: G.pads.map((P, k) => ({ x: P.x, y: padY(k, G), hw: hwOf(G, k), age: G.t - P.hitT })), score: G.score, t: G.t, pw: G.pw,
-                           fx: G.fx.map(e => ({ ...e, age: G.t - e.t })), count: 0, shake: Math.max(0, 1 - (G.t - G.shakeT) / 0.18),
+                           fx: G.fx.map(e => ({ ...e, age: G.t - e.t + late, seed: Math.round(e.t * 960) })), count: 0, shake: Math.max(0, 1 - (G.t - G.shakeT) / 0.18),
                            arena: G.arena, flash, well: G.phys === 'well' };
     if (g.state === 'play' && G.state === 'serve'){
       const k = G.server, P = G.pads[k], rem = G.serveAt - G.t;
@@ -67956,6 +67999,7 @@ const PONG_APP = (() => {
     cellGrid(c, r){ const t = LOOK[themeOf(boardIdx(c, r)).id].table; return { n: 2, colors: [t, t, t, t] }; },
     itemGeometries: {
       pgPad: T => { const g = new T.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); return g; },
+      pgSpark: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.unlit = true; return g; },
       pgPadGlow: T => { const g = new T.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); g.userData.unlit = true; return g; },
       pgCap: T => { const g = new T.CylinderGeometry(0.5, 0.5, 1, 16); g.translate(0, 0.5, 0); return g; },
       pgCapGlow: T => { const g = new T.CylinderGeometry(0.5, 0.5, 1, 16); g.translate(0, 0.5, 0); g.userData.unlit = true; return g; },
@@ -68207,7 +68251,7 @@ const AIRHOCKEY_APP = (() => {
       if (stepPuck(G, DT)) return;
     }
     const p = G.puck; p.trail.unshift(p.x, p.y); if (p.trail.length > 16) p.trail.length = 16;
-    if (G.fx.length && G.t - G.fx[0].t > 0.6) G.fx = G.fx.filter(f => G.t - f.t < 0.6);
+    if (G.fx.length && G.t - G.fx[0].t > 0.6) G.fx = G.fx.filter(f => G.t - f.t < (f.kind === 'goal' ? BOARD_KIT.SHOWER_T : 0.6));
   }
   // the puck one step on: its drag, the rails and the ends but for the goals' mouths, both mallets, a goal
   function stepPuck(G, dt){
@@ -68246,7 +68290,7 @@ const AIRHOCKEY_APP = (() => {
       const v = Math.hypot(p.vx, p.vy), cap = VMAX * G.sp; if (v > cap){ p.vx *= cap / v; p.vy *= cap / v; }
       const hard = Math.hypot(p.vx, p.vy) > SMASH_V * G.sp;
       if (G.t - M.hitT > 0.08){ G.hits++; G.rally = G.lastHit === k ? G.rally : G.rally + 1; G.longest = Math.max(G.longest, G.rally);
-        G.fx.push({ t: G.t, kind: hard ? 'smash' : 'hit', x: M.x + nx * M.r, y: M.y + ny * M.r, seat: k }); emit(G, 'hit', { seat: k, rally: G.rally, hard }); if (hard) G.shakeT = G.t; }
+        G.fx.push({ t: G.t, kind: hard ? 'smash' : 'hit', x: M.x + nx * M.r, y: M.y + ny * M.r, seat: k, nx, ny, v: Math.hypot(p.vx, p.vy) / G.sp }); emit(G, 'hit', { seat: k, rally: G.rally, hard }); if (hard) G.shakeT = G.t; }
       M.hitT = G.t; G.lastHit = k;
     }
     // (pinned against a rail: the puck stays on the table and the mallet gives way, so nothing passes through)
@@ -68258,10 +68302,10 @@ const AIRHOCKEY_APP = (() => {
     if (moved){ const ex = p.x - M.x, ey = p.y - M.y, e = Math.hypot(ex, ey) || 1;
       if (e < R){ M.x = p.x - ex / e * R; M.y = p.y - ey / e * R; M.vx = 0; M.vy = 0; } }
   }
-  function rail(G){ const p = G.puck; G.fx.push({ t: G.t, kind: 'rail', x: p.x, y: p.y }); emit(G, 'rail', { v: Math.hypot(p.vx, p.vy) }); }
+  function rail(G){ const p = G.puck; G.fx.push({ t: G.t, kind: 'rail', x: p.x, y: p.y, v: Math.hypot(p.vx, p.vy) / G.sp }); emit(G, 'rail', { v: Math.hypot(p.vx, p.vy) }); }
   // a goal to `k`; the puck goes back in the half of the one scored on, at rest
   function goal(G, k){
-    G.score[k]++; G.fx.push({ t: G.t, kind: 'goal', seat: k, x: W / 2, y: k === 0 ? 0 : 1 });
+    G.score[k]++; G.fx.push({ t: G.t, kind: 'goal', seat: k, x: G.puck.x, y: k === 0 ? 0 : 1 });
     if (G.score[k] >= G.target) G.winner = k;
     emit(G, 'goal', { seat: k, rally: G.rally, over: G.winner >= 0 });
     G.rally = 0; G.lastHit = -1;
@@ -68293,9 +68337,11 @@ const AIRHOCKEY_APP = (() => {
     const { F, i, f, mix } = A, o = A.p, q = A.q;
     const jump = F[o + 1] < 0 || F[q + 1] < 0 || Math.hypot(F[q] - F[o], F[q + 1] - F[o + 1]) > 0.2;
     const fx = [];
-    for (let b = 0; b < 8 && i - b >= 0; b++){ const r = (i - b) * REC_F, fl = F[r + 8]; if (!fl) continue;
-      const age = (b + f) / REC_HZ; if (fl <= 2) fx.push({ age, kind: 'hit', x: F[r], y: F[r + 1], seat: fl - 1 }); else if (fl === 3) fx.push({ age, kind: 'rail', x: F[r], y: F[r + 1] });
-      else fx.push({ age, kind: 'goal', seat: fl - 4, x: W / 2, y: fl === 4 ? 0 : 1 }); }
+    for (let b = 0; b < BOARD_KIT.SHOWER_T * REC_HZ && i - b >= 0; b++){ const r = (i - b) * REC_F, fl = F[r + 8]; if (!fl || (fl < 4 && b >= 0.6 * REC_HZ)) continue;
+      // (how fast it left, from the frame after, and which way, from the mallet to it)
+      const age = (b + f) / REC_HZ, seed = i - b, x = F[r], y = F[r + 1], n = r + REC_F, v = n < F.length && F[n + 1] >= 0 && y >= 0 ? Math.hypot(F[n] - x, F[n + 1] - y) * REC_HZ / M.G.sp : 0;
+      if (fl <= 2){ const dx = x - F[r + 2 * fl], dy = y - F[r + 2 * fl + 1], l = Math.hypot(dx, dy) || 1; fx.push({ age, seed, kind: 'hit', x, y, seat: fl - 1, nx: dx / l, ny: dy / l, v }); } else if (fl === 3) fx.push({ age, seed, kind: 'rail', x, y, v });
+      else fx.push({ age, seed, kind: 'goal', seat: fl - 4, x: W / 2, y: fl === 4 ? 0 : 1 }); }
     let puck = null;
     if (F[o + 1] >= 0){ const trail = REC.trail(F, i, 6, 0.2);
       puck = { x: jump ? F[o] : mix(0), y: jump ? F[o + 1] : mix(1), trail, step: 2 }; }
@@ -68443,6 +68489,19 @@ const AIRHOCKEY_APP = (() => {
   }
   const digits = DOT_FONT.digits3;          // (the 3 × 5 dot font for the score and the countdown: the page's own)
   const mixC = (a, b, f) => { const m = s => Math.round(((a >> s) & 255) * (1 - f) + ((b >> s) & 255) * f); return (m(16) << 16) | (m(8) << 8) | m(0); };
+  /* SPARKS (Dec 30: "yes, add sparks to air hockey, pool hockey and Pong"; `BOARD_KIT.sparks`): what is lately in `fx` made into bursts, more for a
+     harder hit, and a shower back over the table for a goal. With the row's Shake and flash off there are none. */
+  const inward = (x, y) => { const d = [x, W - x, y, 1 - y], k = d.indexOf(Math.min(...d)); return [[1, 0], [-1, 0], [0, 1], [0, -1]][k]; };
+  const SPARK_V = 0.6;   // (slower than this, in the match's own speed, a touch throws none: a mallet leaning on the puck is no knock)
+  function sparkItems(out, V, L){
+    const L2 = [];
+    for (const e of V.fx){ const at = { x: e.x, y: e.y, age: e.age, seed: e.seed * 7919 + 1 };
+      if (e.kind === 'goal') L2.push({ ...at, nx: 0, ny: e.y < 0.5 ? 1 : -1, n: 70, big: true, every: true, half: true, soft: 1.8, high: 0.2 });
+      else if (!(e.v > SPARK_V)) continue;
+      else if (e.kind === 'hit' || e.kind === 'smash') L2.push({ ...at, nx: e.nx, ny: e.ny, n: e.v > SMASH_V ? 18 : 8 });
+      else if (e.kind === 'rail'){ const [nx, ny] = inward(e.x, e.y); L2.push({ ...at, x: e.x - nx * PR, y: e.y - ny * PR, nx, ny, n: e.v > SMASH_V ? 8 : 4, soft: 0.6 }); } }
+    BOARD_KIT.sparks(L2, BOARD_KIT.sparkCols(L.table, L.ring), 1, (x, y, lift, th, sx, yaw, color) => { if (x > 0.004 && x < W - 0.004 && y > 0.004 && y < 0.996) out.push({ kind: 'ahSpark', u: x, v: y, scale: th, sx, yaw, lift, color }); });
+  }
   function itemsOf(V, th, bp){
     const L = LOOK[th], out = [], glow = L.glow;
     if (bp == null || bp > 60){
@@ -68471,14 +68530,16 @@ const AIRHOCKEY_APP = (() => {
       else if (e.kind === 'rail') out.push({ kind: 'ahGlow', u: clamp(e.x, 0.004, W - 0.004), v: clamp(e.y, 0.004, 0.996), scale: 0.05 * (1 - f * 0.5), color: mixC(L.ring, L.table, f) });
       else if (e.kind === 'goal') out.push({ kind: 'ahRing', u: W / 2, v: e.y, scale: GOAL * (0.6 + 1.2 * f), color: mixC(L.pad[e.seat], L.table, f) });
     }
+    if (SET.fx) sparkItems(out, V, L);
     if (V.shake > 0 && SET.fx){ const a = 0.005 * V.shake, sx = Math.sin(V.t * 91) * a, sy = Math.cos(V.t * 77) * a; for (const it of out){ it.u += sx; it.v += sy; } }
     for (const it of out){ it.u /= W; it.scale /= W; it.lift = (it.lift || 0) / W; }
     return out;
   }
   function liveView(g){
     const G = g.G;
+    const late = g.state === 'over' ? (performance.now() - g.overAt) / 1000 : 0;   // (the match over, its clock stands still: the last sparks still fall)
     return { puck: G.state === 'goal' ? null : { x: G.puck.x, y: G.puck.y, trail: G.puck.trail, step: 2 }, mal: G.mal.map(M => ({ x: M.x, y: M.y, r: M.r, age: G.t - M.hitT })),
-             score: G.score, t: G.t, fx: G.fx.map(e => ({ ...e, age: G.t - e.t })), shake: Math.max(0, 1 - (G.t - G.shakeT) / 0.18) };
+             score: G.score, t: G.t, fx: G.fx.map(e => ({ ...e, age: G.t - e.t + late, seed: Math.round(e.t * 960) })), shake: Math.max(0, 1 - (G.t - G.shakeT) / 0.18) };
   }
   const bareView = () => ({ puck: null, mal: [{ x: W / 2, y: 0.88, r: MALLETS[SET.mallet], age: 9 }, { x: W / 2, y: 0.12, r: MALLETS.normal, age: 9 }], score: [0, 0], fx: [], shake: 0, t: 0 });
 
@@ -68578,6 +68639,7 @@ const AIRHOCKEY_APP = (() => {
     cellGrid(c, r){ const t = LOOK[themeOf(boardIdx(c, r)).id].table; return { n: 2, colors: [t, t, t, t] }; },
     itemGeometries: {
       ahDisc: T => { const g = new T.CylinderGeometry(0.5, 0.5, 1, 24); g.translate(0, 0.5, 0); return g; },
+      ahSpark: T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.unlit = true; return g; },
       ahDiscGlow: T => { const g = new T.CylinderGeometry(0.5, 0.5, 1, 24); g.translate(0, 0.5, 0); g.userData.unlit = true; return g; },
       ahDot: T => { const g = new T.BoxGeometry(1, 0.15, 1); g.translate(0, 0.1, 0); g.userData.unlit = true; return g; },
       ahGlow: T => { const g = FieldKit.disc(T, 0.5, 0.003); g.userData.unlit = true; return g; },
