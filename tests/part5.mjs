@@ -1717,6 +1717,8 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       h = fresh(); h.nine.pts = [D.BANK_TO - 1, 1]; h = play(h, 7, [[7, 2]], [[7, 1]]); out.win = st(h) + ',' + h.nine.stars;
       h = fresh(); h.nine.turn = 1; const C = D.bankCands(h.balls), Pl = D.bankPlan(h, 3); out.plan = C.length > 0 && C[0].q >= C[C.length - 1].q && isFinite(Pl.a) && Pl.p >= 8;
       out.title = /^Bank pool — level \d · the computer's shot · only a ball off a cushion counts · you 0, the computer 0 \(to 5\)/.test(D.titleOf(h));
+      // (Dec 30: level 5 plays a bank its hand can land: on four tables of balls, found, and in at two or more of the four slips tried)
+      out.lands = [2, 3, 6, 7].every(k => { const q = fresh(); q.nine.turn = 1; q.balls.forEach((b, i) => { b.x = i ? -7 + 3.4 * ((i * k) % 5) : -2 - k; b.z = i ? -3.2 + 2.1 * (i % 4) : 0.4 * k; b.sunk = i > 7; }); const P = D.bankPlan(q, 5); return P.score >= 4 && isFinite(P.a); });
       const r = D.bankAuto(5, 3, 3); out.auto = (r.over === 1 || r.over === 2) && Math.max(...r.pts) >= D.BANK_TO;
       fresh();
       return out;
@@ -1725,7 +1727,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     await page.keyboard.press('Space'); await drawn(page, 300);
     const brokeB = await gB();
     const ok = bk && !bk.none && bk.app && bk.start === '10,bank,0,0-0' && bk.banked === '0,false,1|0,0,8' && bk.straight === '1,false,1|0,0,8' && bk.theirs === '1,false,1|1,0,7'
-      && bk.foul === '1,true,0|1,0,8,1/0' && bk.win === '0,false,5|1,1,3' && bk.plan && bk.title && bk.auto && brokeB && brokeB.shots === 1;
+      && bk.foul === '1,true,0|1,0,8,1/0' && bk.win === '0,false,5|1,1,3' && bk.plan && bk.lands && bk.title && bk.auto && brokeB && brokeB.shots === 1;
     if (!ok) failures.push('[bankpool] ' + JSON.stringify({ bk, brokeB }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} bank pool: a ball off a cushion a point and the turn kept, a straight pot back up and the turn passed, a foul a point and a ball back with the white in hand, the fifth point wins, banks found and one planned, a game played out, the real Space breaks`);
   }
