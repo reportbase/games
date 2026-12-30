@@ -2803,6 +2803,15 @@ ball it reaches pushed outward along its own direction from the charge).
   already steel), the steady hand bringing levels 1 and 5 down, a real click on the building setting a charge off (12 blocks to 94 entries, 7 still
   standing after 2.6 s), the ring drawn mid-blast, the row, a recording made, and no page error; screenshots. The engine copy checked with
   `tests/pool-sync.mjs` against wander's `main`.
+- **Flying debris** (Dec 30: "add flying debris to Demolition in games", after wander's effects page, `pool-effects.js`): a block that breaks
+  throws up 12 to 26 chips of its colour (`dmChips`, more the more of it went to dust, which used to leave the table unseen), and a charge throws
+  110 embers (`dmEmbers`). The engine moves them (`own`), they glance off the blocks and never push one (`dmFlyFrame`), slide to a stop, and shrink
+  away in 1.8 to 3.5 s, an ember in 0.6 to 1.9; at most `DM_FLY` (480). They are the look only: their chance is their own (`N.flyRnd`), and in the
+  probe a level 5 board under four charges left every block and piece in the same place to the last digit with them and without, so par, the
+  recordings and the stars are as they were. At first a chip was as small as the volume lost makes it, and could hardly be seen, so they are drawn
+  larger. Two kinds of their own, `tsChip` (a lump that tumbles) and `tsEmber` (unlit). On that board 320 at the most, 0.18 ms a frame for their
+  motion, 4.6 at the worst. A board no one plays shows its recording without them. Probed at 1280 and 390 wide, screenshots, no page error;
+  the smoke test was not run.
 
 ### Pool golf (Dec 12)
 

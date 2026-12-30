@@ -62053,13 +62053,13 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     for (let k = 0; k < DM_STEEL[lv - 1]; k++){ const q = B[Math.floor(rnd() * B.length)]; if (q.steel) continue; Object.assign(q, { brk: false, fixed: true, steel: true, face: 8, col: COLS[8], stripe: false }); }
     return B;
   }
-  const dmNew = () => Object.assign(ttNew(), { C: [], charges: 0, pend: null, rnd: null });
+  const dmNew = () => Object.assign(ttNew(), { C: [], charges: 0, pend: null, rnd: null, D: [], flyRnd: null });
   const dmKey = g => 'dm:' + g.idx + '@' + g.lv;
   const dmStanding = B => B.filter(b => !b.sunk && !b.steel && b.r >= DM_RUB * R);
   const dmStill = (B, C) => C.every(c => c.done) && B.every(b => b.sunk || b.vx * b.vx + b.vz * b.vz < DM_STILL * DM_STILL);
   // one frame: every ring grown, the engine's `own` and `pairs` a tick at a time on a table with no pockets, then the blocks jolted past
   // breaking broken; a new piece is rubble (breaks no more) or dust (gone) by its size
-  function dmFrame(B, C, rnd, onHit){
+  function dmFrame(B, C, rnd, onHit, onBroke){
     const s0 = SLOPE; SLOPE = [0, 0]; let made = [];
     try { withTable({ pockets: 'none' }, () => {
       const h = FRAME / SUB;
@@ -62068,11 +62068,60 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         own(B, h, null, b => { if (onHit) onHit('rail', Math.hypot(b.vx, b.vz)); });
         pairs(B, (A, Bb) => { if (onHit) onHit('ball', Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz)); });
       }
-      made = breakUp(B, rnd);
+      made = breakUp(B, rnd, onBroke);
       for (const q of made){ q.face = q.from.face; q.stripe = q.from.stripe;   // (a piece wears its block's colour: the engine's pieces carry only `col`)
         if (q.r < DM_DUST * R){ q.sunk = true; q.dust = true; } else if (q.r < DM_RUB * R) q.brk = false; }
     }); } finally { SLOPE = s0; }
     return made;
+  }
+  /* FLYING DEBRIS (Dec 30: "add flying debris to Demolition in games", of wander's effects page, `pool-effects.js`): what a breaking block loses
+     to dust, which left the table unseen, is thrown up and out as chips of its colour, more of them the more was lost, and a charge throws
+     embers. (The chips are drawn larger than the volume lost: true to it they were specks on a phone.) They are the look only. The engine moves them (`own`: the fall, the bounce, the cushions, off the table past them), they glance off
+     the blocks and never push one, and their chance is a generator of their own (`N.flyRnd`), so a board breaks, scores and has the par it had.
+     A chip slides to a stop on the cloth rather than rolling on as a ball would, and shrinks away at its life's end. At most DM_FLY of them, the
+     oldest going first. The played board alone has them: a board no one plays shows its recording, which holds the blocks. */
+  const DM_FLY = 480, DM_EMBER = [0xfff2c4, 0xffd36b, 0xffa63d, 0xff7a2a];
+  function dmBit(D, rnd, x, y, z, v, r, col, life, glow){
+    if (D.length >= DM_FLY) D.shift();
+    const u = evenPair(rnd), w = evenPair(rnd);   // (its tumble: a way to lean, and where in the turn it starts, as a pair)
+    D.push({ ...ballOf(1, x, z), stripe: false, y, vx: v[0], vy: v[1], vz: v[2], r: r * R, m: r ** 3, col, age: 0, life, glow: !!glow, ax: u, q: w });
+  }
+  // an even way in space: an even height and an even way round
+  const dmWay = rnd => { const h = 2 * rnd() - 1, l = Math.sqrt(1 - h * h), u = evenPair(rnd); return [u[0] * l, h, u[1] * l]; };
+  function dmChips(D, rnd, b, P){
+    let lost = (b.r / R) ** 3; for (const q of P) if (q.r >= DM_DUST * R) lost -= (q.r / R) ** 3;
+    if (!(lost > 0.004)) return;
+    const n = Math.round(12 + 14 * Math.min(1, 2 * lost)), s = Math.min(0.55 * b.jolt, 4 * Math.sqrt(G * R)), col = hexOf(b.col);
+    for (let i = 0; i < n; i++){ const u = dmWay(rnd), a = 0.35 + 0.9 * rnd(), o = P[i % (P.length || 1)];   // (each goes along with one of the pieces)
+      dmBit(D, rnd, b.x + 0.7 * u[0] * b.r, b.y + b.r * (1 + 0.7 * u[1]), b.z + 0.7 * u[2] * b.r,
+        [(o ? 0.6 * o.vx : 0) + u[0] * s * a, Math.abs(u[1]) * s * a + s * (0.3 + 0.5 * rnd()), (o ? 0.6 * o.vz : 0) + u[2] * s * a], 0.13 + 0.2 * rnd() * rnd() + 0.05 * rnd(), col, 1.8 + 1.7 * rnd()); }
+  }
+  function dmEmbers(D, rnd, x, z){
+    const V = Math.sqrt(G * R);
+    for (let i = 0; i < 110; i++){ const u = dmWay(rnd), s = V * (1 + 4 * rnd()); dmBit(D, rnd, x + 0.6 * u[0] * R, 0.4 * R, z + 0.6 * u[2] * R, [u[0] * s, Math.abs(u[1]) * s + 1.6 * V, u[2] * s], 0.13 + 0.12 * rnd(), DM_EMBER[Math.floor(4 * rnd())], 0.6 + 1.3 * rnd(), true); }
+  }
+  // one frame of them: the engine's ticks, a glance off any block met, and those done taken out
+  function dmFlyFrame(D, B){
+    if (!D.length) return D;
+    const s0 = SLOPE; SLOPE = [0, 0];
+    try { withTable({ pockets: 'none' }, () => { const h = FRAME / SUB; for (let s = 0; s < SUB; s++) own(D, h); }); } finally { SLOPE = s0; }
+    const up = B.filter(b => !b.sunk);
+    for (const d of D){
+      if (d.sunk) continue;
+      if (!(d.y > 0)){ d.vx *= 0.88; d.vz *= 0.88; }
+      for (const b of up){ const rr = b.r + d.r, dx = d.x - b.x, dz = d.z - b.z; if (dx * dx + dz * dz >= rr * rr) continue;
+        const dy = d.y + d.r - (b.y || 0) - b.r, l = Math.sqrt(dx * dx + dy * dy + dz * dz); if (l >= rr || !(l > 0)) continue;
+        const vn = ((d.vx - b.vx) * dx + (d.vy - (b.vy || 0)) * dy + (d.vz - b.vz) * dz) / l; if (!(vn < 0)) continue;
+        const j = 1.45 * vn / l; d.vx -= j * dx; d.vy -= j * dy; d.vz -= j * dz; }
+    }
+    for (const d of D) d.age += 1 / 60;
+    return D.filter(d => !d.sunk && d.age < d.life);
+  }
+  // drawn: a chip turning as it goes (about its own lean, a little further for each step it takes), an ember unlit; both shrink over their last third
+  function dmFlyItems(out, D){
+    for (const d of D){ const f = Math.min(1, 3 * (1 - d.age / d.life)), it = { kind: d.glow ? 'tsEmber' : 'tsChip', u: Ub(d.x), v: Vb(d.z), scale: Sb(2 * d.r * f), lift: Sb(d.y + d.r), color: d.col };
+      if (!d.glow){ const k = d.x + d.z + d.y, c = d.q[0] - k * d.q[1], s = d.q[1] + k * d.q[0], l = Math.sqrt(c * c + s * s); it.rot = [d.ax[0] * s / l, 0, d.ax[1] * s / l, c / l]; }
+      out.push(it); }
   }
   // the steady hand: a charge on the standing block with the most standing mass within three radii of it, nearer counting more
   function dmBot(B){
@@ -62111,6 +62160,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     if (!g.auto){ N.stars = N.charges <= par ? 3 : N.charges <= par + 2 ? 2 : 1; const k = dmKey(g); if (!(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } touch(); }
   }
   const dmBoom = e => { try { knock(Math.min(1, 0.6 + 0.1 * e), { f: 140, q: 0.6, nd: 0.4, tone: 48, td: 0.45, mix: 0.75 }); knock(0.35, { f: 1800, q: 1.2, nd: 0.08 }, 0.02); } catch {} };
+  const dmFlyRnd = g => g.nine.flyRnd || (g.nine.flyRnd = rng((g.idx || 0) * 53 + 11 + 977 * (g.nine.game || 0)));
   function dmLive(g){
     const N = g.nine, now = performance.now();
     if (!N.started || N.paused){ N.last = now; return; }
@@ -62119,7 +62169,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const hit = (kind, w) => { if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
     while (N.acc >= FRAME){ N.acc -= FRAME; if (!N.over) N.t += FRAME;
       const was = g.balls.map(b => [b.x, b.z]);
-      const made = dmFrame(g.balls, N.C, N.rnd, hit);
+      const made = dmFrame(g.balls, N.C, N.rnd, hit, (b, P) => dmChips(N.D, dmFlyRnd(g), b, P));
+      N.D = dmFlyFrame(N.D, g.balls);
       g.balls.forEach((b, i) => { if (i < was.length && !b.sunk) g.rot[i] = roll(g.rot[i], (b.x - was[i][0]) * R / b.r, (b.z - was[i][1]) * R / b.r); });
       for (const q of made) g.rot.push(rotStart(g.idx || 0, q.face || q.n));
       N.C = N.C.filter(c => !c.done || N.t - c.at < 0.4);
@@ -62136,7 +62187,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function dmFire(g){
     const N = g.nine, p = N.pend; N.pend = null; if (!p || N.over || N.paused) return touch();
     if (!N.started){ N.started = true; N.last = performance.now(); }
-    const c = charge(p[0], p[1], DM_E); c.at = N.t; N.C.push(c); N.charges++; dmBoom(DM_E); touch();
+    const c = charge(p[0], p[1], DM_E); c.at = N.t; N.C.push(c); N.charges++; dmEmbers(N.D, dmFlyRnd(g), p[0], p[1]); dmBoom(DM_E); touch();
   }
   function dmTitle(g){
     const N = g.nine, b = BEST[dmKey(g)], par = dmParKnown(g), up = dmStanding(g.balls).length;
@@ -64702,7 +64753,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     ownPower(g); const dark = !!g.nine && g.nine.kind === 'dark'; if (dark && !g.anim) dkMark(g);   // (dark table: which balls are in the dark, before the shot is seen ahead)
     let pos = g.balls.map(b => b.sunk ? (b.tray ? [b.x, b.z, 0] : b.cup != null ? [b.x, b.z, BWL_SINK] : null) : [b.x, b.z, b.ditch ? BWL_SINK : b.cup != null ? TT_SIT : b.y || 0]);   // (the tilt table: a ball in a hole sits in it, `cup`, Dec 6)   // (domino chains: a ball in the tray is drawn on the rail)   // (bowling: a ball in the ditch lies sunk in it)
     if (g.nine && g.nine.kind === 'avalanche') pos = pos.map((p, i) => p || avFallPos(g.balls[i], g.nine.t));   // (avalanche: a ball falling into its hole)
-    if (g.nine && g.nine.rt && !g.anim) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, av: g.nine.kind === 'avalanche' ? { t: g.nine.t, flash: g.nine.flash || [], over: g.nine.over, started: g.nine.started } : null, dm: g.nine.kind === 'demolition' ? { C: g.nine.C, pend: g.nine.pend } : null, slPath: g.nine.sl ? slPreview(g) : null, slTrue: g.nine.sl ? slTruePath(g) : null, slCue: g.nine.sl ? slCueOf(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
+    if (g.nine && g.nine.rt && !g.anim) return { B: g.balls, pos, ch: null, rot: g.rot, lv: g.lv, tilt: g.nine.tilt, aimAt: g.nine.aimAt, av: g.nine.kind === 'avalanche' ? { t: g.nine.t, flash: g.nine.flash || [], over: g.nine.over, started: g.nine.started } : null, dm: g.nine.kind === 'demolition' ? { C: g.nine.C, pend: g.nine.pend, D: g.nine.D } : null, slPath: g.nine.sl ? slPreview(g) : null, slTrue: g.nine.sl ? slTruePath(g) : null, slCue: g.nine.sl ? slCueOf(g) : null };   // (the tilt table's tilt, drawn as gold dots downhill)   // (pool hockey: played as it is stepped, nothing seen ahead, no cue)
     if (g.anim){
       const an = g.anim, fr = an.s.frames, el = (performance.now() - an.t0) / 1000 / (an.rate || 1), k = Math.min(fr.length - 1, Math.floor(el * 60));   // (`rate`: the clock of the size of ball it was struck at)
       soundsTo(an, el);
@@ -64952,6 +65003,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         if (V.slTrue) V.slTrue.forEach(([x, z], k, a) => { if (k) out.push({ kind: 'tsDot', u: Ub(x), v: Vb(z), scale: Sb(0.14 - 0.06 * k / a.length), lift: Sb(0.155), color: 0xc9d2dc }); }); }   // (the true orbit, silver)
     }
     // (demolition: each charge's ring as it grows, orange, and the mark where a held press will set the next one off)
+    if (V.dm && V.dm.D) dmFlyItems(out, V.dm.D);   // (and what it throws)
     if (V.dm){ for (const c of V.dm.C) if (c.rho > 0) out.push({ kind: 'tsRing', u: Ub(c.x), v: Vb(c.z), scale: Sb(2 * Math.min(c.rho, RATIO.blastEnd * R)), lift: Sb(0.15), color: c.done ? 0x7a2f2a : 0xe0782a },
                                                           { kind: 'tsDot', u: Ub(c.x), v: Vb(c.z), scale: Sb(c.done ? 0.2 : 0.45), lift: Sb(0.14), color: 0x16161a });
       if (V.dm.pend) out.push({ kind: 'tsRing', u: Ub(V.dm.pend[0]), v: Vb(V.dm.pend[1]), scale: Sb(0.7), lift: Sb(0.16), color: GOLD }, { kind: 'tsDot', u: Ub(V.dm.pend[0]), v: Vb(V.dm.pend[1]), scale: Sb(0.22), lift: Sb(0.16), color: GOLD }); }
@@ -65055,6 +65107,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     tsStar: T => { const sh = new T.Shape(); for (let k = 0; k < 10; k++){ const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.2 : 0.5; k ? sh.lineTo(r * Math.cos(a), r * Math.sin(a)) : sh.moveTo(r * Math.cos(a), r * Math.sin(a)); }
       const g = new T.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.translate(0, 0.03, 0); g.userData.unlit = true; return g; },
     tsBall: T => { const g = new T.SphereGeometry(0.5, 20, 14); g.translate(0, 0.5, 0); return g; },
+    // (demolition's chips, a rough lump, and its embers, unlit; each about its own middle, so a chip tumbles where it is)
+    tsChip: T => new T.DodecahedronGeometry(0.55, 0),
+    tsEmber: T => { const g = new T.IcosahedronGeometry(0.5, 1); g.userData.unlit = true; return g; },
     tsBand: T => { const g = new T.SphereGeometry(0.514, 20, 6, 0, Math.PI * 2, Math.PI / 2 - 0.47, 0.94); g.rotateX(Math.PI / 2); g.translate(0, 0.5, 0); return g; },
     tsBox: T => { const g = new T.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); return g; },
     // (Twang's band, a unit of it along x; and its pegs, a waist for the band to lie in)
@@ -66063,7 +66118,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) dot(ctx, sz * (0.56 + i * 0.07), sz * (0.32 + j * 0.11 + (i % 2) * 0.055), sz * 0.045, cols[(i * 4 + j) % cols.length]);
       ctx.strokeStyle = '#e0782a'; ctx.lineWidth = Math.max(1, sz / 32); for (const r of [0.07, 0.13]){ ctx.beginPath(); ctx.arc(sz * 0.3, sz * 0.5, sz * r, 0, 7); ctx.stroke(); }
       dot(ctx, sz * 0.3, sz * 0.5, sz * 0.03, '#16161a'); },
-    debug: { rackDm, dmFrame, dmBot, dmPlay, dmAuto, dmRecGen, dmLive, dmAim, dmFire, dmTitle, dmDone, dmNew, dmPar, dmParKnown, dmStanding, dmTiles, dmTile, DM_DIMS, DM_STEEL, DM_E, DM_RUB, DM_DUST } });
+    debug: { rackDm, dmFrame, dmBot, dmPlay, dmAuto, dmRecGen, dmLive, dmAim, dmFire, dmTitle, dmDone, dmNew, dmPar, dmParKnown, dmStanding, dmTiles, dmTile, dmChips, dmEmbers, dmFlyFrame, DM_FLY, DM_DIMS, DM_STEEL, DM_E, DM_RUB, DM_DUST } });
   app.bumper = matchApp(MATCH.bumper, { name: 'Bumper pool', hint: 'your reds into the far pocket, the marked one first; the first with all five in wins',
     level: 'How steady the computer\'s hand is, how many shots it tries and how far your own ball is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The ten balls on their places, your shot.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
