@@ -764,7 +764,7 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
   - **Sounds** are the page's knocks (`SOUND`, `knock`, `soundsTo`: the cue, ball on ball, the cushion, the pocket, each as loud
     as its impact), on the arcade kit's audio and its Sound switch (`trickshots.sound`).
   - **Every board its own trick shot** (Oct 22: "1,2,5" of what came next, the first "every board its own trick shot, harder
-    farther out"): past the corner's fifteen, `makePuzzle(idx, lv)` makes a board's puzzle from its number at a level 1–5 (the ring
+    farther out"): past the corner's sixteen (fifteen until Dec 30), `makePuzzle(idx, lv)` makes a board's puzzle from its number at a level 1–5 (the ring
     level plus the Difficulty, Easy 0, Normal 1, Hard 2, as the tilt maze's; `levelAt`, `DL`), seeded, so always the same.
     - Kinds (each level's `kinds` in `GEN_LV`, weighted): a cut, a bank, a kick off a cushion past a ball in the way, a combination, stun,
       draw and follow into a ring, a jump over a ball, a cannon (levels 2–3: laid on the white's way it was hard to miss) and,
@@ -809,7 +809,7 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
       its bare table. In the sandbox the in-page idle time made 3 puzzles in 9 s; the workers kept up with 59 boards in view.
     - On the frame: a generated board's level as dots in mini golf's flag colours (each on a pale rim), and three star slots, gold
       for what the best earned (`starsOf`: par or under three, two more two, else one; `BEST` by the puzzle's id, `g<idx>@<lv>`).
-      Solved, the board says its stars, and a tap on it goes on to the next board (`nextBoardOf`: idx + 1, the corner's fifteen,
+      Solved, the board says its stars, and a tap on it goes on to the next board (`nextBoardOf`: idx + 1, the corner's sixteen,
       then out ring by ring); a hold plays it again. The menu's Next trick shot does the same.
   - **The spin inset and the pull strip** (the same request's second, wander's own controls; `CTL`, `ctlSync`): beside the played
     table while it waits (the board `CTL_PX` 300 px across or more, hidden `CTL_GONE` (1.2 s) after it was last drawn and off the app,
@@ -2411,6 +2411,14 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 9-ball and two of straight pool came out new, the rest the same to the letter. The table without jaws (carom, bowling, bumper) reads
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
+
+**The share and the nexus shot** (Dec 30; Tom: "is there a way to integrate more relation space ideas into the pool engine such as the Nexus", then
+"yes, add the share and the nexus shot"). From wander's engine, copied across: every contact keeps `share`, how the energy two balls close with is
+divided, along the line of centres and across it, the two making one whole. It is a readout and changes no shot. The board's title says it of the
+first meeting (`shareWords`: "shared 49 along, 51 across"). The corner has a sixteenth challenge, **the nexus** (board 15, id `nexus`, at 3, 3, where a
+made puzzle was): meet the 1 so that the two shares are about even, and let both balls stop as far from where they met, off no cushion. A white that has
+begun to roll runs on too far, so it is struck low; no strike at the middle solves it. A miss says which half failed. `part5.mjs` asks the reference
+shot's share, and that it solves the board, with the other fifteen's.
 
 **The size of the ball in trick shots** (Dec 30; Tom: "can we assign a value to the pools thumb to scale it up", then "yes, add the size control to trick
 shots"). The row's ⤢ Size and the menu's Ball step through a marble, the pool ball, the pool ball on the Moon, a football and a boulder 1 m across (`SIZES`,

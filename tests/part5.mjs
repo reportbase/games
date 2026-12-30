@@ -219,6 +219,9 @@ try {
         backspinPassed: sc.backspinPassed > 0, offTable: sc.offTable };
       out.sols = D.CHALLENGES.map((c, i) => { const S = D.setupOf(i), o = c.sol, st = D.strikeOf(o.a * D.D, ...(o.tip || [0, 0]), o.p, undefined, (o.el || 0) * D.D);
         return S.ch === c && !c.goal(D.simulate(S.B, st.dir, st.speed, st.w, st.vy), c); });
+      // (Dec 30: a contact's share, along and across the line of centres, one whole; the nexus shot's first about even)
+      { const o = D.CHALLENGES[15].sol, st = D.strikeOf(o.a * D.D, ...o.tip, o.p, undefined, 0), s = D.simulate(D.setupOf(15).B, st.dir, st.speed, st.w, st.vy), h = s.contacts[0].share;
+        out.nexus = D.CHALLENGES[15].id === 'nexus' && Math.abs(h[0] + h[1] - 1) < 1e-12 && Math.abs(h[0] - h[1]) < 0.1; }
       out.cells = D.CHALLENGES.map((_, i) => D.boardIdx(...D.cellOfIdx(i)) === i).every(Boolean);
       // generated trick shots: three boards at level 1 and at level 5, each solved by its own reference shot, made the same twice
       const gen = lv => [20, 21, 22, 23].map(idx => { const P = D.runGen(D.makePuzzle(idx, lv)), o = P.sol;
@@ -380,7 +383,7 @@ try {
       const kinds = k => it.filter(i => i.kind === k).length;
       return { cycle: +R.cycle.toFixed(1), moved: +moved.toFixed(2), sawCue, sawPlay, balls: it.filter(i => /^tsB\d+$/.test(i.kind)).length, cushions: kinds('tsBox'), cue: kinds('tsCueIdle'), dots: kinds('tsDot'), ghost: kinds('tsGhost'),
                yaws: it.filter(i => i.kind === 'tsCueIdle').every(i => i.rot), inside: it.every(i => i.u > -0.02 && i.u < 1.02 && i.v > -0.02 && i.v < 1.02), photo: !!D.paint(256) }; });
-    const r = rules, ok = Object.values(r.spin).every(Boolean) && r.sols.every(Boolean) && r.cells && r.miss.tries === 1 && r.miss.why && r.miss.back
+    const r = rules, ok = Object.values(r.spin).every(Boolean) && r.sols.every(Boolean) && r.nexus && r.cells && r.miss.tries === 1 && r.miss.why && r.miss.back
       && live.cell === 0 && Math.abs(live.dragged - live.dragWant) < 4 && live.off && Math.abs((((live.yaw + live.dragged + 90) % 360) + 540) % 360 - 180) < 12 && live.playing && live.after && !live.after.anim && live.after.tries === 1 && live.after.solvedIn === 1
       && live.row.tip > 0.3 && live.row.power === 1 && live.row.tiles === 13 && live.size.same && live.size.names.length === 5 && live.size.back === 'pool ball' && live.size.rates.every((x, i) => Math.abs(x / live.size.want[i] - 1) < 0.01) && live.size.words === 4 && live.space.anim && live.free.challenge === 0 && live.free.potted === 1 && live.free.shots === 1 && live.free.back === 1
       && r.gen.solved && r.gen.par5 > r.gen.par1 && r.gen.w5 < r.gen.w1 && r.gen.see[0] > r.gen.see[1] && r.gen.same && r.gen.levels[0] <= r.gen.levels[2] && r.gen.stars === '3,2,1'
