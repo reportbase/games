@@ -2412,6 +2412,16 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**The size of the ball in trick shots** (Dec 30; Tom: "can we assign a value to the pools thumb to scale it up", then "yes, add the size control to trick
+shots"). The row's ⤢ Size and the menu's Ball step through a marble, the pool ball, the pool ball on the Moon, a football and a boulder 1 m across (`SIZES`,
+`szRate`, kept in `trickshots.size`). The engine has one top, R and G, and all else is a ratio of them, so a shot goes the same way at every size and only its
+metres and its clock change: lengths as R, times as √(R/G), speeds as √(R·G). The flight is worked out once and played by the chosen ball's clock
+(`g.anim.rate`): 0.53 of the pool ball's time for the marble, 1.96, 2.46 and 4.18 for the football, the Moon and the boulder. In wander's engine the fifteen
+challenges at five tops had the same contacts and ended within 10⁻¹¹ R. For any but the pool ball the table's length, the strike's speed and the running clock
+are lettered on the cloth (`szLine`), upright from behind the cue to the nearest quarter turn, since the board's title is not on the screen there. It is the
+model's property and no fact of the world: real cloth and balls do not keep their friction and bounce at every size. Boards no one plays, and the other pool
+games, keep the pool ball. Part 5 checks it.
+
 **Heaps on a slope, faster** (Dec 29; Tom: "Speed up the heaps"). The engine's heaps on a slope take about a third of the time: 0.14 s in the middle over 80
 heaps where it was 0.38, 1.4 s at worst where it was 2.7. Level tables are bit for bit as they were (265 shots), so no baked game changes. Mended with it: a
 ball going straight down a slope too steep for the drag had its shot ended in the first frame. The first copy stopped the page loading, since the engine's new

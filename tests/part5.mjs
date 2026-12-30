@@ -325,6 +325,11 @@ try {
       // the row: Spin steps the tip to follow, power + steps it up by one
       live.row = await page.evaluate(([c, r]) => { const D = window.getFieldApp()._debug, g = D.GAMES.get(c + '_' + r), p = g.power; D.onTile(g, 5); D.onTile(g, 4);
         return { tip: g.tip.y, power: g.power - p, tiles: D.tilesOf(g).length }; }, fc);
+      // the size of the ball (Dec 30): the same shot at each of the five goes the same way, by a clock of √(radius/gravity), and all but the pool ball letter their metres on the cloth
+      live.size = await page.evaluate(([c, r]) => { const D = window.getFieldApp()._debug, g = D.GAMES.get(c + '_' + r), keep = { ...g }, out = { names: [], rates: [], ends: [], words: 0, want: [] }, real = Math.sqrt(0.028575 / 9.81);
+        for (let i = 0; i < 5; i++){ const n = D.tilesOf(g)[12].label; out.names.push(n); out.want.push(Math.sqrt({ marble: 0.008, football: 0.11, boulder: 0.5 }[n] / 9.81 || 0.028575 / (/Moon/.test(n) ? 1.62 : 9.81)) / real);
+          if (D.liveView(g).size) out.words++; const B = g.balls.map(b => ({ ...b })), H = g.history.length; D.shoot(g); out.rates.push(g.anim.rate); out.ends.push(JSON.stringify(g.anim.s.final)); g.history.length = H; Object.assign(g, keep, { balls: B, anim: null }); D.onTile(g, 12); }
+        out.same = new Set(out.ends).size === 1; delete out.ends; out.back = D.tilesOf(g)[12].label; return out; }, fc);
       // the real spin inset (shown by the ◎ button since Nov 28): a click above its middle strikes the white high; the velocity bar (Nov 22: "Long press and
       // pull show the velocity bar."; on the right since Nov 28): a real press on it pulled down fills it and sets the power, and letting go shoots
       // (the table is solved by now, and a click on a solved table sets it up again: that click first, then the one that shows the inset)
@@ -377,7 +382,7 @@ try {
                yaws: it.filter(i => i.kind === 'tsCueIdle').every(i => i.rot), inside: it.every(i => i.u > -0.02 && i.u < 1.02 && i.v > -0.02 && i.v < 1.02), photo: !!D.paint(256) }; });
     const r = rules, ok = Object.values(r.spin).every(Boolean) && r.sols.every(Boolean) && r.cells && r.miss.tries === 1 && r.miss.why && r.miss.back
       && live.cell === 0 && Math.abs(live.dragged - live.dragWant) < 4 && live.off && Math.abs((((live.yaw + live.dragged + 90) % 360) + 540) % 360 - 180) < 12 && live.playing && live.after && !live.after.anim && live.after.tries === 1 && live.after.solvedIn === 1
-      && live.row.tip > 0.3 && live.row.power === 1 && live.row.tiles === 12 && live.space.anim && live.free.challenge === 0 && live.free.potted === 1 && live.free.shots === 1 && live.free.back === 1
+      && live.row.tip > 0.3 && live.row.power === 1 && live.row.tiles === 13 && live.size.same && live.size.names.length === 5 && live.size.back === 'pool ball' && live.size.rates.every((x, i) => Math.abs(x / live.size.want[i] - 1) < 0.01) && live.size.words === 4 && live.space.anim && live.free.challenge === 0 && live.free.potted === 1 && live.free.shots === 1 && live.free.back === 1
       && r.gen.solved && r.gen.par5 > r.gen.par1 && r.gen.w5 < r.gen.w1 && r.gen.see[0] > r.gen.see[1] && r.gen.same && r.gen.levels[0] <= r.gen.levels[2] && r.gen.stars === '3,2,1'
       && r.call && r.call.pocket >= 0 && r.call.l1 && r.call.ok && /another pocket/.test(r.call.wrong || '') && r.call.see4 === 0 && r.call.ringed === 2
       && live.rolled.balls >= 2 && live.rolled.stars === 3 && live.rolled.cue && live.rolled.cue.len >= 20 && live.rolled.cue.onTop && live.rolled.cue.behind && live.rolled.best === 1 && live.inset && live.inset.y > 0.3 && live.inset.x < -0.05
