@@ -43601,7 +43601,7 @@ const GOLF_MAKE = SIZE => {
     // (the mines ready again, all but one the ball is sitting on: Oct 20)
     g.blown = {}; (HOLES[g.hole] && HOLES[g.hole].toys || []).forEach((T, k) => { if (T.mine && Math.hypot(g.ball.x - T.mine[0], g.ball.y - T.mine[1]) < MINE_R + BR) g.blown[k] = -1; });
     g.ball.vx = -qx / L * p * VMAX; g.ball.vy = -qy / L * p * VMAX;
-    g.moving = true; g.slowT = 0; g.rollT = 0; g.strokes++;
+    g.moving = true; g.slowT = 0; g.rollT = 0; g.strokes++; g.sandAt = null;
     g.trail = [[g.ball.x, g.ball.y]];                        // the last putt's ghost gives way to this one's
     SND.play('tap');
     return true;
@@ -44298,6 +44298,7 @@ const GOLF_MAKE = SIZE => {
     for (let k = 0; k < n && g.moving; k++){
       const ch = groundAt(H, b.x, b.y);
       if (ch === '~'){                                         // in the water: a stroke, and back where you putted from
+        { const v = Math.hypot(b.vx, b.vy) || 1, x = b.x + b.vx / v * BR * 1.5, y = b.y + b.vy / v * BR * 1.5, on = groundAt(H, x, y) === '~'; spray(g, 'water', on ? x : b.x, on ? y : b.y, b.vx, b.vy, H); }   // (a ball's breadth in, clear of the bank)
         g.moving = false; b.vx = b.vy = 0; b.x = g.rest.x; b.y = g.rest.y; g.strokes++;
         say('In the water — one stroke penalty', 1500); SND.play('bad');
         break;
@@ -44308,6 +44309,9 @@ const GOLF_MAKE = SIZE => {
         say('Zapped — back where you putted from', 1500); SND.play('bad');
         break;
       }
+      // (into the sand, or struck out of it: a spray; and a little more every ball or so of the way through it)
+      if (ch === 's'){ const v = Math.hypot(b.vx, b.vy), q = g.sandAt; if (v > SAND_V && (!q || Math.hypot(b.x - q[0], b.y - q[1]) > 2.2 * BR)){ spray(g, q ? 'trail' : 'sand', b.x, b.y, b.vx, b.vy); g.sandAt = [b.x, b.y]; } }
+      else g.sandAt = null;
       const [gx, gy] = gradOf(H, b.x, b.y);                  // downhill pulls
       b.vx -= gx * GRAV * h; b.vy -= gy * GRAV * h;
       if (H.toys && chargesOf(H).length){ const [ax, ay] = chargePull(H, b.x, b.y); b.vx += ax * h; b.vy += ay * h; }   // (and the charges: Oct 20)
@@ -44337,6 +44341,32 @@ const GOLF_MAKE = SIZE => {
       if ((s < 0.012 && Math.hypot(gx, gy) * GRAV < P.mu * 0.9) || g.slowT > 1.5 || g.rollT > ROLL_MAX){ g.moving = false; b.vx = b.vy = 0; }
     }
     // (no picking up: Oct 9, "remove max tries, player should be able to stay on hole as long as he wants")
+  }
+
+  /* SPLASH AND SAND (Dec 30: "add splash and sand to mini golf"). A ball gone into the water throws drops up out of it and sends rings over it; one
+     that runs into the sand, or is struck out of it, throws sand on ahead, and kicks up a little all the way through. Each is only where, which way, how
+     fast, when and a seed (`spray`, kept on the game, the last dozen); nothing is stepped, a drop's place comes from how long ago it was thrown
+     (`sprayItems`), and it is gone where it comes down. They are the look alone: the ball, its stroke and the course's test know nothing of them. */
+  const SPRAY_T = { water: 1.6, sand: 0.9, trail: 0.6 }, SPRAY_G = 1.5, SAND_V = 0.12, DROP_COL = [0xffffff, 0xd6ecff, 0x9fcdf7, 0x6fb0ee], SAND_COL = [0xfff3cf, 0xd2b76f, 0xb8975a, 0x9c7c46];
+  // (`room`: how far the rings can go before they meet a bank, a rail or a bridge, felt for eight ways round)
+  function spray(g, kind, x, y, vx, vy, H){ const L = g.spray || (g.spray = []); let room = 0;
+    if (kind === 'water' && H) for (room = 2.5 * BR; room < 5.5 * BR && [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]].every(([i, j]) => groundAt(H, x + i * room, y + j * room) === '~' && Math.abs(x + i * room - WD / 2) < WD / 2 - RT); ) room += BR / 2;
+    L.push({ kind, x, y, vx, vy, room, t: g.t, seed: ((g.sprayN = (g.sprayN || 0) + 1) * 7919) }); if (L.length > 12) L.shift(); }
+  function sprayItems(out, H, g){
+    for (const q of g.spray || []){
+      const age = g.t - q.t, wet = q.kind === 'water'; if (!(age >= 0 && age < SPRAY_T[q.kind])) continue;
+      const r = BOARD_KIT.rng(q.seed), v = Math.hypot(q.vx, q.vy) || 1e-9, ux = q.vx / v, uy = q.vy / v, hard = Math.min(1, v / VMAX * 2), z0 = wet ? waterAt(H, q.x, q.y) : hOf(H, q.x, q.y);
+      if (wet) for (let k = 0; k < 3; k++){ const a = (age - 0.14 * k) / 1.1; if (a > 0 && a < 1) out.push({ kind: 'sprayRing' + Math.floor(3 * a), u: q.x, v: q.y, scale: 2 * BR + (2 * q.room - 2 * BR) * Math.sqrt(a), lift: z0 + 0.004, color: 0xffffff }); }
+      const n = wet ? 16 + Math.round(18 * hard) : q.kind === 'sand' ? 12 + Math.round(22 * hard) : 5;
+      for (let k = 0; k < n; k++){
+        // (water goes up and out every way, a little on ahead; sand is thrown on ahead, spread to either side)
+        let dx = 2 * r() - 1, dy = 2 * r() - 1; const l = Math.hypot(dx, dy) || 1, far = r(), up = r(), size = r(), c = r(); dx /= l; dy /= l;
+        const out1 = wet ? 0.05 + 0.13 * far : 0.02 + 0.07 * far, on = wet ? 0.06 * hard : (0.05 + 0.24 * far) * (0.35 + 0.65 * hard), lift = wet ? (0.22 + 0.4 * up) * (0.6 + 0.4 * hard) : (0.2 + 0.3 * up) * (q.kind === 'sand' ? 0.6 + 0.4 * hard : 0.6);
+        const z = lift * age - SPRAY_G * age * age / 2; if (z < 0) continue;
+        const x = q.x + (dx * out1 + ux * on) * age, y = q.y + (dy * out1 + uy * on) * age; if (x < 0.01 || x > WD - 0.01 || y < 0.01 || y > 0.99) continue;
+        out.push({ kind: 'sprayBit', u: x, v: y, scale: BR * (wet ? 0.3 + 0.4 * size : 0.24 + 0.3 * size), lift: (wet ? z0 : Math.max(z0, hOf(H, x, y))) + z, color: (wet ? DROP_COL : SAND_COL)[Math.floor(4 * c)] });
+      }
+    }
   }
 
   /* ─── WHAT A BOARD SHOWS ───────────────────────────────────────────── */
@@ -44660,6 +44690,9 @@ const GOLF_MAKE = SIZE => {
     millTower: () => { const M = millGeos(); return M && M.tower; },
     propBumper: () => propGeo('bumper'), propRock: () => propGeo('rock'), propPipe: () => propGeo('pipe'),
     'propBumper~': () => propGeo('bumper', true), 'propRock~': () => propGeo('rock', true),   // (the coarse grains: Oct 14)
+    // (what the water and the sand throw up, and the water's rings, thinner as they widen: SPLASH AND SAND)
+    sprayBit: T => { const g = new T.IcosahedronGeometry(0.5, 0); g.userData.unlit = true; return g; },
+    ...Object.fromEntries([0.7, 0.42, 0.18].map((o, i) => ['sprayRing' + i, T => { const g = FieldKit.ring(T, 0.45, 0.5, 0.001); g.userData.opacity = o; g.userData.unlit = true; return g; }])),
     // stand-ins, and the bridge's planks
     rockPlain: T => { const g = new T.SphereGeometry(0.5, 14, 10); g.scale(1, 0.7, 1); g.translate(0, 0.3, 0); return g; },
     ...Object.fromEntries(FENCE_MATS.flatMap(m => [
@@ -44980,6 +45013,7 @@ const GOLF_MAKE = SIZE => {
     }
     // to the board's units: the field lays u across the board's WD and v down its 1, and scales and lifts by its width
     // (each clad piece, bumper and boulder at the board's grain, part way to its plain twin: see THE PIECES' GRAINS, Oct 14)
+    if (G && G.spray) sprayItems(out, H, G);
     const PG = pieceGrain(bp);
     for (const it of out) if (TWINNED.has(it.kind)){ if (PG.plain) it.kind += '~'; else it.morph = PG.w; }
     for (const it of out){ it.u /= WD; it.scale = (it.scale || 0.25) / WD; it.lift = (it.lift || 0) / WD; }
@@ -47349,7 +47383,7 @@ const GOLF_MAKE = SIZE => {
       const g = GAMES.get(gkey(c, r)), b = g ? g.ball : H.tee;
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x0 + b.x / CW * t, b.y / CW * t, t * 0.25, 0, 7); ctx.fill();
     },
-    _debug: { groundGrain, groundGeo, GROUND_ROWS, pieceGrain, TWINNED, cladPlain, cladBox, cladTex, SOON, holeSoon, holeMade, GREADY, soonPump, propGeo, PROP_GRAIN, games: GAMES, HOLES, cellBlocked, holeAt, liftAt, LIFT_W, LIFT_H, genSrc, genOnce, guessMean, boardIdx, toyAt, hitToys: toys, compileHole, ROUND, step, putt, startRound, holeOf, cellItems, millGeos, propGeo, holeGame, NX, NY, CW, WD, cellAt, rawH, hOf, waterLevel, groundAt,
+    _debug: { spray, sprayItems, groundGrain, groundGeo, GROUND_ROWS, pieceGrain, TWINNED, cladPlain, cladBox, cladTex, SOON, holeSoon, holeMade, GREADY, soonPump, propGeo, PROP_GRAIN, games: GAMES, HOLES, cellBlocked, holeAt, liftAt, LIFT_W, LIFT_H, genSrc, genOnce, guessMean, boardIdx, toyAt, hitToys: toys, compileHole, ROUND, step, putt, startRound, holeOf, cellItems, millGeos, propGeo, holeGame, NX, NY, CW, WD, cellAt, rawH, hOf, waterLevel, groundAt,
       setParHere, PARS,
       editor: { ED, MINE, BUILT, TOOLS, ACTS, pickAll, setDot, selDots, closeBox, selActs, selAct, editStart, editStop, editApply, editAction, cleanSrc, shapify, HOLE_SRC, shareLink, readLink, solveHole, playHoleHere, openMineBox, closeMineBox, editorMenu, originOf, goMine, curveOf, curveN, curveNear, blobOf, blobIn, blobEdge, shapesOf, addHole, openCardBox, closeCardBox, sink, nextHole, STAR_AT, parOfRating, ratingOf, setLevel, levelAt, ringLevel, ringOf, LEVEL_DIALS, LEVEL_FLAG, pathify, loopOf, wiggleOf, reshaped, crossesItself, leafSel, keepApart, KA, editRefresh, fly: (c, r) => gotoCell(c, r) } },
   };
