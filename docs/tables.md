@@ -2412,6 +2412,13 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**Leaving the white by the share, tried and not taken** (Dec 30; Tom: "yes, try it in 9-ball"). wander's trial (`plans/place-white.md` there) told where
+the white stops from the share of a contact, with no flight. Tried in nine-ball at levels 4 and 5: for each pot 171 powers and heights were weighed so by
+the leave for the next ball, and the best six flown beside the twelve set ones. The leave, with the hand's error, was 3 to 5 in 100 better, and six more set shots
+did 1 to 6. In games against the player as it is, on racks kept for the last count, 2,207 to 2,171, which is no gain (level 5 1,134 to 1,102, level 4 1,073 to
+1,069; the first racks, 954 to 874, had looked better). Flying the share's shots in place of eight of the twelve did no better than the twelve. So the planner is as it was: twelve shots a pot
+already find a leave about as good as the hand can use, and the share is a ball's width out with no cushion met, 2.4 with one and 5 with more.
+
 **The hand check in the other pool games** (Dec 30; Tom: "yes, add the hand check to the other pool games"). Nine-ball, eight-ball, one-pocket, straight
 pool and bumper pool at levels 4 and 5: the best 6 or 8 shots found are each flown four times more, turned as far as the hand slips (`HAND_SLIP`, which was
 `BANK_SLIP`), and the one whose marks add to most over its five flights is played (`handPick`). In the four games of pots only shots that pot are looked at
