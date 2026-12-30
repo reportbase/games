@@ -2829,6 +2829,11 @@ ball it reaches pushed outward along its own direction from the charge).
   is a plain throw whose place is worked out from its age when it is drawn (`dmFarItems`): nothing stepped, no bounce, no block met, no tumble,
   gone where it comes down or at the frame's edge. In the probe a level 5 recording had 58 of these bursts, at most 168 bits at once and 4.5 on
   average, 0.004 to 0.007 ms a frame a board; the recorded blocks and par are the same with them. A board under 50 px still holds still.
+- **The steel moves** (Dec 30: "the eight balls never move"): the black blocks, which look like the 8, were `fixed` and read as a fault. They still
+  never break and still do not count as standing, but are shoved by what hits them, `DM_HEAVY` (3) times a block's weight, and a blast throws them a
+  third as fast (`dmFrame` sees to that, since the engine's ring asks a ball's size and not its weight). In a probe of twelve boards at levels 3 to 5
+  each steel ball rolled, ending 1.1 to 12.6 from where it stood, every board came down, and the steady hand took 64 charges where it had taken 75; par is
+  its count and goes with it. The smoke test was not run.
 
 ### Pool golf (Dec 12)
 

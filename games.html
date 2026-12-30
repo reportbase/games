@@ -62038,19 +62038,20 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
      passes outward), and a block jolted hard enough by the ring or by another block breaks (`breakUp`: pieces whose volumes add to its own, a few
      big and many small, flying apart with its momentum). Breaking and blasting are wander's, carried here in the engine's verbatim copy; the
      game's own rules are three: a piece under `DM_RUB` of a ball's radius is rubble and breaks no more, one under `DM_DUST` is dust and leaves
-     the table (so a board never holds hundreds of pieces), and steel blocks (from level 3, the black ones) neither break nor move, sheltering
-     what stands behind them. The board is down when no block or piece of rubble's size or more is left standing; the score is the charges it
+     the table (so a board never holds hundreds of pieces), and steel blocks (from level 3, the black ones) never break, but are
+     shoved: `DM_HEAVY` times a block's weight, and thrown by a blast that much slower (Dec 30: "the eight balls never move"; until then they were
+     fixed, which on a ball that looks like the 8 read as a fault). The board is down when no block or piece of rubble's size or more is left standing; the score is the charges it
      took. PAR is a steady hand's count on the board (`dmBot`: when everything is still, a charge where the most standing mass lies within three
      radii), worked out as its recording is made (`dmRecGen`, `onRec`), or, if the board is finished first, then. Three stars at par or fewer,
      two within two of it, one for bringing it down at all. The level (the ring's and the Difficulty's) sets the building's size and its steel. */
-  const DM_DIMS = [[3, 3], [3, 4], [4, 4], [4, 5], [5, 5]], DM_STEEL = [0, 0, 1, 2, 3], DM_E = 2, DM_RUB = 0.7, DM_DUST = 0.4, DM_STILL = 0.3,
+  const DM_DIMS = [[3, 3], [3, 4], [4, 4], [4, 5], [5, 5]], DM_STEEL = [0, 0, 1, 2, 3], DM_E = 2, DM_RUB = 0.7, DM_DUST = 0.4, DM_STILL = 0.3, DM_HEAVY = 3,
         DM_REC_T = 20, DM_AUTO_T = 120, DM_PARS = new Map();
   // the building: blocks packed in offset rows a little right of the table's middle, each its colour by the board's number; from level 3 some steel
   function rackDm(idx, lvIn){
     const lv = ttLv(lvIn || levelAt(idx || 0)), [a, b] = DM_DIMS[lv - 1], sp = 2 * R + 0.002, B = [], rnd = rng((idx || 0) * 7919 + 4099);
     for (let i = 0; i < a; i++) for (let j = 0; j < b; j++){ let face = 1 + Math.floor(rnd() * 14); if (face >= 8) face++;   // (8, the black, is steel's)
       B.push({ ...ballOf(B.length + 1, (i - (a - 1) / 2) * sp * 0.866 + 2, (j - (b - 1) / 2) * sp + (i % 2 ? R : 0) - R / 2), brk: true, face, col: COLS[face], stripe: face >= 9, dm: idx || 0, tlv: lv }); }
-    for (let k = 0; k < DM_STEEL[lv - 1]; k++){ const q = B[Math.floor(rnd() * B.length)]; if (q.steel) continue; Object.assign(q, { brk: false, fixed: true, steel: true, face: 8, col: COLS[8], stripe: false }); }
+    for (let k = 0; k < DM_STEEL[lv - 1]; k++){ const q = B[Math.floor(rnd() * B.length)]; if (q.steel) continue; Object.assign(q, { brk: false, m: q.m * DM_HEAVY, steel: true, face: 8, col: COLS[8], stripe: false }); }
     return B;
   }
   const dmNew = () => Object.assign(ttNew(), { C: [], charges: 0, pend: null, rnd: null, D: [], flyRnd: null });
@@ -62064,7 +62065,9 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     try { withTable({ pockets: 'none' }, () => {
       const h = FRAME / SUB;
       for (let s = 0; s < SUB; s++){
+        const st = B.filter(b => b.steel).map(b => [b, b.vx, b.vz]);
         for (const c of C) blastStep(B, c, h);
+        for (const [b, vx, vz] of st){ b.vx = vx + (b.vx - vx) / DM_HEAVY; b.vz = vz + (b.vz - vz) / DM_HEAVY; }   // (the engine's ring asks a ball's size and not its weight)
         own(B, h, null, b => { if (onHit) onHit('rail', Math.hypot(b.vx, b.vz)); });
         pairs(B, (A, Bb) => { if (onHit) onHit('ball', Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz)); });
       }
@@ -62210,7 +62213,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
   function dmTitle(g){
     const N = g.nine, b = BEST[dmKey(g)], par = dmParKnown(g), up = dmStanding(g.balls).length;
     return 'Demolition — level ' + g.lv + ' · ' + (N.over ? (N.stars ? starStr(N.stars) + ' ' : '') + N.said + '; the menu or ↻ builds it again'
-      : !N.started ? 'tap the cloth to set a charge off there: bring the building down with as few as you can; the black blocks are steel'
+      : !N.started ? 'tap the cloth to set a charge off there: bring the building down with as few as you can; the black ones are steel: they roll but never break'
       : N.charges + (N.charges === 1 ? ' charge' : ' charges') + ' · ' + up + ' still standing' + (N.paused ? ' · paused' : ''))
       + (par != null ? ' · par ' + par : '') + (b ? ' · best ' + starStr(b) : '');
   }
@@ -66214,7 +66217,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     menuMore: () => ttdCan() ? [{ label: () => 'Tilt with the device: ' + (TTD.on ? 'on' : 'off'), title: 'Tip the phone or tablet to tilt the table; the way you hold it when you turn this on is level.', on(){ ttdSet(!TTD.on); } },
                                 { label: 'Level the device here', title: 'Take the way you hold the device now as level.', on(){ if (TTD.last) TTD.zero = TTD.last.slice(); } }] : [],
     debug: { rackAv, avLayout, avFrame, avBot, avLive, avAuto, avRecGen, avTitle, avDone, avNew, avPar, avClock, avClockX, avTiles, avTile, avFallPos, AV_HR, AV_HRS, AV_FALL, ttAim, ttLayoutOf, AV_N, AV_GOLD, AV_BLACK, AV_T, TT_MAX } });
-  app.demolition = matchApp(MATCH.demolition, { name: 'Demolition', hint: 'a building of blocks: tap the cloth to set a charge off there and bring it all down with as few charges as you can; the black blocks are steel',
+  app.demolition = matchApp(MATCH.demolition, { name: 'Demolition', hint: 'a building of blocks: tap the cloth to set a charge off there and bring it all down with as few charges as you can; the black ones are steel: they roll but never break',
     level: 'How big the building is and how much of it is steel; a step harder farther out.', again: 'Build this board again', againTip: 'The building standing again, no charges spent.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
       const cols = ['#e3c33b', '#2f5fd0', '#d23a2f', '#6b3fa0', '#e0782a', '#2e8b57', '#16161a'];
