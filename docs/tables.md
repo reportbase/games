@@ -3595,3 +3595,18 @@ says how it goes; this is what was measured and what to mind.
 - Probed: one shot each in bowling, 8-ball, 9-ball, three-cushion, bumper pool, crowd pool, stack pool, pool golf and trick shots: seven pieces at the
   default strength, none left at 0.8 s but in stack pool's wait; screenshots of bowling and 8-ball at 1280 and 390 wide with the shot held at chosen
   moments; no page error. No shot was struck by hand, a replay and a bare tip were not looked at, and the smoke test was not run.
+
+### Avalanche: snow (Dec 30)
+"add snow spray to avalanche", after the chalk.
+- **What throws it** (`snowStep`): a ball faster than `SNOW_V` leaves powder behind it, one that comes back off a cushion faster than `SNOW_HIT` sends a
+  spray off it, larger the harder, and one that drops into a hole a few grains up. At most two wakes and three sprays a frame, however large the crowd.
+- **The look alone**: it reads the balls after they have moved and touches none; `avFrame` only hands its `onHit` the ball as well. Each kick is a place, a
+  way, a strength and a time, and its pieces are placed from its age (`snowItems`: the dust's smudges in white, and grains of `tsSpark`), at most about
+  260 a board. Its clock is its own (`S.t`), the board's standing still once the last ball is down.
+- **Boards no one plays** keep theirs with the recording, a wake every third frame; under 120 px across they draw none.
+- The powder is thin so that holes show through it. First the wakes went through the crowd in turn and lay in stripes; now the balls are picked by chance.
+- Probed: three recordings the same as before the change frame for frame, and the computer's scores the same; at most 269 pieces, about 0.01 ms a frame to
+  place them; all of it gone after the last ball; screenshots at 1280 and 390 wide of a board tilted by the probe (the last touch, the picking by chance,
+  at 1280 only); no page error. It was not poured by hand, drawing's own cost was not measured, and the smoke test was not run.
+- Seen on the way and left alone: when the last ball drops the board's clock stops, so that ball's fall (`avFallPos`, read by `N.t`) never runs and it
+  stays drawn at the hole.

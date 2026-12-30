@@ -61119,7 +61119,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
                 sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => ttRecGen(i, 'wells'), recCap: 120, live: g => ttLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy), playOn: true,
                 holes: B => ttLayoutOf(B).holes, app: null },   // (gravity wells: the tilt table with masses denting the cloth, Dec 6)
     avalanche: { key: 'avalanche', pre: 'v', best: 'av:', games: new Map(), rack: i => rackAv(i), cue: CUE0, fresh: () => avNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => avTitle(g),
-                sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => avRecGen(i), recCap: 24, live: g => avLive(g), aim: (g, u, v, xy) => ttAim(g, u, v, xy), playOn: true,
+                sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => avRecGen(i), recCap: 24, live: g => avLive(g), dress: (g, V) => { V.snow = g.nine.snow; }, aim: (g, u, v, xy) => ttAim(g, u, v, xy), playOn: true,
                 holes: B => ttLayoutOf(B).holes, app: null },   // (avalanche: crowd pool's balls poured into gold holes by tilting, Dec 7)
     demolition: { key: 'demolition', pre: 'x', best: 'dm:', games: new Map(), rack: i => rackDm(i), cue: CUE0, fresh: () => dmNew(), see: () => NINE_SEE, finish: () => {}, planGen: null, title: g => dmTitle(g),
                 sim: (...a) => simulate(...a), brk: false, recShots: () => 1, bare: true, rt: true, recGen: i => dmRecGen(i), recCap: 12, live: g => dmLive(g), aim: (g, u, v, xy) => dmAim(g, u, v, xy),
@@ -62076,7 +62076,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       B.push({ ...ballOf(k + 1, -LX / 2 + r + 0.05 + c * sp * 0.866, -LZ / 2 + r + 0.1 + j * sp + (c % 2 ? r : 0)), r, m: 1 / 8, face, col: COLS[face], stripe: face >= 9, av: idx || 0, tlv: lv, lay: idx || 0 }); }
     return B;
   }
-  const avNew = () => Object.assign(ttNew(), { gold: 0, black: 0 });
+  const avNew = () => Object.assign(ttNew(), { gold: 0, black: 0, snow: snowNew() });
   const avKey = g => 'av:' + g.idx + '@' + g.lv, avScore = N => N.gold - N.black, AV_PARS = new Map();
   // (the par: the steady hand's own score on this board, never under a fifth of the balls (its tilting is crude and on the farthest boards it can
   //  score below nothing); worked out the first time it is asked, some 50 ms, and kept)
@@ -62088,7 +62088,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       HOLES.forEach((h, k) => { h.r = L.holes[k][2]; });
       const h = FRAME / SUB;
       for (let s = 0; s < SUB; s++){
-        own(B, h, (b, k) => { b.sunk = true; b.hole = k; b.vx = b.vz = 0; if (onDown) onDown(b, k); }, b => { if (onHit) onHit('rail', Math.hypot(b.vx, b.vz)); });
+        own(B, h, (b, k) => { b.sunk = true; b.hole = k; b.vx = b.vz = 0; if (onDown) onDown(b, k); }, b => { if (onHit) onHit('rail', Math.hypot(b.vx, b.vz), b); });
         pairs(B, (A, Bb) => { if (onHit) onHit('ball', Math.hypot(A.vx - Bb.vx, A.vz - Bb.vz)); });
       }
     }); } finally { SLOPE = s0; }
@@ -62104,6 +62104,37 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const m = Math.hypot(tx, tz) || 1; return (N.botT = [tx / m * TT_MAX, tz / m * TT_MAX]);
   }
   const avOn = B => B.some(b => !b.sunk);
+  /* SNOW (Dec 30: "add snow spray to avalanche"). The crowd throws up snow as it pours: a ball going faster than SNOW_V leaves powder behind it, one that
+     meets a cushion hard sends a spray back off it, and one that drops into a hole a few grains up. `snowStep` looks at the balls once a frame, after
+     they have moved, and only notes where, which way, how hard and when, at most two wakes and three sprays a frame however large the crowd; it never
+     touches a ball, so the board pours, scores and has the par it had. Nothing noted is stepped: each piece's place comes from its age (`snowItems`).
+     Its clock is its own (`S.t`), since the board's stands still when the last ball is down. The powder is thin, so no hole is hidden under it. A board
+     no one plays notes a wake every third frame, not every one, and keeps them with its recording. */
+  const SNOW_V = 3.5, SNOW_HIT = 2.5, SNOW_T = 0.9, SNOW_G = 16, SNOW_MOST = 260, SNOW_COL = [0xffffff, 0xf1f7ff, 0xdfeaf7];
+  const snowNew = () => ({ L: [], t: 0, k: 0, hits: [] });
+  function snowStep(S, B, every){
+    S.t += FRAME; S.k++; const put = (kind, x, z, vx, vz, w) => S.L.push({ kind, x, z, vx, vz, w, t: S.t, seed: S.k * 7919 + S.L.length % 97 });
+    let n = 0; for (const q of S.hits){ if (n >= 3) break; if (q.hole){ put('hole', q.x, q.z, 0, 0, 1); n++; continue; }
+      const nx = q.r + LX / 2 - Math.abs(q.x) < 2.3 * q.r && LX / 2 - Math.abs(q.x) < LZ / 2 - Math.abs(q.z) ? -Math.sign(q.x) : 0, nz = nx ? 0 : -Math.sign(q.z), w = nx * q.vx + nz * q.vz;   // (how fast it comes back off the cushion: one rolling along it throws none)
+      if (w > SNOW_HIT){ put('rail', q.x - nx * q.r, q.z - nz * q.r, nx, nz, Math.min(1, w / 8)); n++; } }
+    S.hits.length = 0; if (S.k % every) return;
+    const r = rng(S.k * 7919 + 5); for (let k = 0, got = 0; k < 24 && got < 2; k++){ const b = B[Math.floor(r() * B.length)]; if (b.sunk) continue;   // (picked by chance: gone through in turn, the crowd left stripes)
+      const v = Math.hypot(b.vx, b.vz); if (v > SNOW_V){ put('wake', b.x, b.z, b.vx / v, b.vz / v, Math.min(1, v / 12)); got++; } }
+  }
+  const snowHit = (S, b, hole) => { if (S.hits.length < 40) S.hits.push(hole ? { hole, x: hole[0], z: hole[1] } : { x: b.x, z: b.z, vx: b.vx, vz: b.vz, r: b.r }); };
+  function snowItems(out, { L, t }){
+    let a = 0, z1 = L.length; while (a < z1){ const m = (a + z1) >> 1; if (L[m].t < t - SNOW_T) a = m + 1; else z1 = m; }   // (kept in the order of their times: the first still in the air)
+    const n0 = out.length, on = (x, z) => Math.abs(x) < LX / 2 && Math.abs(z) < LZ / 2;
+    for (; a < L.length && L[a].t <= t && out.length - n0 < SNOW_MOST; a++){
+      const q = L[a], age = t - q.t, r = rng(q.seed), rail = q.kind === 'rail', wake = q.kind === 'wake', ux = rail ? q.vx : -q.vx, uz = rail ? q.vz : -q.vz;
+      const soft = wake ? 1 : rail ? 2 : 0, bits = wake ? (r() < 0.5 ? 1 : 0) : rail ? 3 + Math.round(5 * q.w) : 4;
+      for (let i = 0; i < soft; i++){ const go = (1 - Math.exp(-4 * age)) * (rail ? 0.4 + 1.1 * r() * q.w : 0.3), side = (2 * r() - 1) * (rail ? 0.9 : 0.35) * (0.3 + go), size = 0.55 + 0.5 * r() + 0.4 * q.w, f = age / (SNOW_T * (0.6 + 0.4 * r())); if (f >= 1) continue;
+        const x = q.x + ux * go - uz * side, z = q.z + uz * go + ux * side; if (!on(x, z)) continue;
+        out.push({ kind: 'tsDust' + (rail ? Math.floor(3 * f) : 1 + Math.floor(2 * f)), u: Ub(x), v: Vb(z), scale: Sb(size * (0.5 + 0.8 * Math.sqrt(f))), lift: Sb(0.1 + (rail ? 0.5 : 0.25) * f), color: SNOW_COL[Math.floor(3 * r())] }); }
+      for (let i = 0; i < bits; i++){ const up = (rail ? 2.5 + 3.5 * r() * (0.5 + 0.5 * q.w) : 2 + 2 * r()), far = rail ? (0.5 + 4 * r()) * (0.4 + 0.6 * q.w) : wake ? 1.2 * r() : 0, sd = (2 * r() - 1) * (rail ? 2.2 : 1.3), e = 2 * r() - 1, th = 0.06 + 0.06 * r(), yaw = 0.2 + r(), y = up * age - SNOW_G * age * age / 2; if (y < 0) continue;
+        const hx = q.kind === 'hole' ? sd : ux * far - uz * sd, hz = q.kind === 'hole' ? 1.3 * e : uz * far + ux * sd, x = q.x + hx * age, z = q.z + hz * age; if (on(x, z)) out.push({ kind: 'tsSpark', u: Ub(x), v: Vb(z), scale: Sb(th), sx: 1, yaw, lift: Sb(0.1 + y), color: SNOW_COL[Math.floor(3 * r())] }); }
+    }
+  }
   function avDone(g){
     const N = g.nine, par = avPar(g), s = avScore(N); N.over = 1; N.said = 'all down in ' + avClock(N.t) + ', ' + s + ' (' + N.gold + ' gold, ' + N.black + ' black)';
     if (!g.auto){ N.stars = s >= par ? 3 : s >= Math.ceil(par * 0.6) ? 2 : s > 0 ? 1 : 0; const k = avKey(g); if (N.stars && !(BEST[k] >= N.stars)){ BEST[k] = N.stars; ARCADE.save('trickshots.best', JSON.stringify(BEST)); } touch(); }
@@ -62112,12 +62143,13 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const N = g.nine, now = performance.now();
     if (!N.started || N.paused){ N.last = now; return; }   // (paused from the row: nothing moves and the clock waits)
     N.acc += Math.min(0.1, N.last ? (now - N.last) / 1000 : 0); N.last = now;
-    const L = ttLayoutOf(g.balls), hit = (kind, w) => { if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
+    const L = ttLayoutOf(g.balls), Sn = N.snow, hit = (kind, w, b) => { if (b) snowHit(Sn, b); if (w > 2 && N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND[kind](w); } catch {} } };
     while (N.acc >= FRAME){ N.acc -= FRAME; if (!N.over) N.t += FRAME;
       const was = g.balls.map(b => [b.x, b.z]);
-      avFrame(g.balls, L, N.tilt, hit, (b, k) => { b.fallT = N.t; b.fx = L.holes[k][0]; b.fz = L.holes[k][1]; (N.flash = (N.flash || []).filter(q => N.t - q.t < AV_FLASH)).push({ k, t: N.t });
+      avFrame(g.balls, L, N.tilt, hit, (b, k) => { snowHit(Sn, b, L.holes[k]); b.fallT = N.t; b.fx = L.holes[k][0]; b.fz = L.holes[k][1]; (N.flash = (N.flash || []).filter(q => N.t - q.t < AV_FLASH)).push({ k, t: N.t });
         if (N.over) return; if (L.gold[k]) N.gold++; else N.black++; if (N.t - N.heardAt > 0.05){ N.heardAt = N.t; try { SOUND.pocket(); } catch {} } });
       g.balls.forEach((b, i) => { if (!b.sunk) g.rot[i] = roll(g.rot[i], (b.x - was[i][0]) * R / b.r, (b.z - was[i][1]) * R / b.r); });
+      snowStep(Sn, g.balls, 1); if (Sn.L.length > 600) Sn.L.splice(0, 300);
       if (!N.over && !avOn(g.balls)) avDone(g);
     }
     try { window.fieldWake && window.fieldWake(); } catch {}
@@ -62132,8 +62164,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const lv = ttLv(levelAt(idx)), B0 = rackAv(idx, lv), B = B0.map(b => ({ ...b })), L = ttLayoutOf(B), N = avNew(), n = B.length, frames = [], heights = [], zero = new Float32Array(n);
     const snap = () => { const f = new Float32Array(2 * n); B.forEach((b, k) => { f[2 * k] = b.sunk ? NaN : b.x; f[2 * k + 1] = b.sunk ? NaN : b.z; }); return f; };
     frames.push(snap()); heights.push(zero);
-    for (let f = 0; f < AV_REC_T * 60 && avOn(B); f++){ N.t += FRAME; avFrame(B, L, avBot(B, L, N), null, null); frames.push(snap()); heights.push(zero); if (f % 10 === 9) yield; }
-    return { S: { ch: null, name: 'avalanche', B: B0, nine: true, kind: 'avalanche', lv }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: B }, shots: 1, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
+    for (let f = 0; f < AV_REC_T * 60 && avOn(B); f++){ N.t += FRAME; avFrame(B, L, avBot(B, L, N), (kind, w, b) => { if (b) snowHit(N.snow, b); }, (b, k) => snowHit(N.snow, b, L.holes[k])); snowStep(N.snow, B, 3); frames.push(snap()); heights.push(zero); if (f % 10 === 9) yield; }
+    return { S: { ch: null, name: 'avalanche', B: B0, nine: true, kind: 'avalanche', lv, snow: N.snow.L }, s: { frames, heights, contacts: [], sunk: [], cushions: [], first: null, final: B }, shots: 1, over: 0, first: { a: 0, p: 10, tip: [0, 0] } };
   }
   function avTitle(g){
     const N = g.nine, b = BEST[avKey(g)];
@@ -65057,7 +65089,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
           on shows it, over the throw's own time (at most 6 s), worked out once a throw and kept with it) */
       let slTrueW = null; if (TH && SL_TRUE){ const ko = k * 60 / s.hz, th = TH.find(q => q.f1 > ko);
         if (th && th.vx != null){ if (!th.tp) th.tp = slTrue(ttLayoutOf(B), th.x0, th.z0, th.vx, th.vz, Math.min(6, (th.f1 - th.f0) / 60), 4); slTrueW = th.tp; } }
-      return { B, pos: B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], 0]), ch: null, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: TH || R.S.kind === 'demolition' ? null : { fr: s.frames, k, hz: s.hz }, slPath, slTrue: slTrueW, fly: R.S.fly && t < R.play ? { L: R.S.fly, t } : null, sparks: R.S.sparks ? { L: R.S.sparks, t } : null }; }
+      return { B, pos: B.map((b, i) => isNaN(f[2 * i]) ? null : [f[2 * i], f[2 * i + 1], 0]), ch: null, lv: R.S.lv, rot: B.map((_, i) => R.rots[k].subarray(4 * i, 4 * i + 4)), trail: TH || R.S.kind === 'demolition' ? null : { fr: s.frames, k, hz: s.hz }, slPath, slTrue: slTrueW, fly: R.S.fly && t < R.play ? { L: R.S.fly, t } : null, sparks: R.S.sparks ? { L: R.S.sparks, t } : null, snow: R.S.snow ? { L: R.S.snow, t } : null }; }
     if (t < AIM_T){ const o = R.shot, tip = { x: o.tip[0], y: o.tip[1] };
       return { B, pos: B.map(b => [b.x, b.z, 0]), ch: R.S.ch, lv: R.S.lv, rot: B.map((_, i) => R.rots[0].subarray(4 * i, 4 * i + 4)), sim: s, hz: s.hz, see: R.see, cue: { ang: o.a * D, power: o.p, elev: o.el, tip, chalk: true }, paths: 'all' }; }
     const k = Math.min(s.frames.length - 1, Math.floor((t - AIM_T) * s.hz)), f = s.frames[k], h = s.heights[k];
@@ -65112,6 +65144,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     const R = recSoon(idx);
     // (nine-ball's rack still being played out for this board: the rack at rest meanwhile)
     if (!R && NINE()){ const B = M().rack(idx); return { B, pos: B.map(b => [b.x, b.z, 0]), ch: null, lv: levelAt(idx), rot: B.map(b => rotStart(idx, b.n)) }; }
+    if (R && R.S.snow){ const V = shownOf(R); if (bp && bp < 120) V.snow = null; return V; }   // (a board this small: its grains are under a pixel)
     return R ? shownOf(R) : making;   // (its trick shot still being made: the bare table)
   }
 
@@ -65281,6 +65314,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     // (demolition: each charge's ring as it grows, orange, and the mark where a held press will set the next one off)
     if (V.fly) dmFarItems(out, V.fly.L, V.fly.t);
     if (V.sparks) hkSparkItems(out, V.sparks);   // (pool hockey's)
+    if (V.snow) snowItems(out, V.snow);   // (avalanche's)
     if (V.trail && !(M() && (M().rt || M().key === 'twang'))) chalkItems(out, V);   // (CHALK: wherever a cue strikes; Twang's band and the tilting tables have none)
     if (V.dk && V.dk.s && V.dk.s.heights && M() && (M().key === 'stack' || M().key === 'weak')) dustItems(out, dustOf(V.dk.s, V.B, M().key === 'weak'), V.dk.t);   // (DUST)
     if (V.dm && V.dm.D) dmFlyItems(out, V.dm.D);   // (and what it throws)
@@ -66401,7 +66435,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
       for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) dot(ctx, sz * (0.14 + i * 0.045), sz * (0.3 + j * 0.065), sz * 0.022, cols[(i * 7 + j) % cols.length]); },
     menuMore: () => ttdCan() ? [{ label: () => 'Tilt with the device: ' + (TTD.on ? 'on' : 'off'), title: 'Tip the phone or tablet to tilt the table; the way you hold it when you turn this on is level.', on(){ ttdSet(!TTD.on); } },
                                 { label: 'Level the device here', title: 'Take the way you hold the device now as level.', on(){ if (TTD.last) TTD.zero = TTD.last.slice(); } }] : [],
-    debug: { rackAv, avLayout, avFrame, avBot, avLive, avAuto, avRecGen, avTitle, avDone, avNew, avPar, avClock, avClockX, avTiles, avTile, avFallPos, AV_HR, AV_HRS, AV_FALL, ttAim, ttLayoutOf, AV_N, AV_GOLD, AV_BLACK, AV_T, TT_MAX } });
+    debug: { snowItems, rackAv, avLayout, avFrame, avBot, avLive, avAuto, avRecGen, avTitle, avDone, avNew, avPar, avClock, avClockX, avTiles, avTile, avFallPos, AV_HR, AV_HRS, AV_FALL, ttAim, ttLayoutOf, AV_N, AV_GOLD, AV_BLACK, AV_T, TT_MAX } });
   app.demolition = matchApp(MATCH.demolition, { name: 'Demolition', hint: 'a building of blocks: tap the cloth to set a charge off there and bring it all down with as few charges as you can; the black ones are steel: they roll but never break',
     level: 'How big the building is and how much of it is steel; a step harder farther out.', again: 'Build this board again', againTip: 'The building standing again, no charges spent.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, false);
