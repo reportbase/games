@@ -1389,6 +1389,22 @@ those of a colour that touch are one from then on. `QUICKSILVER_APP`, id `quicks
 - **Checked** (part 7, "sieve"): what the check's own comment lists, with a real mouse at the end. It fails on each of 12 copies of the page with one fault put in (a stride one place too long; a ring stopping short of the row's end; rings that never come round; rings of one place; a par that is not the fewest; too few places kept clear; a gem written on not spoiling; a held ring made; places inked before the ring comes to them; a ring begun by sliding back along the row; the rolling ring's mark up where it should be down; never done), and the no-trigonometry check on a thirteenth, with a tangent. A fourteenth copy, where a ring does not write on the place it begins at, does not finish: its page hangs making boards.
 - **Not done**: nobody played it by hand, on a phone or otherwise; the sounds not listened to. A place is a twentieth of the board wide at level 5, which may be small for a finger.
 
+### A firework when a puzzle is solved (Dec 30)
+"add a firework when a puzzle is solved".
+- **One for every puzzle**: `BOARD_KIT.firework(wait)`, called where a game finds itself solved by the player. Three shells go up from that board and
+  burst over it, red, blue and gold, in 2.9 s. `wait` puts it off (Rill's, till the water has come to the last garden).
+- **The pieces are laid for the game**: `firework.on(app)` puts them after whatever the app's `cellItems` gives, on the one board, while they last (the
+  kind `fwBit`). It is given in one place, below `FIELD_APPS`: every game on `PEEK_KIT` (by its `_puzzle`), and by name 3D Tetris' puzzles, Soma,
+  Minesweeper, Pipes, Infinity loop, Flow, Netslide, Roll the ball, Unblock me, Sokoban, the tilt maze, Lights Out, the block builder, Nonograms, Sudoku,
+  Hashi, marble run, Bell pond, Rill, Burning glass and Rubber band (each time a board there is done on fewer pegs). Fifty games. A new puzzle on
+  `PEEK_KIT` has it; another is added to that list and calls it at its end.
+- **None on boards no one plays**: they solve themselves over and over.
+- It is the look alone, and nothing is stepped: each grain is worked out from the time since, slowed by the air and falling, a smaller one behind it. No
+  trigonometry (a point in a ball, made one long).
+- The first was too faint and too high, and was seen over the next board; so the grains are larger and the shells low, over the near half.
+- Probed: Crackle and Stargazer solved through their own `play`, and the firework called by hand in seven others; 313 pieces at most, 0.03 ms to work out,
+  none left after 2.9 s; looked at on 1280 and 390 px. The other games' own endings were not played, nor the smoke test run.
+
 ## No trigonometry in the games on boards (Dec 27 2026)
 
 Tom, to "Shall I make the other puzzle games trig-free too, starting with True north?": "yes.   use this as an opportunity to do a fair comparison.

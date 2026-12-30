@@ -19189,6 +19189,38 @@ const BOARD_KIT = (() => {
     }
   }
   const sparkCols = (table, own) => ((table >> 16 & 255) + (table >> 8 & 255) + (table & 255)) > 560 ? [0xff8a1a, 0xe0442a, 0xffb020, own] : [0xffffff, 0xffe28a, 0xffa63d, own];
+  /* A FIREWORK FOR A PUZZLE SOLVED (Dec 30: "add a firework when a puzzle is solved"). A puzzle says `BOARD_KIT.firework()` where it finds itself solved by the
+     player, and three shells go up from that board, one after another, and burst over it. `firework.on(app)` gives a puzzle the pieces: what its boards
+     lay is left as it is, and the shells' are laid after them on the one board, while they last, so no game draws anything for it (every puzzle is given
+     them in one place, below FIELD_APPS). It is the look alone. Nothing is stepped: a shell is a place, a height and a time, and each grain's place comes from the
+     time since, out from the burst, slowed by the air and falling, with a smaller one behind it. The ways out are even in space and worked out with no
+     angle (a point in a ball, made one long). A board no one plays solves itself over and over and has none. `wait`: seconds until the first goes up. */
+  const FW = { app: null, key: '', t0: 0, seed: 0 }, FW_UP = 0.5, FW_LIFE = 1.4, FW_T = 2.9, FW_N = 60;
+  const FW_SHELL = [[0, 0.3, 0.66, 0.2, 0.21, [0xff2d2d, 0xff5a3c, 0xffffff]], [0.4, 0.7, 0.62, 0.24, 0.22, [0x1f6bff, 0x18b4ff, 0xffffff]], [0.85, 0.5, 0.74, 0.28, 0.28, [0xff9a00, 0xffc81e, 0xff4fa0]]];   // (when, where on the board, how high, how wide it opens, its colours)
+  function firework(wait){
+    try { const f = framedCell(), a = window.getFieldApp(); if (!f || !a || !a._fw) return; Object.assign(FW, { app: a, key: gkey(f.c, f.r), t0: performance.now() / 1000 + (wait || 0), seed: FW.seed + 1 }); window.fieldWake && window.fieldWake(); } catch {}
+  }
+  function fireItems(){
+    const out = [], t = performance.now() / 1000 - FW.t0, r = rng(FW.seed * 7919), put = (u, v, lift, scale, color) => out.push({ kind: 'fwBit', u, v, lift, scale, color });
+    for (const [at, u, v, h, wide, cols] of FW_SHELL){
+      const a = t - at, b = a - FW_UP;
+      for (let k = 0; k < 6; k++){ const f = (a - 0.035 * k) / FW_UP; if (a < FW_UP && f > 0) put(u, v, h * (2 * f - f * f), 0.026 - 0.0035 * k, k ? cols[1] : 0xffffff); }   // (going up, slower and slower, its tail behind it)
+      for (let k = 0; k < FW_N; k++){
+        let x, y, z, d; do { x = 2 * r() - 1; y = 2 * r() - 1; z = 2 * r() - 1; d = x * x + y * y + z * z; } while (d > 1 || d < 0.05); d = Math.sqrt(d);
+        const far = wide * (0.8 + 0.2 * r()) / d, life = FW_LIFE * (0.65 + 0.35 * r()), col = cols[Math.floor(3 * r())]; if (b < 0 || b >= life) continue;
+        for (const [late, size] of [[0, 0.026], [0.05, 0.016]]){ const c = b - late; if (c < 0) continue; const go = far * (1 - Math.exp(-4.5 * c)), up = h + z * go - 0.1 * c * c; if (up > 0) put(u + x * go, v + y * go, up, size * Math.min(1, 1.6 * (1 - b / life)), col); }
+      }
+    }
+    return out;
+  }
+  firework.items = fireItems;
+  firework.on = app => {
+    if (app._fw || !app.cellItems) return; app._fw = firework; app.itemGeometries.fwBit = T => { const g = new T.IcosahedronGeometry(0.5, 0); g.userData.unlit = true; return g; };
+    for (const name of ['cellItems', 'soloItems']) if (app[name]){ const lay = app[name]; app[name] = function (c, r){
+      const L = lay.apply(this, arguments); if (FW.app !== app || FW.key !== gkey(c, r)) return L;
+      if (performance.now() / 1000 - FW.t0 > FW_T){ FW.app = null; return L; }
+      try { window.fieldWake && window.fieldWake(); } catch {} return (L || []).concat(fireItems()); }; }
+  };
   const nextBoard = (c, r) => { const GS = gs(); return [((c - 1) % GS + GS) % GS, r]; };   // (mini golf's next board)
   /* A TURN WITHOUT TRIGONOMETRY, as the pool and the swarm engines have it, for the games on boards (Dec 27: "are you using the trig free math of the pool engine other non pool games"; Nov 29: "People lean on trig to much, let's keep pushing non-trig."; and Dec 27, to making the puzzle
      games so: "yes.   use this as an opportunity to do a fair comparison."). A turn, or a way something points, is held as the pair (c, s) a cosine and a sine would give, and no angle is kept:
@@ -19427,7 +19459,7 @@ const BOARD_KIT = (() => {
     return { SLOTS, slotFor, kinds };
   }
   return { SHIFT, gs, boardIdx, cellOfIdx, ringOf, ringLevel, levelAt, rng, turn, nextBoard, best, budget, say,
-           gkey, gameAt, liveGame, clamp, now, yawOf, hash, LV_COL, stars, phase, loopT, frameAt, painted, flat, type, maker, slots, sparks, sparkCols, SPARK_T, SHOWER_T };
+           gkey, gameAt, liveGame, clamp, now, yawOf, hash, LV_COL, stars, phase, loopT, frameAt, painted, flat, type, maker, slots, sparks, sparkCols, SPARK_T, SHOWER_T, firework };
 })();
 /* ═══ DOT_FONT — the page's two dot fonts, once (Oct 27: "do the dot font next", after the board kit). A 5 × 7 (each glyph seven
    rows of five bits, the top bit the left dot: the capitals, the digits, a few signs and ♥ ★), which pinball's dot-matrix panel
@@ -30201,7 +30233,7 @@ const BLOCKOUT_APP = (() => {
   }
   const starsOf = (used, par) => used <= par ? 3 : used <= par + 1 ? 2 : 1;
   function solved(g){
-    g.state = 'done'; g.cur = null; g.anim = null;
+    g.state = 'done'; g.cur = null; g.anim = null; BOARD_KIT.firework();
     const st = starsOf(g.used, g.puz.par);
     g.stars = st;
     beep('big');
@@ -33480,7 +33512,7 @@ const SOMA_APP = (() => {
       say('It can be built: there is a way to fill it. That cost a hint; keep going (H shows the next piece).', 3600);
       return false;
     }
-    g.state = 'done'; g.cur = null; g.flash = { t: now() }; g.said = true;
+    g.state = 'done'; g.cur = null; g.flash = { t: now() }; g.said = true; BOARD_KIT.firework();
     const ms = Math.round((now() - g.t0) * 1000), par = parOf(g.F), s = Math.min(starsOf(g.hints), timeStars(ms, par)), k = figKey(g.F), b = BEST.get(k);
     if (!b || s > b.s || (s === b.s && ms < b.ms)){ BEST.set(k, { s, ms }); saveBest(); }
     beep('win');
@@ -33547,7 +33579,7 @@ const SOMA_APP = (() => {
     return true;
   }
   function solved(g){
-    g.state = 'done'; g.cur = null; g.flash = { t: now() };
+    g.state = 'done'; g.cur = null; g.flash = { t: now() }; BOARD_KIT.firework();
     const ms = Math.round((now() - (g.t0 || now())) * 1000), par = parOf(g.F), s = Math.min(starsOf(g.hints), timeStars(ms, par)), k = figKey(g.F), b = BEST.get(k);
     if (!b || s > b.s || (s === b.s && ms < b.ms)){ BEST.set(k, { s, ms }); saveBest(); }
     // which of the figure's ways it was, and whether it is new
@@ -47513,7 +47545,7 @@ const MINES_APP = (() => {
     SND.play(g.opened - was > 1 ? 'slide' : 'tap', QUIET);
     if (g.opened === N * N - minesOf(g)){
       SND.play('win', QUIET);
-      g.state = 'won'; g.t1 = performance.now();
+      g.state = 'won'; g.t1 = performance.now(); BOARD_KIT.firework();
       for (let k = 0; k < N * N; k++) if (g.mine[k]) g.flag[k] = 1;
       say('Cleared in ' + Math.round((g.t1 - g.t0) / 1000) + 's. Tap the board for a new one.', 4000);
     }
@@ -48186,7 +48218,7 @@ const PIPES_APP = (() => {
     p.moves++;
     const done = wet(p).done;
     SND.play(done ? 'win' : wetN(p) > was ? 'good' : 'turn', QUIET);
-    if (done){ p.solved = true; say('Connected in ' + p.moves + ' turns. Tap the board for a new one.', 4000); }
+    if (done){ p.solved = true; BOARD_KIT.firework(); say('Connected in ' + p.moves + ' turns. Tap the board for a new one.', 4000); }
   }
 
   /* Drawn as arms from each tile's centre toward the sides it opens on, a hub
@@ -48422,7 +48454,7 @@ const LOOPS_APP = (() => {
     p.moves++;
     const j = joined(p);
     SND.play(j.done ? 'win' : j.on[i] && p.cur[i] ? 'good' : 'turn', QUIET);
-    if (j.done){ p.solved = true; say('Closed in ' + p.moves + ' turns. Tap the board for a new one.', 4000); }
+    if (j.done){ p.solved = true; BOARD_KIT.firework(); say('Closed in ' + p.moves + ' turns. Tap the board for a new one.', 4000); }
   }
 
   /* Arms from each tile's centre toward the sides it opens on, a hub where
@@ -49000,7 +49032,7 @@ const FLOW_APP = (() => {
   function check(g){
     const full = g.paths.reduce((s, p) => s + p.length, 0) === g.n * g.n;
     const all = g.dots.every((_, k) => complete(g, k));
-    if (all && full && !g.solved){ g.solved = true; SND.play('win', QUIET); say('Solved in ' + g.moves + ' moves. Tap the board for a new one.', 3500); }
+    if (all && full && !g.solved){ g.solved = true; BOARD_KIT.firework(); SND.play('win', QUIET); say('Solved in ' + g.moves + ' moves. Tap the board for a new one.', 3500); }
     else if (all && !full && !g.warned){ g.warned = true; say('All connected — now fill every square', 2200); }
   }
   // Move the head of the flow being drawn into square c, if the rules allow.
@@ -49446,7 +49478,7 @@ const NETSLIDE_APP = (() => {
     slide(g, row, line, by); g.moves++;
     const done = reached(g).done;
     SND.play(done ? 'win' : wetN(g) > was ? 'good' : 'slide');
-    if (done){ g.solved = true; say('Solved in ' + g.moves + ' slides. Tap the board for a new one.'); }
+    if (done){ g.solved = true; BOARD_KIT.firework(); say('Solved in ' + g.moves + ' slides. Tap the board for a new one.'); }
   }
 
   function itemsOf(m, on, src){
@@ -49718,7 +49750,7 @@ const ROLL_APP = (() => {
     shift(g, i); g.moves++;
     const R = reached(g);
     SND.play(R.done ? 'win' : R.path.length > was ? 'good' : 'slide');
-    if (R.done){ g.solved = true; g.solvedAt = now(); say('Home in ' + g.moves + ' slides. Tap the board for a new one.'); }
+    if (R.done){ g.solved = true; g.solvedAt = now(); BOARD_KIT.firework(); say('Home in ' + g.moves + ' slides. Tap the board for a new one.'); }
     return true;
   }
 
@@ -50222,7 +50254,7 @@ const UNBLOCK_APP = (() => {
       if (g.pos[i] !== p0) SND.play(i === 0 && g.pos[0] === N - 2 ? 'win' : 'slide');
       if (DRAG.moved && !g.solved){
         if (!DRAG.counted){ g.moves++; DRAG.counted = true; }
-        if (g.pos[0] === N - 2){ g.solved = true; DRAG = null;
+        if (g.pos[0] === N - 2){ g.solved = true; DRAG = null; BOARD_KIT.firework();
           say('Out in ' + g.moves + ' moves (best ' + g.best + '). Tap the board for a new one.'); }
       }
       return true;
@@ -50954,7 +50986,7 @@ const SOKOBAN_APP = (() => {
     g.player = to; g.moves++;
     if (solvedAll(L, g.boxes)){
       SND.play('win', QUIET);
-      g.solved = true; g.queue = [];
+      g.solved = true; g.queue = []; BOARD_KIT.firework();
       const sN = starsFor(L, g.pushes);
       say('Solved in ' + g.moves + ' moves, ' + g.pushes + ' pushes' + (L.par ? ' (par ' + L.par + ') ' + BOARD_KIT.stars(sN) : '') + '. Tap the board for the next one.', 4000);
     }
@@ -51726,7 +51758,7 @@ const TILT_APP = (() => {
   // (tighter since Oct 20, with the harder mazes: at most 1.15 × par for three stars, 1.6 × par for two; 1.3 and 2 before)
   function starsOf(t, par){ return !par ? 1 : t <= par * 1.15 ? 3 : t <= par * 1.6 ? 2 : 1; }
   function finish(g){
-    const L = g.M.L, [gx, gy] = centre(L, L.goal); g.b = { x: gx, y: gy, vx: 0, vy: 0 }; g.state = 'done';
+    const L = g.M.L, [gx, gy] = centre(L, L.goal); g.b = { x: gx, y: gy, vx: 0, vy: 0 }; g.state = 'done'; BOARD_KIT.firework();
     g.stars = starsOf(g.t, g.M.par);
     const k = bestKey(g.M), was = BEST.get(k), t = Math.round(g.t * 10) / 10;
     if (was == null || t < was){ BEST.delete(k); BEST.set(k, t); saveBest(); }
@@ -54380,7 +54412,7 @@ const LIGHTS_APP = (() => {
       const k = bestKey(g.S), was = BEST.get(k), stars = starsOf(g.moves, g.S.par);
       if (was == null || g.moves < was){ BEST.delete(k); BEST.set(k, g.moves); saveBest(); }
       if (!quiet){
-        SND.play('win');
+        SND.play('win'); BOARD_KIT.firework();
         say('Out, in ' + g.moves + (g.moves === 1 ? ' press' : ' presses') + ' against par ' + g.S.par + ': ' + BOARD_KIT.stars(stars)
           + (was != null && g.moves < was ? '. A new best here, beating ' + was + '.' : was != null ? '. Best here ' + was + '.' : '.') + ' Tap to play it again.', 4200);
       }
@@ -54568,7 +54600,7 @@ const BLOCKS_APP = (() => {
       g.done = true;
       const k = bestKey(g.S), was = BEST.get(k);
       if (was == null || g.moves < was){ BEST.delete(k); BEST.set(k, g.moves); saveBest(); }
-      if (!quiet) SND.play('win');
+      if (!quiet){ SND.play('win'); BOARD_KIT.firework(); }
     }
     return true;
   }
@@ -55640,7 +55672,7 @@ const NONOGRAM_APP = (() => {
     const k = bestKey(g.P), was = BEST.get(k), better = !was || g.stars > was[0] || (g.stars === was[0] && g.t < was[1]);
     if (better){ BEST.delete(k); BEST.set(k, [g.stars, g.t]); saveBest(); }
     if (quiet) return;
-    SND.play('win');
+    SND.play('win'); BOARD_KIT.firework();
     say('The picture, in ' + g.t.toFixed(1) + ' s ' + BOARD_KIT.stars(g.stars)
         + (g.wrong ? ', ' + g.wrong + (g.wrong === 1 ? ' fill' : ' fills') + ' on a square it leaves empty' : ', not a square wrong')
         + (was && better ? '. A new best on this board.' : was ? '. Best here ' + '★'.repeat(was[0]) + ' in ' + (+was[1]).toFixed(1) + ' s.' : '.') + ' Tap to play it again.', 4200);
@@ -56272,7 +56304,7 @@ const SUDOKU_APP = (() => {
     g.state = 'solved'; g.t = Math.round((clock() - g.t0) * 10) / 10; g.stars = starsOf(faults(g)); g.hint = null;
     const k = bestKey(g.P), was = BEST.get(k), better = !was || g.stars > was[0] || (g.stars === was[0] && g.t < was[1]);
     if (better){ BEST.delete(k); BEST.set(k, [g.stars, g.t]); saveBest(); }
-    if (!quiet) SND.play('win');
+    if (!quiet){ SND.play('win'); BOARD_KIT.firework(); }
   }
 
   /* A board no one is playing solves itself: its givens, then each digit the human solver found, in its order, a STEP apart, the
@@ -56911,7 +56943,7 @@ const HASHI_APP = (() => {
     g.state = 'solved'; g.t = Math.round((clock() - g.t0) * 10) / 10; g.stars = starsOf(faults(g)); g.hint = null; g.sel = -1;
     const k = bestKey(g.P), was = BEST.get(k), better = !was || g.stars > was[0] || (g.stars === was[0] && g.t < was[1]);
     if (better){ BEST.delete(k); BEST.set(k, [g.stars, g.t]); saveBest(); }
-    if (!quiet) SND.play('win');
+    if (!quiet){ SND.play('win'); BOARD_KIT.firework(); }
   }
 
   /* A board no one is playing lays its bridges: bare islands, then each bridge the human solver laid, in its order, a STEP apart, the
@@ -70184,7 +70216,7 @@ const MARBLE_APP = (() => {
     const n = g.run.frames.length / 3;
     if (g.runT * REC_HZ >= n - 1){
       if (g.run.ok){
-        g.state = 'won'; g.doneAt = performance.now();
+        g.state = 'won'; g.doneAt = performance.now(); BOARD_KIT.firework();
         const used = g.placed.size, par = g.P.par, s = starsOf(used, par), k = bestKey(g.idx, g.lv), was = BEST.get(k);
         if (was == null || used < was){ BEST.set(k, used); saveBest(); }
         sfx('win');
@@ -70557,7 +70589,7 @@ const BELL_APP = (() => {
     }
   }
   function finish(g){
-    g.state = 'done'; g.doneAt = clock(); g.wait = null; const n = spent(g), k = bestKey(g), was = BEST.get(k);
+    g.state = 'done'; g.doneAt = clock(); BOARD_KIT.firework(); g.wait = null; const n = spent(g), k = bestKey(g), was = BEST.get(k);
     if (was == null || n < was){ BEST.delete(k); BEST.set(k, n); saveBest(); }
     if (SND.on) try { if (ARCADE.audio()) g.W.X.bells.forEach((b, i) => ARCADE.tone(NOTES[i], NOTES[i], 2.2, 'sine', 0.07, 0.5 + i * 0.09)); } catch {}
   }
@@ -71004,7 +71036,7 @@ const RILL_APP = (() => {
     const w = g.W; g.from = null; if (!w || g.state !== 'play' || !legal(w, a, b)) return false;
     const now = clock(); dig(w, a, b, now); tone(150, 70, 0.12, 'triangle', 0.16); tone(95, 60, 0.16, 'triangle', 0.16, 0.2);
     w.wet.forEach((t, i) => { if (t >= now) for (const [k, d] of [[1, 0], [1.5, 0.09]]) tone(NOTES[i % 4] * k, NOTES[i % 4] * k, 0.7, 'sine', 0.09, t - now + d); }); w.sunk.forEach(t => { if (t >= now) tone(220, 90, 0.5, 'sawtooth', 0.05, t - now); });
-    if (allWet(w)){ g.state = 'done'; g.doneAt = Math.max(...w.wet); const k = bestKey(g), was = BEST.get(k); if (!w.flood && (was == null || w.n < was)){ BEST.delete(k); BEST.set(k, w.n); saveBest(); } }   // (a round that flooded a house is no best)
+    if (allWet(w)){ g.state = 'done'; g.doneAt = Math.max(...w.wet); BOARD_KIT.firework(Math.max(0, g.doneAt - now)); const k = bestKey(g), was = BEST.get(k); if (!w.flood && (was == null || w.n < was)){ BEST.delete(k); BEST.set(k, w.n); saveBest(); } }   // (a round that flooded a house is no best)
     return true;
   }
   const canDig = (w, p) => C.free(w.X, p.u, p.v, true), canDrop = (w, a, p) => C.inCarry(a, p) && C.free(w.X, p.u, p.v, false);
@@ -71351,7 +71383,7 @@ const GLASS_APP = (() => {
   }
   // the hand let go: won if all burn and nothing melts
   function letGo(g){
-    const w = g.W; if (!w || g.state !== 'play' || !wonBy(w)) return false; g.state = 'done'; g.doneAt = clock(); const n = bentOf(w), k = bestKey(g), was = BEST.get(k); if (was == null || n < was){ BEST.delete(k); BEST.set(k, n); saveBest(); }
+    const w = g.W; if (!w || g.state !== 'play' || !wonBy(w)) return false; g.state = 'done'; g.doneAt = clock(); BOARD_KIT.firework(); const n = bentOf(w), k = bestKey(g), was = BEST.get(k); if (was == null || n < was){ BEST.delete(k); BEST.set(k, n); saveBest(); }
     NOTES.forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.07, 0.1 + i * 0.09)); return true;
   }
   /* A drag that begins at the mirror or behind it takes the handle nearest across; it goes a notch for each `PULL` of a board the finger does, from where it was, so a hand may let go and pull again. Where there is
@@ -71641,7 +71673,7 @@ const BAND_APP = (() => {
   // one thing done by the player; it goes back as it was where it cannot be
   function put(g, kind, i, p, at){
     const w = g.W, now = clock(), R = madeOf(w, kind, i, p); if (!R){ w.grip = w.show = null; w.no = false; w.moved = true; w.twang = { E: new Set([w.R[i] + ',' + pick(w.R, i + 1), pick(w.R, i - 1) + ',' + w.R[i]]), at, t0: now }; look(w, now); pluck(w, 0.05); return false; }
-    g.n++; tell(w, setRing(w, R, at, now)); pluck(w, 0.1); g.state = 'play'; if (wonBy(w)){ const n = R.length, k = bestKey(g), was = BEST.get(k); g.state = 'done'; if (was == null || n < was){ BEST.delete(k); BEST.set(k, n); saveBest(); } g.doneAt = now; if (n < g.least){ g.least = n; [523, 659, 784, 1047].forEach((f, j) => tone(f, f, 0.45, 'triangle', 0.07, 0.12 + j * 0.09)); } } return true;
+    g.n++; tell(w, setRing(w, R, at, now)); pluck(w, 0.1); g.state = 'play'; if (wonBy(w)){ const n = R.length, k = bestKey(g), was = BEST.get(k); g.state = 'done'; if (was == null || n < was){ BEST.delete(k); BEST.set(k, n); saveBest(); } g.doneAt = now; if (n < g.least){ g.least = n; BOARD_KIT.firework(); [523, 659, 784, 1047].forEach((f, j) => tone(f, f, 0.45, 'triangle', 0.07, 0.12 + j * 0.09)); } } return true;
   }
   /* WHERE A FINGER POINTS: the band nearest it, a peg it is on before a stretch; and while it is held, the nearest peg within `REACH`, if the band is not on it already. The place is read from the field's own record of the press, for `onPan` is given that of
      the step before (Rill's lesson). */
@@ -71854,7 +71886,7 @@ const PEEK_KIT = G => {
     const w = g.W, now = clock(); G.rest(w); const was = { ...G.keep(w), press: PRESS }; if (!G.make(w, m, now)){ tone(210, 190, 0.05, 'square', 0.03); return false; }
     g.hist.push(was); G.heard(w, was, m); const e = G.over(w);
     if (e === 'spoilt'){ g.state = e; g.doneAt = now; tone(170, 80, 0.4, 'sawtooth', 0.045, 0.08); puff(0.3, 0.08, 500); }
-    else if (e === 'done'){ const n = usedOf(w), k = bestKey(g), had = BEST.get(k); g.state = e; g.doneAt = now; if (!G.free && (had == null || n < had)){ BEST.delete(k); BEST.set(k, n); saveBest(); } [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.07, 0.15 + i * 0.1)); }
+    else if (e === 'done'){ BOARD_KIT.firework(); const n = usedOf(w), k = bestKey(g), had = BEST.get(k); g.state = e; g.doneAt = now; if (!G.free && (had == null || n < had)){ BEST.delete(k); BEST.set(k, n); saveBest(); } [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.07, 0.15 + i * 0.1)); }
     touched(); return true;
   }
   function undo(g, quiet){ const w = g && g.W, b = w && g.hist.pop(); if (!b) return false; onto(w, null); G.back(w, b); w.made--; w.moved = true; g.state = 'play'; if (!quiet) tone(300, 520, 0.09, 'sine', 0.05); touched(); return true; }
@@ -71971,6 +72003,7 @@ const PEEK_KIT = G => {
     toolTiles(c, r){ const g = GAMES.get(gkey(c, r)); if (!g || !g.W || !LIVE || LIVE.c !== c || LIVE.r !== r) return null; return [{ glyph: '↶', title: `Undo the last ${ONE} (Z)`, dim: !g.hist.length }, { glyph: '↻', title: 'Start this board again', dim: !g.hist.length }]; },
     onToolTap(c, r, i){ const g = liveGame(); if (!g) return false; if (i === 0) undo(g); else if (g.hist.length){ app.onReset(g.c, g.r); touched(); } return true; },
     drawIcon: G.icon,
+    _puzzle: true,
     _debug: { C, CORE: G.CORE, turn: BOARD_KIT.turn, atFirst: !!G.atFirst, STILLS, chase: G.chase, slotFor, BOARDS, JOBS, WK, GAMES, IDLE, SLOTS, BEST, boardOf, play, undo, onto, piecesOf, render, paint, stepIdle, idleOf, starsOf, gameAt, fresh, levelAt, boardIdx, pkey, fromScreen, consts: { LOOK_T, MOVE_T, GRACE, LEAD },
               worldOf: G.worldOf, run: G.run, rest: G.rest, make: G.make, find: G.find, over: G.over, levelOf: (c, r) => levelAt(boardIdx(c, r)), get LIVE(){ return LIVE; }, set LIVE(v){ LIVE = v; }, get HOLD(){ return HOLD; }, fly: (c, r) => gotoCell(c, r), ...G.debug },
   };
@@ -79054,6 +79087,9 @@ const WAR_APP = (() => {
 window.FIELD_APPS = [CHESS_APP, DEFENDER_APP, BREAKOUT_APP, CROSSING_APP, QUEENS_APP, SNAKE_APP, TRON_APP, MISSILE_APP, ASTEROIDS_APP, TETRIS_APP, BLOCKOUT_APP, SOMA_APP, GEMS_APP, BOMBER_APP, PACMAN_APP, TD_APP, AIR_APP, INVADERS_APP, TILES_APP, GOLF_APP, TILT_APP, PINBALL_APP, PONG_APP, AIRHOCKEY_APP, SQUASH_APP, BOWLING_APP, BUMPER_APP, CROWD_APP, STACK_APP, WEAK_APP, BURST_APP, FLOCK_APP, OPP_APP, DARK_APP, ENC_APP, TWANG_APP, CHAIN_APP, TILTTABLE_APP, GRAVITYWELLS_APP, SLINGSHOT_APP, AVALANCHE_APP, POOLGOLF_APP, DEMOLITION_APP, ZEROG_APP, GASLAB_APP, GRAVITY_APP, CHARGE_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP, SUDS_APP, CRACKLE_APP, CREASE_APP, MARBLING_APP, PANES_APP, PLAIT_APP, MOBILE_APP, CATNAP_APP, MEADOW_APP, SIDINGS_APP, PINWHEELS_APP, PAINTCUBE_APP, QUICKSILVER_APP, FAIRY_APP, STARGAZER_APP, SHARE_APP, NORTH_APP, CAKES_APP, CLAY_APP, STENCIL_APP, HALFWAY_APP, FLAKE_APP, STROKES_APP, PRINT_APP, RULE_APP, FOLD_APP, ODO_APP, BAL_APP, SIEVE_APP, SIMON_APP, LIGHTS_APP, BLOCKS_APP, MOLE_APP, SHEEP_APP, WAR_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, FLASH_APP, GAMELAB_APP, TANKS_APP, TRICK_APP, NINEBALL_APP, EIGHTBALL_APP, STRAIGHT_APP, ONEPOCKET_APP, BANKPOOL_APP, CAROM_APP, POOLHOCKEY_APP, MINES_APP, MEMORY_APP, PIPES_APP, LOOPS_APP, MANIA_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, T2048_APP, SOKOBAN_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP, LEVELS_APP, GALLERY_APP];
 // the board games' position editor (Oct 13): every app that describes itself for it gets the bottom row's hooks
 window.FIELD_APPS.forEach(a => { if (a._ed) BOARD_ED.wrap(a, a._ed); });
+// the puzzles' firework (Dec 30, `BOARD_KIT.firework`): every game on PEEK_KIT, and these
+window.FIELD_APPS.forEach(a => { if (a._puzzle) BOARD_KIT.firework.on(a); });
+[BLOCKOUT_APP, SOMA_APP, MINES_APP, PIPES_APP, LOOPS_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, SOKOBAN_APP, TILT_APP, LIGHTS_APP, BLOCKS_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP].forEach(BOARD_KIT.firework.on);
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
    from the url"): short, lower case, one word — ?app=tron, #app=pacman, --app 2048. The names stay
    as they were (they are what the last-app memory stores); the id is only for asking. */
