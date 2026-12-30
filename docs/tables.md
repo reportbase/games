@@ -2412,6 +2412,22 @@ true on it but for one ball (straight pool, of 14,439 in all eight kinds); the f
 no facing and was left. Checked by a probe: `bakedCheck` finds no ball 0.1 or more from the next table in any kind, and all 15 trick
 shot challenges are solved by their reference shots. The smoke test was not run.
 
+**The computer's banks, by the write and by its hand** (Dec 30; Tom: "yes, try aiming by the write", and to using it for the computer's bank shots,
+"yes"). wander's trial (`plans/aim-write.md` there) had the write, then a search about its home, ahead of a search alone for one given bank. In bank
+pool a table has many banks, and level 5 already found one on every table tried: put in by itself the write changed nothing (60.1 banks landed in 100
+against 59.3, with the hand's error). What it saves in flights now goes to the hand (`BANK_SLIP`): each bank found is flown again turned as far as the
+hand slips, and the one that goes in most often is played. Landed in 100, with the
+hand's error, on two sets of made-up tables (250 each at level 5 and 500 at level 4; 2 to 8 balls and the white):
+
+| Level | As it was | Write, then search, and the hand | The old search and the hand | The write alone and the hand |
+| --- | --- | --- | --- | --- |
+| 5 | 62 | 83 and 81 | 81 and 80 | 77 and 79 |
+| 4 | 42 | 54 and 52 | 54 and 53 | 50 and 52 |
+
+(As it was on the first set alone; on others 59 and 61, and 40 and 42.) So the gain is the hand's, but for 2 in 100 at level 5, which
+the spread of such a count could give. Flights a shot: 155 for 176, and 68 for 72. **Levels 4 and 5 are harder to beat for it**; levels 1 to 3 play as they did. The games baked for
+the boards no one plays were not baked again: they fly the shots written down. `part5.mjs` asks that level 5 finds a bank that stands two slips of four.
+
 **The share and the nexus shot** (Dec 30; Tom: "is there a way to integrate more relation space ideas into the pool engine such as the Nexus", then
 "yes, add the share and the nexus shot"). From wander's engine, copied across: every contact keeps `share`, how the energy two balls close with is
 divided, along the line of centres and across it, the two making one whole. It is a readout and changes no shot. The board's title says it of the

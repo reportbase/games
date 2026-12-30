@@ -61266,8 +61266,8 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
        gives the other side the white in hand. First to `BANK_TO`; a table run dry first is the leader's.
      - THE COMPUTER (`bankPlanGen`): for every ball, pocket and cushion, the pocket's mouth mirrored in the cushion and the ball aimed at the
        image (`mirror`, `ghostOf`, the mine-solver's own), kept where the white meets that ball first and the cut is not too thin; the best few
-       are flown at two or three powers and, from level 4, a little either side of the mirror's line (a cushion does not give back the angle it
-       takes); marked by what it banks, then a fair hit, then a foul, with the matches' `hopeOf` and a hand less steady than theirs (`BANK_ERR`). */
+       are flown at two or three powers and, from level 4, searched round the mirror's line (a cushion does not give back the angle it takes;
+       THE COMPUTER FINDS A BANK BY THE WRITE, below); marked by what it banks, then a fair hit, then a foul, with the matches' `hopeOf` and a hand less steady than theirs (`BANK_ERR`). */
   const BANK_TO = 5, BANK_GAP = 0.08, BANK_N = [2, 3, 5, 8, 12], BANK_ERR = [4, 2.6, 1.5, 0.8, 0.3];   // (a bank forgives less than a cut: the hand's error is wider here than `NINE_ERR`)
   const bankNew = () => ({ turn: 0, hand: false, fouls: [0, 0], pts: [0, 0], down: [[], []], over: 0, stars: 0, said: '', plan: null, thinkAt: 0, planAt: 0 });
   const bankKey = g => 'bk:' + g.idx + '@' + g.lv;
@@ -61297,20 +61297,59 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
         const M2 = mirror(mouthOf(q), rl), G = ghostOf(T, M2), u = unit(T, M2), dx = G[0] - W[0], dz = G[1] - W[1], dw = Math.hypot(dx, dz); if (dw < 1e-6) continue;
         const cut = (dx * u[0] + dz * u[1]) / dw; if (cut < 0.35) continue;
         const a = Math.atan2(dz, dx), st = firstStop(balls, w, [dx, dz]); if (!st.ball || st.ball.n !== t.n) continue;
-        out.push({ n: t.n, a, q: cut / (1 + dw / 12) / (1 + Math.hypot(M2[0] - T[0], M2[1] - T[1]) / 16) }); } }
+        out.push({ n: t.n, a, to: mouthOf(q), rl, q: cut / (1 + dw / 12) / (1 + Math.hypot(M2[0] - T[0], M2[1] - T[1]) / 16) }); } }
     return out.sort((x, y) => y.q - x.q);
+  }
+  /* THE COMPUTER FINDS A BANK BY THE WRITE, AND TAKES THE ONE ITS HAND CAN LAND (Dec 30; Tom: "yes, try aiming by the write", then "yes" to using
+     it for these banks; wander's `plans/aim-write.md`). Levels 4 and 5 only; the others fly the mirror's aim alone, as before.
+     - THE WRITE, THEN THE SEARCH (`bankLook`): a cushion does not give a ball back as a mirror does, so the mirror's aim can be a good way off. A
+       flight says which side of the mouth the ball went (`bankSide`), so home, the aim, goes out that way by doubled steps till the side changes and
+       then to the middle of what is left. Where that is no bank in its few flights, a set step to either side is looked at, as before.
+     - THE HAND: that alone landed no more than before, for a table has banks enough and it was the hand that missed them. So each bank found is flown
+       again four times, turned as far as the hand slips (`BANK_SLIP`), and the one that goes in most often is played. */
+  const BANK_WRITE = [0, 0, 0, 2, 3], BANK_SET = [[], [], [], [0.7], [0.5, -0.5]], BANK_FLY = [0, 0, 0, 72, 180], BANK_STEP = 1 / 64, BANK_SLIP = [-1.2, -0.6, 0.6, 1.2];   // (by level: the write's flights an aim and power, the set steps in degrees, the most flights in all; the first step out, a slope; the hand's error, of itself)
+  // which way the aim has to turn for the ball to go nearer the mouth's middle: 1, −1, or 0 where the flight does not say
+  function bankSide(balls, c, sm){
+    const side = (w, d, p) => Math.sign(d[0] * (p[1] - w[1]) - d[1] * (p[0] - w[0])), i = balls.findIndex(b => b.n === c.n), h = sm.cushions.find(x => x.n === c.n), F = sm.frames;
+    if (!sm.first || sm.first.n !== c.n || !h || sm.contacts.some(x => x.t < h.t && (x.a === c.n || x.b === c.n) && x.a !== 0 && x.b !== 0)) return 0;
+    // (told where the ball passes nearest the mouth, before it next meets anything: its way curves after the cushion)
+    const next = [sm.cushions.filter(x => x.n === c.n)[1], sm.contacts.find(x => x.t > h.t && (x.a === c.n || x.b === c.n)), sm.sunk.find(x => x.n === c.n)].reduce((m, x) => x ? Math.min(m, x.t) : m, Infinity);
+    const j0 = Math.ceil(h.t * 60) + 1, end = Math.min(F.length - 1, Math.floor(60 * next)), at = j => [F[j][2 * i], F[j][2 * i + 1]]; if (end - j0 < 2) return 0;
+    if (Math.abs(at(j0)[c.rl[0]] - c.rl[1]) > 2) return 0;   // (another cushion than the one meant)
+    let b = j0, bd = Infinity; for (let j = j0; j <= end; j++){ const p = at(j), d = Math.hypot(p[0] - c.to[0], p[1] - c.to[1]); if (d < bd){ bd = d; b = j; } }
+    b = Math.max(b, j0 + 2); const e = at(b), f = at(Math.max(j0, b - 3)), d = [e[0] - f[0], e[1] - f[1]]; return isFinite(d[0]) && (d[0] || d[1]) ? side(e, d, c.to) : 0;
+  }
+  // one bank at one power: `fly(off)` flies the aim turned by off (radians) and says { side, in }; back comes the turn that banks it, or null
+  function* bankLook(fly, lv){
+    let r = fly(0), near = 0, far = null, step = BANK_STEP; yield; if (r.in) return 0;
+    const sg = r.side;
+    for (let k = 1; sg && k < BANK_WRITE[lv - 1]; k++){
+      const home = far === null ? near + sg * step : (near + far) / 2; r = fly(home); yield; if (r.in) return home; if (!r.side) break;
+      if (r.side === sg){ near = home; if (far === null) step *= 2; } else far = home;
+    }
+    for (const o of BANK_SET[lv - 1]){ r = fly(o * D); yield; if (r.in) return o * D; }
+    return null;
   }
   function* bankPlanGen(g, lvIn){
     const lv = Math.max(1, Math.min(5, lvIn || g.lv || 1)), w = g.balls.find(b => b.cue && !b.sunk), on = g.balls.filter(b => !b.cue && !b.sunk);
     if (!w || !on.length) return { a: g.ang, p: 16, tip: [0, 0], score: -1 };
     if (g.nine.hand) placeInHand(g, w, on);
-    const mid = lv >= 3, deep = lv >= 4, powers = mid ? [13, 19, 27] : [15, 24], offs = lv >= 5 ? [0, 0.5, -0.5, 1.1, -1.1] : deep ? [0, 0.7, -0.7] : [0];
-    let best = null;
-    const tryShot = (a, p) => { const st = strikeOf(a, 0, 0, p, MU_TIP, 0), sm = simulate(g.balls, st.u, st.speed, st.w, st.vy); if (!sm) return;
-      const fair = sm.first && !whiteOut(sm), n = fair ? bankedIn(sm).length : 0, raw = !fair ? -1 : n ? 2 + 0.3 * (n - 1) : 0.6 - 0.01 * sm.contacts.length - 0.2 * sm.sunk.filter(q => q.n !== 0 && q.pocket >= 0).length;
-      const score = hopeOf(raw, sm, lv); if (!best || score > best.score) best = { a, p, tip: [0, 0], score }; };
+    const mid = lv >= 3, deep = lv >= 4, powers = mid ? [13, 19, 27] : [15, 24], e = BANK_ERR[lv - 1] * D;
+    let best = null, n = 0; const found = [];
+    const tryShot = (a, p, c) => { const st = strikeOf(a, 0, 0, p, MU_TIP, 0), sm = simulate(g.balls, st.u, st.speed, st.w, st.vy); n++; if (!sm) return { side: 0, in: false, score: -1 };
+      const fair = sm.first && !whiteOut(sm), k = fair ? bankedIn(sm).length : 0, raw = !fair ? -1 : k ? 2 + 0.3 * (k - 1) : 0.6 - 0.01 * sm.contacts.length - 0.2 * sm.sunk.filter(q => q.n !== 0 && q.pocket >= 0).length;
+      const score = hopeOf(raw, sm, lv); if (!best || score > best.score) best = { a, p, tip: [0, 0], score }; return { side: deep && c ? bankSide(g.balls, c, sm) : 0, in: k > 0, score }; };
     search: for (const c of bankCands(g.balls).slice(0, BANK_N[lv - 1]))
-      for (const off of offs) for (const p of powers){ tryShot(c.a + off * D, p); yield; if (best && best.score >= 2 && !deep) break search; }
+      for (const p of powers){
+        if (!deep){ tryShot(c.a, p); yield; if (best.score >= 2) break search; continue; }
+        let s = 0; const off = yield* bankLook(o => { const r = tryShot(c.a + o, p, c); s = r.score; return r; }, lv); if (off !== null) found.push({ a: c.a + off, p, s });
+      }
+    let top = null; for (const f of found.sort((x, y) => y.s - x.s)){
+      if (n + BANK_SLIP.length > BANK_FLY[lv - 1]) break;
+      f.k = 0; for (const o of BANK_SLIP){ if (tryShot(f.a + o * e, f.p).in) f.k++; yield; }
+      if (!top || f.k > top.k) top = f;   // (the first of the alike: the surest by its own flight)
+    }
+    if (top) best = { a: top.a, p: top.p, tip: [0, 0], score: 2 + top.k };
     if (!best || best.score < 2){
       const o = on.slice().sort((x, y) => Math.hypot(x.x - w.x, x.z - w.z) - Math.hypot(y.x - w.x, y.z - w.z))[0], a0 = Math.atan2(o.z - w.z, o.x - w.x);
       for (const p of deep ? [8, 14] : [14]){ tryShot(a0, p); yield; }
@@ -65939,7 +65978,7 @@ const refShots = () => CHALLENGES.map(c => { const B = c.B(), o = c.sol, st = st
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
       ctx.strokeStyle = 'rgba(242,240,234,0.8)'; ctx.lineWidth = Math.max(1, sz / 36); ctx.setLineDash([sz / 28, sz / 28]); ctx.beginPath(); ctx.moveTo(sz * 0.3, sz * 0.6); ctx.lineTo(sz * 0.56, sz * 0.27); ctx.lineTo(sz * 0.9, sz * 0.7); ctx.stroke(); ctx.setLineDash([]);
       dot(ctx, sz * 0.3, sz * 0.6, sz * 0.05, '#e3c33b'); dot(ctx, sz * 0.16, sz * 0.5, sz * 0.045, '#f2f0ea'); },
-    debug: { bankFinish, bankedIn, bankCands, bankPlan, bankPlanGen, bankAuto, bankTitle, BANK_TO, BANK_GAP } });
+    debug: { bankFinish, bankedIn, bankCands, bankLook, bankSide, bankPlan, bankPlanGen, bankAuto, bankTitle, BANK_TO, BANK_GAP } });
   app.straight = matchApp(MATCH.straight, { name: 'Straight pool', hint: 'pot the ball you hit first, any ball, a point each; first to ' + STR_TO,
     level: 'How steady the computer\'s hand is, how many pots it looks at and how deep the shot is seen ahead; a step harder farther out.', again: 'Start this board again', againTip: 'The fifteen racked, the score at nothing, your break.',
     icon(ctx, sz){ TABLE_ICON(ctx, sz, true);
