@@ -333,7 +333,9 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
   a share of the way a frame, and the check read it 0.3 s after, 19° of 30 in a sandbox, with the firework going or without, and 1.4° on CI. It reads it once it stands. The next run showed three more checks that pass or fail by
   the moment they look: a place worked out while a double click's glide into the full page was still going (Marbling; the harness's `calm(page)` waits till the
   camera stands, after each such double click), a board looked at for two seconds in the three it rests between games (Twang; now looked at until it moves), and
-  a bowling game of the computer's, never the same twice, that ended in two balls where three were asked (three, or to its end).
+  a bowling game of the computer's, never the same twice, that ended in two balls where three were asked (three, or to its end). And two more in the run after: a drag to move
+  the view that rested past the 600 ms of a hold before it set off, so it turned the view as a hold and pull does (Fair share; the harness's `panBy` sets off
+  as it presses), and a colour read half a pixel off, on the soft edge of True north's needle in its small picture (43 from its red on CI where 40 is let by).
 - **Games play with the row shut** (Oct 28: "you should not need to have the bottom browser open to play games. that is only
   for advanced users.", then "Mostly getstures, but some buttons if needed."):
   - **The row never opens by itself.** `bbStatTick` opened it when a game's numbers first appeared (Sep 30), and put back a row a

@@ -73,6 +73,9 @@ export const timeLimit = pg => pg.route(u => !/^https?:\/\/(127\.0\.0\.1|localho
 export const drawn = (page, ms = 0, n = 2) => page.evaluate(([ms, n]) => new Promise(ok => { const t0 = performance.now(); let k = 0; setTimeout(ok, 60000 * n);
   const f = () => { if (++k >= n) setTimeout(ok, Math.max(0, ms - (performance.now() - t0))); else requestAnimationFrame(f); }; requestAnimationFrame(f); }), [ms, n]).catch(() => page.waitForTimeout(ms));   // (a page that went elsewhere meanwhile: the plain wait)
 export const frame = (page, ms = 200) => drawn(page, ms, 1);
+// A DRAG THAT MOVES THE VIEW (Dec 31): it sets off as it is pressed, both places known beforehand. A press that rests 600 ms and is then pulled turns and tilts the
+// view, as it should (Sep 23), and a drag that waited two frames after the press rested that long on a slow machine (Fair share, on CI).
+export const panBy = async (page, a, b) => { const M = page.mouse; await M.move(...a); await Promise.all([M.down(), M.move(...b, { steps: 6 })]); await drawn(page, 100); await M.up(); await drawn(page, 400); };
 // THE VIEW AT REST (Dec 31): a double click brings a board into the full page by a glide, a share of the way a frame, so on a slow machine it was still going two
 // seconds after and a place worked out then was not the one the mouse came to (Marbling's first drop, on CI). This waits until the camera stands: three looks alike.
 export const calm = page => page.evaluate(async () => { const W = window.FIELD_WORLD, t0 = performance.now(); let a = '', n = 0;
