@@ -28104,7 +28104,7 @@ const MISSILE_APP = (() => {
         const ammo = g.bases.reduce((s, b) => s + b.ammo, 0), cities = g.cities.reduce((s, x) => s + x, 0);
         g.score += ammo * 5 + cities * 100;
         if (!cities) return lose(g);
-        SND.play('win', QUIET);
+        SND.play('win', QUIET); if (!QUIET) BOARD_KIT.firework();   // (Dec 31: over an empty sky, in the wait before the next wave, where no burst can be mistaken for one of yours)
         say('Wave ' + g.wave + ' held — bonus ' + (ammo * 5 + cities * 100), 1600);
         g.pause = 2.5;
       }
@@ -28924,7 +28924,7 @@ const ASTEROIDS_APP = (() => {
     if (!g.rocks.length){
       const keep = !QUIET && HOP.on && g.at && (g.spawned || isCleared(g.at[0], g.at[1]));   // (a wave came to it, or it was cleared before)
       if (keep){
-        if (!isCleared(g.at[0], g.at[1])){ CLEARED.add(gkey(g.at[0], g.at[1])); saveCleared(); beep('win');
+        if (!isCleared(g.at[0], g.at[1])){ CLEARED.add(gkey(g.at[0], g.at[1])); saveCleared(); beep('win'); BOARD_KIT.firework();
           say('Board cleared — it stays clear. Fly off an edge to the next board', 2600); }
       } else if ((g.pause -= dt) <= 0){ g.pause = 2; if (g.wave) beep('win'); nextWave(g); }
     }
@@ -29048,7 +29048,31 @@ const ASTEROIDS_APP = (() => {
       if (th && !lines){ const [fx, fy] = fwd(h / HEADS * Math.PI * 2), fl = 0.045 + 0.012 * Math.sin(s.t * 40); out.push({ kind: 'dot', u: x - fx * fl, v: y - fy * fl, scale: 0.012, color: 0xff7a2a }); }
     }
     for (const [u, v, e, seed, mix] of s.booms) BOOM.items(out, u, v, e, seed, mix, SQ * 1.5);
+    flying(out, s, L);
     return out;
+  }
+  /* WHAT FLIES OFF (Dec 31: "yes", to effects for Asteroids, Missile Command and Invaders). The explosions were here (`BOOM`); this is what is thrown out of
+     them and what the engine leaves. All of it is worked out from what a snapshot already holds, the explosions' ages and seeds and the ship's heading,
+     so a recording shows it with nothing more kept. A rock breaks into chips of itself with a few sparks, a saucer and the ship go up in a shower with a
+     ring running out from them, and a ship under thrust leaves a plume. None of it is round, or red all through, as the saucers' shots are: what can hurt you is still plain.
+     In the outline looks it is drawn in the look's own colours. */
+  const FLY = { p: [14, 0.55], r: [26, 0.8], q: [34, 1], k: [44, 1] };   // (by the explosion's kind, a small rock, a big one, a saucer, the ship: how many pieces, how hard they are thrown)
+  const RING_T = 0.45, dimTo = (c, f) => ((c >> 16 & 255) * f | 0) << 16 | ((c >> 8 & 255) * f | 0) << 8 | ((c & 255) * f | 0);
+  function flying(out, s, look){
+    const C = LOOK_COL[look], solid = look === '3d', on = (x, y) => x > 0.004 && x < 0.996 && y > 0.004 && y < 0.996;
+    for (const [x, y, age, seed, mix] of s.booms){
+      const [n, soft] = FLY[mix] || FLY.p, rock = mix === 'p' || mix === 'r', own = mix === 'k' ? C.ship : 0x7fe0ff;
+      BOARD_KIT.sparks([{ x, y, age, seed, n, soft, every: true, big: !rock }], !solid ? [C.rock, C.ship, C.shot] : rock ? [ROCK, 0xb9bec8, 0x6b7079, 0xffd27a] : BOARD_KIT.sparkCols(SPACE, own), 1,
+        (u, v, lift, th, sx, yaw, color) => { if (on(u, v)) out.push({ kind: 'fly', u, v, lift, scale: th * (rock ? 1.6 : 1.2), sx: rock ? Math.min(sx, 2) : sx, yaw, color }); });
+      if (!rock && age < RING_T){ const f = age / RING_T, wide = 0.05 + 0.26 * (1 - (1 - f) ** 2); if (on(x - wide / 2, y - wide / 2) && on(x + wide / 2, y + wide / 2)) out.push({ kind: 'halo', u: x, v: y, scale: wide, color: dimTo(own, 1 - f) }); }   // (dimmed to the black of space as it goes)
+    }
+    if (s.ship && s.ship[3]){
+      const [x, y, h] = s.ship, [fx, fy] = fwd(h / HEADS * Math.PI * 2);
+      for (let k = 0; k < 10; k++){
+        const at = s.t * 2.8 + k / 10, f = at % 1, r = BOARD_KIT.rng(Math.floor(at) * 10 + k), side = (2 * r() - 1) * (0.004 + 0.016 * f), back = 0.045 + (0.05 + 0.04 * r()) * f, u = x - fx * back - fy * side, v = y - fy * back + fx * side;
+        if (on(u, v)) out.push({ kind: 'fly', u, v, lift: 0.008, scale: 0.009 * (1 - f), color: !solid ? C.shot : f < 0.25 ? 0xfff0b8 : f < 0.6 ? 0xff9a2e : 0x8a3a1a });
+      }
+    }
   }
   const PLAINS = Object.fromEntries(LOOKS.map(l => [l, new Array(N * N).fill(LOOK_COL[l].space)]));
   function gridOf(s){
@@ -29195,6 +29219,7 @@ const ASTEROIDS_APP = (() => {
   const geos = {
     ...BOOM.geometries(['r', 'p', 'k', 'q']),
     dot:  T => { const g = new T.SphereGeometry(0.5, 8, 6); g.translate(0, 0.8, 0); g.userData.unlit = true; return g; },
+    fly:  T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.unlit = true; return g; },
     star: T => { const g = new T.SphereGeometry(0.5, 6, 4); g.userData.unlit = true; return g; },
     gem:  T => { const g = new T.OctahedronGeometry(0.5); g.translate(0, 0.6, 0); g.userData.unlit = true; return g; },
     halo: T => { const g = new T.TorusGeometry(0.5, 0.05, 6, 28); g.rotateX(Math.PI / 2); g.translate(0, 0.3, 0); g.userData.opacity = 0.7; g.userData.unlit = true; return g; },
@@ -39686,6 +39711,7 @@ const INVADERS_APP = (() => {
     const k = cellKey(x, y);
     if (!g.shield.has(k)) return false;
     g.shield.delete(k);
+    const L = g.chips = (g.chips || []).filter(q => g.t - q.t0 < BOARD_KIT.SPARK_T); if (L.length < 12) L.push({ x, y, t0: g.t, seed: Math.floor((x * 977 + g.t) * 1000) & 0xffffff });   // (chips fly: Dec 31. The seed is from where and when, so the recordings' own chances fall as they did)
     if (rnd() < 0.4){ const [i, j] = k.split(',').map(Number); g.shield.delete((i + (rnd() < 0.5 ? -1 : 1)) + ',' + j); }
     beep('shield');
     return true;
@@ -40007,10 +40033,18 @@ const INVADERS_APP = (() => {
     for (const k of g.shield || []){ const [i, j] = k.split(',').map(Number); out.push(['shield', (i + 0.5) * HALF, (j + 0.5) * HALF]); }
     if (g.state !== 'over' && !(g.ship.inv > 0 && ((g.t * 9) | 0) % 2)) out.push(['ship', g.ship.x, g.ship.y, 0.85 + 0.3 * Math.abs(Math.sin(g.t * 37))]);
     for (const [u, v, e, seed, mix] of BOOM.burning(g)) out.push(['boom' + mix, u, v, e, seed & 0xffffff]);
+    for (const q of g.chips || []) if (g.t - q.t0 < BOARD_KIT.SPARK_T) out.push(['chip', q.x, q.y, g.t - q.t0, q.seed]);
     return out;
   }
+  /* WHAT FLIES OFF (Dec 31: "yes", to effects for Asteroids, Missile Command and Invaders): sparks out of each explosion, more from a bigger piece, chips off a
+     shield where it is worn, and a streak behind your shots. The sparks are gone in half a second and are thin, on a pale board amber and orange;
+     their shots stay the round red ones. */
+  const SPARKS = { p: 12, n: 16, b: 16, r: 20, q: 28 };
+  const flown = (out, u, v, age, seed, n, soft, cols, size) => { BOARD_KIT.sparks([{ x: u, y: v, age, seed, n, soft, every: true }], cols, 1,
+    (x, y, lift, th, sx, yaw, color) => { if (x > 0.004 && x < 0.996 && y > 0.004 && y < 0.996) out.push({ kind: 'fly', u: x, v: y, lift: lift + 0.01, scale: th * size, sx, yaw, color }); }); return out; };
   const itemOf = ([k, u, v, e, seed]) =>
-      k.startsWith('boom') ? BOOM.items([], u, v, e, seed, k.slice(4), PIECE_S)
+      k.startsWith('boom') ? flown(BOOM.items([], u, v, e, seed, k.slice(4), PIECE_S), u, v, e, seed, SPARKS[k[4]] || 12, 0.9, BOARD_KIT.sparkCols(DARK_B, 0x2a2622), 1.3)
+    : k === 'chip' ? flown([], u, v, e, seed, 7, 0.4, [0x3cbf4a, 0x2a8a36, 0x8fe08a], 1.5)
     : k === 'ship' ? [{ kind: 'ship', u, v, scale: SHIP_S, color: 0xd9dde3 }, { kind: 'shipWing', u, v, scale: SHIP_S, color: 0x4c5868 },
                       { kind: 'shipTrim', u, v, scale: SHIP_S, color: 0xd8342a }, { kind: 'shipCanopy', u, v, scale: SHIP_S, color: 0x2f8fff },
                       { kind: 'shipFlame', u, v, scale: SHIP_S * (e || 1), color: 0xffa030 }]
@@ -40022,7 +40056,7 @@ const INVADERS_APP = (() => {
     : k === 'hpOff' ? { kind: 'seg', u, v, scale: SQ * 0.28, lift: SQ * 1.6, color: 0x5a1a1a }
     : k === 'ring' ? { kind: 'ring', u, v, scale: SHIP_S * 1.3, color: 0x4be38a }
     : k.startsWith('pick') ? { kind: 'pick', u, v, scale: SQ * 0.8, color: PICK[k[4]] }
-    : k === 'shot' ? { kind: 'shot', u, v, scale: 0.35 * SQ, color: SHOT_GOLD }
+    : k === 'shot' ? [{ kind: 'shot', u, v, scale: 0.35 * SQ, color: SHOT_GOLD }, ...[0.45, 0.75, 1.05].map((d, i) => ({ kind: 'fly', u, v: v + d * SQ, lift: 0.17 * SQ, scale: (0.17 - 0.045 * i) * SQ, sz: 2, color: i ? 0xff9a2e : SHOT_GOLD }))]
     : k === 'bomb' ? { kind: 'bomb', u, v, scale: 0.4 * SQ, color: BOMB_RED }
     : { kind: k, piece: k, u, v, scale: PIECE_S };      // black, as every other game's enemies
 
@@ -40059,7 +40093,7 @@ const INVADERS_APP = (() => {
   }
   const REEL_N = 4, REEL_FPS = 30, REEL_SECS = 45;
   const KC = { p: 0, n: 1, b: 2, r: 3, q: 4, ship: 5, shot: 6, bomb: 7, boomp: 8, boomn: 9, boomb: 10, boomr: 11, boomq: 12, bolt: 13, shield: 14,
-               ufo: 15, kb: 16, hp: 17, hpOff: 18, ring: 19, pickD: 20, pickR: 21, pickH: 22, pickP: 23 };
+               ufo: 15, kb: 16, hp: 17, hpOff: 18, ring: 19, pickD: 20, pickR: 21, pickH: 22, pickP: 23, chip: 24 };
   const KN = Object.keys(KC);
   let REELS = null;
   // upTo: stop there and hand back the game itself, as it stands at that frame.
@@ -40166,6 +40200,7 @@ const INVADERS_APP = (() => {
       shield: T => { const g = new T.BoxGeometry(0.96, 0.5, 0.96); g.translate(0, 0.25, 0); return g; },
       seg:  T => { const g = new T.BoxGeometry(1, 0.5, 1.6); g.translate(0, 0.25, 0); g.userData.unlit = true; return g; },
       pick: T => { const g = new T.OctahedronGeometry(0.5); g.translate(0, 0.6, 0); g.userData.unlit = true; return g; },
+      fly:  T => { const g = new T.BoxGeometry(1, 1, 1); g.userData.unlit = true; return g; },
       ring: T => { const g = new T.TorusGeometry(0.5, 0.05, 6, 28); g.rotateX(Math.PI / 2); g.translate(0, 0.2, 0); g.userData.opacity = 0.75; g.userData.unlit = true; return g; },
       shot: T => { const g = new T.SphereGeometry(0.5, 10, 8); g.translate(0, 0.5, 0); return g; },
       bomb: () => TVF.shape('bomb', TVF.R.bomb, 1.1),          // a finned TVF bomb (Sep 24)
@@ -79112,6 +79147,8 @@ window.FIELD_APPS.forEach(a => { if (a._cheers) BOARD_KIT.firework.on(a, { deep:
 // and the games won against the computer, or another player (Dec 31: "yes", to "add the firework to the other games you can win"): chess and the board games, and on their own shapes of board the tanks, Pong, air hockey, squash, and mini golf for a hole in one
 [CHESS_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP].forEach(a => BOARD_KIT.firework.on(a));
 [[TANKS_APP, 0.7], [PONG_APP, 1.2], [AIRHOCKEY_APP, 1.2], [SQUASH_APP, 1.2], [GOLF_APP, 1.2]].forEach(([a, size]) => BOARD_KIT.firework.on(a, { deep: a.boardShape.cellW / a.boardShape.cellH, size }));
+// and a board cleared in Asteroids, a wave held in Missile Command (Dec 31)
+[ASTEROIDS_APP, MISSILE_APP].forEach(a => BOARD_KIT.firework.on(a));
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
    from the url"): short, lower case, one word — ?app=tron, #app=pacman, --app 2048. The names stay
    as they were (they are what the last-app memory stores); the id is only for asking. */

@@ -105,3 +105,16 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
   tap."): the click that brings a board in (the second on it, the first having selected it) starts its game, as a tap on the framed board would have
   (`startOnDouble`, the field's hook, as mini golf's); a game already under way there is left alone. Checked with real clicks: the first selected board
   (0, 5), the second framed it with its game playing.
+- **Effects for Asteroids, Missile Command and Invaders** (Dec 31: "yes", to "Shall I add effects to Asteroids, Missile Command and Invaders?"). All three had their
+  explosions already (`BOOM`, and Missile Command's own, Nov 7); this is what is thrown out of them. It is the look alone, worked out from an age and a seed as
+  `BOARD_KIT.sparks` is, and it shows on the boards no one plays too.
+  - **Asteroids** (`flying`): a rock breaks into grey chips of itself with a few sparks, more from a big one; a saucer and the ship go up in a shower with a ring
+    running out from them; a ship under thrust leaves a plume. It comes from what a snapshot already holds, so nothing more is recorded. The outline looks draw it in
+    their own colours. A board cleared for good has the firework.
+  - **Invaders** (`flown`): sparks from each piece hit, more from a queen than a pawn; green chips where a shield is worn (`g.chips`, `chip` in a recording's frames, whose seed is
+    taken from the place and the time, so a recording's chances fall as they did); a streak behind your shots.
+  - **Missile Command** had sparks, smoke, rings and embers, and a player reads the danger from the bursts, so nothing is added while missiles fly: only the firework, when a wave
+    is held, in the wait over an empty sky.
+  - What can hurt you stays plain: the saucers' shots and the invaders' bombs are the round red ones, and nothing thrown is round.
+  - Probed: the pieces drawn, none off its board; a board cleared and a wave held each setting off the firework; an Invaders recording the same as before but for the chips
+    (1,350 frames compared); about 0.04 ms a board.
