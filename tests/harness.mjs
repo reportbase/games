@@ -73,6 +73,10 @@ export const timeLimit = pg => pg.route(u => !/^https?:\/\/(127\.0\.0\.1|localho
 export const drawn = (page, ms = 0, n = 2) => page.evaluate(([ms, n]) => new Promise(ok => { const t0 = performance.now(); let k = 0; setTimeout(ok, 60000 * n);
   const f = () => { if (++k >= n) setTimeout(ok, Math.max(0, ms - (performance.now() - t0))); else requestAnimationFrame(f); }; requestAnimationFrame(f); }), [ms, n]).catch(() => page.waitForTimeout(ms));   // (a page that went elsewhere meanwhile: the plain wait)
 export const frame = (page, ms = 200) => drawn(page, ms, 1);
+// THE VIEW AT REST (Dec 31): a double click brings a board into the full page by a glide, a share of the way a frame, so on a slow machine it was still going two
+// seconds after and a place worked out then was not the one the mouse came to (Marbling's first drop, on CI). This waits until the camera stands: three looks alike.
+export const calm = page => page.evaluate(async () => { const W = window.FIELD_WORLD, t0 = performance.now(); let a = '', n = 0;
+  while (n < 3 && performance.now() - t0 < 30000){ await new Promise(ok => setTimeout(() => requestAnimationFrame(ok), 150)); const b = [...W.camera.position.toArray(), ...W.camera.quaternion.toArray(), ...W.camera.projectionMatrix.elements, W.target.boardX, W.target.boardZ].map(v => v.toFixed(5)).join(); n = b === a ? n + 1 : 0; a = b; } });
 // the buttons at the foot are away till they are asked for (Dec 26: "turn off the bottom toolbar by default"): asked for, as the menu's Bottom toolbar does
 export const barUp = async page => { if (await page.evaluate(() => { const off = document.body.classList.contains('bar-off'); if (off) document.getElementById('bBar').click(); return off; })) await drawn(page, 400); };
 // THE FAR FIELD OF A GAME ON PEEK_KIT (Dec 26, "turnoff motion in the far field"): what a board wears by how wide it is on the screen, which this sets by putting it as far off as that wants (`window.__lookAt([c, r], px)`: its pieces there; the field's own number is always 200, and

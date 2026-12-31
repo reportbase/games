@@ -8,7 +8,7 @@
 // Cut from tests/smoke.mjs (12 Nov 2026) as it stood: the checks and their comments are unchanged. What every part
 // needs (the server, the browser, the page loaded, the failures and how a run ends) is tests/harness.mjs.
 
-import { begin, drawn, frame, barUp } from './harness.mjs';
+import { begin, drawn, frame, barUp, calm } from './harness.mjs';
 
 let current = 'page load';
 const T = await begin(7, () => current);
@@ -73,6 +73,7 @@ try {
     const went = await g1();
     for (let k = 0; k < 120 && (await g1()).anim; k++) await frame(page, 300);
     const after = await g1();
+    // (the computer's hand errs at random here, so the game is another each run: three balls at the least, or played to its end, which an 8 gone too soon can bring in two, Dec 31)
     const rec = await page.evaluate(() => { const D = window.getFieldApp()._debug, R = D.nineRecSoon(40, true);
       const at = k => JSON.stringify(Array.from(R.s.frames[Math.floor(k * (R.s.frames.length - 1))]).map(v => isNaN(v) ? null : +v.toFixed(2)));
       return { shots: R.shots, over: R.over, moves: at(0) !== at(1), again: D.nineRecSoon(40) === R, kind: R.S.kind }; });
@@ -80,7 +81,7 @@ try {
       && bw.turns === '0;1/0;0 1;1/1;0 0;1/1;0 0;7/1;0 0;7/1;1' && bw.stars === '3,true' && bw.lost === '1;0/1;0 1;0/1;1' && bw.scratch === '1;1/0;0,true,true,true' && bw.scratch8 === '0;7/0;2'
       && bw.fell && bw.along === 'true,true,true' && bw.glance === 'true,true' && bw.block === 'true,true' && bw.plan
       && went && went.shots === 1 && after && !after.anim && after.moves === 1
-      && rec.kind === 'bowl' && rec.shots >= 3 && rec.moves && rec.again;
+      && rec.kind === 'bowl' && (rec.shots >= 3 || rec.over) && rec.moves && rec.again;
     if (!ok) failures.push('[bowling] ' + JSON.stringify({ bw, went, after, rec }));
     console.log(`${ok ? 'ok  ' : 'FAIL'} bowling on the pool table (the full rack, the solids and the stripes racked fairly and the 8 in the middle; the turn kept by clearing one's own, passed otherwise, all seven then the 8 a win, the 8 too soon a loss, a scratch passing the turn with the white in hand, the 8 on a scratch a loss; a ball off the side on the ditch's line, one in it knocked along it, one keeping another out; the real Enter bowled; a board no one plays bowled ${rec.shots} balls${rec.over ? ', to a win' : ''})`);
   }
@@ -1073,7 +1074,7 @@ try {
     const spotOn = await page.evaluate(([c, r]) => { const D = window.getFieldApp()._debug, g = D.gameAt(c, r), W = window.FIELD_WORLD, T = W.target, bW = W.boardW(); for (const [u, v] of [[0.5, 0.55], [0.45, 0.6], [0.6, 0.5], [0.5, 0.4], [0.4, 0.62], [0.65, 0.6]]){ if (!D.C.mayDrop(g.W.X, u, v) || !D.C.mayDrop(g.W.X, u + 0.02, v)) continue;
         const q = (u, v) => { const p = new W.THREE.Vector3(T.boardX + (0.5 - u) * bW, 0.02, T.boardZ + (0.5 - v) * bW).project(W.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }; return { u, v, a: q(u, v), b: q(u + 0.02, v) }; } return null; }, at);
     const drops = () => page.evaluate(([c, r]) => { const g = window.getFieldApp()._debug.gameAt(c, r); return { n: g.W.drops.length, last: g.W.drops[g.W.drops.length - 1] || null, wait: !!g.wait, full: document.body.classList.contains('focus') }; }, at);
-    await page.mouse.click(...spotOn.a); await drawn(page, 1500); const one = await drops(); await page.mouse.dblclick(...spotOn.b); await drawn(page, 1500); const two = await drops(); await page.keyboard.press('Escape'); await drawn(page, 800);
+    await page.mouse.click(...spotOn.a); await drawn(page, 1500); const one = await drops(); await page.mouse.dblclick(...spotOn.b); await drawn(page, 1500); await calm(page); const two = await drops(); await page.keyboard.press('Escape'); await drawn(page, 800);
     const real = one.n === 1 && Math.hypot(one.last.u - spotOn.u, one.last.v - spotOn.v) < 0.02 && two.n === 1 && !two.wait && two.full;
     const ok = p.worker && p.bells.join() === '3,4,4,5,5' && p.duck.join() === '0,0,1,1,1' && p.alone === 0 && p.round.every(Boolean) && p.dash[1] >= 25 && p.dash[0] >= 0.8 * p.dash[1] && p.quick[0] === 'drop' && p.quick[1] === 'wait' && p.quick[2] === 1 && p.quick[3] === 2 && p.quick[4] >= p.quick[5]
       && p.no.join() === 'no,no,no,2' && p.edge && p.edge[0] === false && p.edge[1] >= 0.045 && p.edge[2] && p.woken.join() === 'true,2' && p.idle[0] === p.idle[1] && real;
@@ -1111,7 +1112,7 @@ try {
     const now = () => page.evaluate(([c, r]) => { const g = window.getFieldApp()._debug.gameAt(c, r); return { n: g.W.n, from: g.from, spade: g.W.spade, full: document.body.classList.contains('focus') }; }, at), X = await page.evaluate(([c, r]) => { const X = window.getFieldApp()._debug.gameAt(c, r).W.X; return { m: X.sol[0], g: X.gardens[0] }; }, at);
     const mouse = await page.context().newCDPSession(page);   // (the mouse by its own events, each with its place: sent together through page.mouse, the button came up where it went down)
     /* (all at once, a flick: no frame between the last move and the letting go) */ const drag = async (a, b) => { const A = await pix(a), B = await pix(b); await page.mouse.move(...A); const ev = (type, x, y, buttons) => mouse.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 }); await Promise.all([ev('mousePressed', ...A, 1), ev('mouseMoved', (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, 1), ev('mouseMoved', ...B, 1), ev('mouseReleased', ...B, 0)]); await drawn(page, 500); return now(); };
-    const one = await drag(X.m.a, X.m.b), spot = await pix(X.m.b); await page.mouse.dblclick(...spot); await drawn(page, 1500); const two = await now(); await page.keyboard.press('Escape'); await drawn(page, 800);
+    const one = await drag(X.m.a, X.m.b), spot = await pix(X.m.b); await page.mouse.dblclick(...spot); await drawn(page, 1500); await calm(page); const two = await now(); await page.keyboard.press('Escape'); await drawn(page, 800);
     await page.evaluate(([c, r]) => window.__settle(c, r), at); const none = await drag(X.g, { u: X.g.u, v: X.g.v - 0.12 });   // (last, for it may move the view, and a double click then first puts the board back)
     const real = none.n === 1 && one.n === 1 && JSON.stringify(one.spade) === JSON.stringify(X.m) && two.n === 1 && !two.from && two.full;
     const ok = p.worker && p.gardens.join() === '2,3,3,4,4' && p.houses.join() === '0,1,1,1,2' && p.rocks[0] + p.rocks[1] === 0 && p.rocks[4] > 0 && p.first.every(x => x === 0) && p.wrong === 0 && p.ponds > 100 && p.earth < 0.002 && p.again === 0 && p.round.every(Boolean) && p.guess === 0
@@ -1151,9 +1152,9 @@ try {
     const mouse = await page.context().newCDPSession(page), drag = async (A, B) => { await page.mouse.move(...A); const ev = (type, x, y, buttons) => mouse.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 }); await Promise.all([ev('mousePressed', ...A, 1), ev('mouseMoved', (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, 1), ev('mouseMoved', ...B, 1), ev('mouseReleased', ...B, 0)]); await drawn(page, 400); return state(); };   // (all at once, a flick, each event with its place: as Rill's)
     const to = async (k, m) => { const [u, v] = X.knob[k]; return drag(await pix(u, v), await pix(u, v - m * X.pull)); };
     const one = await to(ks[0], 5); await page.evaluate(() => window.getFieldApp().onReset(2, 1)); await drawn(page, 300);
-    await page.mouse.dblclick(...await pix(0.5, 0.6)); await drawn(page, 2000); const [u, v] = X.knob[ks[0]], P = await pix(u, v), low = await page.evaluate(([x]) => { const y = innerHeight - 2, e = document.elementFromPoint(x, y); return { y, on: e && e.id }; }, P);
+    await page.mouse.dblclick(...await pix(0.5, 0.6)); await drawn(page, 2000); await calm(page); const [u, v] = X.knob[ks[0]], P = await pix(u, v), low = await page.evaluate(([x]) => { const y = innerHeight - 2, e = document.elementFromPoint(x, y); return { y, on: e && e.id }; }, P);
     const back = await drag(P, [P[0], low.y]), next = await to(ks[1], 3); await page.keyboard.press('Escape'); await drawn(page, 1200); await fly(); await page.evaluate(([[c, r], sol]) => { const D = window.getFieldApp()._debug, g = D.gameAt(c, r); sol.forEach((m, k) => D.setHandle(g, k, m)); D.letGo(g); }, [at, X.sol]); await drawn(page, 1500);
-    await page.mouse.dblclick(...await pix(0.5, 0.6)); await drawn(page, 800); const done = await state(); await page.keyboard.press('Escape'); await drawn(page, 800);
+    await page.mouse.dblclick(...await pix(0.5, 0.6)); await drawn(page, 800); await calm(page); const done = await state(); await page.keyboard.press('Escape'); await drawn(page, 800);
     await fly(); await page.evaluate(() => window.getFieldApp().onReset(2, 1)); await drawn(page, 300); const none = await drag(await pix(...X.candle), await pix(X.candle[0], X.candle[1] + 0.1));   // (last, for it may move the view)
     const only = (s, want) => s.a.every((m, k) => m === (want[k] || 0)), real = only(one, { [ks[0]]: 5 }) && low.on === 'focusCover' && only(back, { [ks[0]]: -8 }) && !back.held && back.full && only(next, { [ks[0]]: -8, [ks[1]]: 3 }) && done.state === 'done' && done.a.join() === X.sol.join() && done.full && only(none, {}) && !none.held;
     const ok = p.worker && p.kinds === '5200,6300,6310,7411,7421' && p.law < 0.001 && p.whole > 0.97 && p.whole < 1.03 && p.paint < 0.06 && p.round.every(Boolean) && p.fewer === 0 && p.ice.length === 3 && p.ice.every(Boolean) && p.idle && p.idle.every(Boolean) && real;
@@ -1198,8 +1199,8 @@ try {
     const pix = q => page.evaluate(([u, v]) => { const W = window.FIELD_WORLD, T = W.target, bW = W.boardW(), p = new W.THREE.Vector3(T.boardX + (0.5 - u) * bW, 0, T.boardZ + (0.5 - v) * bW).project(W.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, q);
     const mouse = await page.context().newCDPSession(page), drag = async (...at) => { const L = []; for (const q of at) L.push(await pix(q)); await page.mouse.move(...L[0]); const ev = (type, [x, y], buttons) => mouse.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 }), all = [ev('mousePressed', L[0], 1)]; for (let k = 1; k < L.length; k++) all.push(ev('mouseMoved', [(L[k - 1][0] + L[k][0]) / 2, (L[k - 1][1] + L[k][1]) / 2], 1), ev('mouseMoved', L[k], 1)); all.push(ev('mouseReleased', L[L.length - 1], 0)); await Promise.all(all); await drawn(page, 300); return state(); };   // (all at once, a flick, each event with its place: as Rill's)
     const first = X.steps[0].R, open = (() => { let b = null; for (let u = 0.1; u < 0.9; u += 0.02) for (let v = 0.12; v < 0.88; v += 0.02) if (!b || far([u, v]) > far(b)) b = [u, v]; return b; })(), home = await state(), back = await drag(P[first[1]], open, [P[first[1]][0] + 0.012, P[first[1]][1] - 0.012]), loose = await drag(hold(first, ['hook', 0, 0])[0], open);
-    await page.mouse.dblclick(...await pix([0.5, 0.035])); await drawn(page, 2000); const by = []; for (let k = 1; k < X.steps.length; k++){ const s = await drag(...hold(X.steps[k - 1].R, X.steps[k].by)); by.push(s.R === X.steps[k].R.join() && s.n === k && s.full && !s.held && (s.state === 'done' || k < X.steps.length - 1)); }
-    await page.keyboard.press('Escape'); await drawn(page, 1200); await fly(); await drawn(page, 900); await page.mouse.dblclick(...await pix(open)); await drawn(page, 800); const done = await state(); await page.keyboard.press('Escape'); await drawn(page, 800);
+    await page.mouse.dblclick(...await pix([0.5, 0.035])); await drawn(page, 2000); await calm(page); const by = []; for (let k = 1; k < X.steps.length; k++){ const s = await drag(...hold(X.steps[k - 1].R, X.steps[k].by)); by.push(s.R === X.steps[k].R.join() && s.n === k && s.full && !s.held && (s.state === 'done' || k < X.steps.length - 1)); }
+    await page.keyboard.press('Escape'); await drawn(page, 1200); await fly(); await drawn(page, 900); await page.mouse.dblclick(...await pix(open)); await drawn(page, 800); await calm(page); const done = await state(); await page.keyboard.press('Escape'); await drawn(page, 800);
     await fly(); await page.evaluate(([c, r]) => window.getFieldApp().onReset(c, r), at); await drawn(page, 300); const none = await drag([0.03, 0.96], [0.12, 0.9]), start = first.join();   // (last, for it may move the view)
     const real = home.R === start && back.R === start && !back.n && !back.held && loose.R === start && !loose.n && by.length > 1 && by.every(Boolean) && done.state === 'done' && done.R === X.steps[X.steps.length - 1].R.join() && done.full && none.R === start && !none.n && !none.held;
     const ok = p.worker && p.kinds === '931,1032,1343,1544,1755' && p.counted > 5 && p.fewer === 0 && p.same === p.counted && !p.bad.length && p.caught > 20 && p.play.every(Boolean) && p.idle && p.idle.every(Boolean) && p.slots && real;
