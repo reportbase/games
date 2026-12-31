@@ -11720,7 +11720,7 @@ function applyAndAnimate(fromSq, toSq, promo){
   const f = sqRC(mvObj.from), t = sqRC(mvObj.to), fl = mvObj.flags;
   try {
     const S = chessSnd(), mine = !PLAY.engine || (mvObj.color === 'w') === !!PLAY.youAreWhite;
-    if (g.isCheckmate()) S.play(mine ? 'win' : 'lose');
+    if (g.isCheckmate()){ S.play(mine ? 'win' : 'lose'); if (mine) BOARD_KIT.firework(); }
     else if (g.isDraw()) S.play('turn');
     else if (g.inCheck()) S.play('flag');
     else if (fl.includes('c') || fl.includes('e')) S.play(mine ? 'good' : 'bad');
@@ -16624,6 +16624,9 @@ function buildInstances(){
       }
     }
 
+    // what is laid over a board whose pieces are the field's own (chess's firework, Dec 31)
+    { const _app = _framed && window.getFieldApp && window.getFieldApp(), L = _app && _app.overItems && _app.overItems(ix, iz); if (L) for (const it of L) _emitAppItem(_app, it, cx, cz, bWX, bWZ, bp); }
+
     noteFrameStat(bp, dz);
     const HORIZON_PIECE_BP = 16;
     const tile8 = boardW / 8;
@@ -19216,7 +19219,9 @@ const BOARD_KIT = (() => {
   firework.items = fireItems;
   // (`lay`, for a board that is not square: `at`, where its three shells burst, `deep`, how many times as wide as it is deep, and `size`, how large it all is, against a square board's)
   firework.on = (app, lay) => {
-    if (app._fw || !app.cellItems) return; app._fw = firework; app._fwLay = lay; app.itemGeometries.fwBit = T => { const g = new T.IcosahedronGeometry(0.5, 0); g.userData.unlit = true; return g; };
+    if (app._fw || !app.cellItems && !app.nativePieces) return; app._fw = firework; app._fwLay = lay; app.itemGeometries.fwBit = T => { const g = new T.IcosahedronGeometry(0.5, 0); g.userData.unlit = true; return g; };
+    // (chess, whose pieces are the field's own and no `cellItems`: laid over them by the field, `overItems`; it must have no `cellItems`, by which the field tells a game that can rest)
+    if (!app.cellItems){ app.overItems = (c, r) => { if (FW.app !== app || FW.key !== gkey(c, r)) return null; if (performance.now() / 1000 - FW.t0 > FW_T){ FW.app = null; return null; } return fireItems(); }; return; }
     for (const name of ['cellItems', 'soloItems']) if (app[name]){ const lay = app[name]; app[name] = function (c, r){
       const L = lay.apply(this, arguments); if (FW.app !== app || FW.key !== gkey(c, r)) return L;
       if (performance.now() / 1000 - FW.t0 > FW_T){ FW.app = null; return L; }
@@ -19634,7 +19639,7 @@ const ARCADE = (() => {
     let took = 0;
     if (prev && nx && prev.bd && nx.bd)
       for (let i = 0; i < prev.bd.length; i++) if (prev.bd[i] && prev.bd[i] !== prev.turn && nx.bd[i] !== prev.bd[i]) took++;
-    if (nx && nx.over) S.play(nx.over === 'draw' ? 'turn' : nx.over === mine ? 'win' : 'lose');
+    if (nx && nx.over){ S.play(nx.over === 'draw' ? 'turn' : nx.over === mine ? 'win' : 'lose'); if (mine && nx.over === mine) BOARD_KIT.firework(); }
     else S.play(took ? (me ? 'good' : 'bad') : 'tap');
   }
   // How the one-ply players choose: easy with six times the noise, normal as they were, hard with none.
@@ -20319,7 +20324,7 @@ const CHECKERS_APP = (() => {
     }
     g.chain = null;
     g.red = !g.red;
-    if (!sideHasMove(g)) g.over = g.red ? 'white' : 'red';   // stuck or wiped out: you lose
+    if (!sideHasMove(g)){ g.over = g.red ? 'white' : 'red'; if (p.red === g.human) BOARD_KIT.firework(); }   // stuck or wiped out: you lose
     /* One ply per TURN, so a triple jump is one entry in the strip and not
        three: doMove returns early while a chain continues, and only gets
        here once the turn is actually over. */
@@ -21349,7 +21354,7 @@ const GO_APP = (() => {
       _goThinking = false;
       const s = BOARDS.get(bkey(c, r));
       if (!s) return;
-      if (at === -2){ s.over = (s.turn === 1 ? 'white' : 'black'); SND.play('win'); return; }   // resigned
+      if (at === -2){ s.over = (s.turn === 1 ? 'white' : 'black'); SND.play('win'); BOARD_KIT.firework(); return; }   // resigned
       let nx = null;
       if (at != null && at >= 0) nx = play(s, at, s.turn);
       if (!nx){
@@ -43647,7 +43652,7 @@ const GOLF_MAKE = SIZE => {
     const d = g.strokes - H.par;
     const word = g.strokes === 1 ? 'Hole in one!' : d <= -2 ? 'Eagle!' : d === -1 ? 'Birdie!' : d === 0 ? 'Par' : d === 1 ? 'Bogey' : d === 2 ? 'Double bogey' : '+' + d;
     say(word + ' — ' + g.strokes + (g.strokes === 1 ? ' stroke' : ' strokes') + ' on par ' + H.par + starTag(g.hole) + ' · ' + fmtDiff(diffOf(g)) + ' for the round', 1800);
-    SND.play(d <= 0 ? 'win' : 'good');
+    SND.play(d <= 0 ? 'win' : 'good'); if (g.strokes === 1 && !SILENT) BOARD_KIT.firework();
     g.state = 'sunk'; g.sunkT = SINK_T;
   }
   /* On to the next hole: it is laid on the board to the right, and the round goes on there once you go to it (Tab, a swipe,
@@ -58265,7 +58270,7 @@ const TANKS_APP = (() => {
     g.state = 'over';
     const al = aliveOf(g.S), winner = al.indexOf(true), people = g.seats.filter(s => s !== 'cpu').length;
     g.winner = al.filter(x => x).length === 1 ? winner : -1;
-    g.won = g.winner >= 0 && isPerson(g, g.winner);
+    g.won = g.winner >= 0 && isPerson(g, g.winner); if (g.won) BOARD_KIT.firework();
     if (people === 1 && g.won){
       const hp = g.S.hp[0], k = bestKey(g.T), was = BEST.get(k), stars = starsOf(hp);
       g.stars = stars;
@@ -67702,7 +67707,7 @@ const PONG_APP = (() => {
   }
   function over(g){
     g.state = 'over'; g.overAt = performance.now();
-    const G = g.G, won = G.winner === 0;
+    const G = g.G, won = G.winner === 0; if (g.two || won && !G.drill) BOARD_KIT.firework();
     if (g.two){ sfx('win'); say((won ? 'Near' : 'Far') + ' player wins ' + Math.max(...G.score) + '–' + Math.min(...G.score) + '. Tap to play it again.', 4000); return; }
     const M = recOf(g.idx, g.lv); recWork(M, 60, true);
     const par = M.done ? M.par : null, s = starsOf(G, par), k = bestKey(g.idx, g.lv), was = BEST.get(k) || 0;
@@ -68554,7 +68559,7 @@ const AIRHOCKEY_APP = (() => {
   }
   function over(g){
     g.state = 'over'; g.overAt = performance.now();
-    const G = g.G, won = G.winner === 0;
+    const G = g.G, won = G.winner === 0; if (g.two || won && !G.drill) BOARD_KIT.firework();
     if (g.two){ sfx('win'); say((won ? 'Near' : 'Far') + ' player wins ' + Math.max(...G.score) + '–' + Math.min(...G.score) + '. Tap to play it again.', 4000); return; }
     const M = recOf(g.idx, g.lv); recWork(M, 60, true);
     const par = M.done ? M.par : null, s = starsOf(G, par), k = bestKey(g.idx, g.lv), was = BEST.get(k) || 0;
@@ -69487,7 +69492,7 @@ const SQUASH_APP = (() => {
   }
   function over(g){
     g.state = 'over'; g.overAt = performance.now();
-    const G = g.G, won = G.winner === 0;
+    const G = g.G, won = G.winner === 0; if (g.two || won && !G.drill) BOARD_KIT.firework();
     if (g.two){ sfx('win'); say((won ? 'Red' : 'Blue') + ' wins ' + Math.max(...G.score) + '–' + Math.min(...G.score) + '. Tap to play it again.', 4000); return; }
     const M = recOf(g.idx, g.lv); recWork(M, 80, true);
     const par = M.done ? M.par : null, s = starsOf(G, par), k = bestKey(g.idx, g.lv), was = BEST.get(k) || 0;
@@ -79104,6 +79109,9 @@ window.FIELD_APPS.forEach(a => { if (a._puzzle) BOARD_KIT.firework.on(a); });
 [BLOCKOUT_APP, SOMA_APP, MINES_APP, PIPES_APP, LOOPS_APP, FLOW_APP, NETSLIDE_APP, ROLL_APP, UNBLOCK_APP, SOKOBAN_APP, TILT_APP, LIGHTS_APP, BLOCKS_APP, NONOGRAM_APP, SUDOKU_APP, HASHI_APP, MARBLE_APP, BELL_APP, RILL_APP, GLASS_APP, BAND_APP].forEach(a => BOARD_KIT.firework.on(a));
 // and the pool games' (Dec 30: "add a firework when you win a pool game"; `cheer` in TRICK_APP says when): over the table's middle, which is twice as long as it is wide
 window.FIELD_APPS.forEach(a => { if (a._cheers) BOARD_KIT.firework.on(a, { deep: a.boardShape.cellW / a.boardShape.cellH, size: 0.55, at: [[0.4, 0.3], [0.5, 0.7], [0.6, 0.48]] }); });
+// and the games won against the computer, or another player (Dec 31: "yes", to "add the firework to the other games you can win"): chess and the board games, and on their own shapes of board the tanks, Pong, air hockey, squash, and mini golf for a hole in one
+[CHESS_APP, CHECKERS_APP, GO_APP, REVERSI_APP, GOMOKU_APP, CONNECT4_APP, LOA_APP, ATAXX_APP].forEach(a => BOARD_KIT.firework.on(a));
+[[TANKS_APP, 0.7], [PONG_APP, 1.2], [AIRHOCKEY_APP, 1.2], [SQUASH_APP, 1.2], [GOLF_APP, 1.2]].forEach(([a, size]) => BOARD_KIT.firework.on(a, { deep: a.boardShape.cellW / a.boardShape.cellH, size }));
 /* EVERY APP HAS AN ID (Sep 28: "each application should have a unique [id] so we can specify it
    from the url"): short, lower case, one word — ?app=tron, #app=pacman, --app 2048. The names stay
    as they were (they are what the last-app memory stores); the id is only for asking. */

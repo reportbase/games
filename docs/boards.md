@@ -171,3 +171,18 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
     on/off", then a tap on a board: `recoverShow` draws the census (gold, left), the readers' points with |AB| (teal, on the
     body) and in |AB| alone at one drawn length (violet, right), the readers red, in a row across the screen, over everything.
     Hooks `_debug.recover`, `bodyFrame`, `recoverShow`, `recoverOn`, `recoverGroup`; the smoke test checks bodies 0 and 7.
+
+### A firework for the other games you can win (Dec 31)
+"yes", to "Shall I add the firework to those games?", of chess, checkers, Go, Pong, air hockey, squash, the tanks and a hole in one in mini golf
+(`BOARD_KIT.firework`, `docs/puzzles.md`; the pool games' is in `docs/tables.md`).
+- **Called where the game already knows who won**, beside the winning sound: chess in `applyAndAnimate` on a mate of yours; Reversi, Gomoku, Connect
+  Four, Lines of Action and Ataxx, the same kind of game and so given it too, in the one place they share (`ARCADE.boardMove`); checkers in `doMove`;
+  Go when the computer resigns (two passes end a game there with no winner said, so they have none); Pong, air hockey, squash and the tanks in their
+  `over`; mini golf in `sink`, on one stroke, and never for the hole editor's Check (`SILENT`).
+- **Never for the computer's win**, a draw, or a board no one plays. With two at the board, whoever wins has it. A squash drill has none: it ends as a
+  win whatever was scored.
+- **Chess had nowhere to lay it.** Its pieces are the field's own and it has no `cellItems`; giving it one would have the field take it for a game
+  that can rest. So `firework.on` gives an app like that `overItems(c, r)`, which the field asks of the framed board alone and lays over it.
+- **The shapes of board** are given below FIELD_APPS, `deep` from each one's `boardShape`; a narrow board's is 1.2 as large, the tanks' 0.7.
+- Probed: won and lost in Connect Four, Gomoku, checkers, Pong, air hockey, squash and the tanks, a mate by either side in chess, a hole in one
+  and in two: pieces on a win, none otherwise, gone after. In Go, Reversi, Lines of Action and Ataxx it was set off by hand, to see it drawn.
