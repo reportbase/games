@@ -1,7 +1,7 @@
-// Smoke test, part 5 of 7: the tanks, trick shots, Sudoku, Missile Command's look, Hashi and the game lab.
+// Smoke test, part 5 of 9: the tanks, trick shots, Sudoku, Missile Command's look, Hashi and the game lab.
 //
 //   node tests/part5.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
-//   SHARD=5/7 node tests/smoke.mjs  the same, by the runner
+//   SHARD=5/9 node tests/smoke.mjs  the same, by the runner
 //   npm test                        every part, then the course test
 //
 // Cut from tests/smoke.mjs (12 Nov 2026) as it stood: the checks and their comments are unchanged. What every part
@@ -2493,7 +2493,9 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     //  the turn was the angle swept round the middle, 105° the wrong way for 30 px across it and 300° for a jiggle)
     const mapTurn = await (async () => { const box = await page.evaluate(() => { const e = document.getElementById('tsMap'), r = e && e.getBoundingClientRect(); return r && e.style.display !== 'none' ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; });
       if (!box) return null; const yaw = () => page.evaluate(() => window.FIELD_WORLD.st.yaw);
-      const turn = async pts => { const y0 = await yaw(); await page.mouse.move(pts[0][0], pts[0][1]); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(p[0], p[1], { steps: 8 }); await page.mouse.up(); await drawn(page, 300); return (((await yaw()) - y0 + 540) % 360) - 180; };   // (the short way round: a turn of 14.6° past 360 had read as −345.4, Dec 25)
+      const turn = async pts => { const y0 = await yaw(); await page.mouse.move(pts[0][0], pts[0][1]); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(p[0], p[1], { steps: 8 }); await page.mouse.up();
+        // (the view glides to where it is turned, a share of the way a frame: read 0.3 s on it was still on its way, 19° of 30 here and 1.4 on a slow CI, Dec 31; so until it stands)
+        for (let k = 0, a = null; k < 60; k++){ await drawn(page, 250); const b = await yaw(); if (a != null && Math.abs(b - a) < 0.05) break; a = b; } return (((await yaw()) - y0 + 540) % 360) - 180; };   // (the short way round: a turn of 14.6° past 360 had read as −345.4, Dec 25)
       return [await turn([[box.x - 15, box.y + 2], [box.x + 15, box.y + 2]]), await turn([[box.x - 2, box.y], [box.x + 2, box.y + 2], [box.x - 2, box.y + 1]])]; })();
     const mapOk = !!mapTurn && mapTurn[0] > 5 && mapTurn[0] < 45 && Math.abs(mapTurn[1]) < 10;
     // (a board no one plays is made in the boards' share of time: asked again until it is)

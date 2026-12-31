@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const SETTLE_MS = Number(process.env.SETTLE_MS || 1500);   // time each app gets to run
-export const PARTS = 7;
+export const PARTS = 9;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
                 '.wasm': 'application/wasm', '.json': 'application/json' };
 

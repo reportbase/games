@@ -327,6 +327,10 @@ Moved here from `CLAUDE.md` (12 Nov 2026), unchanged and in the order they stood
   Parts 5 and 6 then passed whole twice in a row on that browser in a sandbox, so `package.json` asks for Playwright 1.63.0 and
   the smoke jobs run on `ubuntu-latest`. The parts are files since the same day (`tests/part1.mjs` … `part7.mjs`,
   `tests/harness.mjs`; `CLAUDE.md`, Testing).
+- **Nine parts, and a check that read a turn too soon** (Dec 31, the full smoke test after the effects and the fireworks): part 7 had taken on the thirty
+  puzzles of the last week of December and was stopped by CI at twenty minutes, 13 of them not reached; it is parts 7, 8 (Suds to Fairy lights) and
+  9 (Stargazer to Sieve, and no trigonometry), the checks unchanged. And pool golf failed on the drag across the minimap: the view goes to where it is turned
+  a share of the way a frame, and the check read it 0.3 s after, 19° of 30 in a sandbox, with the firework going or without, and 1.4° on CI. It reads it once it stands.
 - **Games play with the row shut** (Oct 28: "you should not need to have the bottom browser open to play games. that is only
   for advanced users.", then "Mostly getstures, but some buttons if needed."):
   - **The row never opens by itself.** `bbStatTick` opened it when a game's numbers first appeared (Sep 30), and put back a row a

@@ -1,8 +1,8 @@
-// Smoke test, part 2 of 7: the editors in the row (chess positions, tower defense maps, Sokoban levels, the board games' positions), share links and the
+// Smoke test, part 2 of 9: the editors in the row (chess positions, tower defense maps, Sokoban levels, the board games' positions), share links and the
 // puzzle makers.
 //
 //   node tests/part2.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
-//   SHARD=2/7 node tests/smoke.mjs  the same, by the runner
+//   SHARD=2/9 node tests/smoke.mjs  the same, by the runner
 //   npm test                        every part, then the course test
 //
 // Cut from tests/smoke.mjs (12 Nov 2026) as it stood: the checks and their comments are unchanged. What every part
