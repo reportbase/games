@@ -1,8 +1,8 @@
-// Smoke test, part 7 of 9: bowling, bumper pool, the marble run, playing with the row shut, Bejeweled, air hockey's corners, Asteroids, the Difficulty and
+// Smoke test, part 7 of 10: bowling, bumper pool, the marble run, playing with the row shut, Bejeweled, air hockey's corners, Asteroids, the Difficulty and
 // the board lock, Invaders, Board War, Simon's songs, Bell pond, Rill, Burning glass and Rubber band (Suds and those after it are parts 8 and 9).
 //
 //   node tests/part7.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
-//   SHARD=7/9 node tests/smoke.mjs  the same, by the runner
+//   SHARD=7/10 node tests/smoke.mjs  the same, by the runner
 //   npm test                        every part, then the course test
 //
 // Cut from tests/smoke.mjs (12 Nov 2026) as it stood: the checks and their comments are unchanged. What every part

@@ -165,8 +165,8 @@ compares with a local copy). The flock's board, walls, dog and fold stay in the 
   the pointer events a phone sends before them) to the canvas; checks that call `onCellTap`/`onPan`
   directly passed for a week while the phone did not. A tap's touchstart and touchend go together
   there, because the software renderer can take a second a frame.
-- `npm test` runs `tests/smoke.mjs`, which runs the smoke test's nine parts one after another (`tests/part1.mjs` …
-  `part9.mjs`, each a process of its own): they load the page in headless Chromium,
+- `npm test` runs `tests/smoke.mjs`, which runs the smoke test's ten parts one after another (`tests/part1.mjs` …
+  `part10.mjs`, each a process of its own): they load the page in headless Chromium,
   switch to every app in `FIELD_APPS`, and fail on any uncaught error. Add checks there for new behaviour.
   **Only what changed is tested** (Nov 21: "only test changes.   no test needed for simple tests.  full test only upon request or if you made a
   system change and recommend a full test."): a change is checked with a probe of what it touches, or the one part its checks sit in
@@ -176,15 +176,15 @@ compares with a local copy). The flock's board, walls, dog and fold stay in the 
   before a merge the owner asked for. If every part passed it then runs
   `tests/golf-course.mjs`, which plays every golf hole in the page's own physics
   with a greedy player and fails on a hole it can't sink within par + 3.
-- **Nine parts side by side** (seven until Dec 31, when part 7's puzzles were cut into 7, 8 and 9; Oct 28: "2", the faster smoke test: a CI run took 30 minutes, 26 of the smoke test and 3.5 of
+- **Ten parts side by side** (seven until Dec 31, when part 7's puzzles were cut into 7, 8 and 9 and part 5's later pool games into 10; Oct 28: "2", the faster smoke test: a CI run took 30 minutes, 26 of the smoke test and 3.5 of
   the course test): the smoke test's checks are in parts of five to fifteen minutes on CI, which stops one at twenty,
   each loading the page afresh and setting its own app. Since 12 Nov 2026 ("1,2,3,4,5,6", the sixth "Games: split its smoke
-  test like draw's") each part is a file, `tests/part1.mjs` … `part9.mjs`, its checks as they stood in the one file, and
+  test like draw's") each part is a file, `tests/part1.mjs` … `part10.mjs`, its checks as they stood in the one file, and
   `tests/harness.mjs` is what they share: the server, `LIBS_DIR`, `timeLimit`, the browser, the page loaded with `__settle`
   and `__aim`, `ids`, `cdp`, the failures and how a run ends. A part begins `const T = await begin(k, () => current)` and
   ends `await T.finish()`; no part uses a name another declares. One part alone runs as `node tests/part3.mjs`
-  (`SHARD=3/9 node tests/smoke.mjs` and `npm test -- 3 5` do the same through the runner; `JOBS=3 npm test` runs three parts
-  at a time). CI (`smoke.yml`) runs the nine parts and the course test as ten jobs at once, then a job named `smoke`
+  (`SHARD=3/10 node tests/smoke.mjs` and `npm test -- 3 5` do the same through the runner; `JOBS=3 npm test` runs three parts
+  at a time). CI (`smoke.yml`) runs the ten parts and the course test as eleven jobs at once, then a job named `smoke`
   that passes only if all of them did, so a run takes about as long as its longest part. A new check goes at the end of the
   part it sits beside or in the shortest one.
 - **A check waits on frames or the game's clock, never on seconds alone** (12 Nov 2026, `docs/field.md`): the page does its

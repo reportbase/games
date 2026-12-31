@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const SETTLE_MS = Number(process.env.SETTLE_MS || 1500);   // time each app gets to run
-export const PARTS = 9;
+export const PARTS = 10;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
                 '.wasm': 'application/wasm', '.json': 'application/json' };
 
@@ -140,6 +140,8 @@ export async function begin(k, current){
   console.log(`part ${k} of ${PARTS}`);
 
   const failures = [];
+  // (each said as it happens as well as at the end, Dec 31: a part CI stopped at its time limit had a failure whose reason went with the list it never came to print)
+  failures.push = (...L) => { for (const f of L) console.log(`  FAILED ${f}`); return Array.prototype.push.apply(failures, L); };
   page.on('pageerror', e => failures.push(`[${current()}] ${e.message}`));
   page.on('console', m => { if (m.type() === 'error') console.log(`  console (${current()}): ${m.text().slice(0, 200)}`); });
 

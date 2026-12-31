@@ -1,7 +1,7 @@
-// Smoke test, part 9 of 9: the puzzles on PEEK_KIT, Stargazer to Sieve, and no trigonometry in the games on boards.
+// Smoke test, part 9 of 10: the puzzles on PEEK_KIT, Stargazer to Sieve, and no trigonometry in the games on boards.
 //
 //   node tests/part9.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
-//   SHARD=9/9 node tests/smoke.mjs  the same, by the runner
+//   SHARD=9/10 node tests/smoke.mjs  the same, by the runner
 //
 // Cut from part 7 (Dec 31), its checks unchanged: with the thirty puzzles of the last week of December in it, that part ran past CI's twenty minutes.
 // What every part needs is tests/harness.mjs.

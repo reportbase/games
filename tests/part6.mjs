@@ -1,7 +1,7 @@
-// Smoke test, part 6 of 9: the bottom row (the dots, a hold, a double tap), the gallery and its readers (EPUB, Markdown, JSON), loading and buckets.
+// Smoke test, part 6 of 10: the bottom row (the dots, a hold, a double tap), the gallery and its readers (EPUB, Markdown, JSON), loading and buckets.
 //
 //   node tests/part6.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
-//   SHARD=6/9 node tests/smoke.mjs  the same, by the runner
+//   SHARD=6/10 node tests/smoke.mjs  the same, by the runner
 //   npm test                        every part, then the course test
 //
 // Cut from tests/smoke.mjs (12 Nov 2026) as it stood: the checks and their comments are unchanged. What every part
