@@ -1,8 +1,8 @@
-// Smoke test, part 1 of 9: every app switched to in turn, the phone, the field resting when still, Sokoban's boards, levels by ring, chess playing on while
+// Smoke test, part 1 of 10: every app switched to in turn, the phone, the field resting when still, Sokoban's boards, levels by ring, chess playing on while
 // the view moves, Home and its chip.
 //
 //   node tests/part1.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
-//   SHARD=1/9 node tests/smoke.mjs  the same, by the runner
+//   SHARD=1/10 node tests/smoke.mjs  the same, by the runner
 //   npm test                        every part, then the course test
 //
 // Cut from tests/smoke.mjs (12 Nov 2026) as it stood: the checks and their comments are unchanged. What every part
@@ -11,7 +11,7 @@
 import { devices } from 'playwright';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { begin, ROOT, SETTLE_MS, timeLimit, drawn, frame } from './harness.mjs';
+import { begin, ROOT, SETTLE_MS, timeLimit, drawn, frame, held } from './harness.mjs';
 
 let current = 'page load';
 const T = await begin(1, () => current);
@@ -66,7 +66,7 @@ try {
   {
     current = 'view pictures';
     const before = failures.length, was = await page.evaluate(async () => { const S = window.FIELD_WORLD.st, w = { app: window.FIELD_APPS.indexOf(window.getFieldApp()), yaw: S.yaw, pitch: S.pitch, zoom: S.zoom }; window.setFieldApp(window.FIELD_APPS.find(a => a.id === 'checkers')); await new Promise(ok => setTimeout(ok, 1500)); return w; });
-    const look = () => page.evaluate(() => { const W = window.FIELD_WORLD, G = W.target, S = W.st, el = document.getElementById('ringValue'), shown = !!el && getComputedStyle(el).display !== 'none', q = k => el && el.querySelector(k);
+    await page.evaluate(() => { window.__look = () => { const W = window.FIELD_WORLD, G = W.target, S = W.st, el = document.getElementById('ringValue'), shown = !!el && getComputedStyle(el).display !== 'none', q = k => el && el.querySelector(k);
       const V = W.THREE.Vector3, sc = d => { const p = new V(G.boardX, 0, G.boardZ + d * W.boardW()).project(W.camera); return [p.x * innerWidth, -p.y * innerHeight]; }, [m, t] = [sc(0), sc(.5)];
       const on = q('.rvBoard'), eye = q('.rvTilt .rvEye'), way = q('.rvWay'), o = { shown, yaw: S.yaw, pitch: S.pitch, real: Math.atan2(t[0] - m[0], m[1] - t[1]) * 180 / Math.PI, words: el ? el.textContent : '', label: el ? el.getAttribute('aria-label') : '', pics: el ? el.querySelectorAll('svg').length : 0 };
       if (shown && on){ const M = on.getCTM(); o.turn = Math.atan2(M.b, M.a) * 180 / Math.PI; }
@@ -74,8 +74,9 @@ try {
         const n = way.getTotalLength(), P = [0, n].map(v => { const p = way.getPointAtLength(v); return Math.atan2(80 - p.y, p.x - 24) * 180 / Math.PI; }); o.way = [Math.min(...P), Math.max(...P)]; }
       const hi = q('.rvHigh .rvEye'), mine = q('.rvMine'); if (shown && hi){ const M = hi.getCTM(), B = hi.ownerSVGElement.querySelector('.rvSees').getCTM(); o.zoom = S.zoom; o.eye = (M.f - B.f) / B.a; o.mine = mine.getTotalLength() / 84;
         const c = W.camera, d = new V(0, 0, -1).applyQuaternion(c.quaternion), r = new V(1, 0, 0).applyQuaternion(c.quaternion), P = c.position.clone().addScaledVector(d, -c.position.y / d.y), at = k => P.clone().addScaledVector(r, k * W.boardW() / 2).project(c).x; o.board = (at(1) - at(-1)) / 2; }
-      return o; });
-    const seen = []; await page.mouse.move(640, 60); await page.mouse.down(); await drawn(page, 900);
+      return o; }; });
+    const look = () => page.evaluate(() => window.__look());
+    const seen = []; await page.mouse.move(640, 60); await page.mouse.down(); await held(page);   // (held, not a count of 900 ms: on a slow runner the pull came before the page had taken the press for a hold, and panned, Dec 31)
     for (const [x, y] of [[700, 60], [760, 90], [760, 130], [560, 130]]){ await page.mouse.move(x, y, { steps: 4 }); await drawn(page, 250); const o = await look(); seen.push(o);
       if (!o.shown || o.pics !== 2 || o.words.trim()) failures.push(`[view pictures] a press pulled should show two pictures and no words: ${JSON.stringify(o)}`);
       else if (Math.abs(o.turn - o.yaw) > 0.2 || (Math.abs(o.yaw) > 8 && (Math.sign(o.real) !== Math.sign(o.turn) || Math.abs(o.real - o.turn) > 30))) failures.push(`[view pictures] the drawn board is not turned as the real one is: ${JSON.stringify(o)}`);
@@ -84,8 +85,11 @@ try {
     const span = k => Math.max(...seen.map(o => o[k])) - Math.min(...seen.map(o => o[k]));
     if (!(span('turn') > 20) || !(span('tilt') > 3)) failures.push(`[view pictures] the pictures did not move: ${JSON.stringify(seen)}`);
     await page.mouse.up(); await drawn(page, 300); const off = await look(); if (off.shown) failures.push('[view pictures] still there after the hand let go');
-    const pinched = async dy => { await page.keyboard.down('Control'); await page.mouse.wheel(0, dy); await page.keyboard.up('Control'); await drawn(page, 150); return look(); }, to = z => page.evaluate(z => { window.FIELD_WORLD.st.zoom = z; }, z), rise = [];
-    await to(0); rise.push(await pinched(-1)); for (const z of [25, 90, 280]){ await to(z); rise.push(await pinched(40)); } await to(1000); rise.push(await pinched(1));
+    const pinched = async (z, dy) => { await to(z); await turned(false); await page.keyboard.down('Control'); await Promise.all([turned(true), page.mouse.wheel(0, dy)]); await page.keyboard.up('Control'); return page.evaluate(() => window.__seen); },
+      // (looked at in the very frame it comes: it is shown for 1.2 s after a trackpad's pinch, and high up, on a slow runner, a frame takes longer than that, Dec 31)
+      turned = on => page.evaluate(on => new Promise(ok => { const t0 = performance.now(), f = () => { const o = window.__look(); window.__seen = o; if (o.shown === on || performance.now() - t0 > 30000) ok(); else requestAnimationFrame(f); }; f(); }), on),
+      to = z => page.evaluate(z => { window.FIELD_WORLD.st.zoom = z; }, z), rise = [];
+    rise.push(await pinched(0, -1)); for (const z of [25, 90, 280]) rise.push(await pinched(z, 40)); rise.push(await pinched(1000, 1));
     for (const o of rise) if (!o.shown || o.pics !== 2 || o.words.trim() || Math.abs(o.turn - o.yaw) > 0.2 || !/, height \d+\.\d\d$/.test(o.label)) failures.push(`[view pictures] a pinch should show the turn and the height as pictures: ${JSON.stringify(o)}`);
       else if (o.mine > 1.001 || (o.board < 0.9 && Math.abs(o.mine / o.board - 1) > 0.15)) failures.push(`[view pictures] the board drawn under the eye is not as wide in its row as the real one is on the screen: ${JSON.stringify(o)}`);
     if (Math.abs(rise[0].eye - 64) > 0.5 || Math.abs(rise[4].eye - 11) > 0.5 || !rise.every((o, i) => !i || (o.zoom > rise[i - 1].zoom && o.eye < rise[i - 1].eye - 3))) failures.push(`[view pictures] the eye does not climb its pole with the view: ${JSON.stringify(rise.map(o => [o.zoom, o.eye]))}`);

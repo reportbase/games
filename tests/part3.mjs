@@ -1,8 +1,8 @@
-// Smoke test, part 3 of 9: a chess piece of several parts, mini golf (the windmill, the movers, the boards, the shapes, the levels, the hole editor) and
+// Smoke test, part 3 of 10: a chess piece of several parts, mini golf (the windmill, the movers, the boards, the shapes, the levels, the hole editor) and
 // the tilt maze.
 //
 //   node tests/part3.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
-//   SHARD=3/9 node tests/smoke.mjs  the same, by the runner
+//   SHARD=3/10 node tests/smoke.mjs  the same, by the runner
 //   npm test                        every part, then the course test
 //
 // Cut from tests/smoke.mjs (12 Nov 2026) as it stood: the checks and their comments are unchanged. What every part

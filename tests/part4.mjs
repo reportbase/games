@@ -1,8 +1,8 @@
-// Smoke test, part 4 of 9: pinball, harder farther out, Simon, the memory slider, Snake's sides, 3D Tetris, Soma, Lights Out, Whack-a-mole, Pong, air
+// Smoke test, part 4 of 10: pinball, harder farther out, Simon, the memory slider, Snake's sides, 3D Tetris, Soma, Lights Out, Whack-a-mole, Pong, air
 // hockey, squash, Nonograms and the flash cards.
 //
 //   node tests/part4.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
-//   SHARD=4/9 node tests/smoke.mjs  the same, by the runner
+//   SHARD=4/10 node tests/smoke.mjs  the same, by the runner
 //   npm test                        every part, then the course test
 //
 // Cut from tests/smoke.mjs (12 Nov 2026) as it stood: the checks and their comments are unchanged. What every part

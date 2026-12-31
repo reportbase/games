@@ -1069,3 +1069,11 @@ the upper left put it away till the page was next loaded. Now the page begins wi
 
 **Dec 27: a piece may keep some of its own colour in the shade** (`geometry.userData.fill`, 0 to 1; for Paint cube, `docs/puzzles.md`). Beside `unlit` (all of it) there was nothing between: a side turned from the light is at a quarter of what the lit side is, and where the colours are what a game is about that is too dark. It is one line in the shader of a
 piece that asks (`mix(outgoingLight, diffuseColor.rgb, fill)`); every other piece has the material it had. Checked on the screen by part 7's "paintcube".
+
+**Dec 31: the smoke test on a slow runner** ("yes", to a full smoke test after the fireworks). The page had no fault; four things in the test did:
+- **Pinwheels took 245 s of part 8 on one run and 514 s on the next**, and the part was stopped at its twenty minutes. Its look at the painted board read 1,600,000 dots one at a time, 210 to 280 s of it on CI's machines and 5 s here. The picture is
+  read once a painting now, the same dots, 0.3 s here. A check that looks at a picture reads it whole.
+- **Part 5 ran out of time too** (19½ minutes of checks), so its pool games from Twang on, and what follows them, are part 10.
+- **View pictures**: its press was held for 900 ms and not till the page had taken it for a hold (`held`), so on a slow runner the pull panned the view; and what a pinch shows, for 1.2 s, was looked at after it had gone. It is looked at in the frame it comes.
+- **Twang failed once and its reason was lost**: a part stopped at its time limit never prints its list of failures. Each is said as it happens now (`failures.push` in tests/harness.mjs). The likeliest cause, the way back from full page measured while still
+  gliding, waits for the view to stand (`calm`); it was not seen to fail again, alone on CI three times or here on a quarter of the machine.
