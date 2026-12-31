@@ -2,7 +2,7 @@
 //
 //   npm test                         every part, then tests/golf-course.mjs if they all passed
 //   npm test -- 3 5                  those parts (part3 and part5 say the same); `course` names the course test
-//   SHARD=3/7 node tests/smoke.mjs   part 3 alone, as before the test was split
+//   SHARD=3/9 node tests/smoke.mjs   part 3 alone, as before the test was split
 //   JOBS=3 npm test                  three parts at a time (each part's output printed whole when it ends)
 //   BASE_URL=http://host/ npm test   test an already-running server instead of serving the repo
 //   LIBS_DIR=path/node_modules npm test
@@ -12,7 +12,7 @@
 // The test was one file until 12 Nov 2026 ("1,2,3,4,5,6", to a list whose sixth was "Games: split its smoke test
 // like draw's"). It loads games.html in headless Chromium, switches to every app in window.FIELD_APPS and runs each
 // game's checks, and fails if the page throws an uncaught error anywhere or a check does. Its checks are in the
-// seven part files beside this one, unchanged (tests/part1.mjs … part7.mjs, the parts SHARD=k/7 already chose), each
+// nine part files beside this one (tests/part1.mjs … part9.mjs; seven until Dec 31, the parts SHARD=k/7 already chose), each
 // run by `node tests/partK.mjs` as a process of its own with its own server and browser (tests/harness.mjs), so a
 // failure is rerun alone and CI runs the parts side by side (.github/workflows/smoke.yml).
 //
@@ -22,7 +22,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const PARTS = 7;
+const PARTS = 9;
 const COURSE = 'course';                                  // tests/golf-course.mjs, which npm test has always run after the smoke test
 const names = Array.from({ length: PARTS }, (_, i) => 'part' + (i + 1));
 const fileOf = name => name === COURSE ? 'golf-course.mjs' : name + '.mjs';

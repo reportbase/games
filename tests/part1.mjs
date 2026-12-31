@@ -1,8 +1,8 @@
-// Smoke test, part 1 of 7: every app switched to in turn, the phone, the field resting when still, Sokoban's boards, levels by ring, chess playing on while
+// Smoke test, part 1 of 9: every app switched to in turn, the phone, the field resting when still, Sokoban's boards, levels by ring, chess playing on while
 // the view moves, Home and its chip.
 //
 //   node tests/part1.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
-//   SHARD=1/7 node tests/smoke.mjs  the same, by the runner
+//   SHARD=1/9 node tests/smoke.mjs  the same, by the runner
 //   npm test                        every part, then the course test
 //
 // Cut from tests/smoke.mjs (12 Nov 2026) as it stood: the checks and their comments are unchanged. What every part

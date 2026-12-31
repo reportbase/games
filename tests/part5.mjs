@@ -1,7 +1,7 @@
-// Smoke test, part 5 of 7: the tanks, trick shots, Sudoku, Missile Command's look, Hashi and the game lab.
+// Smoke test, part 5 of 9: the tanks, trick shots, Sudoku, Missile Command's look, Hashi and the game lab.
 //
 //   node tests/part5.mjs            this part alone (LIBS_DIR, BASE_URL, SETTLE_MS and CHROMIUM_PATH as for npm test)
-//   SHARD=5/7 node tests/smoke.mjs  the same, by the runner
+//   SHARD=5/9 node tests/smoke.mjs  the same, by the runner
 //   npm test                        every part, then the course test
 //
 // Cut from tests/smoke.mjs (12 Nov 2026) as it stood: the checks and their comments are unchanged. What every part
@@ -2117,7 +2117,7 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
       out.through = [[3007, 3, [8, 0, 2, 1, 5, 4, 3, 7], 5, [6.92, 0.22]], [6011, 2, [1, 0, 5], 0, [-2.84, 1.15]], [3070, 1, [4, 3, 2], 0, [5.28, 0.34]], [3134, 5, [8, 1, 0, 4, 9, 2], 2, [5.41, 1.72]], [6155, 1, [5, 1, 3, 4, 6], 3, [-2.12, 2.27]], [6176, 2, [4, 2, 7, 0, 5, 6], 5, [-3.57, -5.41]]].filter(([idx, lv, ring, i, q]) => { const x = D.twLay(idx, lv, 0), s = D.simTw(D.twClear(x.B, x.P, ring), x.P, ring, D.twPull(x.P, ring, i, q)), side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
         return x.B.some((b, j) => s.frames.slice(1, 17).some((g, k) => { const a = [s.frames[k][2 * j], s.frames[k][2 * j + 1]], c = [g[2 * j], g[2 * j + 1]]; return !isNaN(c[0]) && D.twSpans(x.P, ring).some((e, n) => n !== i && side(e.p, e.q, a) * side(e.p, e.q, c) < 0 && side(a, c, e.p) * side(a, c, e.q) < 0); })); }).length || true;
       out.flights = flew > 8 && moved > 40 && !bad || [flew, moved, bad]; out.left = S([D.CUSH_ALL.length, D.CUSH_BOX, D.TRAP]) === was; out.title = /^Twang — level 2 · five pulls · draw the band back/.test(D.twTitle(g)) || D.twTitle(g);
-      const c = (L.c + 1) % 9, V = []; for (let k = 0; k < 400 && V.length < 40; k++){ await new Promise(q => setTimeout(q, 50)); const it = A.cellItems(c, L.r, 60) || []; if (it.some(x => x.kind === 'tsPeg')) V.push(S(it.filter(x => x.kind === 'tsBandBit').map(x => [x.u, x.v, x.color]))); } out.idle = V.length === 40 && new Set(V).size > 3 && A.cellItems(c, L.r, 60).filter(x => x.kind === 'tsPeg').length >= 7 || [V.length, new Set(V).size]; return out;
+      const c = (L.c + 1) % 9, V = []; for (let k = 0; k < 400 && (V.length < 40 || new Set(V).size < 4); k++){ await new Promise(q => setTimeout(q, 50)); const it = A.cellItems(c, L.r, 60) || []; if (it.some(x => x.kind === 'tsPeg')) V.push(S(it.filter(x => x.kind === 'tsBandBit').map(x => [x.u, x.v, x.color]))); } /* (two seconds of it at the least, and on past the three it rests at the end of a game, Dec 31) */ out.idle = V.length >= 40 && new Set(V).size > 3 && A.cellItems(c, L.r, 60).filter(x => x.kind === 'tsPeg').length >= 7 || [V.length, new Set(V).size]; return out;
     });
     const gT = () => page.evaluate(() => { const D = window.getFieldApp()._debug, L = D.LIVE, g = D.gameAt(L.c, L.r), N = g.nine, W = window.FIELD_WORLD, T = W.target, Q = window.LAB || {}, bW = W.boardW();
       const px = (x, z) => { const v = new W.THREE.Vector3(T.boardX + (0.5 - D.Ub(x)) * bW * (Q.cellW || 1), 0, T.boardZ + (0.5 - D.Vb(z)) * bW * (Q.cellH || 1)).project(W.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, H = N.grip, P = N.X ? N.X.P : [], on = N.ring || [];
@@ -2493,7 +2493,9 @@ const game = { title: 'Words', size: l => 5 + Math.ceil(l / 2),
     //  the turn was the angle swept round the middle, 105° the wrong way for 30 px across it and 300° for a jiggle)
     const mapTurn = await (async () => { const box = await page.evaluate(() => { const e = document.getElementById('tsMap'), r = e && e.getBoundingClientRect(); return r && e.style.display !== 'none' ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; });
       if (!box) return null; const yaw = () => page.evaluate(() => window.FIELD_WORLD.st.yaw);
-      const turn = async pts => { const y0 = await yaw(); await page.mouse.move(pts[0][0], pts[0][1]); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(p[0], p[1], { steps: 8 }); await page.mouse.up(); await drawn(page, 300); return (((await yaw()) - y0 + 540) % 360) - 180; };   // (the short way round: a turn of 14.6° past 360 had read as −345.4, Dec 25)
+      const turn = async pts => { const y0 = await yaw(); await page.mouse.move(pts[0][0], pts[0][1]); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(p[0], p[1], { steps: 8 }); await page.mouse.up();
+        // (the view glides to where it is turned, a share of the way a frame: read 0.3 s on it was still on its way, 19° of 30 here and 1.4 on a slow CI, Dec 31; so until it stands)
+        for (let k = 0, a = null; k < 60; k++){ await drawn(page, 250); const b = await yaw(); if (a != null && Math.abs(b - a) < 0.05) break; a = b; } return (((await yaw()) - y0 + 540) % 360) - 180; };   // (the short way round: a turn of 14.6° past 360 had read as −345.4, Dec 25)
       return [await turn([[box.x - 15, box.y + 2], [box.x + 15, box.y + 2]]), await turn([[box.x - 2, box.y], [box.x + 2, box.y + 2], [box.x - 2, box.y + 1]])]; })();
     const mapOk = !!mapTurn && mapTurn[0] > 5 && mapTurn[0] < 45 && Math.abs(mapTurn[1]) < 10;
     // (a board no one plays is made in the boards' share of time: asked again until it is)

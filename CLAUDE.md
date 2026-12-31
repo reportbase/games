@@ -83,7 +83,7 @@ a new game or a change keeps to them.
   `PEEK_KIT` (Suds, Crackle, Crease, Marbling, Panes, Plait, Mobile, Catnap, Meadow, Sidings, Pinwheels, Paint cube, Quicksilver, Fairy lights, Stargazer, Fair share, True north, Pancakes, Clay, Stencils, Halfway, Snowflake, Broad strokes, Potato print, Folding rule, Baker's fold, Odometer, Balances, Sieve), a TVF curve by its leaves `LEAF_KIT` (Clay, Stencils, Halfway, Snowflake, Broad strokes), and pieces dragged from hole to hole on it `PEG_KIT` (Catnap, Meadow, Pinwheels, Fairy lights, True north); dot lettering `DOT_FONT`; words on a board `BOARD_KIT.type`; any text
   `UI_SANS` (monospace `UI_MONO`), sized in rem.
 - **No trigonometry in a game on boards** (Dec 27: "yes.   use this as an opportunity to do a fair comparison.", `docs/essay-no-trig.md`): a game on `PEEK_KIT`
-  asks `Math` for no sine, cosine, tangent or way back from one, in making a board, playing it or painting it (part 7's "No trigonometry" counts, and names the two that still do and why: Suds' foam, Panes' drawings). A way
+  asks `Math` for no sine, cosine, tangent or way back from one, in making a board, playing it or painting it (part 9's "No trigonometry" counts, and names the two that still do and why: Suds' foam, Panes' drawings). A way
   something points is kept as a pair and asked how much of it lies along another and how much across; an amount of turning is kept as a number, in parts
   of a round, and made a pair where it is drawn. Never hand a pair to what wants an angle: nothing says so.
 - **Every board its own game, harder farther out.** A board's game is made from its number
@@ -165,8 +165,8 @@ compares with a local copy). The flock's board, walls, dog and fold stay in the 
   the pointer events a phone sends before them) to the canvas; checks that call `onCellTap`/`onPan`
   directly passed for a week while the phone did not. A tap's touchstart and touchend go together
   there, because the software renderer can take a second a frame.
-- `npm test` runs `tests/smoke.mjs`, which runs the smoke test's seven parts one after another (`tests/part1.mjs` …
-  `part7.mjs`, each a process of its own): they load the page in headless Chromium,
+- `npm test` runs `tests/smoke.mjs`, which runs the smoke test's nine parts one after another (`tests/part1.mjs` …
+  `part9.mjs`, each a process of its own): they load the page in headless Chromium,
   switch to every app in `FIELD_APPS`, and fail on any uncaught error. Add checks there for new behaviour.
   **Only what changed is tested** (Nov 21: "only test changes.   no test needed for simple tests.  full test only upon request or if you made a
   system change and recommend a full test."): a change is checked with a probe of what it touches, or the one part its checks sit in
@@ -176,15 +176,15 @@ compares with a local copy). The flock's board, walls, dog and fold stay in the 
   before a merge the owner asked for. If every part passed it then runs
   `tests/golf-course.mjs`, which plays every golf hole in the page's own physics
   with a greedy player and fails on a hole it can't sink within par + 3.
-- **Seven parts side by side** (Oct 28: "2", the faster smoke test: a CI run took 30 minutes, 26 of the smoke test and 3.5 of
-  the course test): the smoke test's checks are in seven parts of three to five minutes (part 7 the three games of Oct 28),
+- **Nine parts side by side** (seven until Dec 31, when part 7's puzzles were cut into 7, 8 and 9; Oct 28: "2", the faster smoke test: a CI run took 30 minutes, 26 of the smoke test and 3.5 of
+  the course test): the smoke test's checks are in parts of five to fifteen minutes on CI, which stops one at twenty,
   each loading the page afresh and setting its own app. Since 12 Nov 2026 ("1,2,3,4,5,6", the sixth "Games: split its smoke
-  test like draw's") each part is a file, `tests/part1.mjs` … `part7.mjs`, its checks as they stood in the one file, and
+  test like draw's") each part is a file, `tests/part1.mjs` … `part9.mjs`, its checks as they stood in the one file, and
   `tests/harness.mjs` is what they share: the server, `LIBS_DIR`, `timeLimit`, the browser, the page loaded with `__settle`
   and `__aim`, `ids`, `cdp`, the failures and how a run ends. A part begins `const T = await begin(k, () => current)` and
   ends `await T.finish()`; no part uses a name another declares. One part alone runs as `node tests/part3.mjs`
-  (`SHARD=3/7 node tests/smoke.mjs` and `npm test -- 3 5` do the same through the runner; `JOBS=3 npm test` runs three parts
-  at a time). CI (`smoke.yml`) runs the seven parts and the course test as eight jobs at once, then a job named `smoke`
+  (`SHARD=3/9 node tests/smoke.mjs` and `npm test -- 3 5` do the same through the runner; `JOBS=3 npm test` runs three parts
+  at a time). CI (`smoke.yml`) runs the nine parts and the course test as ten jobs at once, then a job named `smoke`
   that passes only if all of them did, so a run takes about as long as its longest part. A new check goes at the end of the
   part it sits beside or in the shortest one.
 - **A check waits on frames or the game's clock, never on seconds alone** (12 Nov 2026, `docs/field.md`): the page does its
