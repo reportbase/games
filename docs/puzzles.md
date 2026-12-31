@@ -1404,6 +1404,9 @@ those of a colour that touch are one from then on. `QUICKSILVER_APP`, id `quicks
 - The first was too faint and too high, and was seen over the next board; so the grains are larger and the shells low, over the near half.
 - Probed: Crackle and Stargazer solved through their own `play`, and the firework called by hand in seven others; 313 pieces at most, 0.03 ms to work out,
   none left after 2.9 s; looked at on 1280 and 390 px. The other games' own endings were not played, nor the smoke test run.
+- **Its sound** (Dec 31: "yes", to "Shall I give the firework a sound that follows each game's Sound setting?"; `fireSound`): a whistle as each shell climbs, a thump and a rush as it
+  bursts and a crackle after, laid on the audio clock at the times the shells are drawn at. It asks the game's own menu, which says `Sound: on` or `Sound: off` whichever way the game keeps
+  its switch (`soundOn`), so a new game with a firework needs that menu line to be heard. Probed: all 91 games that have it, sounding with the switch on and silent with it off.
 
 ## No trigonometry in the games on boards (Dec 27 2026)
 

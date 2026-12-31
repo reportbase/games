@@ -19200,8 +19200,22 @@ const BOARD_KIT = (() => {
      angle (a point in a ball, made one long). A board no one plays solves itself over and over and has none. `wait`: seconds until the first goes up. */
   const FW = { app: null, key: '', t0: 0, seed: 0 }, FW_UP = 0.5, FW_LIFE = 1.4, FW_T = 2.9, FW_N = 60;
   const FW_SHELL = [[0, 0.3, 0.66, 0.2, 0.21, [0xff2d2d, 0xff5a3c, 0xffffff]], [0.4, 0.7, 0.62, 0.24, 0.22, [0x1f6bff, 0x18b4ff, 0xffffff]], [0.85, 0.5, 0.74, 0.28, 0.28, [0xff9a00, 0xffc81e, 0xff4fa0]]];   // (when, where on the board, how high, how wide it opens, its colours)
+  /* ITS SOUND (Dec 31: "yes", to "Shall I give the firework a sound that follows each game's Sound setting?"): for each shell a whistle as it climbs, a thump and a
+     rush as it bursts, on the times it is drawn at, and a crackle as its grains go out; soft, since the game's own fanfare sounds with it. A game keeps
+     its switch in its own way, but every one says `Sound: on` or `Sound: off` in its menu, and that is what is asked: a game whose menu says neither is silent. */
+  const soundOn = a => { const has = L => (Array.isArray(L) ? L : []).some(i => { if (!i) return false; if (i.items) return has(i.items); try { return (typeof i.label === 'function' ? i.label() : i.label) === 'Sound: on'; } catch { return false; } }); return has(typeof a.menu === 'function' ? a.menu() : a.menu); };
+  function fireSound(a, wait){
+    if (wait < 0 || !soundOn(a)) return;
+    const { tone, hiss } = ARCADE;
+    for (const [i, [at]] of FW_SHELL.entries()){
+      const up = wait + at, burst = up + FW_UP, big = i === 2 ? 1.4 : 1;   // (the last one the widest, and the loudest)
+      tone(420 + 90 * i, 1500 + 160 * i, FW_UP * 0.9, 'sine', 0.014, up);
+      hiss(0.5, 0.14 * big, 900, burst); tone(130 - 15 * i, 38, 0.4, 'sine', 0.11 * big, burst);
+      for (let k = 0; k < 9; k++) hiss(0.03, 0.05 * big * (0.5 + 0.5 * Math.random()), 6000, burst + 0.18 + 0.75 * Math.random());
+    }
+  }
   function firework(wait){
-    try { const f = framedCell(), a = window.getFieldApp(); if (!f || !a || !a._fw) return; Object.assign(FW, { app: a, key: gkey(f.c, f.r), t0: performance.now() / 1000 + (wait || 0), seed: FW.seed + 1 }); window.fieldWake && window.fieldWake(); } catch {}
+    try { const f = framedCell(), a = window.getFieldApp(); if (!f || !a || !a._fw) return; Object.assign(FW, { app: a, key: gkey(f.c, f.r), t0: performance.now() / 1000 + (wait || 0), seed: FW.seed + 1 }); window.fieldWake && window.fieldWake(); fireSound(a, wait || 0); } catch {}
   }
   function fireItems(){
     const out = [], t = performance.now() / 1000 - FW.t0, r = rng(FW.seed * 7919), S = FW.app._fwLay || {}, wide1 = S.size || 1, deep1 = wide1 * (S.deep || 1), put = (u, v, lift, scale, color) => out.push({ kind: 'fwBit', u, v, lift: lift * wide1, scale: scale * wide1, color });
@@ -19520,13 +19534,13 @@ const ARCADE = (() => {
     gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(gn).connect(A.destination); o.start(t); o.stop(t + dur + 0.02);
   }
-  function hiss(dur, vol, freq){
+  function hiss(dur, vol, freq, at){
     const A = audio(); if (!A) return;
     const n = Math.ceil(A.sampleRate * dur), buf = A.createBuffer(1, n, A.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
     const src = A.createBufferSource(), f = A.createBiquadFilter(), gn = A.createGain();
     src.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; gn.gain.value = vol;
-    src.connect(f).connect(gn).connect(A.destination); src.start();
+    src.connect(f).connect(gn).connect(A.destination); src.start(at ? A.currentTime + at : 0);
   }
   /* TILT: tip the phone and x, y run −1…1 (a small dead zone, full at about 16°). The way the
      phone is held when it is switched on counts as level; landscape is allowed for. */
